@@ -983,8 +983,57 @@ public class SetupStagePanel extends JPanel {
         menu.addSeparator();
         addClipboardMenuItems(menu);
         menu.addSeparator();
+        menu.add(menuItem(screens.size() == 1 ? "Преобразовать в поверхность…"
+                : "Преобразовать в поверхности (" + screens.size() + ")…", () -> convertScreensToSurfaces(screens)));
         menu.add(menuItem(screens.size() == 1 ? "Удалить экран…" : "Удалить экраны (" + screens.size() + ")…",
                 this::deleteSelectedNodes));
+    }
+
+    /** «Экран → поверхность»: предупреждает, что цепочки/карты/узлы схемы экрана пропадут, затем конвертирует. */
+    private void convertScreensToSurfaces(List<Screen> screens) {
+        Scene scene = selectionScene();
+        if (scene == null || scene != model.getCurrentScene() || screens.isEmpty()) {
+            return;
+        }
+        String what = screens.size() == 1 ? "экран «" + screens.get(0).getName() + "»"
+                : screens.size() + " экранов";
+        int ok = JOptionPane.showConfirmDialog(this,
+                "Преобразовать " + what + " в проекционную плоскость?\n\n"
+                + "Размер и разрешение берутся по занятой части сетки, маска, цвета и размещения на канвасах и в 3D"
+                + " сохраняются.\nПропадут цепочки питания и сигнала, приёмные карты, блоки питания, подвес/конструктив"
+                + " и узлы схемы\nэтого экрана. Отменить можно через «Отменить».",
+                "Экран → поверхность", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (ok != JOptionPane.OK_OPTION) {
+            return;
+        }
+        tryRun(() -> {
+            List<ProjectionSurface> made = model.convertScreensToSurfaces(screens);
+            selectSurface(made.get(made.size() - 1));
+        });
+    }
+
+    /** «Поверхность → экран»: диалог выбора кабинета/сетки (сетка подбирается под размер поверхности). */
+    private void convertSurfaceToScreen(ProjectionSurface s) {
+        if (model.getCabinetTypes().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Сначала добавьте кабинет в библиотеку", "Нет кабинета",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        com.vjstb.ledscheme.ui.NewScreenDialog dialog = new com.vjstb.ledscheme.ui.NewScreenDialog(
+                javax.swing.SwingUtilities.getWindowAncestor(this), model, model.getCabinetTypes(), s.getName(),
+                s.getPosXMm(), s.getPosYMm(), model.getCurrentScene() != null
+                        ? model.getCurrentScene().getScreenDefaults() : null);
+        dialog.coverSurface(s.getWidthMm(), s.getHeightMm());
+        com.vjstb.ledscheme.ui.NewScreenDialog.Result r = dialog.showDialog();
+        if (r == null) {
+            return;
+        }
+        tryRun(() -> {
+            Screen scr = model.convertSurfaceToScreen(s, r.name(), r.cabinetTypeId(), r.rows(), r.cols(),
+                    r.posX(), r.posY(), r.mountType());
+            selectedSurfaceId = null;
+            model.selectScreen(scr);
+        });
     }
 
     /** Меню проекционных плоскостей: копия и переименование — только для одной, удаление — для любого числа. */
@@ -993,6 +1042,7 @@ public class SetupStagePanel extends JPanel {
             ProjectionSurface s = surfaces.get(0);
             menu.add(menuItem("Копия", () -> duplicateSelectedSurfaces()));
             menu.add(menuItem("Переименовать…", () -> renameSurface(s)));
+            menu.add(menuItem("Преобразовать в экран…", () -> convertSurfaceToScreen(s)));
             menu.addSeparator();
         }
         menu.add(menuItem(surfaces.size() == 1 ? "Удалить" : "Удалить поверхности (" + surfaces.size() + ")",

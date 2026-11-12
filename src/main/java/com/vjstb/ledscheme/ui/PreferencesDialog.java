@@ -73,6 +73,7 @@ public class PreferencesDialog extends JDialog {
     // Переключатели создаются один раз в createControls() и живут в обеих раскладках.
     private JCheckBox previewWidgetCheck;
     private JCheckBox canvasSnapToCenterCheck;
+    private JCheckBox stageVizGizmoCheck;
     private JSpinner snapThresholdSpinner;
     private JSpinner snapStrengthSpinner;
     private JCheckBox foolProofWiringCheck;
@@ -177,6 +178,13 @@ public class PreferencesDialog extends JDialog {
                 "При зажатом Shift экран и так прилипает к краям холста и других экранов — этот пункт добавляет"
                         + " ещё и прилипание к центру холста.",
                 settings::setCanvasSnapToCenter);
+
+        stageVizGizmoCheck = check("«3D-сцена»: показывать гизмо у выбранных экранов",
+                settings.activeProfile().isStageVizGizmo(),
+                "Красная/зелёная/синяя стрелки (X, высота, глубина) и кольцо поворота у выбранных экранов: тянете"
+                        + " за стрелку — экран движется строго по оси, за кольцо — вращается. Выключено — экран"
+                        + " тянется левой кнопкой мыши за корпус по полу (Z — по высоте).",
+                settings::setStageVizGizmo);
 
         snapRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         snapRow.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -478,8 +486,8 @@ public class PreferencesDialog extends JDialog {
         syncRow.add(syncServerUrlField);
 
         allChecks = new JCheckBox[] {
-                previewWidgetCheck, canvasSnapToCenterCheck, foolProofWiringCheck, schemaScreensAsWiringCheck,
-                signalSocketWiringCheck,
+                previewWidgetCheck, canvasSnapToCenterCheck, stageVizGizmoCheck, foolProofWiringCheck,
+                schemaScreensAsWiringCheck, signalSocketWiringCheck,
                 signalChainEndpointSocketsCheck,
                 signalSchemaAutoPopulateCheck, signalSceneStatsCheck, powerSocketWiringCheck,
                 powerChainEndpointSocketsCheck,
@@ -678,7 +686,7 @@ public class PreferencesDialog extends JDialog {
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
 
-        content.add(UiKit.section("Общие", stack(previewWidgetCheck, canvasSnapToCenterCheck, snapRow,
+        content.add(UiKit.section("Общие", stack(previewWidgetCheck, canvasSnapToCenterCheck, stageVizGizmoCheck, snapRow,
                 foolProofWiringCheck, schemaScreensAsWiringCheck, wireHopRow,
                 schemaRouteStubRow, schemaLabelPaddingRow, exportRow)));
         content.add(Box.createVerticalStrut(8));
@@ -739,6 +747,8 @@ public class PreferencesDialog extends JDialog {
                 previewWidgetCheck, DASH, DASH);
         triple(g, row, "«Генерация масок»: доп. прилипание Shift к центру холста", null,
                 canvasSnapToCenterCheck, DASH, DASH);
+        triple(g, row, "«3D-сцена»: гизмо у выбранных экранов", null,
+                stageVizGizmoCheck, DASH, DASH);
         span(g, row, "Прилипание при Shift — порог / сила", snapRow);
 
         category(g, row, "Действует на сигнал и питание сразу");

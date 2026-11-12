@@ -59,7 +59,11 @@ public class Scene3DStagePanel extends JPanel {
     private static final int TEXTURE_MAX_PX = 4096;
 
     private final AppModel model;
+    private final com.vjstb.ledscheme.settings.SettingsManager settings;
     private final StageViz3DPanel viewer;
+    /** Серия правок полей положения — одна точка отмены (сбрасывается через паузу после последнего щелчка). */
+    private boolean spinnerEditOpen;
+    private final javax.swing.Timer spinnerEditTimer = new javax.swing.Timer(900, e -> spinnerEditOpen = false);
 
     private final JComboBox<StageVizLayout> layoutCombo = new JComboBox<>();
     private final JList<Screen> screenList = new JList<>(new javax.swing.DefaultListModel<>());
@@ -85,8 +89,10 @@ public class Scene3DStagePanel extends JPanel {
     private final java.util.function.Consumer<Screen> openScreenParams;
     private final StageVizWarningsBar warningsBar;
 
-    public Scene3DStagePanel(AppModel model, java.util.function.Consumer<Screen> openScreenParams) {
+    public Scene3DStagePanel(AppModel model, com.vjstb.ledscheme.settings.SettingsManager settings,
+                             java.util.function.Consumer<Screen> openScreenParams) {
         this.model = model;
+        this.settings = settings;
         this.openScreenParams = openScreenParams;
         this.warningsBar = new StageVizWarningsBar(id -> selectScreen(id, true));
         this.viewer = new StageViz3DPanel(new StageViz3DPanel.Host() {
@@ -103,6 +109,17 @@ public class Scene3DStagePanel extends JPanel {
             @Override
             public void onSelected(String screenId) {
                 selectScreen(screenId, false);
+            }
+
+            @Override
+            public void beforePlacementEdit(String label) {
+                model.stageVizBeforeEdit(label);
+            }
+
+            @Override
+            public boolean showGizmo() {
+                return Scene3DStagePanel.this.settings != null
+                        && Scene3DStagePanel.this.settings.activeProfile().isStageVizGizmo();
             }
 
             @Override
@@ -482,6 +499,12 @@ public class Scene3DStagePanel extends JPanel {
         if (syncing || p == null) {
             return;
         }
+        if (!spinnerEditOpen) {
+            spinnerEditOpen = true;
+            model.stageVizBeforeEdit("Положение экрана в 3D-сцене");
+        }
+        spinnerEditTimer.setRepeats(false);
+        spinnerEditTimer.restart();
         p.setXMm(((Number) xSpin.getValue()).doubleValue() * 1000);
         p.setYMm(((Number) ySpin.getValue()).doubleValue() * 1000);
         p.setZMm(((Number) zSpin.getValue()).doubleValue() * 1000);

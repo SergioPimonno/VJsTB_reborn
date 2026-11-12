@@ -185,6 +185,11 @@ public class SettingsManager {
         persist();
     }
 
+    public void setStageVizGizmo(boolean enabled) {
+        activeProfile().setStageVizGizmo(enabled);
+        persist();
+    }
+
     public void setSnapThresholdPx(int px) {
         activeProfile().setSnapThresholdPx(px);
         persist();

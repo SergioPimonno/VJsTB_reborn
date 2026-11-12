@@ -226,6 +226,76 @@ public final class StageVizMath {
         return t > 0 ? new double[]{ray[0] + ray[3] * t, ray[1] + ray[4] * t, ray[2] + ray[5] * t} : null;
     }
 
+    // ---- гизмо (стрелки осей и кольцо поворота) ----
+
+    /**
+     * Проекция точки мира на экран: {@code {nx, ny, depth}} — {@code nx, ny} в [-1, 1] (ny вверх, как у
+     * {@link #pickRay}), {@code depth} — расстояние вдоль взгляда (≤ 0 — точка за камерой).
+     */
+    public static double[] project(StageVizCamera c, double aspect, double[] p) {
+        double[] f = forward(c);
+        double[] r = right(c);
+        double[] u = cross(r, f);
+        double dx = p[0] - c.getXMm();
+        double dy = p[1] - c.getYMm();
+        double dz = p[2] - c.getZMm();
+        double depth = dx * f[0] + dy * f[1] + dz * f[2];
+        if (depth <= 1e-6) {
+            return new double[]{0, 0, depth};
+        }
+        double t = Math.tan(Math.toRadians(c.getFovDeg()) / 2);
+        double nx = (dx * r[0] + dy * r[1] + dz * r[2]) / (depth * t * aspect);
+        double ny = (dx * u[0] + dy * u[1] + dz * u[2]) / (depth * t);
+        return new double[]{nx, ny, depth};
+    }
+
+    /** Длина стрелки гизмо в мм: постоянная доля высоты экрана на любом удалении (не меньше 100 мм). */
+    public static double gizmoLengthMm(StageVizCamera c, double[] origin) {
+        double depth = project(c, 1, origin)[2];
+        return Math.max(100, Math.max(depth, 500) * Math.tan(Math.toRadians(c.getFovDeg()) / 2) * 0.28);
+    }
+
+    /**
+     * Параметр {@code s} точки на оси {@code origin + s * axis} (единичный {@code axis}), ближайшей к лучу;
+     * {@link Double#NaN}, если луч параллелен оси. Так ось тянется мышью: смещение = разность параметров.
+     */
+    public static double closestParamOnAxis(double[] ray, double[] origin, double[] axis) {
+        double[] v = {ray[3], ray[4], ray[5]};
+        double[] w0 = {origin[0] - ray[0], origin[1] - ray[1], origin[2] - ray[2]};
+        double b = axis[0] * v[0] + axis[1] * v[1] + axis[2] * v[2];
+        double d = axis[0] * w0[0] + axis[1] * w0[1] + axis[2] * w0[2];
+        double e = v[0] * w0[0] + v[1] * w0[1] + v[2] * w0[2];
+        double denom = 1 - b * b;
+        if (Math.abs(denom) < 1e-6) {
+            return Double.NaN;
+        }
+        return (b * e - d) / denom;
+    }
+
+    /** Угол точки {@code hit} вокруг {@code center} на плане, град, против часовой стрелки при взгляде сверху. */
+    public static double planAngleDeg(double[] center, double[] hit) {
+        return Math.toDegrees(Math.atan2(-(hit[2] - center[2]), hit[0] - center[0]));
+    }
+
+    /** Поворот точки на плане вокруг {@code center} на {@code deg} (против часовой при взгляде сверху): {@code {x, z}}. */
+    public static double[] rotateOnPlan(double x, double z, double[] center, double deg) {
+        double a = Math.toRadians(deg);
+        double u = x - center[0];
+        double v = -(z - center[2]);
+        double u2 = u * Math.cos(a) - v * Math.sin(a);
+        double v2 = u * Math.sin(a) + v * Math.cos(a);
+        return new double[]{center[0] + u2, center[2] - v2};
+    }
+
+    /** Расстояние (px) от точки до отрезка на экране. */
+    public static double distToSegmentPx(double px, double py, double ax, double ay, double bx, double by) {
+        double vx = bx - ax;
+        double vy = by - ay;
+        double len2 = vx * vx + vy * vy;
+        double t = len2 < 1e-9 ? 0 : clamp(((px - ax) * vx + (py - ay) * vy) / len2, 0, 1);
+        return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
+    }
+
     /** Привязка значения к сетке ({@code stepMm <= 0} — без привязки). */
     public static double snap(double v, double stepMm) {
         return stepMm > 0 ? Math.round(v / stepMm) * stepMm : v;

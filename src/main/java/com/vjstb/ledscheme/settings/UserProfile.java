@@ -69,6 +69,10 @@ public class UserProfile {
      *  самого канваса, которые прилипают всегда). */
     private boolean canvasSnapToCenter = false;
 
+    /** Рисовать ли в 3D-сцене гизмо (стрелки осей и кольцо поворота) у выбранных экранов: перетаскивание за ось
+     *  двигает только по ней, за кольцо — вращает (запрос 2026-11-12). Выключено — экран тянется ЛКМ за корпус. */
+    private boolean stageVizGizmo = false;
+
     /** Порог прилипания (px) — единый для всех трёх мест с Shift-перетаскиванием
      *  и прилипанием (канвас «Генерация масок», кабинеты внутри экрана, узлы общей
      *  схемы) — на каком расстоянии от цели начинает действовать притяжение. */
@@ -599,6 +603,14 @@ public class UserProfile {
 
     public void setCanvasSnapToCenter(boolean canvasSnapToCenter) {
         this.canvasSnapToCenter = canvasSnapToCenter;
+    }
+
+    public boolean isStageVizGizmo() {
+        return stageVizGizmo;
+    }
+
+    public void setStageVizGizmo(boolean stageVizGizmo) {
+        this.stageVizGizmo = stageVizGizmo;
     }
 
     public int getSnapThresholdPx() {
@@ -1251,6 +1263,7 @@ public class UserProfile {
         p.previewWidgetEnabled = previewWidgetEnabled;
         p.inspectorDocked = inspectorDocked;
         p.canvasSnapToCenter = canvasSnapToCenter;
+        p.stageVizGizmo = stageVizGizmo;
         p.snapThresholdPx = snapThresholdPx;
         p.snapStrengthPercent = snapStrengthPercent;
         p.signalSocketWiringEnabled = signalSocketWiringEnabled;

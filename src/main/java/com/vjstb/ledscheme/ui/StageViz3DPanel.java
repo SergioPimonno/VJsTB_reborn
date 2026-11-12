@@ -112,6 +112,15 @@ public class StageViz3DPanel extends JPanel {
          * кнопки или пауза после поворота колесом): тут пишут в undo/сохранение.
          */
         void onPlacementChanged(String screenId, boolean finished);
+
+        /** Перед первой правкой расстановки в жесте (перетаскивание, гизмо, поворот): точка отмены. */
+        default void beforePlacementEdit(String label) {
+        }
+
+        /** Рисовать гизмо (стрелки осей и кольцо поворота) у выбранных экранов; настройка профиля. */
+        default boolean showGizmo() {
+            return false;
+        }
     }
 
     /**
@@ -212,8 +221,16 @@ public class StageViz3DPanel extends JPanel {
     private static final int ROTATE_COMMIT_MS = 400;
     private static final double NEAR_MM = 50;
     private static final double FAR_MM = 500_000;
-    private static final String HINT = "ПКМ + WASD/QE — полёт, колесо — ход, СКМ — сдвиг, Alt+ЛКМ — орбита, "
-            + "2×клик — к экрану, F — показать всё";
+    private static final String HINT = "ПКМ+WASD/QE — полёт, колесо — ход, СКМ — сдвиг, Alt+ЛКМ — орбита, "
+            + "Shift+клик — несколько экранов, Z+тяга — по высоте, 2×клик — к экрану, F — всё";
+    private static final int H_NONE = -1;
+    private static final int H_X = 0;
+    private static final int H_Y = 1;
+    private static final int H_Z = 2;
+    private static final int H_RING = 3;
+    /** Дальше скольких пикселей от линии гизмо курсор уже не «держит» его. */
+    private static final double GIZMO_PICK_PX = 10;
+    private static final double[][] AXES = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
 
     private enum Mode { NONE, LOOK, PAN, ORBIT, DRAG }
 
@@ -224,7 +241,10 @@ public class StageViz3DPanel extends JPanel {
     private volatile StageVizLayout layout = new StageVizLayout();
     private final StageVizCamera camera = new StageVizCamera("Вид", 0, 1700, 15000, 0, 0);
     private boolean cameraInitialized;
+    /** Главный выбранный экран (его читает боковая панель этапа); всегда входит в {@link #selectedIds}. */
     private String selectedId;
+    /** Все выбранные экраны (Shift+клик добавляет/снимает); читается и потоком GL, поэтому потокобезопасный набор. */
+    private final Set<String> selectedIds = new java.util.concurrent.CopyOnWriteArraySet<>();
     private final Map<String, double[]> knownSizes = new HashMap<>();
 
     // Инвалидация текстур: помечается из EDT, исполняется в display() (там есть GL-контекст).
@@ -243,7 +263,21 @@ public class StageViz3DPanel extends JPanel {
     private String dragId;
     private boolean dragVertical;
     private double[] grab;
-    private boolean dragDirty;
+    /** В текущем жесте расстановка уже менялась (точка отмены записана, на отпускании — «готово»). */
+    private boolean editOpen;
+    /** Клик по уже выбранному экрану среди нескольких без перетаскивания сужает выбор до него. */
+    private String collapseTo;
+    private boolean zDown;
+    private int gizmoHot = H_NONE;
+    private int gizmoActive = H_NONE;
+    private double gizmoStartParam;
+    private double gizmoApplied;
+    private double gizmoStartAngle;
+    private double gizmoLastAngle;
+    private double gizmoAccumAngle;
+    private double gizmoMinY;
+    private double[] gizmoOrigin0;
+    private boolean wheelEditOpen;
     private final Set<Character> keys = new HashSet<>();
     private boolean shiftDown;
     private boolean ctrlDown;
@@ -262,6 +296,7 @@ public class StageViz3DPanel extends JPanel {
         ticker = new Timer(TICK_MS, e -> tick());
         ticker.setCoalesce(true);
         rotateCommit = new Timer(ROTATE_COMMIT_MS, e -> {
+            wheelEditOpen = false;
             if (rotateId != null) {
                 host.onPlacementChanged(rotateId, true);
                 rotateId = null;
@@ -346,8 +381,31 @@ public class StageViz3DPanel extends JPanel {
 
     /** Выбор снаружи (из списка этапа); {@link Host#onSelected} при этом не вызывается. */
     public void setSelected(String screenId) {
-        selectedId = screenId;
+        if (screenId != null && screenId.equals(selectedId) && selectedIds.contains(screenId)) {
+            repaintGl(); // уже главный: группу (Shift+клик) не сбрасываем
+            return;
+        }
+        setSingle(screenId);
         repaintGl();
+    }
+
+    private void setSingle(String screenId) {
+        selectedIds.clear();
+        selectedId = screenId;
+        if (screenId != null) {
+            selectedIds.add(screenId);
+        }
+    }
+
+    /** Выбранные экраны, которые сейчас рисуются (скрытые и без кабинетов двигать нельзя). */
+    private List<Item> selectedDrawable() {
+        List<Item> r = new ArrayList<>();
+        for (Item it : items) {
+            if (selectedIds.contains(it.screenId) && isDrawable(it)) {
+                r.add(it);
+            }
+        }
+        return r;
     }
 
     /** Копия текущей камеры. */
@@ -536,18 +594,36 @@ public class StageViz3DPanel extends JPanel {
                     rmbDown = false;
                 }
                 if (mode == Mode.DRAG) {
-                    if (dragDirty && dragId != null) {
-                        host.onPlacementChanged(dragId, true);
+                    if (editOpen) {
+                        host.onPlacementChanged(selectedId != null ? selectedId : dragId, true);
+                    } else if (!moved && collapseTo != null) {
+                        setSingle(collapseTo);
+                        host.onSelected(collapseTo);
                     } else if (!moved && clearOnRelease) {
-                        selectedId = null;
+                        setSingle(null);
                         host.onSelected(null);
                     }
                 }
                 dragId = null;
                 grab = null;
-                dragDirty = false;
+                editOpen = false;
+                collapseTo = null;
+                gizmoActive = H_NONE;
                 mode = Mode.NONE;
+                gizmoHot = pickGizmo(e.getX(), e.getY());
                 repaintGl();
+            }
+
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                if (mode != Mode.NONE) {
+                    return;
+                }
+                int h = pickGizmo(e.getX(), e.getY());
+                if (h != gizmoHot) {
+                    gizmoHot = h;
+                    repaintGl();
+                }
             }
         };
         c.addMouseListener(mouse);
@@ -558,7 +634,9 @@ public class StageViz3DPanel extends JPanel {
             public void keyPressed(KeyEvent e) {
                 updateModifiers(e);
                 char k = keyOf(e);
-                if (k == 'f' || e.getKeyCode() == KeyEvent.VK_HOME) {
+                if (k == 'z') {
+                    zDown = true;
+                } else if (k == 'f' || e.getKeyCode() == KeyEvent.VK_HOME) {
                     frameAll();
                 } else if ("wasdqe".indexOf(k) >= 0 && k != 0) {
                     flyTo = null;
@@ -571,6 +649,9 @@ public class StageViz3DPanel extends JPanel {
             public void keyReleased(KeyEvent e) {
                 updateModifiers(e);
                 char k = keyOf(e);
+                if (k == 'z') {
+                    zDown = false;
+                }
                 if (k != 0) {
                     keys.remove(k);
                 }
@@ -581,6 +662,7 @@ public class StageViz3DPanel extends JPanel {
             public void focusLost(FocusEvent e) {
                 keys.clear();
                 rmbDown = false;
+                zDown = false;
             }
         });
     }
@@ -608,35 +690,264 @@ public class StageViz3DPanel extends JPanel {
             case 'q', 'й' -> 'q';
             case 'e', 'у' -> 'e';
             case 'f', 'а' -> 'f';
+            case 'z', 'я' -> 'z';
             default -> 0;
         };
     }
 
+    /**
+     * ЛКМ: сначала ручки гизмо (если включено), затем экран под курсором. Shift+клик добавляет экран в выбор или
+     * снимает его; перетаскивание выбранного двигает всю группу. Пустое место снимает выбор (с Shift — нет).
+     * При включённом гизмо корпус экрана только выбирается — двигают за стрелки и кольцо.
+     */
     private void pressLeft(MouseEvent e) {
+        int hnd = pickGizmo(e.getX(), e.getY());
+        if (hnd != H_NONE && startGizmoDrag(hnd, e)) {
+            return;
+        }
         Item it = pickItem(rayAt(e.getX(), e.getY()));
         mode = Mode.DRAG;
         if (it == null) {
-            clearOnRelease = true;
+            clearOnRelease = !e.isShiftDown();
             return;
         }
-        if (e.getClickCount() == 2) {
+        if (e.getClickCount() == 2 && !e.isShiftDown()) {
             selectItem(it);
             flyToItem(it);
             mode = Mode.NONE;
             return;
         }
-        selectItem(it);
-        dragId = it.screenId;
-        dragVertical = e.isShiftDown();
+        String id = it.screenId;
+        if (e.isShiftDown()) {
+            if (selectedIds.remove(id)) {
+                if (id.equals(selectedId)) {
+                    selectedId = null;
+                    for (String s : selectedIds) {
+                        selectedId = s;
+                    }
+                }
+                host.onSelected(selectedId);
+                mode = Mode.NONE;
+                repaintGl();
+                return;
+            }
+            selectedIds.add(id);
+            selectedId = id;
+            host.onSelected(id);
+        } else if (!selectedIds.contains(id)) {
+            setSingle(id);
+            host.onSelected(id);
+        } else {
+            if (selectedIds.size() > 1) {
+                collapseTo = id;
+            }
+            if (!id.equals(selectedId)) {
+                selectedId = id;
+                host.onSelected(id);
+            }
+        }
+        if (host.showGizmo()) {
+            return;
+        }
+        dragId = id;
+        dragVertical = zDown;
         grab = computeGrab(rayAt(e.getX(), e.getY()), it, dragVertical);
     }
 
     private void selectItem(Item it) {
-        if (!it.screenId.equals(selectedId)) {
-            selectedId = it.screenId;
+        if (!it.screenId.equals(selectedId) || selectedIds.size() != 1) {
+            setSingle(it.screenId);
             host.onSelected(it.screenId);
         }
     }
+
+    // ---- гизмо ----
+
+    private boolean gizmoOn() {
+        return gl != null && host.showGizmo();
+    }
+
+    /** Точка привязки гизмо — центр опорных точек (середин нижних краёв) выбранных экранов; {@code null} — нет выбора. */
+    private double[] gizmoOrigin() {
+        List<Item> sel = selectedDrawable();
+        if (sel.isEmpty()) {
+            return null;
+        }
+        double x = 0;
+        double y = 0;
+        double z = 0;
+        for (Item it : sel) {
+            x += it.placement.getXMm();
+            y += it.placement.getYMm();
+            z += it.placement.getZMm();
+        }
+        return new double[]{x / sel.size(), y / sel.size(), z / sel.size()};
+    }
+
+    private double[] projectPx(double[] p) {
+        double[] n = StageVizMath.project(camera, aspect(), p);
+        if (n[2] <= NEAR_MM) {
+            return null;
+        }
+        return new double[]{(n[0] + 1) / 2 * gl.getWidth(), (1 - n[1]) / 2 * gl.getHeight()};
+    }
+
+    /** Ручка гизмо под курсором ({@code H_X/H_Y/H_Z/H_RING}) или {@code H_NONE}. */
+    private int pickGizmo(int px, int py) {
+        if (!gizmoOn()) {
+            return H_NONE;
+        }
+        double[] o = gizmoOrigin();
+        double[] po = o != null ? projectPx(o) : null;
+        if (po == null) {
+            return H_NONE;
+        }
+        double len = StageVizMath.gizmoLengthMm(camera, o);
+        int best = H_NONE;
+        double bestD = GIZMO_PICK_PX;
+        for (int i = 0; i < 3; i++) {
+            double[] tip = projectPx(new double[]{o[0] + AXES[i][0] * len, o[1] + AXES[i][1] * len,
+                    o[2] + AXES[i][2] * len});
+            if (tip == null) {
+                continue;
+            }
+            double d = StageVizMath.distToSegmentPx(px, py, po[0], po[1], tip[0], tip[1]);
+            if (d < bestD) {
+                bestD = d;
+                best = i;
+            }
+        }
+        double r = len * RING_RATIO;
+        double[] prev = null;
+        for (int k = 0; k <= RING_SEGMENTS; k++) {
+            double a = 2 * Math.PI * k / RING_SEGMENTS;
+            double[] cur = projectPx(new double[]{o[0] + r * Math.cos(a), o[1], o[2] - r * Math.sin(a)});
+            if (prev != null && cur != null) {
+                double d = StageVizMath.distToSegmentPx(px, py, prev[0], prev[1], cur[0], cur[1]);
+                if (d < bestD - 2) { // оси приоритетнее кольца там, где они пересекаются
+                    bestD = d;
+                    best = H_RING;
+                }
+            }
+            prev = cur;
+        }
+        return best;
+    }
+
+    private boolean startGizmoDrag(int handle, MouseEvent e) {
+        double[] o = gizmoOrigin();
+        if (o == null) {
+            return false;
+        }
+        double[] ray = rayAt(e.getX(), e.getY());
+        if (handle == H_RING) {
+            double[] hit = StageVizMath.rayHitHorizontalPlane(ray, o[1]);
+            if (hit == null) {
+                return false;
+            }
+            gizmoStartAngle = StageVizMath.planAngleDeg(o, hit);
+            gizmoLastAngle = gizmoStartAngle;
+            gizmoAccumAngle = 0;
+        } else {
+            double s = StageVizMath.closestParamOnAxis(ray, o, AXES[handle]);
+            if (Double.isNaN(s)) {
+                return false;
+            }
+            gizmoStartParam = s;
+        }
+        double minY = Double.MAX_VALUE;
+        for (Item it : selectedDrawable()) {
+            minY = Math.min(minY, it.placement.getYMm());
+        }
+        gizmoMinY = minY == Double.MAX_VALUE ? 0 : minY;
+        gizmoOrigin0 = o;
+        gizmoApplied = 0;
+        gizmoActive = handle;
+        gizmoHot = handle;
+        mode = Mode.DRAG;
+        dragId = null;
+        return true;
+    }
+
+    /** Тянут ручку гизмо: ось — сдвиг группы вдоль неё, кольцо — поворот группы вокруг центра. */
+    private void gizmoDrag(MouseEvent e) {
+        if (!moved && Math.abs(e.getX() - pressX) + Math.abs(e.getY() - pressY) < DRAG_THRESHOLD_PX) {
+            return;
+        }
+        moved = true;
+        double[] ray = rayAt(e.getX(), e.getY());
+        double[] o = gizmoOrigin0;
+        if (gizmoActive == H_RING) {
+            double[] hit = StageVizMath.rayHitHorizontalPlane(ray, o[1]);
+            if (hit == null) {
+                return;
+            }
+            double a = StageVizMath.planAngleDeg(o, hit);
+            gizmoAccumAngle += StageVizMath.normalizeDeg(a - gizmoLastAngle);
+            gizmoLastAngle = a;
+            double total = StageVizMath.snap(gizmoAccumAngle, StageVizMath.rotationStepDeg(e.isControlDown()));
+            double delta = total - gizmoApplied;
+            if (delta != 0) {
+                beginEdit("Поворот в 3D-сцене");
+                rotateSelection(o, delta);
+                gizmoApplied = total;
+                host.onPlacementChanged(selectedId, false);
+            }
+            return;
+        }
+        double s = StageVizMath.closestParamOnAxis(ray, o, AXES[gizmoActive]);
+        if (Double.isNaN(s)) {
+            return;
+        }
+        double total = StageVizMath.snap(s - gizmoStartParam, StageVizMath.dragSnapMm(e.isControlDown()));
+        if (gizmoActive == H_Y) {
+            total = Math.max(total, -gizmoMinY); // ниже пола не опускаем
+        }
+        double delta = total - gizmoApplied;
+        if (delta != 0) {
+            beginEdit("Перемещение в 3D-сцене");
+            translateSelection(selectedDrawable(), AXES[gizmoActive][0] * delta, AXES[gizmoActive][1] * delta,
+                    AXES[gizmoActive][2] * delta);
+            gizmoApplied = total;
+            host.onPlacementChanged(selectedId, false);
+        }
+    }
+
+    /** Точка отмены — один раз на жест, перед первой реальной правкой. */
+    private void beginEdit(String label) {
+        if (!editOpen) {
+            editOpen = true;
+            host.beforePlacementEdit(label);
+        }
+    }
+
+    private static void translateSelection(List<Item> group, double dx, double dy, double dz) {
+        double minY = Double.MAX_VALUE;
+        for (Item it : group) {
+            minY = Math.min(minY, it.placement.getYMm());
+        }
+        double ddy = group.isEmpty() ? dy : Math.max(dy, -minY);
+        for (Item it : group) {
+            StageVizPlacement p = it.placement;
+            p.setXMm(p.getXMm() + dx);
+            p.setYMm(p.getYMm() + ddy);
+            p.setZMm(p.getZMm() + dz);
+        }
+    }
+
+    /** Поворот выбранных экранов на {@code deg} вокруг вертикали через {@code center} (один экран — на месте). */
+    private void rotateSelection(double[] center, double deg) {
+        for (Item it : selectedDrawable()) {
+            StageVizPlacement p = it.placement;
+            double[] xz = StageVizMath.rotateOnPlan(p.getXMm(), p.getZMm(), center, deg);
+            p.setXMm(xz[0]);
+            p.setZMm(xz[1]);
+            p.setYawDeg(StageVizMath.normalizeDeg(p.getYawDeg() + deg));
+        }
+    }
+
+    private static final double RING_RATIO = 0.7;
+    private static final int RING_SEGMENTS = 64;
 
     private double[] rayAt(int px, int py) {
         double w = Math.max(1, gl.getWidth());
@@ -658,6 +969,10 @@ public class StageViz3DPanel extends JPanel {
     }
 
     private void dragTo(MouseEvent e) {
+        if (gizmoActive != H_NONE) {
+            gizmoDrag(e);
+            return;
+        }
         Item it = dragId != null ? findItem(dragId) : null;
         if (it == null) {
             return;
@@ -667,8 +982,8 @@ public class StageViz3DPanel extends JPanel {
         }
         moved = true;
         double[] ray = rayAt(e.getX(), e.getY());
-        if (e.isShiftDown() != dragVertical || grab == null) {
-            dragVertical = e.isShiftDown();
+        if (zDown != dragVertical || grab == null) {
+            dragVertical = zDown;
             grab = computeGrab(ray, it, dragVertical);
             if (grab == null) {
                 return;
@@ -694,26 +1009,33 @@ public class StageViz3DPanel extends JPanel {
             nx = StageVizMath.snap(hit[0] - grab[0], step);
             nz = StageVizMath.snap(hit[2] - grab[2], step);
         }
-        if (nx != p.getXMm() || ny != p.getYMm() || nz != p.getZMm()) {
-            p.setXMm(nx);
-            p.setYMm(ny);
-            p.setZMm(nz);
-            dragDirty = true;
+        double dx = nx - p.getXMm();
+        double dy = ny - p.getYMm();
+        double dz = nz - p.getZMm();
+        if (dx != 0 || dy != 0 || dz != 0) {
+            beginEdit("Перемещение в 3D-сцене");
+            // тянут один из выбранных — двигается вся группа на тот же сдвиг
+            translateSelection(selectedIds.contains(it.screenId) ? selectedDrawable() : List.of(it), dx, dy, dz);
             host.onPlacementChanged(it.screenId, false);
         }
     }
 
     private void onWheel(MouseWheelEvent e) {
         double rot = e.getPreciseWheelRotation();
-        Item sel = selectedId != null ? findItem(selectedId) : null;
-        if (e.isControlDown() && sel != null && isDrawable(sel)
-                && !Double.isNaN(hitItem(rayAt(e.getX(), e.getY()), sel))) {
-            StageVizPlacement p = sel.placement;
-            p.setYawDeg(StageVizMath.normalizeDeg(p.getYawDeg()
-                    - Math.signum(rot) * StageVizMath.rotationStepDeg(e.isShiftDown())));
-            host.onPlacementChanged(sel.screenId, false);
-            rotateId = sel.screenId;
-            rotateCommit.restart();
+        Item under = e.isControlDown() ? pickItem(rayAt(e.getX(), e.getY())) : null;
+        if (under != null && selectedIds.contains(under.screenId)) {
+            // Ctrl+колесо над выбранным экраном: поворот всех выбранных вокруг их общего центра
+            double[] center = gizmoOrigin();
+            if (center != null) {
+                if (!wheelEditOpen) {
+                    wheelEditOpen = true;
+                    host.beforePlacementEdit("Поворот в 3D-сцене");
+                }
+                rotateSelection(center, -Math.signum(rot) * StageVizMath.rotationStepDeg(e.isShiftDown()));
+                host.onPlacementChanged(under.screenId, false);
+                rotateId = under.screenId;
+                rotateCommit.restart();
+            }
         } else {
             flyTo = null;
             List<double[][]> cs = new ArrayList<>();
@@ -808,6 +1130,10 @@ public class StageViz3DPanel extends JPanel {
         final boolean live;
         /** Выбор меняется между кадрами — выставляется перед каждым кадром живой панели. */
         String selectedId;
+        Set<String> selectedIds = Set.of();
+        /** Центр гизмо ({@code null} — гизмо не рисуется) и ручка под курсором/в работе ({@code H_*}). */
+        double[] gizmoOrigin;
+        int gizmoHot = H_NONE;
 
         Ctx(GLProfile profile, boolean live, String selectedId) {
             this.tex = new TextureCache(profile);
@@ -981,7 +1307,7 @@ public class StageViz3DPanel extends JPanel {
         // 2) Рёбра и контур выбранного.
         for (Item it : labelled) {
             drawEdges(gl2, it);
-            if (ctx.live && it.screenId.equals(ctx.selectedId)) {
+            if (ctx.live && ctx.selectedIds.contains(it.screenId)) {
                 drawSelection(gl2, it);
             }
         }
@@ -997,6 +1323,9 @@ public class StageViz3DPanel extends JPanel {
         }
 
         gl2.glDisable(GL.GL_DEPTH_TEST);
+        if (ctx.live && ctx.gizmoOrigin != null) {
+            drawGizmo(gl2, cam, ctx);
+        }
         double scale = Math.max(0.75, Math.min(4, h / 720.0));
         if (lay.isShowLabels()) {
             drawLabels(gl2, cam, labelled, w, h, scale, ctx);
@@ -1149,6 +1478,60 @@ public class StageViz3DPanel extends JPanel {
         for (int[] e : BOX_EDGES) {
             gl.glVertex3d(b[e[0]][0], b[e[0]][1], b[e[0]][2]);
             gl.glVertex3d(b[e[1]][0], b[e[1]][1], b[e[1]][2]);
+        }
+        gl.glEnd();
+        gl.glLineWidth(1f);
+    }
+
+    /**
+     * Гизмо поверх сцены (без теста глубины, чтобы не терялось за экраном): стрелки X (красная), высота (зелёная),
+     * глубина Z (синяя) и жёлто-оранжевое кольцо поворота на уровне опорной точки; ручка под курсором — жёлтая.
+     */
+    private static void drawGizmo(GL2 gl, StageVizCamera cam, Ctx ctx) {
+        double[] o = ctx.gizmoOrigin;
+        double len = StageVizMath.gizmoLengthMm(cam, o);
+        float[][] col = {{0.95f, 0.25f, 0.25f}, {0.30f, 0.85f, 0.35f}, {0.30f, 0.50f, 0.98f}};
+        for (int i = 0; i < 3; i++) {
+            boolean hot = ctx.gizmoHot == i;
+            float[] c = hot ? new float[]{1f, 0.9f, 0.2f} : col[i];
+            double[] a = AXES[i];
+            gl.glLineWidth(hot ? 5f : 3.5f);
+            gl.glColor4f(c[0], c[1], c[2], 1f);
+            gl.glBegin(GL.GL_LINES);
+            gl.glVertex3d(o[0], o[1], o[2]);
+            gl.glVertex3d(o[0] + a[0] * len, o[1] + a[1] * len, o[2] + a[2] * len);
+            gl.glEnd();
+            // наконечник: конус из 12 граней
+            double[] helper = i == H_Y ? new double[]{1, 0, 0} : new double[]{0, 1, 0};
+            double[] u = {a[1] * helper[2] - a[2] * helper[1], a[2] * helper[0] - a[0] * helper[2],
+                    a[0] * helper[1] - a[1] * helper[0]};
+            double[] v = {a[1] * u[2] - a[2] * u[1], a[2] * u[0] - a[0] * u[2], a[0] * u[1] - a[1] * u[0]};
+            double r = len * 0.06;
+            double bx = o[0] + a[0] * len * 0.8;
+            double by = o[1] + a[1] * len * 0.8;
+            double bz = o[2] + a[2] * len * 0.8;
+            gl.glBegin(GL2.GL_TRIANGLE_FAN);
+            gl.glVertex3d(o[0] + a[0] * len * 1.08, o[1] + a[1] * len * 1.08, o[2] + a[2] * len * 1.08);
+            for (int k = 0; k <= 12; k++) {
+                double t = 2 * Math.PI * k / 12;
+                gl.glVertex3d(bx + r * (u[0] * Math.cos(t) + v[0] * Math.sin(t)),
+                        by + r * (u[1] * Math.cos(t) + v[1] * Math.sin(t)),
+                        bz + r * (u[2] * Math.cos(t) + v[2] * Math.sin(t)));
+            }
+            gl.glEnd();
+        }
+        boolean hotRing = ctx.gizmoHot == H_RING;
+        gl.glLineWidth(hotRing ? 5f : 3f);
+        if (hotRing) {
+            gl.glColor4f(1f, 0.9f, 0.2f, 1f);
+        } else {
+            gl.glColor4f(0.95f, 0.65f, 0.2f, 1f);
+        }
+        double rr = len * RING_RATIO;
+        gl.glBegin(GL.GL_LINE_LOOP);
+        for (int k = 0; k < RING_SEGMENTS; k++) {
+            double t = 2 * Math.PI * k / RING_SEGMENTS;
+            gl.glVertex3d(o[0] + rr * Math.cos(t), o[1], o[2] - rr * Math.sin(t));
         }
         gl.glEnd();
         gl.glLineWidth(1f);
@@ -1312,6 +1695,9 @@ public class StageViz3DPanel extends JPanel {
             int w = Math.max(1, d.getSurfaceWidth());
             int h = Math.max(1, d.getSurfaceHeight());
             ctx.selectedId = selectedId;
+            ctx.selectedIds = Set.copyOf(selectedIds);
+            ctx.gizmoOrigin = gizmoOn() ? gizmoOrigin() : null;
+            ctx.gizmoHot = gizmoActive != H_NONE ? gizmoActive : gizmoHot;
             drawScene(g, camera.copy(), (double) w / h, w, h, ctx);
         }
     }

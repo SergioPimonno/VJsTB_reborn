@@ -140,6 +140,23 @@ public class NewScreenDialog extends JDialog {
         setLocationRelativeTo(owner);
     }
 
+    /**
+     * Режим «Поверхность → экран»: заголовок «Преобразовать в экран», сетка колонн/строк подбирается так, чтобы
+     * покрыть размер поверхности выбранными кабинетами (пересчитывается при смене кабинета).
+     */
+    public void coverSurface(double widthMm, double heightMm) {
+        setTitle("Преобразовать поверхность в экран");
+        Runnable fit = () -> {
+            CabinetType t = (CabinetType) typeField.getSelectedItem();
+            if (t != null && t.getWidthMm() > 0 && t.getHeightMm() > 0) {
+                colsField.setValue((int) Math.max(1, Math.min(200, Math.ceil(widthMm / t.getWidthMm() - 1e-6))));
+                rowsField.setValue((int) Math.max(1, Math.min(200, Math.ceil(heightMm / t.getHeightMm() - 1e-6))));
+            }
+        };
+        fit.run();
+        typeField.addActionListener(e -> fit.run());
+    }
+
     /** Кнопка «Указать новый кабинет…» (запрос пользователя) — открывает ту же
      *  форму, что и в окне «Библиотеки» ({@link CabinetTypeDialog}), не заставляя
      *  прерывать создание экрана, чтобы завести отсутствующий тип отдельно.

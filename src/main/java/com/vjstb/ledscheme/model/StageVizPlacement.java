@@ -27,6 +27,12 @@ public class StageVizPlacement {
         this.yawDeg = yawDeg;
     }
 
+    public StageVizPlacement copy() {
+        StageVizPlacement c = new StageVizPlacement(screenId, xMm, yMm, zMm, yawDeg);
+        c.visible = visible;
+        return c;
+    }
+
     public String getScreenId() {
         return screenId;
     }

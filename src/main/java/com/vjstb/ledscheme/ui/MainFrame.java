@@ -66,7 +66,7 @@ public class MainFrame extends JFrame {
         powerStage = new PowerStagePanel(model, settings);
         signalStage = new SignalStagePanel(model, settings);
         visualizationStage = new VisualizationStagePanel(model, settings);
-        scene3dStage = new com.vjstb.ledscheme.ui.stage.Scene3DStagePanel(model,
+        scene3dStage = new com.vjstb.ledscheme.ui.stage.Scene3DStagePanel(model, settings,
                 screen -> {
                     com.vjstb.ledscheme.model.ProjectionSurface surface = com.vjstb.ledscheme.service.ProjectionSurfaces
                             .byId(model.getCurrentScene(), screen.getId());

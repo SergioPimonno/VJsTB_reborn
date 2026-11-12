@@ -301,4 +301,53 @@ class StageVizMathTest {
         assertEquals(0.5, StageVizMath.smoothstep(0.5), EPS);
         assertEquals(1, StageVizMath.smoothstep(2), EPS);
     }
+
+    // ---- гизмо (2026-11-12: стрелки осей и кольцо поворота у выбранных экранов) ----
+
+    @Test
+    void projectIsInverseOfPickRay() {
+        StageVizCamera cam = new StageVizCamera("c", 10, 1700, 9000, 25, -8);
+        double[] ray = StageVizMath.pickRay(cam, 16.0 / 9, 0.4, -0.3);
+        double[] world = {ray[0] + ray[3] * 7000, ray[1] + ray[4] * 7000, ray[2] + ray[5] * 7000};
+        double[] n = StageVizMath.project(cam, 16.0 / 9, world);
+        assertEquals(0.4, n[0], 1e-6);
+        assertEquals(-0.3, n[1], 1e-6);
+        assertTrue(n[2] > 0);
+        assertTrue(StageVizMath.project(cam, 16.0 / 9, new double[]{0, 0, 90000})[2] <= 0, "точка за камерой");
+    }
+
+    @Test
+    void axisDragParameterFollowsTheMouseRay() {
+        // луч горизонтально вдоль -Z из точки (3000, 0, 10000); ось X через начало координат: ближайшая точка x = 3000
+        double[] ray = {3000, 0, 10000, 0, 0, -1};
+        assertEquals(3000, StageVizMath.closestParamOnAxis(ray, new double[]{0, 0, 0}, new double[]{1, 0, 0}), 1e-6);
+        assertTrue(Double.isNaN(StageVizMath.closestParamOnAxis(ray, new double[]{0, 0, 0}, new double[]{0, 0, 1})),
+                "луч параллелен оси — ручку не тянем");
+    }
+
+    @Test
+    void planRotationIsCounterClockwiseSeenFromAbove() {
+        double[] c = {0, 0, 0};
+        // точка справа (+X) при повороте на 90° против часовой при взгляде сверху уходит «вверх» по плану, то есть в -Z
+        double[] r = StageVizMath.rotateOnPlan(1000, 0, c, 90);
+        assertEquals(0, r[0], 1e-6);
+        assertEquals(-1000, r[1], 1e-6);
+        assertEquals(90, StageVizMath.planAngleDeg(c, new double[]{r[0], 0, r[1]}), 1e-6);
+        assertEquals(0, StageVizMath.planAngleDeg(c, new double[]{500, 0, 0}), 1e-6);
+    }
+
+    @Test
+    void distanceToSegmentIsClampedToItsEnds() {
+        assertEquals(5, StageVizMath.distToSegmentPx(5, 5, 0, 0, 10, 0), 1e-9);
+        assertEquals(5, StageVizMath.distToSegmentPx(-3, 4, 0, 0, 10, 0), 1e-9);
+        assertEquals(0, StageVizMath.distToSegmentPx(3, 0, 3, 0, 3, 0), 1e-9);
+    }
+
+    @Test
+    void gizmoKeepsAboutTheSameSizeOnScreen() {
+        StageVizCamera near = new StageVizCamera("n", 0, 1700, 5000, 0, 0);
+        StageVizCamera far = new StageVizCamera("f", 0, 1700, 20000, 0, 0);
+        double[] o = {0, 1700, 0};
+        assertEquals(StageVizMath.gizmoLengthMm(near, o) / 5000, StageVizMath.gizmoLengthMm(far, o) / 20000, 1e-9);
+    }
 }

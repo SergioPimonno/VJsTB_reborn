@@ -136,6 +136,66 @@ class ProjectionSurfacesTest {
     }
 
     @Test
+    void screenConvertsToSurfaceAndBackKeepingIdPlacementsAndMask(@TempDir Path dir) {
+        AppModel m = model(dir);
+        CabinetType ct = new CabinetType();
+        ct.setName("T");
+        ct.setWidthMm(500);
+        ct.setHeightMm(500);
+        ct.setResolutionWidth(128);
+        ct.setResolutionHeight(128);
+        CabinetType type = m.addCabinetType(ct);
+        Screen scr = m.addScreen("Экран", type.getId(), 2, 4, 1000, 2000);
+        scr.setMaskMesh(true);
+        ContentCanvas canvas = m.addCanvas("C", 1920, 1080);
+        m.addScreenToCanvas(canvas, scr.getId(), 0, 0);
+        String id = scr.getId();
+
+        ProjectionSurface s = m.convertScreenToSurface(scr);
+        assertEquals(id, s.getId(), "id сохраняется — размещения остаются");
+        assertTrue(m.getCurrentScene().getScreens().isEmpty());
+        assertEquals(2000, s.getWidthMm(), 1e-6);
+        assertEquals(1000, s.getHeightMm(), 1e-6);
+        assertEquals(512, s.getResolutionWidth());
+        assertEquals(256, s.getResolutionHeight());
+        assertEquals(1000, s.getPosXMm(), 1e-6);
+        assertTrue(s.isMaskMesh());
+        assertEquals(1, canvas.getPlacements().size(), "размещение на канвасе не потеряно");
+
+        Screen back = m.convertSurfaceToScreen(s, "Экран", type.getId(), 2, 4, 1000, 2000,
+                com.vjstb.ledscheme.model.ScreenMountType.RIGGED);
+        assertEquals(id, back.getId());
+        assertTrue(m.projectionSurfaces().isEmpty());
+        assertEquals(8, back.getCabinets().size());
+        assertTrue(back.isMaskMesh());
+        assertEquals(1, canvas.getPlacements().size());
+
+        m.undo();
+        assertEquals(1, m.projectionSurfaces().size(), "обратное преобразование отменяется");
+        m.undo();
+        assertEquals(1, m.getCurrentScene().getScreens().size(), "прямое преобразование отменяется");
+    }
+
+    @Test
+    void movingScreensIn3dSceneIsUndoable(@TempDir Path dir) {
+        AppModel m = model(dir);
+        ProjectionSurface s = m.addProjectionSurface("A");
+        StageVizLayout layout = m.addStageVizLayout("L");
+        StageVizPlacement p = new StageVizPlacement(s.getId(), 1000, 0, 2000, 0);
+        layout.getPlacements().add(p);
+        m.stageVizBeforeEdit("Перемещение в 3D-сцене");
+        p.setXMm(5000);
+        p.setYawDeg(45);
+        m.stageVizLayoutEdited();
+        m.undo();
+        StageVizPlacement back = layout.placementFor(s.getId());
+        assertNotNull(back);
+        assertEquals(1000, back.getXMm(), 1e-9);
+        assertEquals(0, back.getYawDeg(), 1e-9);
+        assertTrue(m.getCurrentScene().getStageVizLayouts().contains(layout), "раскладка та же, на неё держит ссылки окно 3D");
+    }
+
+    @Test
     void projectorsAndLensesAreAggregatedForTheSpec() {
         Scene scene = new Scene("S");
         ProjectionSurface a = ProjectionSurfaces.create(scene, "A", 0);
