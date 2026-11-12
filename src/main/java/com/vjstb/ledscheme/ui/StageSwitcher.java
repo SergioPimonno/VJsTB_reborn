@@ -17,9 +17,11 @@ public class StageSwitcher extends JPanel {
     public static final String POWER = "Питание";
     public static final String SIGNAL = "Сигнал";
     public static final String VISUALIZATION = "Генерация масок";
+    /** v3.0: размещение экранов в 3D-пространстве и рендер превью сцены — между масками и выводом. */
+    public static final String SCENE_3D = "3D-сцена";
     public static final String OUTPUT = "Вывод";
     public static final String LIBRARIES = "Библиотеки";
-    public static final String[] STAGES = {SETUP, POWER, SIGNAL, VISUALIZATION, OUTPUT, LIBRARIES};
+    public static final String[] STAGES = {SETUP, POWER, SIGNAL, VISUALIZATION, SCENE_3D, OUTPUT, LIBRARIES};
 
     private final Map<String, JToggleButton> buttons = new LinkedHashMap<>();
 

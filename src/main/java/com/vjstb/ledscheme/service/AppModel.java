@@ -159,7 +159,8 @@ public class AppModel {
                               java.util.Map<Screen, ScreenMeta> screenMetaSnapshot,
                               java.util.Map<Screen, MaskProps> maskPropsSnapshot,
                               java.util.Map<Screen, Object[]> structurePoseSnapshot,
-                              java.util.Map<Screen, Screen> extraScreensSnapshot) {
+                              java.util.Map<Screen, Screen> extraScreensSnapshot,
+                              List<com.vjstb.ledscheme.model.ProjectionSurface> surfacesSnapshot) {
     }
 
     /** Свойства маски экрана на момент снимка отмены (2026-09-30: пресет/своя пара цветов и
@@ -398,6 +399,103 @@ public class AppModel {
         changed();
     }
 
+    // ---- раскладки 3D-сцены (этап «3D-сцена», docs/next-version/3D_VISUALIZER.md) ----
+
+    /** Раскладки 3D-сцены текущей сцены; без сцены — пустой список. */
+    public List<com.vjstb.ledscheme.model.StageVizLayout> stageVizLayouts() {
+        return currentScene != null ? currentScene.getStageVizLayouts() : List.of();
+    }
+
+    public com.vjstb.ledscheme.model.StageVizLayout addStageVizLayout(String name) {
+        requireSceneForLayouts();
+        com.vjstb.ledscheme.model.StageVizLayout l =
+                com.vjstb.ledscheme.service.stageviz.StageVizLayouts.create(currentScene, name);
+        changed();
+        return l;
+    }
+
+    public void renameStageVizLayout(com.vjstb.ledscheme.model.StageVizLayout layout, String name) {
+        requireSceneForLayouts();
+        com.vjstb.ledscheme.service.stageviz.StageVizLayouts.rename(currentScene, layout, name);
+        changed();
+    }
+
+    public com.vjstb.ledscheme.model.StageVizLayout duplicateStageVizLayout(
+            com.vjstb.ledscheme.model.StageVizLayout layout) {
+        requireSceneForLayouts();
+        com.vjstb.ledscheme.model.StageVizLayout copy =
+                com.vjstb.ledscheme.service.stageviz.StageVizLayouts.duplicate(currentScene, layout);
+        changed();
+        return copy;
+    }
+
+    public void deleteStageVizLayout(com.vjstb.ledscheme.model.StageVizLayout layout) {
+        requireSceneForLayouts();
+        com.vjstb.ledscheme.service.stageviz.StageVizLayouts.delete(currentScene, layout);
+        changed();
+    }
+
+    // ---- проекционные плоскости (v3.0): отдельный список сцены, не экраны и не кабинеты ----
+
+    public List<com.vjstb.ledscheme.model.ProjectionSurface> projectionSurfaces() {
+        return currentScene != null ? currentScene.getProjectionSurfaces() : List.of();
+    }
+
+    public com.vjstb.ledscheme.model.ProjectionSurface addProjectionSurface(String name) {
+        requireSceneForLayouts();
+        pushUndo("Новая проекционная плоскость", true);
+        com.vjstb.ledscheme.model.ProjectionSurface s =
+                ProjectionSurfaces.create(currentScene, name, ProjectionSurfaces.nextFreeX(currentScene));
+        changed();
+        return s;
+    }
+
+    public com.vjstb.ledscheme.model.ProjectionSurface duplicateProjectionSurface(
+            com.vjstb.ledscheme.model.ProjectionSurface source) {
+        requireSceneForLayouts();
+        pushUndo("Копия проекционной плоскости", true);
+        com.vjstb.ledscheme.model.ProjectionSurface copy = ProjectionSurfaces.duplicate(currentScene, source);
+        changed();
+        return copy;
+    }
+
+    /** Правка поверхности одной записью отмены: {@code edit} меняет её поля (размеры, разрешение, маска, проекторы…). */
+    public void updateProjectionSurface(com.vjstb.ledscheme.model.ProjectionSurface surface, String label,
+                                        Runnable edit) {
+        requireSceneForLayouts();
+        pushUndo(label, true);
+        edit.run();
+        changed();
+    }
+
+    public void renameProjectionSurface(com.vjstb.ledscheme.model.ProjectionSurface surface, String name) {
+        updateProjectionSurface(surface, "Переименование поверхности",
+                () -> ProjectionSurfaces.rename(currentScene, surface, name));
+    }
+
+    /** Удаляет поверхность вместе с её размещениями на канвасах и в раскладках 3D-сцены. */
+    public void deleteProjectionSurface(com.vjstb.ledscheme.model.ProjectionSurface surface) {
+        requireSceneForLayouts();
+        pushUndo("Удаление проекционной плоскости", true);
+        String id = surface.getId();
+        currentScene.getProjectionSurfaces().remove(surface);
+        for (ContentCanvas canvas : currentScene.getCanvases()) {
+            canvas.getPlacements().removeIf(p -> id.equals(p.getScreenId()));
+        }
+        for (com.vjstb.ledscheme.model.StageVizLayout l : currentScene.getStageVizLayouts()) {
+            l.getPlacements().removeIf(p -> id.equals(p.getScreenId()));
+        }
+        surfaceTypes.remove(ProjectionSurfaces.TYPE_ID_PREFIX + id);
+        changed();
+    }
+
+    /** Этап «3D-сцена» изменил раскладку (перетаскивание экрана, камера, флаги вида): слушателей НЕ будим — как у
+     *  планера пультовой, раскладка не нужна остальному приложению, а перестройка всех этапов на каждый кадр
+     *  перетаскивания тормозила бы окно; проект пишется отложенно одним разом на серию правок. */
+    public void stageVizLayoutEdited() {
+        controlRoomLayoutEdited();
+    }
+
     /** Планер изменил содержимое раскладки (свой undo у окна планера, общий {@code pushUndo} к
      *  нему не относится): сохранить проект и оповестить слушателей. */
     public void controlRoomLayoutEdited() {
@@ -546,7 +644,45 @@ public class AppModel {
     }
 
     public CabinetType typeOf(Screen screen) {
-        return screen == null ? null : workspace.cabinetTypeById(screen.getCabinetTypeId());
+        if (screen == null) {
+            return null;
+        }
+        CabinetType t = workspace.cabinetTypeById(screen.getCabinetTypeId());
+        return t != null ? t : surfaceTypes.get(screen.getCabinetTypeId());
+    }
+
+    /** Служебные типы-«кабинеты» адаптеров проекционных плоскостей по id ({@link ProjectionSurfaces#asType}); в
+     *  рабочей области их нет, обновляются при каждом обращении к поверхности как к экрану. */
+    private final java.util.Map<String, CabinetType> surfaceTypes = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Экран сцены по id; если такого экрана нет — проекционная плоскость с этим id в виде временного экрана из одной
+     *  ячейки ({@link ProjectionSurfaces#asScreen}). Для канвасов, масок, экспортов и 3D: они ссылаются на
+     *  {@code CanvasPlacement.screenId} и не должны знать, что это поверхность. {@code null} — нет ни того, ни другого. */
+    public Screen screenOrSurfaceById(Scene scene, String id) {
+        if (scene == null || id == null) {
+            return null;
+        }
+        for (Screen s : scene.getScreens()) {
+            if (id.equals(s.getId())) {
+                return s;
+            }
+        }
+        com.vjstb.ledscheme.model.ProjectionSurface surface = ProjectionSurfaces.byId(scene, id);
+        if (surface == null) {
+            return null;
+        }
+        surfaceTypes.put(ProjectionSurfaces.TYPE_ID_PREFIX + surface.getId(), ProjectionSurfaces.asType(surface));
+        return ProjectionSurfaces.asScreen(surface);
+    }
+
+    /** Экраны сцены и следом проекционные плоскости как временные экраны (для списков «что можно разместить на канвасе»). */
+    public List<Screen> screensWithSurfaces(Scene scene) {
+        List<Screen> all = new ArrayList<>(scene.getScreens());
+        for (com.vjstb.ledscheme.model.ProjectionSurface s : scene.getProjectionSurfaces()) {
+            surfaceTypes.put(ProjectionSurfaces.TYPE_ID_PREFIX + s.getId(), ProjectionSurfaces.asType(s));
+            all.add(ProjectionSurfaces.asScreen(s));
+        }
+        return all;
     }
 
     /** Базовая сводка по текущей сцене (прериг): суммарный вес/мощность экранов. */
@@ -819,7 +955,7 @@ public class AppModel {
     /** Резолвит пресет оборудования по id — общая ++ личная библиотека, как
      *  {@link #cabinetTypeById}/{@code workspace.controllerTypeById} для остальных
      *  видов. */
-    private EquipmentPreset equipmentPresetById(String id) {
+    public EquipmentPreset equipmentPresetById(String id) {
         if (id == null) {
             return null;
         }
@@ -9501,8 +9637,12 @@ public class AppModel {
             }
             undoExtraScreens = null;
         }
+        List<com.vjstb.ledscheme.model.ProjectionSurface> surf = new ArrayList<>();
+        for (com.vjstb.ledscheme.model.ProjectionSurface s : currentScene.getProjectionSurfaces()) {
+            surf.add(s.copy());
+        }
         undoStack.push(new UndoEntry(screenSnap, pc, sc, cv, sn, se, sh, actionLabel, screens, groups, meta,
-                maskProps, poses, extra));
+                maskProps, poses, extra, surf));
         while (undoStack.size() > UNDO_LIMIT) {
             undoStack.removeLast();
         }
@@ -9553,6 +9693,7 @@ public class AppModel {
         currentScene.setSchemaNodes(snap.schemaNodesSnapshot());
         currentScene.setSchemaEdges(snap.schemaEdgesSnapshot());
         currentScene.setSchemaSheets(snap.schemaSheetsSnapshot());
+        currentScene.setProjectionSurfaces(new ArrayList<>(snap.surfacesSnapshot()));
         // Текущий лист мог исчезнуть (отмена «Новая схема») — currentSchemaSheet сам
         // откатится на первый лист режима; явно ничего сбрасывать не нужно.
         // Маски экранов (2026-09-30) -- только для экранов, что есть в снимке: вернувшийся

@@ -257,12 +257,7 @@ public class CanvasEditorPanel extends JPanel {
         if (scene == null) {
             return null;
         }
-        for (Screen s : scene.getScreens()) {
-            if (s.getId().equals(id)) {
-                return s;
-            }
-        }
-        return null;
+        return model.screenOrSurfaceById(scene, id);
     }
 
     /** Пресет «Разрешение превью» из профиля (см. {@link MaskPreviewResolution}); смена

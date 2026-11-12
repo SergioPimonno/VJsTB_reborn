@@ -70,15 +70,36 @@ mvn -q -DskipTests package
 cp target/led-scheme.jar "$JAR"
 echo "[build] $JAR обновлён ($(date +%H:%M:%S))"
 
+# --- 4b. отдельный exe «AVE_ToolBox_test.exe» (jpackage app-image) ------------------------
+# Зачем: тестовый билд как `javaw -jar` — процесс «javaw», в списке запущенных приложений он неотличим от чужих
+# Java-программ (Minecraft, IDE), поэтому computer-use нельзя безопасно выдать доступ к нему (2026-11-12). Свой exe
+# с именем AVE_ToolBox_test — отдельное приложение с понятным именем; на него же ведёт ярлык «AVE_ToolBox test»
+# на рабочем столе и в меню «Пуск». Образ создаётся один раз, дальше подменяется только app/led-scheme.jar.
+APPDIR="$TESTBUILD/AVE_ToolBox_test"
+EXE="$APPDIR/AVE_ToolBox_test.exe"
+if [ ! -f "$EXE" ]; then
+  rm -rf "$TESTBUILD/pkg-input"; mkdir -p "$TESTBUILD/pkg-input"
+  cp "$JAR" "$TESTBUILD/pkg-input/led-scheme.jar"
+  jpackage --type app-image --input "$TESTBUILD/pkg-input" --dest "$TESTBUILD" --name "AVE_ToolBox_test" \
+    --main-jar led-scheme.jar --main-class com.vjstb.ledscheme.App --app-version "$(grep -m1 'VERSION =' src/main/java/com/vjstb/ledscheme/AppInfo.java | sed 's/[^"]*"\([^"]*\)".*/\1/')" \
+    --java-options "-XX:MaxRAMPercentage=75" --vendor "AVE_ToolBox" --icon packaging/icon-main.ico >/dev/null
+  echo "[exe] создан $EXE"
+elif cp "$JAR" "$APPDIR/app/led-scheme.jar" 2>/dev/null; then
+  echo "[exe] $APPDIR/app/led-scheme.jar обновлён"
+else
+  echo "[exe] приложение запущено — jar в exe не заменён (закрой его или запусти скрипт с --restart)"
+fi
+
 # --- 5. перезапуск (только свои процессы) ------------------------------------------------
 if [ "$RESTART" = "--restart" ]; then
   powershell.exe -NoProfile -Command '
     Get-CimInstance Win32_Process |
-      Where-Object { $_.Name -match "^javaw?\.exe$" -and $_.CommandLine -match "led-scheme|vjstb|ave_tb|AVE_ToolBox" -and $_.CommandLine -notmatch "maven" } |
+      Where-Object { $_.Name -match "^(javaw?|AVE_ToolBox_test)\.exe$" -and $_.CommandLine -match "led-scheme|vjstb|ave_tb|AVE_ToolBox" -and $_.CommandLine -notmatch "maven" } |
       ForEach-Object { Write-Host ("[restart] закрываю PID " + $_.ProcessId); Stop-Process -Id $_.ProcessId -Force }
   '
-  sleep 1
-  nohup javaw.exe -jar "$(cygpath -w "$JAR")" >/dev/null 2>&1 &
+  sleep 2
+  cp "$JAR" "$APPDIR/app/led-scheme.jar"
+  nohup "$EXE" >/dev/null 2>&1 &
   disown
-  echo "[restart] запущен свежий процесс"
+  echo "[restart] запущен свежий AVE_ToolBox_test.exe"
 fi

@@ -41,7 +41,7 @@ public final class ResolumePresetExporter {
         sb.append("<layers>\n");
 
         for (CanvasPlacement pl : canvas.getPlacements()) {
-            Screen scr = screenById(scene, pl.getScreenId());
+            Screen scr = model.screenOrSurfaceById(scene, pl.getScreenId());
             if (scr == null) {
                 continue;
             }

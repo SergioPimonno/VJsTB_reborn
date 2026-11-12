@@ -2,11 +2,13 @@ package com.vjstb.ledscheme.ui.stage;
 
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Project;
+import com.vjstb.ledscheme.model.ProjectionSurface;
 import com.vjstb.ledscheme.model.Scene;
 import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.model.ScreenGroup;
 import com.vjstb.ledscheme.model.ScreenTagColor;
 import com.vjstb.ledscheme.service.AppModel;
+import com.vjstb.ledscheme.service.ProjectionSurfaces;
 import com.vjstb.ledscheme.service.SceneStats;
 import com.vjstb.ledscheme.ui.CabinetTypeRenderer;
 import com.vjstb.ledscheme.ui.MathFields;
@@ -67,6 +69,9 @@ public class SetupStagePanel extends JPanel {
      *  меняются по текущему выбору в {@link #syncTree} — см. {@link
      *  #addContextualNode}. */
     private final JButton addNodeBtn = new JButton();
+    /** «+ Поверхность» — проекционная плоскость (поверхность под проектор, не экран) в текущей сцене; см. {@link
+     *  #addSurface}. */
+    private final JButton addSurfaceBtn = new JButton("+ Поверхность");
     private final JButton arrangeScreensBtn = new JButton("Расставить экраны без наложения");
     private final JButton exportScreensOverviewBtn = new JButton("Экспорт таблицы экранов…");
     private final JButton deleteNodeBtn = new JButton("✕ Удалить");
@@ -279,6 +284,12 @@ public class SetupStagePanel extends JPanel {
     private JPanel dockZoneIndicator;
     private JPanel floatingCard;
     private JPanel screenCard;
+    /** Карточка «Параметры поверхности» (уровень "surface") — как {@link #screenCard}, но правит выбранную в дереве
+     *  проекционную плоскость; у модели «текущей поверхности» нет (она не экран), поэтому выбор живёт здесь, в
+     *  {@link #selectedSurfaceId} (id, а не объект: после отмены модель подменяет объекты снимком). */
+    private JPanel surfaceCard;
+    private SurfaceInspectorPanel surfacePanel;
+    private String selectedSurfaceId;
     private JPanel riggingCard;
     private JPanel structureCard;
     /** «Параметры по умолчанию» сцены (см. model.ScreenDefaults) — в отличие от
@@ -322,6 +333,8 @@ public class SetupStagePanel extends JPanel {
         // списком экранов) — в инспекторе правой колонки, см. {@link #screenCard}/
         // {@link #buildScreenParams}.
         buildScreenParams();
+        surfacePanel = new SurfaceInspectorPanel(model, settings);
+        surfaceCard = wrapAsInspectorCard("Параметры поверхности", surfacePanel);
         JPanel left = buildNav();
 
         // v3.0: правая колонка — теперь только "Прериг сцены" целиком, без соседней
@@ -339,6 +352,9 @@ public class SetupStagePanel extends JPanel {
         // хотя они здесь ещё физически не расставлены осмысленно — баг-репорт
         // 2026-09-16 "в сетапе не показывать цепочки расключения".
         prerigPreview.setShowChains(false);
+        // Проекционные плоскости (v3.0) рисуются только здесь: клик по ним выбирает их в дереве и открывает инспектор.
+        prerigPreview.setShowSurfaces(true);
+        prerigPreview.setSurfaceListener(this::selectSurface);
         prerigSection = buildPrerig();
 
         // Без обёртки в ещё один JScrollPane вокруг left (было — вложенный скролл
@@ -448,6 +464,13 @@ public class SetupStagePanel extends JPanel {
         toolbar.add(addNodeBtn);
 
         toolbar.add(UiKit.vgap());
+        addSurfaceBtn.setToolTipText("Добавить в текущую сцену проекционную плоскость — поверхность под проектор"
+                + " (по умолчанию 1 × 1 м, 1080 × 1080 px): размеры, разрешение и проекторы задаются в инспекторе,"
+                + " отсюда же берётся маска. Это не экран и не кабинет — питания и сигнала у неё нет.");
+        addSurfaceBtn.addActionListener(e -> addSurface());
+        toolbar.add(addSurfaceBtn);
+
+        toolbar.add(UiKit.vgap());
         arrangeScreensBtn.setToolTipText(
                 "Перестроит X/Y всех экранов сцены в ряд, чтобы они не перекрывались на «Визуализации»");
         arrangeScreensBtn.addActionListener(e -> model.autoArrangeScreensInScene());
@@ -499,7 +522,7 @@ public class SetupStagePanel extends JPanel {
         Scene scene = null;
         for (TreePath p : paths) {
             Object o = userObj(p);
-            if (!(o instanceof Screen) && !(o instanceof ScreenGroup)) {
+            if (!(o instanceof Screen) && !(o instanceof ScreenGroup) && !(o instanceof ProjectionSurface)) {
                 return false;
             }
             Scene s = ancestorOfType(p, Scene.class);
@@ -537,14 +560,118 @@ public class SetupStagePanel extends JPanel {
                 navSel.add(userObj(p));
             }
         }
+        // Проекционная плоскость — не экран: модель её «текущей» не знает, выбор помним сами (по id).
+        selectedSurfaceId = leadObj instanceof ProjectionSurface ps ? ps.getId() : null;
         selectInModel(lead);
         updateNavButtons();
-        if (leadObj instanceof ScreenGroup) {
-            // «Выбрана группа» = ни один экран не активен (инспектор экрана закрывается)
+        if (leadObj instanceof ScreenGroup || leadObj instanceof ProjectionSurface) {
+            // «Выбрана группа/плоскость» = ни один экран не активен (инспектор экрана закрывается)
             if (model.getCurrentScreen() != null) {
                 model.selectScreen(null);
             }
         }
+        syncSurfaceSelection(leadObj instanceof ProjectionSurface);
+    }
+
+    /** Выбранная в дереве проекционная плоскость — живой объект текущей сцены или {@code null}. */
+    private ProjectionSurface currentSurface() {
+        return selectedSurfaceId == null ? null : ProjectionSurfaces.byId(model.getCurrentScene(), selectedSurfaceId);
+    }
+
+    private List<ProjectionSurface> selectedSurfaces() {
+        List<ProjectionSurface> out = new ArrayList<>();
+        TreePath[] paths = navTree.getSelectionPaths();
+        if (paths != null) {
+            for (TreePath p : paths) {
+                if (userObj(p) instanceof ProjectionSurface s) {
+                    out.add(s);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Приводит инспектор и холст в соответствие с выбранной плоскостью: карточка получает её (или пустое состояние),
+     *  холст подсвечивает рамку. {@code open} — открыть карточку (явный выбор плоскости), иначе карточка только
+     *  закрывается, если показывать стало нечего. */
+    private void syncSurfaceSelection(boolean open) {
+        ProjectionSurface s = currentSurface();
+        if (s == null) {
+            selectedSurfaceId = null;
+        }
+        surfacePanel.setSurface(s);
+        prerigPreview.setSelectedSurfaceId(s != null ? s.getId() : null);
+        if (s != null && open) {
+            showInspector("surface");
+        } else if (s == null && "surface".equals(openInspectorLevel)) {
+            hideInspector();
+        }
+    }
+
+    /** Открывает инспектор проекционной плоскости (кнопка «Параметры экрана…» этапа «3D-сцена» для поверхности). */
+    public void showSurfaceParams(ProjectionSurface s) {
+        selectSurface(s);
+    }
+
+    /** Выбор плоскости не из дерева (клик по ней на холсте, кнопка «+ Поверхность»): отражаем его в дереве и модели. */
+    private void selectSurface(ProjectionSurface s) {
+        if (s == null) {
+            return;
+        }
+        selectedSurfaceId = s.getId();
+        navSel.clear();
+        if (model.getCurrentScreen() != null) {
+            model.selectScreen(null); // сама вызовет перестройку дерева
+        } else {
+            rebuild();
+        }
+        syncSurfaceSelection(true);
+    }
+
+    /** «+ Поверхность» — новая проекционная плоскость в текущей сцене. Ставится правее всего, что уже лежит на плане
+     *  (иначе по умолчанию легла бы поверх первого экрана в нуле координат), одной записью отмены. */
+    private void addSurface() {
+        Scene scene = model.getCurrentScene();
+        if (scene == null) {
+            JOptionPane.showMessageDialog(this, "Сначала выберите или создайте сцену", "Нет сцены",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        try {
+            ProjectionSurface s = model.runBatch("Новая проекционная плоскость", () -> {
+                ProjectionSurface created = model.addProjectionSurface("");
+                double x = freeXRightOfPlan(scene, created);
+                if (x > created.getPosXMm()) {
+                    created.setPosXMm(x);
+                }
+                return created;
+            });
+            selectSurface(s);
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /** X (мм) правее самого правого экрана сцены и уже стоящих плоскостей — для новой плоскости. */
+    private double freeXRightOfPlan(Scene scene, ProjectionSurface except) {
+        double right = 0;
+        boolean any = false;
+        for (Screen scr : scene.getScreens()) {
+            CabinetType t = model.typeOf(scr);
+            if (t == null) {
+                continue;
+            }
+            double[] size = com.vjstb.ledscheme.service.ScreenLogic.physicalSizeMm(scr, t, model.getWorkspace());
+            right = Math.max(right, scr.getPosXMm() + size[0]);
+            any = true;
+        }
+        for (ProjectionSurface ps : scene.getProjectionSurfaces()) {
+            if (ps != except) {
+                right = Math.max(right, ps.getPosXMm() + ps.getWidthMm());
+                any = true;
+            }
+        }
+        return any ? right + 500 : except.getPosXMm();
     }
 
     /** Приводит текущий проект/сцену/экран модели в соответствие с узлом дерева
@@ -694,6 +821,10 @@ public class SetupStagePanel extends JPanel {
     private void duplicateSelectedScreens() {
         List<Screen> screens = selectedScreens();
         Scene scene = selectionScene();
+        if (screens.isEmpty() && !selectedSurfaces().isEmpty()) {
+            duplicateSelectedSurfaces();
+            return;
+        }
         if (screens.isEmpty() || scene == null || scene != model.getCurrentScene()) {
             return;
         }
@@ -756,8 +887,11 @@ public class SetupStagePanel extends JPanel {
             addGroupMenuItems(menu, scene, groups);
         } else if (!screens.isEmpty()) {
             addScreenMenuItems(menu, scene, screens);
+        } else if (!selectedSurfaces().isEmpty()) {
+            addSurfaceMenuItems(menu, selectedSurfaces());
         } else if (atObj instanceof Scene) {
             menu.add(menuItem("+ Добавить экран…", this::addScreen));
+            menu.add(menuItem("+ Добавить поверхность", this::addSurface));
             javax.swing.JMenuItem paste = menuItem(pasteLabel(), java.awt.event.KeyEvent.VK_V,
                 this::pasteScreensFromClipboard);
             paste.setEnabled(!screenClipboard.isEmpty());
@@ -851,6 +985,44 @@ public class SetupStagePanel extends JPanel {
         menu.addSeparator();
         menu.add(menuItem(screens.size() == 1 ? "Удалить экран…" : "Удалить экраны (" + screens.size() + ")…",
                 this::deleteSelectedNodes));
+    }
+
+    /** Меню проекционных плоскостей: копия и переименование — только для одной, удаление — для любого числа. */
+    private void addSurfaceMenuItems(javax.swing.JPopupMenu menu, List<ProjectionSurface> surfaces) {
+        if (surfaces.size() == 1) {
+            ProjectionSurface s = surfaces.get(0);
+            menu.add(menuItem("Копия", () -> duplicateSelectedSurfaces()));
+            menu.add(menuItem("Переименовать…", () -> renameSurface(s)));
+            menu.addSeparator();
+        }
+        menu.add(menuItem(surfaces.size() == 1 ? "Удалить" : "Удалить поверхности (" + surfaces.size() + ")",
+                this::deleteSelectedNodes));
+    }
+
+    private void renameSurface(ProjectionSurface s) {
+        String name = JOptionPane.showInputDialog(this, "Название поверхности:", s.getName());
+        if (name != null && !name.trim().isEmpty() && !name.trim().equals(s.getName())) {
+            tryRun(() -> model.renameProjectionSurface(s, name.trim()));
+        }
+    }
+
+    /** «Копия» плоскости (и Ctrl+D на ней): копия встаёт рядом и выбирается. */
+    private void duplicateSelectedSurfaces() {
+        Scene scene = selectionScene();
+        if (scene == null || scene != model.getCurrentScene()) {
+            return;
+        }
+        List<ProjectionSurface> sources = selectedSurfaces();
+        if (sources.isEmpty()) {
+            return;
+        }
+        tryRun(() -> {
+            ProjectionSurface last = null;
+            for (ProjectionSurface src : sources) {
+                last = model.duplicateProjectionSurface(src);
+            }
+            selectSurface(last);
+        });
     }
 
     private void addClipboardMenuItems(javax.swing.JPopupMenu menu) {
@@ -1005,12 +1177,16 @@ public class SetupStagePanel extends JPanel {
         }
         List<Screen> screens = selectedScreens();
         List<ScreenGroup> groups = selectedGroups();
+        List<ProjectionSurface> surfaces = selectedSurfaces();
         Scene scene = selectionScene();
-        if (screens.isEmpty() || scene == null || scene != model.getCurrentScene()) {
+        if ((screens.isEmpty() && surfaces.isEmpty()) || scene == null || scene != model.getCurrentScene()) {
             return;
         }
         String msg;
-        if (!groups.isEmpty()) {
+        if (screens.isEmpty()) {
+            msg = surfaces.size() == 1 ? "Удалить поверхность «" + surfaces.get(0).getName() + "»?"
+                    : "Удалить выбранные поверхности (" + surfaces.size() + ")?";
+        } else if (!groups.isEmpty()) {
             msg = (groups.size() == 1 ? "Удалить группу «" + groups.get(0).getName() + "»"
                     : "Удалить группы (" + groups.size() + ")")
                     + " вместе со всеми её экранами (" + screens.size() + ")? Это действие нельзя отменить.";
@@ -1019,9 +1195,28 @@ public class SetupStagePanel extends JPanel {
         } else {
             msg = "Удалить выбранные экраны (" + screens.size() + ")?";
         }
+        if (!screens.isEmpty() && !surfaces.isEmpty()) {
+            msg += " Вместе с ними будут удалены выбранные поверхности (" + surfaces.size() + ").";
+        }
         if (confirm(msg)) {
             navSel.clear();
-            model.deleteScreens(screens);
+            selectedSurfaceId = null;
+            if (surfaces.isEmpty()) {
+                model.deleteScreens(screens);
+            } else if (screens.isEmpty() && surfaces.size() == 1) {
+                model.deleteProjectionSurface(surfaces.get(0));
+            } else {
+                // несколько поверхностей и/или экраны вместе с поверхностями — одной записью отмены
+                model.runBatch("Удаление выбранного", () -> {
+                    if (!screens.isEmpty()) {
+                        model.deleteScreens(screens);
+                    }
+                    for (ProjectionSurface s : surfaces) {
+                        model.deleteProjectionSurface(s);
+                    }
+                    return null;
+                });
+            }
         }
     }
 
@@ -1051,8 +1246,8 @@ public class SetupStagePanel extends JPanel {
                 dragScreens = null;
                 dragScene = null;
                 TreePath[] paths = navTree.getSelectionPaths();
-                if (paths == null || !isValidMultiSelection(paths)) {
-                    return null;
+                if (paths == null || !isValidMultiSelection(paths) || !selectedSurfaces().isEmpty()) {
+                    return null; // плоскости порядок экранов не меняют — вместе с ними не таскаем
                 }
                 List<Screen> screens = selectedScreens();
                 if (screens.isEmpty()) {
@@ -1682,6 +1877,33 @@ public class SetupStagePanel extends JPanel {
         }
     }
 
+    /** Окно «Параметры экрана» поверх любого этапа (v3.0, запрос 2026-11-12: править экран прямо из окна «3D-сцена»).
+     *  Показывает ТУ ЖЕ готовую карточку {@link #screenCard}, что и инспектор Сетапа, — не копию: она на время
+     *  переезжает в немодальное окно, а при следующем открытии инспектора в Сетапе ({@link #showFloating}/док)
+     *  Swing сам забирает её обратно (карточка может быть только в одном контейнере). */
+    private javax.swing.JDialog screenParamsDialog;
+
+    public void showScreenParamsDialog(java.awt.Window owner, Screen screen) {
+        if (screen != null) {
+            model.selectScreen(screen);
+        }
+        hideInspector();
+        setUndockButtonVisible(screenCard, false);
+        if (screenParamsDialog == null) {
+            screenParamsDialog = new javax.swing.JDialog(owner, "Параметры экрана", java.awt.Dialog.ModalityType.MODELESS);
+            screenParamsDialog.setDefaultCloseOperation(javax.swing.WindowConstants.HIDE_ON_CLOSE);
+            screenParamsDialog.setSize(360, 680);
+            screenParamsDialog.setLocationRelativeTo(owner);
+        }
+        screenParamsDialog.getContentPane().removeAll();
+        screenParamsDialog.getContentPane().add(screenCard, BorderLayout.CENTER);
+        Screen cur = model.getCurrentScreen();
+        screenParamsDialog.setTitle("Параметры экрана" + (cur != null ? " — " + cur.getName() : ""));
+        screenParamsDialog.revalidate();
+        screenParamsDialog.setVisible(true);
+        screenParamsDialog.toFront();
+    }
+
     /** Перетаскивание за шапку карточки — свободное перемещение, пока карточка
      *  плавающая ({@link #floatingCard}); отпускание правее {@link #DOCK_ZONE_PX} от
      *  правого края холста переключает её в закреплённую колонку ({@link
@@ -1806,6 +2028,9 @@ public class SetupStagePanel extends JPanel {
     private JPanel cardFor(String level) {
         if ("screen".equals(level)) {
             return screenCard;
+        }
+        if ("surface".equals(level)) {
+            return surfaceCard;
         }
         if ("rigging".equals(level)) {
             return riggingCard;
@@ -1997,6 +2222,9 @@ public class SetupStagePanel extends JPanel {
                     || (structure && "structure".equals(openInspectorLevel))
                     || (floor && "floor".equals(openInspectorLevel))
                     || (hasScreen && "screen".equals(openInspectorLevel))
+                    // Проекционная плоскость — не экран (hasScreen для неё всегда false): её карточка валидна, пока
+                    // плоскость выбрана в дереве.
+                    || ("surface".equals(openInspectorLevel) && currentSurface() != null)
                     // Сценовый уровень — не зависит ни от способа монтажа, ни от того,
                     // выбран ли конкретный экран, только от того, что «Прериг сцены»
                     // вообще виден (это гарантирует hasScene выше по вызову doRebuild).
@@ -3296,6 +3524,11 @@ public class SetupStagePanel extends JPanel {
     private void doRebuild() {
         refreshing = true;
         try {
+            // Выбранная плоскость живёт только пока нет активного экрана и она есть в текущей сцене (выбрали экран
+            // на холсте, сменили сцену, удалили/отменили — выбор плоскости сбрасывается).
+            if (model.getCurrentScreen() != null || currentSurface() == null) {
+                selectedSurfaceId = null;
+            }
             // Единое дерево — один вызов вместо трёх syncList/ListSizing/
             // setSectionVisible на три отдельных JList (см. class-javadoc {@link
             // #navTree}): раскрытие узлов, выбор текущего пути и активность кнопок
@@ -3396,6 +3629,7 @@ public class SetupStagePanel extends JPanel {
                         com.vjstb.ledscheme.model.StructureFrameType.Kind.CUP, scr.getStructureCupTypeId());
                 pFloorTeeth.setValue(scr.getFloorTeethPerCabinet());
             }
+            syncSurfaceSelection(false);
             applyMountTypeVisibility(scr != null ? scr.getMountType() : null, scr != null);
 
         } finally {
@@ -3543,12 +3777,19 @@ public class SetupStagePanel extends JPanel {
                     parent.add(scrNode);
                     nodeOf.put(scr, scrNode);
                 }
+                // Проекционные плоскости — после экранов и групп, отдельным типом узла.
+                for (ProjectionSurface ps : s.getProjectionSurfaces()) {
+                    DefaultMutableTreeNode psNode = new DefaultMutableTreeNode(ps);
+                    sNode.add(psNode);
+                    nodeOf.put(ps, psNode);
+                }
             }
         }
 
         List<TreePath> selection = restoreSpecialSelection(nodeOf);
         if (selection.isEmpty()) {
             DefaultMutableTreeNode selectNode = nodeOf.get(model.getCurrentScreen());
+            if (selectNode == null) selectNode = nodeOf.get(currentSurface());
             if (selectNode == null) selectNode = nodeOf.get(model.getCurrentScene());
             if (selectNode == null) selectNode = nodeOf.get(model.getCurrentProject());
             if (selectNode != null) {
@@ -3608,6 +3849,7 @@ public class SetupStagePanel extends JPanel {
             addNodeBtn.setText("+ Добавить проект");
             addNodeBtn.setToolTipText("Создать новый проект.");
         }
+        addSurfaceBtn.setEnabled(model.getCurrentScene() != null);
         arrangeScreensBtn.setEnabled(model.getCurrentScene() != null);
         exportScreensOverviewBtn.setEnabled(model.getCurrentScene() != null
                 && !model.getCurrentScene().getScreens().isEmpty());
@@ -3694,6 +3936,40 @@ public class SetupStagePanel extends JPanel {
         }
     }
 
+    /** Значок проекционной плоскости в дереве: контур прямоугольника (чтобы строка отличалась от экрана с квадратиком
+     *  метки), залитый цветом метки, если она назначена. */
+    private static final class SurfaceDotIcon implements javax.swing.Icon {
+        private final java.awt.Color color;
+
+        SurfaceDotIcon(java.awt.Color color) {
+            this.color = color;
+        }
+
+        @Override
+        public void paintIcon(Component c, java.awt.Graphics g, int x, int y) {
+            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                    java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            if (color != null) {
+                g2.setColor(color);
+                g2.fillRect(x, y, 11, 10);
+            }
+            g2.setColor(Palette.MUTED);
+            g2.drawRect(x, y, 11, 10);
+            g2.dispose();
+        }
+
+        @Override
+        public int getIconWidth() {
+            return 14;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return 10;
+        }
+    }
+
     /** Рендерер узла дерева — жирное название + серая мелкая строка-пояснение,
      *  как раньше {@code NamedRenderer} у трёх отдельных JList (см. git-историю);
      *  у экранов и групп — ещё цветной квадратик метки. */
@@ -3713,7 +3989,12 @@ public class SetupStagePanel extends JPanel {
             if (obj instanceof Project p) {
                 setText(navTreeText(Palette.MUTED, p.getName(), p.getScenes().size() + " сцен"));
             } else if (obj instanceof Scene s) {
-                setText(navTreeText(Palette.MUTED, s.getName(), s.getScreens().size() + " экранов"));
+                setText(navTreeText(Palette.MUTED, s.getName(), s.getScreens().size() + " экранов"
+                        + (s.getProjectionSurfaces().isEmpty() ? ""
+                        : " · " + s.getProjectionSurfaces().size() + " пл.")));
+            } else if (obj instanceof ProjectionSurface ps) {
+                setText(navTreeText(Palette.MUTED, ps.getName(), SurfaceInspectorPanel.nodeMeta(ps)));
+                setIcon(new SurfaceDotIcon(ps.getTagColor().color()));
             } else if (obj instanceof ScreenGroup g) {
                 setText(navTreeText(Palette.MUTED, g.getName(), "группа · " + node.getChildCount() + " экранов"));
                 setIcon(new TagDotIcon(g.getTagColor().color()));

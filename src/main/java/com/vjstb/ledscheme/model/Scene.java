@@ -85,6 +85,12 @@ public class Scene {
      *  {@code docs/control-room-planner/PLAN.md}) — у каждой сцены свой список, раскладок может
      *  быть несколько. Старые проекты без поля десериализуются с пустым списком. */
     private List<ControlRoomLayout> controlRoomLayouts = new ArrayList<>();
+    /** Раскладки 3D-сцены (этап «3D-сцена», см. {@link StageVizLayout}) — у каждой сцены свой список. Старые
+     *  проекты без поля десериализуются с пустым списком. */
+    private List<StageVizLayout> stageVizLayouts = new ArrayList<>();
+    /** Проекционные плоскости сцены (v3.0, см. {@link ProjectionSurface}). Старые проекты без поля — пустой список;
+     *  старые версии приложения поле пропускают. */
+    private List<ProjectionSurface> projectionSurfaces = new ArrayList<>();
 
     public Scene() {
     }
@@ -426,6 +432,22 @@ public class Scene {
 
     public List<ControlRoomLayout> getControlRoomLayouts() {
         return controlRoomLayouts;
+    }
+
+    public List<ProjectionSurface> getProjectionSurfaces() {
+        return projectionSurfaces;
+    }
+
+    public void setProjectionSurfaces(List<ProjectionSurface> projectionSurfaces) {
+        this.projectionSurfaces = projectionSurfaces != null ? projectionSurfaces : new ArrayList<>();
+    }
+
+    public List<StageVizLayout> getStageVizLayouts() {
+        return stageVizLayouts;
+    }
+
+    public void setStageVizLayouts(List<StageVizLayout> stageVizLayouts) {
+        this.stageVizLayouts = stageVizLayouts != null ? stageVizLayouts : new ArrayList<>();
     }
 
     public void setControlRoomLayouts(List<ControlRoomLayout> controlRoomLayouts) {

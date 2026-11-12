@@ -450,7 +450,7 @@ public class VisualizationStagePanel extends JPanel {
         DefaultComboBoxModel<Screen> sm = new DefaultComboBoxModel<>();
         Scene scene = model.getCurrentScene();
         if (scene != null) {
-            for (Screen s : scene.getScreens()) {
+            for (Screen s : model.screensWithSurfaces(scene)) {
                 sm.addElement(s);
             }
         }
@@ -562,12 +562,7 @@ public class VisualizationStagePanel extends JPanel {
         if (scene == null || id == null) {
             return null;
         }
-        for (Screen s : scene.getScreens()) {
-            if (s.getId().equals(id)) {
-                return s;
-            }
-        }
-        return null;
+        return model.screenOrSurfaceById(scene, id);
     }
 
     /** Таблица «гридов» текущего канваса в духе референсного PixL — одна строка на
@@ -876,7 +871,7 @@ public class VisualizationStagePanel extends JPanel {
         MaskExportSet set = new MaskExportSet();
         try {
             for (Scene scene : project.getScenes()) {
-                for (Screen scr : scene.getScreens()) {
+                for (Screen scr : model.screensWithSurfaces(scene)) {
                     addScreenMask(set, scene, scr, true);
                 }
                 for (ContentCanvas c : scene.getCanvases()) {

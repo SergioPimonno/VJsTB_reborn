@@ -395,7 +395,7 @@ public final class PixelGridRenderer {
                                                 SettingsManager settings) {
         List<PlacedScreen> out = new ArrayList<>();
         for (CanvasPlacement pl : canvas.getPlacements()) {
-            Screen scr = screenById(scene, pl.getScreenId());
+            Screen scr = model.screenOrSurfaceById(scene, pl.getScreenId());
             if (scr == null) {
                 continue;
             }

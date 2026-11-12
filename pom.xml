@@ -108,6 +108,12 @@
             <classifier>natives-macosx-universal</classifier>
         </dependency>
         <dependency>
+            <groupId>org.jogamp.gluegen</groupId>
+            <artifactId>gluegen-rt</artifactId>
+            <version>${jogl.version}</version>
+            <classifier>natives-linux-amd64</classifier>
+        </dependency>
+        <dependency>
             <groupId>org.jogamp.jogl</groupId>
             <artifactId>jogl-all</artifactId>
             <version>${jogl.version}</version>
@@ -123,6 +129,12 @@
             <artifactId>jogl-all</artifactId>
             <version>${jogl.version}</version>
             <classifier>natives-macosx-universal</classifier>
+        </dependency>
+        <dependency>
+            <groupId>org.jogamp.jogl</groupId>
+            <artifactId>jogl-all</artifactId>
+            <version>${jogl.version}</version>
+            <classifier>natives-linux-amd64</classifier>
         </dependency>
     </dependencies>
 

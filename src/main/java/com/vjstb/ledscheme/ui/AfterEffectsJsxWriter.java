@@ -80,7 +80,7 @@ public final class AfterEffectsJsxWriter {
         // половину габарита. Контент под конкретный экран делается прямо в его прекомпе.
         // Слои намеренно НЕ блокируются (в отличие от pixl) -- по решению пользователя.
         for (CanvasPlacement pl : canvas.getPlacements()) {
-            Screen scr = screenById(scene, pl.getScreenId());
+            Screen scr = model.screenOrSurfaceById(scene, pl.getScreenId());
             if (scr == null) {
                 continue;
             }

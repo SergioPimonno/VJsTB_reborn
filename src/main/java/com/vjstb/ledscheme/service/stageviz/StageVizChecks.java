@@ -1,0 +1,132 @@
+package com.vjstb.ledscheme.service.stageviz;
+
+import com.vjstb.ledscheme.model.StageVizLayout;
+import com.vjstb.ledscheme.model.StageVizPlacement;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Замечания к раскладке 3D-сцены (полоса «Замечания» снизу этапа, по образцу планера пультовой): экран без
+ * кабинетов, маска на отсутствующих кабинетах, пересечения экранов, экран под полом или за пределами пола. Чистая
+ * логика: входные данные — {@link Item}, собранные этапом из проекта.
+ */
+public final class StageVizChecks {
+
+    public enum Level { ERROR, WARNING, INFO }
+
+    /** Одно замечание; {@code screenId} — к какому экрану относится (клик выбирает его), может быть {@code null}. */
+    public record Warning(Level level, String text, String screenId) {
+    }
+
+    /** Данные экрана для проверок: размеры описанного прямоугольника видимых кабинетов и глубина — мм. */
+    public record Item(String screenId, String name, StageVizPlacement placement, double widthMm, double heightMm,
+                       double depthMm, int cabinetCount, int missingMaskCells) {
+    }
+
+    private StageVizChecks() {
+    }
+
+    public static List<Warning> check(StageVizLayout layout, List<Item> items) {
+        List<Warning> out = new ArrayList<>();
+        List<Item> shown = new ArrayList<>();
+        for (Item it : items) {
+            if (it.cabinetCount() == 0) {
+                out.add(new Warning(Level.WARNING, "У экрана «" + it.name()
+                        + "» нет видимых кабинетов — в сцене он не показан.", it.screenId()));
+                continue;
+            }
+            if (!it.placement().isVisible()) {
+                continue;
+            }
+            shown.add(it);
+            if (layout.isMaskOverlay() && it.missingMaskCells() > 0) {
+                out.add(new Warning(Level.WARNING, "Маска экрана «" + it.name() + "» ложится на отсутствующие кабинеты ("
+                        + it.missingMaskCells() + " " + cells(it.missingMaskCells()) + ") — эта часть показана полупрозрачной.",
+                        it.screenId()));
+            }
+            if (it.placement().getYMm() < -1) {
+                out.add(new Warning(Level.WARNING, "Экран «" + it.name() + "» опущен ниже пола на "
+                        + Math.round(-it.placement().getYMm()) + " мм.", it.screenId()));
+            }
+            double halfW = layout.getFloorWidthMm() / 2;
+            double halfD = layout.getFloorDepthMm() / 2;
+            if (Math.abs(it.placement().getXMm()) > halfW || Math.abs(it.placement().getZMm()) > halfD) {
+                out.add(new Warning(Level.INFO, "Экран «" + it.name() + "» стоит за пределами пола сцены ("
+                        + Math.round(layout.getFloorWidthMm() / 1000) + "×" + Math.round(layout.getFloorDepthMm() / 1000)
+                        + " м).", it.screenId()));
+            }
+        }
+        for (int i = 0; i < shown.size(); i++) {
+            for (int j = i + 1; j < shown.size(); j++) {
+                if (overlaps(shown.get(i), shown.get(j))) {
+                    out.add(new Warning(Level.ERROR, "Экраны «" + shown.get(i).name() + "» и «" + shown.get(j).name()
+                            + "» пересекаются в пространстве.", shown.get(i).screenId()));
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Пересечение двух экранов-коробок: ориентированные прямоугольники в плане (X–Z, ширина × глубина, глубина — назад
+     * от лицевой плоскости) методом разделяющих осей плюс пересечение по высоте. Касание (общая грань) не считается.
+     */
+    static boolean overlaps(Item a, Item b) {
+        double eps = 1.0;
+        double a0 = a.placement().getYMm();
+        double b0 = b.placement().getYMm();
+        if (a0 + a.heightMm() <= b0 + eps || b0 + b.heightMm() <= a0 + eps) {
+            return false;
+        }
+        double[][] pa = footprint(a);
+        double[][] pb = footprint(b);
+        for (double[][] poly : new double[][][]{pa, pb}) {
+            for (int i = 0; i < 4; i++) {
+                double[] p = poly[i];
+                double[] q = poly[(i + 1) % 4];
+                double nx = q[1] - p[1];
+                double nz = p[0] - q[0];
+                double[] ra = project(pa, nx, nz);
+                double[] rb = project(pb, nx, nz);
+                double len = Math.sqrt(nx * nx + nz * nz);
+                if (ra[1] <= rb[0] + eps * len || rb[1] <= ra[0] + eps * len) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static double[][] footprint(Item it) {
+        StageVizPlacement p = it.placement();
+        double[][] c = StageVizMath.screenCorners(p, it.widthMm(), it.heightMm());
+        double[] n = StageVizMath.screenNormal(p);
+        double d = Math.max(1, it.depthMm());
+        return new double[][]{
+                {c[0][0], c[0][2]}, {c[1][0], c[1][2]},
+                {c[1][0] - n[0] * d, c[1][2] - n[2] * d}, {c[0][0] - n[0] * d, c[0][2] - n[2] * d}};
+    }
+
+    private static double[] project(double[][] poly, double nx, double nz) {
+        double min = Double.POSITIVE_INFINITY;
+        double max = Double.NEGATIVE_INFINITY;
+        for (double[] p : poly) {
+            double v = p[0] * nx + p[1] * nz;
+            min = Math.min(min, v);
+            max = Math.max(max, v);
+        }
+        return new double[]{min, max};
+    }
+
+    private static String cells(int n) {
+        int m10 = n % 10;
+        int m100 = n % 100;
+        if (m10 == 1 && m100 != 11) {
+            return "ячейка";
+        }
+        if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) {
+            return "ячейки";
+        }
+        return "ячеек";
+    }
+}

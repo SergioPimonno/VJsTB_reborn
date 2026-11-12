@@ -88,6 +88,41 @@ public class SceneCanvasPanel extends JPanel {
         this.rigLevelListener = listener;
     }
 
+    /** Клик по проекционной плоскости на холсте ({@link #setShowSurfaces}) — хозяин выбирает её в дереве проекта и
+     *  открывает инспектор. Саму плоскость холст не выделяет в модели: у модели «текущей поверхности» нет (она не
+     *  экран), выделение живёт в дереве Сетапа и приходит сюда через {@link #setSelectedSurfaceId}. */
+    public interface SurfaceListener {
+        void onSurfaceClicked(com.vjstb.ledscheme.model.ProjectionSurface surface);
+    }
+
+    /** Проекционные плоскости (v3.0) рисует только прериг Сетапа: в превью Питания/Сигнала и в экспортах цепочек им
+     *  нечего делать (у них нет ячеек и цепочек), поэтому по умолчанию выключено. Когда включено, плоскости входят в
+     *  габариты и масштаб подгонки под окно, рисуются прямоугольниками {@code widthMm × heightMm} в позиции
+     *  {@code posXMm/posYMm} (те же мм и ось Y вниз, что у экранов), выбираются кликом и таскаются мышью. Ограничение
+     *  первой версии: у перетаскивания плоскости нет Shift-прилипания к соседям (оно есть только у экранов). */
+    private boolean showSurfaces;
+    private String selectedSurfaceId;
+    private SurfaceListener surfaceListener;
+    private com.vjstb.ledscheme.model.ProjectionSurface draggingSurface;
+    private double dragSurfaceStartX, dragSurfaceStartY;
+    private int dragSurfacePressPxX, dragSurfacePressPxY;
+    private boolean dragSurfaceMoved;
+
+    public void setShowSurfaces(boolean show) {
+        this.showSurfaces = show;
+        revalidate();
+        repaint();
+    }
+
+    public void setSelectedSurfaceId(String id) {
+        this.selectedSurfaceId = id;
+        repaint();
+    }
+
+    public void setSurfaceListener(SurfaceListener listener) {
+        this.surfaceListener = listener;
+    }
+
     /** Перетаскивание ЦЕЛОГО экрана (Task #7/v1.6) — только когда chainController
      *  не задан (т.е. этот виджет используется как прериг-превью, а не как
      *  интерактивная пропись цепочек Питания/Сигнала — там клик по экрану/кабинету
@@ -227,6 +262,24 @@ public class SceneCanvasPanel extends JPanel {
                     if (radialMenuActive) {
                         return;
                     }
+                    if (showSurfaces) {
+                        // Проекционная плоскость рисуется поверх экранов — и перехватывает клик раньше них.
+                        com.vjstb.ledscheme.model.ProjectionSurface hitSurface = surfaceAt(e.getX(), e.getY());
+                        if (hitSurface != null) {
+                            selectedSurfaceId = hitSurface.getId();
+                            draggingSurface = hitSurface;
+                            dragSurfaceStartX = hitSurface.getPosXMm();
+                            dragSurfaceStartY = hitSurface.getPosYMm();
+                            dragSurfacePressPxX = e.getX();
+                            dragSurfacePressPxY = e.getY();
+                            dragSurfaceMoved = false;
+                            if (surfaceListener != null) {
+                                surfaceListener.onSurfaceClicked(hitSurface);
+                            }
+                            repaint();
+                            return;
+                        }
+                    }
                     if (!detailMode && showRiggingPoints) {
                         Screen rigHit = rigLevelAt(e.getX(), e.getY());
                         if (rigHit != null) {
@@ -337,6 +390,24 @@ public class SceneCanvasPanel extends JPanel {
                 snapGuideAbsMmY = null;
                 screenSnapGuideAbsMmX = null;
                 screenSnapGuideAbsMmY = null;
+                if (draggingSurface != null) {
+                    com.vjstb.ledscheme.model.ProjectionSurface ps = draggingSurface;
+                    draggingSurface = null;
+                    if (dragSurfaceMoved) {
+                        // Тот же приём, что у экрана ниже: живая правка во время протяжки уже записала итоговую
+                        // позицию — возвращаем исходную, чтобы запись отмены в модели снялась ДО перетаскивания.
+                        double finalX = ps.getPosXMm();
+                        double finalY = ps.getPosYMm();
+                        ps.setPosXMm(dragSurfaceStartX);
+                        ps.setPosYMm(dragSurfaceStartY);
+                        model.updateProjectionSurface(ps, "Перемещение проекционной плоскости", () -> {
+                            ps.setPosXMm(finalX);
+                            ps.setPosYMm(finalY);
+                        });
+                    }
+                    repaint();
+                    return;
+                }
                 if (draggingScreen != null) {
                     if (dragScreenMoved) {
                         // Тот же приём, что и у перетаскивания подписи связи в общей схеме
@@ -400,6 +471,21 @@ public class SceneCanvasPanel extends JPanel {
                     return;
                 }
                 if (!javax.swing.SwingUtilities.isLeftMouseButton(e)) {
+                    return;
+                }
+                if (draggingSurface != null) {
+                    double[] b = boundsMm();
+                    if (b == null) {
+                        return;
+                    }
+                    double sc = scaleFor(b, getWidth(), getHeight());
+                    if (!dragSurfaceMoved
+                            && Math.hypot(e.getX() - dragSurfacePressPxX, e.getY() - dragSurfacePressPxY) > 3) {
+                        dragSurfaceMoved = true;
+                    }
+                    draggingSurface.setPosXMm(dragSurfaceStartX + (e.getX() - dragSurfacePressPxX) / sc);
+                    draggingSurface.setPosYMm(dragSurfaceStartY + (e.getY() - dragSurfacePressPxY) / sc);
+                    repaint();
                     return;
                 }
                 if (draggingScreen != null) {
@@ -1022,7 +1108,87 @@ public class SceneCanvasPanel extends JPanel {
             maxY = Math.max(maxY, s.getPosYMm() + ext[3]);
             any = true;
         }
+        if (showSurfaces && screenFilter == null) {
+            for (com.vjstb.ledscheme.model.ProjectionSurface ps : scene.getProjectionSurfaces()) {
+                minX = Math.min(minX, ps.getPosXMm());
+                minY = Math.min(minY, ps.getPosYMm());
+                maxX = Math.max(maxX, ps.getPosXMm() + Math.max(1, ps.getWidthMm()));
+                maxY = Math.max(maxY, ps.getPosYMm() + Math.max(1, ps.getHeightMm()));
+                any = true;
+            }
+        }
         return any ? new double[]{minX, minY, maxX, maxY} : null;
+    }
+
+    /** Прямоугольник проекционной плоскости на холсте (px): {@code {x, y, w, h}} — те же координаты и масштаб, что у
+     *  {@link #screenBoxPx} (отступ + полоса подвеса сверху), поэтому рисунок и хит-тест не расходятся. */
+    private int[] surfaceBoxPx(com.vjstb.ledscheme.model.ProjectionSurface ps, double[] b, double sc, int padding) {
+        int x = padding + (int) Math.round((ps.getPosXMm() - b[0]) * sc);
+        int y = padding + rigHeadroomPx() + (int) Math.round((ps.getPosYMm() - b[1]) * sc);
+        int w = Math.max(2, (int) Math.round(Math.max(1, ps.getWidthMm()) * sc));
+        int h = Math.max(2, (int) Math.round(Math.max(1, ps.getHeightMm()) * sc));
+        return new int[]{x, y, w, h};
+    }
+
+    /** Плоскость под курсором; рисуются они по порядку списка, поэтому при наложении побеждает последняя. */
+    private com.vjstb.ledscheme.model.ProjectionSurface surfaceAt(int px, int py) {
+        Scene scene = model.getCurrentScene();
+        double[] b = boundsMm();
+        if (!showSurfaces || scene == null || b == null) {
+            return null;
+        }
+        double sc = scaleFor(b, getWidth(), getHeight());
+        int padding = padding();
+        List<com.vjstb.ledscheme.model.ProjectionSurface> all = scene.getProjectionSurfaces();
+        for (int i = all.size() - 1; i >= 0; i--) {
+            int[] box = surfaceBoxPx(all.get(i), b, sc, padding);
+            if (px >= box[0] && px <= box[0] + box[2] && py >= box[1] && py <= box[1] + box[3]) {
+                return all.get(i);
+            }
+        }
+        return null;
+    }
+
+    /** Только для тестов — хит-тест {@link #surfaceAt} без разбора пикселей. */
+    public com.vjstb.ledscheme.model.ProjectionSurface surfaceAtForTest(int px, int py) {
+        return surfaceAt(px, py);
+    }
+
+    /** Проекционные плоскости сцены поверх экранов: заливка тонируется цветом метки, выбранная — рамка акцента,
+     *  остальные — пунктир (так плоскость с первого взгляда отличается от светодиодного экрана). Подпись внутри, если
+     *  помещается, иначе над рамкой; в обычном (не компактном) виде добавляются размер и разрешение. */
+    private void paintSurfaces(Graphics2D g2, Scene scene, double[] b, double sc, int padding) {
+        for (com.vjstb.ledscheme.model.ProjectionSurface ps : scene.getProjectionSurfaces()) {
+            int[] box = surfaceBoxPx(ps, b, sc, padding);
+            int x = box[0], y = box[1], w = box[2], h = box[3];
+            boolean selected = ps.getId().equals(selectedSurfaceId);
+            Color tag = ps.getTagColor().color();
+            Color fill = tag != null ? blendTag(Palette.CELL_FILL, tag) : Palette.CELL_FILL;
+            g2.setColor(fill);
+            g2.fillRect(x, y, w, h);
+            g2.setColor(selected ? Palette.ACCENT : (tag != null ? tag : Palette.CELL_BORDER));
+            g2.setStroke(selected ? new BasicStroke(2.5f)
+                    : new BasicStroke(1.4f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 0, new float[]{6, 3}, 0));
+            g2.drawRect(x, y, w, h);
+            g2.setStroke(new BasicStroke(1f));
+
+            g2.setFont(getFont().deriveFont(Font.BOLD, compact ? 11f : 12f));
+            java.awt.FontMetrics fm = g2.getFontMetrics();
+            String name = ps.getName() == null ? "" : ps.getName();
+            g2.setColor(selected ? Palette.ACCENT : new Color(0xc0, 0xc8, 0xd0));
+            if (fm.stringWidth(name) <= w - 6 && h >= 18) {
+                g2.drawString(name, x + 3, y + 13);
+                if (!compact && h >= 44 && w >= 90) {
+                    g2.setColor(Palette.MUTED);
+                    g2.setFont(getFont().deriveFont(Font.PLAIN, 10f));
+                    g2.drawString(ps.getResolutionWidth() + "×" + ps.getResolutionHeight() + " px", x + 4, y + 27);
+                    g2.drawString(Math.round(ps.getWidthMm()) + "×" + Math.round(ps.getHeightMm()) + " мм",
+                            x + 4, y + 40);
+                }
+            } else {
+                g2.drawString(name, x + 1, y - 3);
+            }
+        }
     }
 
     /** Границы экрана В ЕГО ЛОКАЛЬНЫХ координатах (0,0 = левый верхний угол сетки
@@ -1414,6 +1580,10 @@ public class SceneCanvasPanel extends JPanel {
                 Color activeColor = detailPower ? Palette.phaseColor(model.getActivePhase()) : Color.WHITE;
                 drawBridgeSegments(g2, scene, chainController.activeChainCabIds(), activeColor, screenBoxes);
             }
+        }
+
+        if (showSurfaces && screenFilter == null) {
+            paintSurfaces(g2, scene, b, sc, padding);
         }
 
         if (!overlapping.isEmpty() && !compact) {

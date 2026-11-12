@@ -1008,6 +1008,15 @@ public class OutputStagePanel extends JPanel {
      *  спецификация.xlsx} ({@link OutputPaths#sceneSpecFile}) и возвращает файл. Сцена без
      *  экранов и схем тоже даёт файл (пустые листы) — набор файлов предсказуем: по одному
      *  на каждую сцену проекта. */
+    /** Строки спецификации «не из схемы»: карты/блоки питания модульных экранов и проекторы с линзами проекционных
+     *  плоскостей (v3.0) — они стоят на экране/поверхности, а не в схеме, поэтому идут отдельным столбцом. */
+    private List<com.vjstb.ledscheme.service.ModularSpecCalc.Row> sceneExtraSpecRows(Scene scene) {
+        List<com.vjstb.ledscheme.service.ModularSpecCalc.Row> rows = new java.util.ArrayList<>(
+                com.vjstb.ledscheme.service.ModularSpecCalc.rows(scene, model.getWorkspace()));
+        rows.addAll(com.vjstb.ledscheme.service.ProjectorSpecCalc.rows(scene, model::equipmentPresetById));
+        return rows;
+    }
+
     private File writeSceneSpec(Project project, Scene scene, File root) throws java.io.IOException {
         File specFile = OutputPaths.sceneSpecFile(root, project, scene);
         specFile.getParentFile().mkdirs();
@@ -1098,8 +1107,7 @@ public class OutputStagePanel extends JPanel {
         // Модульные экраны (docs/receiver-cards/PLAN.md, раздел 7): приёмные карты, блоки питания, шлейфы и кабели
         // питания по моделям. Они стоят на ЭКРАНЕ, а не в схеме, поэтому для них отдельный последний столбец
         // «Экраны сцены»; в сцене без модульных экранов столбца нет и лист прежний.
-        List<com.vjstb.ledscheme.service.ModularSpecCalc.Row> modularRows =
-                com.vjstb.ledscheme.service.ModularSpecCalc.rows(scene, model.getWorkspace());
+        List<com.vjstb.ledscheme.service.ModularSpecCalc.Row> modularRows = sceneExtraSpecRows(scene);
         String[] equipmentHeaders = schemaColumnHeaders(columns, "Схема", "Тип узла", "Подпись");
         if (!modularRows.isEmpty()) {
             equipmentHeaders = java.util.Arrays.copyOf(equipmentHeaders, equipmentHeaders.length + 1);
@@ -1358,7 +1366,7 @@ public class OutputStagePanel extends JPanel {
         }
 
         // Модульные экраны: карты, блоки питания, шлейфы и кабели питания (см. лист «Оборудование»)
-        for (var m : com.vjstb.ledscheme.service.ModularSpecCalc.rows(scene, model.getWorkspace())) {
+        for (var m : sceneExtraSpecRows(scene)) {
             com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, m.category(), m.label(), m.count(), "шт");
         }
 

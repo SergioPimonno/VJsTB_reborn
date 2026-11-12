@@ -43,6 +43,8 @@ public class MainFrame extends JFrame {
     private final PowerStagePanel powerStage;
     private final SignalStagePanel signalStage;
     private final VisualizationStagePanel visualizationStage;
+    private final com.vjstb.ledscheme.ui.stage.Scene3DStagePanel scene3dStage;
+    private StageSwitcher stageSwitcher;
     private final OutputStagePanel outputStage;
     private final LibrariesStagePanel librariesStage;
 
@@ -64,6 +66,19 @@ public class MainFrame extends JFrame {
         powerStage = new PowerStagePanel(model, settings);
         signalStage = new SignalStagePanel(model, settings);
         visualizationStage = new VisualizationStagePanel(model, settings);
+        scene3dStage = new com.vjstb.ledscheme.ui.stage.Scene3DStagePanel(model,
+                screen -> {
+                    com.vjstb.ledscheme.model.ProjectionSurface surface = com.vjstb.ledscheme.service.ProjectionSurfaces
+                            .byId(model.getCurrentScene(), screen.getId());
+                    if (surface != null) {
+                        // поверхность — не экран: её инспектор живёт в Сетапе, переходим туда и выбираем её
+                        stageSwitcher.select(StageSwitcher.SETUP);
+                        switchStage(StageSwitcher.SETUP);
+                        setupStage.showSurfaceParams(surface);
+                    } else {
+                        setupStage.showScreenParamsDialog(this, screen);
+                    }
+                });
         outputStage = new OutputStagePanel(model, settings);
         librariesStage = new LibrariesStagePanel(model, settings);
 
@@ -84,6 +99,7 @@ public class MainFrame extends JFrame {
 
         JPanel top = new JPanel(new BorderLayout());
         StageSwitcher switcher = new StageSwitcher(this::switchStage);
+        this.stageSwitcher = switcher;
         top.add(switcher, BorderLayout.CENTER);
         JPanel toolRow = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 4));
         undoButton.setToolTipText("Отменить последнее действие (Ctrl+Z). ПКМ — список действий для отмены сразу нескольких");
@@ -117,6 +133,7 @@ public class MainFrame extends JFrame {
         content.add(powerStage, StageSwitcher.POWER);
         content.add(signalStage, StageSwitcher.SIGNAL);
         content.add(visualizationStage, StageSwitcher.VISUALIZATION);
+        content.add(scene3dStage, StageSwitcher.SCENE_3D);
         content.add(outputStage, StageSwitcher.OUTPUT);
         content.add(librariesStage, StageSwitcher.LIBRARIES);
         add(content, BorderLayout.CENTER);
