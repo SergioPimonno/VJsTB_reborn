@@ -116,6 +116,10 @@ public class VisualizationStagePanel extends JPanel {
         JPanel editorWithBar = new JPanel(new BorderLayout());
         editorWithBar.add(buildPreviewResolutionBar(), BorderLayout.NORTH);
         editorWithBar.add(canvasEditor, BorderLayout.CENTER);
+        com.vjstb.ledscheme.ui.ContentLayersPanel layersPanel =
+                new com.vjstb.ledscheme.ui.ContentLayersPanel(model, () -> currentCanvas);
+        layersPanel.setPreferredSize(new java.awt.Dimension(300, 200));
+        editorWithBar.add(layersPanel, BorderLayout.EAST);
         JSplitPane canvasSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, editorWithBar, canvasSide);
         canvasSplit.setContinuousLayout(true);
         canvasSplit.setResizeWeight(0.62);
@@ -149,6 +153,12 @@ public class VisualizationStagePanel extends JPanel {
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         bar.add(new JLabel("Разрешение превью:"));
         bar.add(combo);
+        javax.swing.JCheckBox contentCheck = new javax.swing.JCheckBox("Показать контент вместо масок");
+        contentCheck.setToolTipText("<html>Как слои контента (справа) ложатся на размещённые экраны канваса:"
+                + "<br>вне экранов — чёрное поле, где контента нет; прозрачные места контента (каша, рамка)"
+                + "<br>показывают нижние слои.</html>");
+        contentCheck.addActionListener(e -> canvasEditor.setShowContent(contentCheck.isSelected()));
+        bar.add(contentCheck);
         return bar;
     }
 

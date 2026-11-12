@@ -47,6 +47,12 @@ public class CanvasEditorPanel extends JPanel {
     private ContentCanvas canvas;
     private Runnable onChanged = () -> { };
 
+    /** «Маппинг» (v3.0): вместо масок показывать контент слоёв так, как он ложится на размещённые экраны; вне экранов —
+     *  чёрное поле (там контента нет). */
+    private boolean showContent;
+    /** Момент таймлайна, по которому рисуется контент (анимированные источники), секунды. */
+    private double contentTimeSec;
+
     private CanvasPlacement dragging;
     private double dragOffXpx, dragOffYpx;
     private CanvasPlacement selected;
@@ -176,6 +182,22 @@ public class CanvasEditorPanel extends JPanel {
         // состав кабинетов, что угодно), картинка должна быть пересчитана заново.
         maskCache.clear();
         repaint();
+    }
+
+    public void setShowContent(boolean showContent) {
+        this.showContent = showContent;
+        repaint();
+    }
+
+    public boolean isShowContent() {
+        return showContent;
+    }
+
+    public void setContentTimeSec(double contentTimeSec) {
+        this.contentTimeSec = contentTimeSec;
+        if (showContent) {
+            repaint();
+        }
     }
 
     public void setOnChanged(Runnable onChanged) {
@@ -357,16 +379,26 @@ public class CanvasEditorPanel extends JPanel {
             // сетку и подписи кабинетов, как это будет выглядеть у контентщика.
             // 2026-09-30: рисуется в масштабе пресета «Разрешение превью» (см. maskCache), а
             // не в полном разрешении; при превышении бюджета памяти — с понижением дроби.
-            MaskPreviewResolution.Choice choice = MaskPreviewResolution.choose(preset, scale,
-                    geo.width(), geo.height());
-            CachedMask cached = maskCache.computeIfAbsent(pl.getId() + "@" + choice.scale(),
-                    id -> new CachedMask(MaskImage.screen(scr, type, model.getWorkspace(),
-                            PixelGridRenderer.GridRenderOptions.of(scr, pl, canvas, settings))
-                            .render(choice.scale()), choice));
-            if (cached.choice().downgraded()) {
-                downgradedTo = Math.max(downgradedTo, cached.choice().divisor());
+            if (showContent) {
+                // чёрная подложка (контента нет) и контент слоёв поверх неё с учётом альфы
+                g2.setColor(Color.BLACK);
+                g2.fillRect(x, y, w, h);
+                BufferedImage content = model.contentFrame(scr, contentTimeSec, Math.min(1.0, scale));
+                if (content != null) {
+                    g2.drawImage(content, x, y, w, h, null);
+                }
+            } else {
+                MaskPreviewResolution.Choice choice = MaskPreviewResolution.choose(preset, scale,
+                        geo.width(), geo.height());
+                CachedMask cached = maskCache.computeIfAbsent(pl.getId() + "@" + choice.scale(),
+                        id -> new CachedMask(MaskImage.screen(scr, type, model.getWorkspace(),
+                                PixelGridRenderer.GridRenderOptions.of(scr, pl, canvas, settings))
+                                .render(choice.scale()), choice));
+                if (cached.choice().downgraded()) {
+                    downgradedTo = Math.max(downgradedTo, cached.choice().divisor());
+                }
+                g2.drawImage(cached.image(), x, y, w, h, null);
             }
-            g2.drawImage(cached.image(), x, y, w, h, null);
             g2.setColor(isSelected ? Color.WHITE : Palette.BORDER);
             g2.setStroke(new BasicStroke(isSelected ? 2.5f : 1.4f));
             g2.drawRect(x, y, w, h);

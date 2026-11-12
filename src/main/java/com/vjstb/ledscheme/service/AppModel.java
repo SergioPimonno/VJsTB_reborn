@@ -162,7 +162,8 @@ public class AppModel {
                               java.util.Map<Screen, Screen> extraScreensSnapshot,
                               List<com.vjstb.ledscheme.model.ProjectionSurface> surfacesSnapshot,
                               java.util.Map<com.vjstb.ledscheme.model.StageVizLayout,
-                                      List<com.vjstb.ledscheme.model.StageVizPlacement>> stageVizPlacementsSnapshot) {
+                                      List<com.vjstb.ledscheme.model.StageVizPlacement>> stageVizPlacementsSnapshot,
+                              List<com.vjstb.ledscheme.model.ContentLayer> contentLayersSnapshot) {
     }
 
     /** Свойства маски экрана на момент снимка отмены (2026-09-30: пресет/своя пара цветов и
@@ -6912,7 +6913,81 @@ public class AppModel {
         }
         pushUndo("Удаление канваса «" + canvas.getName() + "»");
         currentScene.getCanvases().remove(canvas);
+        currentScene.getContentLayers().removeIf(l -> canvas.getId().equals(l.getCanvasId()));
         changed();
+    }
+
+    // ---- слои контента («Маппинг», v3.0): таймлайн сцены, см. model.ContentLayer ----
+
+    /** Открытые файлы контента (кеш по пути); общий для редактора канваса, 3D-сцены и экспортов. */
+    private final com.vjstb.ledscheme.service.content.ContentLibrary contentLibrary =
+            new com.vjstb.ledscheme.service.content.ContentLibrary();
+
+    public com.vjstb.ledscheme.service.content.ContentLibrary contentLibrary() {
+        return contentLibrary;
+    }
+
+    /** Слои текущей сцены, индекс 0 — нижний. */
+    public List<com.vjstb.ledscheme.model.ContentLayer> contentLayers() {
+        return currentScene != null ? currentScene.getContentLayers() : List.of();
+    }
+
+    /** Новый слой поверх остальных; имя — по файлу. */
+    public com.vjstb.ledscheme.model.ContentLayer addContentLayer(String sourcePath, String canvasId) {
+        requireSceneForLayouts();
+        pushUndo("Новый слой контента");
+        String name = new java.io.File(sourcePath).getName();
+        int dot = name.lastIndexOf('.');
+        com.vjstb.ledscheme.model.ContentLayer layer = new com.vjstb.ledscheme.model.ContentLayer(
+                dot > 0 ? name.substring(0, dot) : name, sourcePath, canvasId);
+        currentScene.getContentLayers().add(layer);
+        changed();
+        return layer;
+    }
+
+    /** Правка слоя одной записью отмены: {@code edit} меняет его поля. */
+    public void updateContentLayer(com.vjstb.ledscheme.model.ContentLayer layer, String label, Runnable edit) {
+        requireSceneForLayouts();
+        pushUndo(label);
+        edit.run();
+        changed();
+    }
+
+    public void deleteContentLayer(com.vjstb.ledscheme.model.ContentLayer layer) {
+        requireSceneForLayouts();
+        pushUndo("Удаление слоя контента");
+        currentScene.getContentLayers().remove(layer);
+        changed();
+    }
+
+    /** Двигает слой на {@code delta} позиций списка (отрицательное — вниз по таймлайну, положительное — вверх). */
+    public void moveContentLayer(com.vjstb.ledscheme.model.ContentLayer layer, int delta) {
+        requireSceneForLayouts();
+        List<com.vjstb.ledscheme.model.ContentLayer> list = currentScene.getContentLayers();
+        int from = list.indexOf(layer);
+        int to = Math.max(0, Math.min(list.size() - 1, from + delta));
+        if (from < 0 || from == to) {
+            return;
+        }
+        pushUndo("Порядок слоёв контента");
+        list.remove(from);
+        list.add(to, layer);
+        changed();
+    }
+
+    /**
+     * Кадр контента для экрана или проекционной плоскости текущей сцены (см. {@code ContentCompositor}); {@code null}, если
+     * ни один слой экран не касается.
+     */
+    public java.awt.image.BufferedImage contentFrame(Screen screen, double tSec, double scale) {
+        if (currentScene == null) {
+            return null;
+        }
+        MaskGeometry geo = MaskGeometry.of(screen, typeOf(screen), workspace);
+        Scene scene = currentScene;
+        return com.vjstb.ledscheme.service.content.ContentCompositor.renderScreen(scene.getContentLayers(),
+                id -> scene.getCanvases().stream().filter(c -> c.getId().equals(id)).findFirst().orElse(null),
+                contentLibrary, screen.getId(), geo.width(), geo.height(), tSec, scale);
     }
 
     // ---- проекторы (сцена-scoped данные; UI-калькулятор выпилен, модель и её
@@ -9774,8 +9849,12 @@ public class AppModel {
         for (com.vjstb.ledscheme.model.StageVizLayout l : currentScene.getStageVizLayouts()) {
             vizPlacements.put(l, copyPlacements(l.getPlacements()));
         }
+        List<com.vjstb.ledscheme.model.ContentLayer> layersSnap = new ArrayList<>();
+        for (com.vjstb.ledscheme.model.ContentLayer l : currentScene.getContentLayers()) {
+            layersSnap.add(l.copy());
+        }
         undoStack.push(new UndoEntry(screenSnap, pc, sc, cv, sn, se, sh, actionLabel, screens, groups, meta,
-                maskProps, poses, extra, surf, vizPlacements));
+                maskProps, poses, extra, surf, vizPlacements, layersSnap));
         while (undoStack.size() > UNDO_LIMIT) {
             undoStack.removeLast();
         }
@@ -9827,6 +9906,7 @@ public class AppModel {
         currentScene.setSchemaEdges(snap.schemaEdgesSnapshot());
         currentScene.setSchemaSheets(snap.schemaSheetsSnapshot());
         currentScene.setProjectionSurfaces(new ArrayList<>(snap.surfacesSnapshot()));
+        currentScene.setContentLayers(new ArrayList<>(snap.contentLayersSnapshot()));
         if (snap.stageVizPlacementsSnapshot() != null) {
             snap.stageVizPlacementsSnapshot().forEach((layout, placements) -> {
                 if (currentScene.getStageVizLayouts().contains(layout)) { // раскладку могли удалить после снимка

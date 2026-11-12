@@ -52,6 +52,14 @@ public class CanvasPlacement {
     private boolean showCross;
     private boolean showCorner;
     private boolean showLogo;
+    /** Ширина/высота участка канваса, который «видит» экран (v3.0, «Маппинг»), px канваса; {@code null} — размер маски
+     *  экрана (1:1). Если участок меньше или больше маски, контент масштабируется под экран, как у feed rect в d3. */
+    private Integer srcW;
+    private Integer srcH;
+    /** Поворот контента на экране по часовой стрелке: 0, 90, 180 или 270°. */
+    private int rotation;
+    private boolean flipX;
+    private boolean flipY;
 
     public CanvasPlacement() {
     }
@@ -193,6 +201,48 @@ public class CanvasPlacement {
         this.showLogo = showLogo;
     }
 
+    public Integer getSrcW() {
+        return srcW;
+    }
+
+    public void setSrcW(Integer srcW) {
+        this.srcW = srcW != null && srcW > 0 ? srcW : null;
+    }
+
+    public Integer getSrcH() {
+        return srcH;
+    }
+
+    public void setSrcH(Integer srcH) {
+        this.srcH = srcH != null && srcH > 0 ? srcH : null;
+    }
+
+    public int getRotation() {
+        return rotation;
+    }
+
+    /** Приводится к ближайшему из 0/90/180/270. */
+    public void setRotation(int rotation) {
+        int r = ((rotation % 360) + 360) % 360;
+        this.rotation = (int) (Math.round(r / 90.0) % 4) * 90;
+    }
+
+    public boolean isFlipX() {
+        return flipX;
+    }
+
+    public void setFlipX(boolean flipX) {
+        this.flipX = flipX;
+    }
+
+    public boolean isFlipY() {
+        return flipY;
+    }
+
+    public void setFlipY(boolean flipY) {
+        this.flipY = flipY;
+    }
+
     public CanvasPlacement copy() {
         CanvasPlacement p = new CanvasPlacement();
         p.id = id;
@@ -210,6 +260,11 @@ public class CanvasPlacement {
         p.showCross = showCross;
         p.showCorner = showCorner;
         p.showLogo = showLogo;
+        p.srcW = srcW;
+        p.srcH = srcH;
+        p.rotation = rotation;
+        p.flipX = flipX;
+        p.flipY = flipY;
         return p;
     }
 }

@@ -91,6 +91,8 @@ public class Scene {
     /** Проекционные плоскости сцены (v3.0, см. {@link ProjectionSurface}). Старые проекты без поля — пустой список;
      *  старые версии приложения поле пропускают. */
     private List<ProjectionSurface> projectionSurfaces = new ArrayList<>();
+    /** Слои контента таймлайна сцены (v3.0, «Маппинг», см. {@link ContentLayer}): индекс 0 — нижний слой. */
+    private List<ContentLayer> contentLayers = new ArrayList<>();
 
     public Scene() {
     }
@@ -440,6 +442,14 @@ public class Scene {
 
     public void setProjectionSurfaces(List<ProjectionSurface> projectionSurfaces) {
         this.projectionSurfaces = projectionSurfaces != null ? projectionSurfaces : new ArrayList<>();
+    }
+
+    public List<ContentLayer> getContentLayers() {
+        return contentLayers;
+    }
+
+    public void setContentLayers(List<ContentLayer> contentLayers) {
+        this.contentLayers = contentLayers != null ? contentLayers : new ArrayList<>();
     }
 
     public List<StageVizLayout> getStageVizLayouts() {
