@@ -492,7 +492,7 @@ class SchemaEdgeRoutingTest {
     }
 
     @Test
-    void screenPresetIsUnaffectedByRoleColorsAndKeepsTheOldDefault(@TempDir Path dir) {
+    void screenPresetUsesReadableDefaultColorForTheSourcePortRole(@TempDir Path dir) {
         AppModel model = model(dir);
         SchemaNode a = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.SOURCE, "A", 0, 0, null);
         CardPort sync = model.addCardToNode(a, "Синхро", List.of(
@@ -507,8 +507,74 @@ class SchemaEdgeRoutingTest {
         canvas.renderImage(10, 10, false, 1.0);
         Color color = canvas.edgeDefaultColorForTest(edge);
 
-        assertEquals(com.vjstb.ledscheme.ui.Palette.MUTED, color,
-                "«Экранный» пресет пока не задаёт цвета ролей — поведение не должно поменяться");
+        assertEquals(new Color(0xED, 0x86, 0x1C), color,
+                "«Экранный»: синхронизация получает понятный цвет роли источника");
+    }
+
+    @Test
+    void profileRoleColorOverridesThePresetForNewUnpaintedEdges(@TempDir Path dir) {
+        AppModel model = model(dir);
+        SchemaNode a = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.SOURCE, "A", 0, 0, null);
+        CardPort data = model.addCardToNode(a, "LED", List.of(
+                new CardPort("Ethernet", PortDirection.OUT, 1))).getPorts().get(0);
+        data.setRole(InterfaceRole.LED_DATA);
+        SchemaNode b = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.SOURCE, "B", 300, 0, null);
+        CardPort input = model.addCardToNode(b, "LED", List.of(
+                new CardPort("Ethernet", PortDirection.IN, 1))).getPorts().get(0);
+        SchemaEdge edge = model.addSchemaEdge(SchemaMode.SIGNAL, a.getId(), data.getId(), b.getId(), input.getId(), null);
+
+        SettingsManager settings = new SettingsManager(new SettingsStore(new File(dir.toFile(), "profile.json")));
+        settings.setSchemaRoleLineColor(InterfaceRole.LED_DATA, 0x1666CC);
+        SchemaCanvasPanel canvas = new SchemaCanvasPanel(model, SchemaMode.SIGNAL, settings);
+        canvas.renderImage(10, 10, false, 1.0);
+
+        assertEquals(new Color(0x1666CC), canvas.edgeDefaultColorForTest(edge),
+                "цвет профиля должен победить стартовый цвет роли, не записываясь в саму связь");
+        assertEquals(null, edge.getColor(), "связь осталась без ручного переопределения цвета");
+    }
+
+    /** Баг-репорт пользователя 2026-10-31: при переносе выделенной группы
+     *  автотрасса ехала вместе с блоками, а вручную выставленные точки излома
+     *  оставались на старом месте. Для связи, оба конца которой входят в группу,
+     *  вся ломаная обязана сдвигаться на ту же дельту. */
+    @Test
+    void draggingBothEndsOfAManualRouteMovesEveryWaypointWithTheSelectedGroup(@TempDir Path dir) {
+        AppModel model = model(dir);
+        SchemaNode a = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.SOURCE, "A", 20, 20, null);
+        SchemaNode b = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.SOURCE, "B", 320, 20, null);
+        SchemaEdge edge = model.addSchemaEdge(SchemaMode.SIGNAL, a.getId(), b.getId(), null);
+        model.setSchemaEdgeWaypoints(edge, List.of(new EdgeWaypoint(150, 80), new EdgeWaypoint(240, 80)));
+        model.setEdgeRouteMode(edge, EdgeRouteMode.MANUAL);
+        SchemaCanvasPanel canvas = canvas(model, dir);
+        canvas.setSize(900, 500);
+
+        // Сначала обычное выделение A, затем Ctrl+клик B — ровно путь пользователя.
+        click(canvas, 30, 30, 0);
+        click(canvas, 330, 30, java.awt.event.InputEvent.CTRL_DOWN_MASK);
+        drag(canvas, 30, 30, 80, 60);
+
+        assertEquals(70, a.getX(), 1e-6);
+        assertEquals(370, b.getX(), 1e-6);
+        assertEquals(200, edge.getWaypoints().get(0).getX(), 1e-6);
+        assertEquals(110, edge.getWaypoints().get(0).getY(), 1e-6);
+        assertEquals(290, edge.getWaypoints().get(1).getX(), 1e-6);
+        assertEquals(110, edge.getWaypoints().get(1).getY(), 1e-6);
+    }
+
+    private static void click(SchemaCanvasPanel canvas, int x, int y, int modifiers) {
+        canvas.dispatchEvent(new java.awt.event.MouseEvent(canvas, java.awt.event.MouseEvent.MOUSE_PRESSED,
+                System.nanoTime(), modifiers, x, y, 1, false, java.awt.event.MouseEvent.BUTTON1));
+        canvas.dispatchEvent(new java.awt.event.MouseEvent(canvas, java.awt.event.MouseEvent.MOUSE_RELEASED,
+                System.nanoTime(), modifiers, x, y, 1, false, java.awt.event.MouseEvent.BUTTON1));
+    }
+
+    private static void drag(SchemaCanvasPanel canvas, int fromX, int fromY, int toX, int toY) {
+        canvas.dispatchEvent(new java.awt.event.MouseEvent(canvas, java.awt.event.MouseEvent.MOUSE_PRESSED,
+                System.nanoTime(), 0, fromX, fromY, 1, false, java.awt.event.MouseEvent.BUTTON1));
+        canvas.dispatchEvent(new java.awt.event.MouseEvent(canvas, java.awt.event.MouseEvent.MOUSE_DRAGGED,
+                System.nanoTime(), 0, toX, toY, 1, false, java.awt.event.MouseEvent.BUTTON1));
+        canvas.dispatchEvent(new java.awt.event.MouseEvent(canvas, java.awt.event.MouseEvent.MOUSE_RELEASED,
+                System.nanoTime(), 0, toX, toY, 1, false, java.awt.event.MouseEvent.BUTTON1));
     }
 
     @Test

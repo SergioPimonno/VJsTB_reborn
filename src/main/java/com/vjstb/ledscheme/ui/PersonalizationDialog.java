@@ -3,6 +3,7 @@ package com.vjstb.ledscheme.ui;
 import com.vjstb.ledscheme.settings.SchemaStylePreset;
 import com.vjstb.ledscheme.settings.SettingsManager;
 import com.vjstb.ledscheme.settings.UserProfile;
+import com.vjstb.ledscheme.model.InterfaceRole;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -51,6 +52,7 @@ public class PersonalizationDialog extends javax.swing.JDialog {
      *  остальной персонализацией профиля, а не в поведенческих переключателях). */
     private boolean refreshingSchemaCombos;
     private final List<JButton> signalSwatches = new ArrayList<>();
+    private final java.util.Map<InterfaceRole, JButton> schemaRoleLineSwatches = new java.util.EnumMap<>(InterfaceRole.class);
     private JButton phase1Swatch;
     private JButton phase2Swatch;
     private JButton phase3Swatch;
@@ -84,6 +86,7 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         reset.addActionListener(e -> {
             settings.updateActiveProfileColors(null, null, null, null, null, null);
             settings.setReceiverCardColor(null);
+            settings.clearSchemaRoleLineColors();
             Palette.applyProfile(settings.activeProfile());
             refreshSwatches();
         });
@@ -434,6 +437,20 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         signalWrap.add(signalRow, java.awt.BorderLayout.CENTER);
         body.add(signalWrap);
 
+        JPanel roleRows = new JPanel();
+        roleRows.setLayout(new BoxLayout(roleRows, BoxLayout.Y_AXIS));
+        for (InterfaceRole role : InterfaceRole.values()) {
+            JButton sw = swatch();
+            sw.addActionListener(e -> pickSchemaRoleLineColor(role));
+            schemaRoleLineSwatches.put(role, sw);
+            roleRows.add(colorRow(role.getLabel(), sw));
+        }
+        JPanel roleWrap = new JPanel(new java.awt.BorderLayout());
+        roleWrap.setAlignmentX(Component.LEFT_ALIGNMENT);
+        roleWrap.add(new JLabel("Цвета ролей связей общей схемы:"), java.awt.BorderLayout.NORTH);
+        roleWrap.add(roleRows, java.awt.BorderLayout.CENTER);
+        body.add(roleWrap);
+
         return (JPanel) UiKit.section("Цвета", body);
     }
 
@@ -493,6 +510,10 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         receiverCardSwatch.setBackground(Palette.RECEIVER_CARD);
         for (int i = 0; i < signalSwatches.size(); i++) {
             signalSwatches.get(i).setBackground(Palette.signalColor(i));
+        }
+        for (InterfaceRole role : InterfaceRole.values()) {
+            Color color = schemaRoleLineColor(role);
+            schemaRoleLineSwatches.get(role).setBackground(color);
         }
 
         phase1Swatch.removeActionListener(phase1Listener);
@@ -566,6 +587,20 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         settings.setReceiverCardColor(rgb(picked));
         Palette.applyProfile(settings.activeProfile());
         refreshSwatches();
+    }
+
+    private Color schemaRoleLineColor(InterfaceRole role) {
+        Integer rgb = settings.activeProfile().getSchemaRoleLineColor(role);
+        Color fallback = SchemaStyle.defaultScreenRoleLineColors().get(role);
+        return rgb != null ? new Color(rgb) : fallback != null ? fallback : Palette.MUTED;
+    }
+
+    private void pickSchemaRoleLineColor(InterfaceRole role) {
+        Color picked = JColorChooser.showDialog(this, "Цвет связи: " + role.getLabel(), schemaRoleLineColor(role));
+        if (picked != null) {
+            settings.setSchemaRoleLineColor(role, rgb(picked));
+            refreshSwatches();
+        }
     }
 
     private static Integer rgb(Color c) {
