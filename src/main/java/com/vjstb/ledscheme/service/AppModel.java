@@ -87,6 +87,11 @@ public class AppModel {
 
     public enum Mode { POWER, SIGNAL }
 
+    /** Геометрические команды для выделения блоков общей схемы. */
+    public enum SchemaNodeAlignment {
+        LEFT, CENTER_HORIZONTAL, RIGHT, TOP, CENTER_VERTICAL, BOTTOM, DISTRIBUTE_HORIZONTAL, DISTRIBUTE_VERTICAL
+    }
+
     public interface Listener {
         void onModelChanged();
     }
@@ -3234,6 +3239,9 @@ public class AppModel {
 
     /** Перемещение узла (драг мышью) — вызывать один раз по отпусканию кнопки, не на каждый кадр. */
     public void moveSchemaNode(SchemaNode node, double x, double y) {
+        if (node.isPositionLocked()) {
+            return;
+        }
         pushUndo("Перемещение узла схемы");
         node.setX(x);
         node.setY(y);
@@ -3253,10 +3261,94 @@ public class AppModel {
         }
         pushUndo("Перемещение узлов схемы");
         for (java.util.Map.Entry<SchemaNode, double[]> e : positions.entrySet()) {
+            if (e.getKey().isPositionLocked()) {
+                continue;
+            }
             e.getKey().setX(e.getValue()[0]);
             e.getKey().setY(e.getValue()[1]);
         }
         changed();
+    }
+
+    /** Закрепляет/освобождает положение группы блоков одной записью отмены. */
+    public void setSchemaNodesPositionLocked(Collection<SchemaNode> nodes, boolean locked) {
+        List<SchemaNode> changedNodes = nodes.stream()
+                .filter(n -> n.isPositionLocked() != locked).toList();
+        if (changedNodes.isEmpty()) {
+            return;
+        }
+        pushUndo(locked ? "Закрепление положения блоков схемы" : "Освобождение положения блоков схемы");
+        changedNodes.forEach(n -> n.setPositionLocked(locked));
+        changed();
+    }
+
+    /** Выравнивает незакреплённые блоки выбранной группы. Для распределения
+     *  сохраняются крайние блоки, а промежутки между границами становятся равными. */
+    public void alignSchemaNodes(Collection<SchemaNode> nodes, SchemaNodeAlignment alignment) {
+        List<SchemaNode> targets = nodes.stream().filter(n -> !n.isPositionLocked()).toList();
+        if (targets.size() < 2 || (alignment == SchemaNodeAlignment.DISTRIBUTE_HORIZONTAL
+                || alignment == SchemaNodeAlignment.DISTRIBUTE_VERTICAL) && targets.size() < 3) {
+            return;
+        }
+        pushUndo("Выравнивание блоков схемы");
+        switch (alignment) {
+            case LEFT -> {
+                double x = targets.stream().mapToDouble(SchemaNode::getX).min().orElseThrow();
+                targets.forEach(n -> n.setX(x));
+            }
+            case CENTER_HORIZONTAL -> {
+                double min = targets.stream().mapToDouble(SchemaNode::getX).min().orElseThrow();
+                double max = targets.stream().mapToDouble(n -> n.getX() + n.getWidth()).max().orElseThrow();
+                double center = (min + max) / 2;
+                targets.forEach(n -> n.setX(center - n.getWidth() / 2));
+            }
+            case RIGHT -> {
+                double x = targets.stream().mapToDouble(n -> n.getX() + n.getWidth()).max().orElseThrow();
+                targets.forEach(n -> n.setX(x - n.getWidth()));
+            }
+            case TOP -> {
+                double y = targets.stream().mapToDouble(SchemaNode::getY).min().orElseThrow();
+                targets.forEach(n -> n.setY(y));
+            }
+            case CENTER_VERTICAL -> {
+                double min = targets.stream().mapToDouble(SchemaNode::getY).min().orElseThrow();
+                double max = targets.stream().mapToDouble(n -> n.getY() + n.getHeight()).max().orElseThrow();
+                double center = (min + max) / 2;
+                targets.forEach(n -> n.setY(center - n.getHeight() / 2));
+            }
+            case BOTTOM -> {
+                double y = targets.stream().mapToDouble(n -> n.getY() + n.getHeight()).max().orElseThrow();
+                targets.forEach(n -> n.setY(y - n.getHeight()));
+            }
+            case DISTRIBUTE_HORIZONTAL -> distributeSchemaNodes(targets, true);
+            case DISTRIBUTE_VERTICAL -> distributeSchemaNodes(targets, false);
+        }
+        changed();
+    }
+
+    private static void distributeSchemaNodes(List<SchemaNode> targets, boolean horizontal) {
+        List<SchemaNode> sorted = new ArrayList<>(targets);
+        sorted.sort(java.util.Comparator.comparingDouble(n -> horizontal ? n.getX() : n.getY()));
+        double firstEnd = horizontal ? sorted.get(0).getX() + sorted.get(0).getWidth()
+                : sorted.get(0).getY() + sorted.get(0).getHeight();
+        SchemaNode last = sorted.get(sorted.size() - 1);
+        double lastStart = horizontal ? last.getX() : last.getY();
+        double middleSize = 0;
+        for (int i = 1; i < sorted.size() - 1; i++) {
+            middleSize += horizontal ? sorted.get(i).getWidth() : sorted.get(i).getHeight();
+        }
+        double gap = (lastStart - firstEnd - middleSize) / (sorted.size() - 1);
+        double next = firstEnd + gap;
+        for (int i = 1; i < sorted.size() - 1; i++) {
+            SchemaNode n = sorted.get(i);
+            if (horizontal) {
+                n.setX(next);
+                next += n.getWidth() + gap;
+            } else {
+                n.setY(next);
+                next += n.getHeight() + gap;
+            }
+        }
     }
 
     /** «Расставить блоки»: авторасстановка ВСЕХ блоков открытого листа режима {@code mode} колонками
@@ -3269,6 +3361,7 @@ public class AppModel {
         java.util.Map<SchemaNode, double[]> positions =
                 com.vjstb.ledscheme.service.schemalayout.SchemaAutoArrange.arrange(
                         schemaNodesForCurrentScene(mode), mode);
+        positions.entrySet().removeIf(e -> e.getKey().isPositionLocked());
         if (positions.isEmpty()) {
             return 0;
         }
@@ -3278,7 +3371,9 @@ public class AppModel {
             node.setY(xy[1]);
         });
         for (SchemaEdge edge : schemaEdgesForCurrentScene(mode)) {
-            if (edge.effectiveRouteMode() == EdgeRouteMode.MANUAL) {
+            boolean endpointMoved = positions.keySet().stream().anyMatch(node -> node.getId().equals(edge.getFromNodeId())
+                    || node.getId().equals(edge.getToNodeId()));
+            if (endpointMoved && edge.effectiveRouteMode() == EdgeRouteMode.MANUAL) {
                 edge.setRouteMode(EdgeRouteMode.AUTO);
                 edge.setWaypoints(List.of());
             }

@@ -90,6 +90,10 @@ public class SchemaNode {
      *  — используется стандартный размер (см. {@code SchemaLayoutMetrics}/шрифты
      *  {@code SchemaCanvasPanel} по умолчанию). */
     private Integer fontSize;
+    /** Положение блока закреплено пользователем: команды выравнивания/авторасстановки
+     *  и перетаскивание не меняют его координаты. Размер и содержимое блока остаются
+     *  редактируемыми — фиксируется именно место на холсте, а не сам узел. */
+    private boolean positionLocked;
     /** Лист (блок-схема, {@link SchemaSheet#getId()}) сцены, на котором стоит узел —
      *  запрос пользователя 2026-09-30, несколько схем на сцену. {@code null} или
      *  ссылка на несуществующий лист — узел из старого проекта (до листов) или
@@ -307,6 +311,14 @@ public class SchemaNode {
         this.fontSize = fontSize;
     }
 
+    public boolean isPositionLocked() {
+        return positionLocked;
+    }
+
+    public void setPositionLocked(boolean positionLocked) {
+        this.positionLocked = positionLocked;
+    }
+
     public String getSheetId() {
         return sheetId;
     }
@@ -367,6 +379,7 @@ public class SchemaNode {
         n.onlyUsedPorts = onlyUsedPorts;
         n.networkDeviceTypeId = networkDeviceTypeId;
         n.fontSize = fontSize;
+        n.positionLocked = positionLocked;
         n.sheetId = sheetId;
         n.mergedBusPortIds = new ArrayList<>(mergedBusPortIds);
         n.busLabelOffsets = new java.util.HashMap<>();

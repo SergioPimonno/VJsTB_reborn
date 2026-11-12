@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import com.vjstb.ledscheme.model.InterfaceRole;
 
 /**
  * Профиль пользовательских настроек: цвета интерфейса (переопределяют встроенную
@@ -27,6 +28,9 @@ public class UserProfile {
     /** Цвет «Приёмные карты» (null — встроенный, см. {@code Palette.RECEIVER_CARD}). */
     private Integer receiverCardColor;
     private List<Integer> signalColors;
+    /** Свои цвета ролей гнёзд для новых/непереопределённых связей на общей схеме.
+     *  Пусто у существующих профилей — используются цвета пресета оформления. */
+    private Map<InterfaceRole, Integer> schemaRoleLineColors;
     /** «Недавние» цвета линии (см. {@code RecentColorsChooserPanel}) — ОБЩИЙ список
      *  для всех мест, что красят "линии" (цепочки питания/сигнала, связи общей
      *  схемы, связи сетевого менеджера), в порядке "последний выбранный — первый".
@@ -517,6 +521,36 @@ public class UserProfile {
 
     public void setSignalColors(List<Integer> signalColors) {
         this.signalColors = signalColors;
+    }
+
+    public Map<InterfaceRole, Integer> getSchemaRoleLineColors() {
+        return schemaRoleLineColors != null ? new java.util.EnumMap<>(schemaRoleLineColors)
+                : new java.util.EnumMap<>(InterfaceRole.class);
+    }
+
+    /** Jackson-сеттер: старый профиль без поля остаётся с пустой картой. */
+    public void setSchemaRoleLineColors(Map<InterfaceRole, Integer> schemaRoleLineColors) {
+        this.schemaRoleLineColors = schemaRoleLineColors == null || schemaRoleLineColors.isEmpty() ? null
+                : new java.util.EnumMap<>(schemaRoleLineColors);
+    }
+
+    public Integer getSchemaRoleLineColor(InterfaceRole role) {
+        return schemaRoleLineColors != null ? schemaRoleLineColors.get(role) : null;
+    }
+
+    public void setSchemaRoleLineColor(InterfaceRole role, Integer rgb) {
+        if (schemaRoleLineColors == null) {
+            schemaRoleLineColors = new java.util.EnumMap<>(InterfaceRole.class);
+        }
+        if (rgb == null) {
+            schemaRoleLineColors.remove(role);
+        } else {
+            schemaRoleLineColors.put(role, rgb);
+        }
+    }
+
+    public void clearSchemaRoleLineColors() {
+        schemaRoleLineColors = null;
     }
 
     public List<Integer> getRecentLineColors() {
@@ -1210,6 +1244,7 @@ public class UserProfile {
         p.phaseNoneColor = phaseNoneColor;
         p.accentColor = accentColor;
         p.signalColors = signalColors != null ? new ArrayList<>(signalColors) : null;
+        p.schemaRoleLineColors = schemaRoleLineColors != null ? new java.util.EnumMap<>(schemaRoleLineColors) : null;
         p.recentLineColors = recentLineColors != null ? new ArrayList<>(recentLineColors) : null;
         p.recentMaskColors = recentMaskColors != null ? new ArrayList<>(recentMaskColors) : null;
         p.layout = new LinkedHashMap<>(layout);

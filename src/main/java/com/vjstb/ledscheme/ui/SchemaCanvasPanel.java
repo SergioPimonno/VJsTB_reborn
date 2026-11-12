@@ -86,6 +86,10 @@ public class SchemaCanvasPanel extends JPanel {
      *  ({@link #dragNode}), затем применяется ко всем остальным от их собственных
      *  стартовых координат. Очищается по отпусканию кнопки. */
     private final java.util.Map<SchemaNode, double[]> dragStartPositions = new java.util.LinkedHashMap<>();
+    /** Исходные координаты ручных изломов на время перетаскивания блоков. Нужны,
+     *  чтобы кадры драга пересчитывались от одной базы, а не сдвигали трассу
+     *  повторно от уже изменённых точек. */
+    private final Map<SchemaEdge, List<double[]>> dragStartWaypoints = new IdentityHashMap<>();
     private SchemaNode resizeNode;
     /** Точка излома связи, которую сейчас тащат мышью (см. Task #85/v1.4) — null,
      *  если ничего не тащат. */
@@ -476,6 +480,10 @@ public class SchemaCanvasPanel extends JPanel {
                     selectedNodes.clear();
                     selectedNodes.add(resizeHit);
                     selectSingleEdge(null);
+                    if (resizeHit.isPositionLocked()) {
+                        repaint();
+                        return;
+                    }
                     resizeNode = resizeHit;
                     repaint();
                     return;
@@ -511,13 +519,20 @@ public class SchemaCanvasPanel extends JPanel {
                         selectedNodes.add(hit);
                     }
                     selectSingleEdge(null);
+                    if (hit.isPositionLocked()) {
+                        repaint();
+                        return;
+                    }
                     dragNode = hit;
                     dragOffX = mp.x - hit.getX();
                     dragOffY = mp.y - hit.getY();
                     dragStartPositions.clear();
                     for (SchemaNode n : selectedNodes) {
-                        dragStartPositions.put(n, new double[]{n.getX(), n.getY()});
+                        if (!n.isPositionLocked()) {
+                            dragStartPositions.put(n, new double[]{n.getX(), n.getY()});
+                        }
                     }
+                    captureDragStartWaypoints();
                     repaint();
                     return;
                 }
@@ -769,15 +784,15 @@ public class SchemaCanvasPanel extends JPanel {
                     double[] anchorStart = dragStartPositions.get(dragNode);
                     double dx = anchorStart != null ? candidateX - anchorStart[0] : 0;
                     double dy = anchorStart != null ? candidateY - anchorStart[1] : 0;
-                    for (SchemaNode n : selectedNodes) {
+                    for (SchemaNode n : dragStartPositions.keySet()) {
                         double[] start = dragStartPositions.get(n);
                         if (start == null) {
                             continue;
                         }
                         n.setX(Math.max(0, start[0] + dx));
                         n.setY(Math.max(0, start[1] + dy));
-                        keepOrthogonalWaypointsForNode(n);
                     }
+                    adjustManualWaypointsForNodeDrag();
                     revalidate();
                     repaint();
                 } else if (rubberBandStart != null) {
@@ -922,6 +937,7 @@ public class SchemaCanvasPanel extends JPanel {
                     }
                     dragNode = null;
                     dragStartPositions.clear();
+                    dragStartWaypoints.clear();
                     onChanged.run();
                 } else if (rubberBandStart != null) {
                     finishRubberBandSelection();
@@ -2114,6 +2130,62 @@ public class SchemaCanvasPanel extends JPanel {
         }
     }
 
+    /** Восстанавливает ручные точки маршрутов к состоянию в момент нажатия и
+     *  переносит целую ломаную вместе с группой, если перемещаются ОБА её конца
+     *  одинаково. Это сохраняет кропотливо расставленные пользователем изломы;
+     *  когда движется только один конец, остаётся прежняя ортогональная подстройка
+     *  ближайшей точки у соответствующего порта. */
+    private void adjustManualWaypointsForNodeDrag() {
+        for (Map.Entry<SchemaEdge, List<double[]>> entry : dragStartWaypoints.entrySet()) {
+            SchemaEdge edge = entry.getKey();
+            List<EdgeWaypoint> waypoints = edge.getWaypoints();
+            List<double[]> start = entry.getValue();
+            for (int i = 0; i < waypoints.size(); i++) {
+                waypoints.get(i).setX(start.get(i)[0]);
+                waypoints.get(i).setY(start.get(i)[1]);
+            }
+            double[] fromDelta = dragDeltaFor(edge.getFromNodeId());
+            double[] toDelta = dragDeltaFor(edge.getToNodeId());
+            if (fromDelta != null && toDelta != null
+                    && Math.abs(fromDelta[0] - toDelta[0]) < 1e-6
+                    && Math.abs(fromDelta[1] - toDelta[1]) < 1e-6) {
+                for (EdgeWaypoint waypoint : waypoints) {
+                    waypoint.setX(waypoint.getX() + fromDelta[0]);
+                    waypoint.setY(waypoint.getY() + fromDelta[1]);
+                }
+            } else if (settings.activeProfile().isOrthogonalEdgeEditing()) {
+                SchemaNode from = nodeById(edge.getFromNodeId());
+                SchemaNode to = nodeById(edge.getToNodeId());
+                if (fromDelta != null && from != null) {
+                    alignNearEndWaypoint(edge, from, edge.getFromPortId(), true);
+                }
+                if (toDelta != null && to != null) {
+                    alignNearEndWaypoint(edge, to, edge.getToPortId(), false);
+                }
+            }
+        }
+    }
+
+    private double[] dragDeltaFor(String nodeId) {
+        SchemaNode node = nodeById(nodeId);
+        double[] start = node != null ? dragStartPositions.get(node) : null;
+        return start != null ? new double[]{node.getX() - start[0], node.getY() - start[1]} : null;
+    }
+
+    private void captureDragStartWaypoints() {
+        dragStartWaypoints.clear();
+        for (SchemaEdge edge : edges()) {
+            if (edge.effectiveRouteMode() != EdgeRouteMode.MANUAL || edge.getWaypoints().isEmpty()) {
+                continue;
+            }
+            List<double[]> copy = new ArrayList<>();
+            for (EdgeWaypoint waypoint : edge.getWaypoints()) {
+                copy.add(new double[]{waypoint.getX(), waypoint.getY()});
+            }
+            dragStartWaypoints.put(edge, copy);
+        }
+    }
+
     private void alignNearEndWaypoint(SchemaEdge edge, SchemaNode node, String portId, boolean nearStart) {
         var pin = pinFor(node, portId, edge);
         if (pin == null) {
@@ -2712,7 +2784,8 @@ public class SchemaCanvasPanel extends JPanel {
             return nominal != null ? nominal : style.defaultEdgeColor;
         }
         InterfaceRole role = roleOf(nodeById(edge.getFromNodeId()), fromPort);
-        Color roleColor = role != null ? style.roleLineColor(role) : null;
+        Integer configured = role != null ? settings.activeProfile().getSchemaRoleLineColor(role) : null;
+        Color roleColor = configured != null ? new Color(configured) : role != null ? style.roleLineColor(role) : null;
         return roleColor != null ? roleColor : style.defaultEdgeColor;
     }
 
@@ -2740,6 +2813,19 @@ public class SchemaCanvasPanel extends JPanel {
         double t = len2 == 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
         double cx = ax + t * dx, cy = ay + t * dy;
         return Math.hypot(px - cx, py - cy);
+    }
+
+    /** Небольшой значок в углу — положение, а не содержимое блока, закреплено. */
+    private void drawPositionLock(Graphics2D g2, SchemaNode node, int nodeWidth) {
+        if (!node.isPositionLocked()) {
+            return;
+        }
+        int x = (int) node.getX() + nodeWidth - 16;
+        int y = (int) node.getY() + 7;
+        g2.setColor(style.nodeBorder);
+        g2.setStroke(new BasicStroke(1.4f));
+        g2.drawArc(x + 3, y, 8, 9, 0, 180);
+        g2.fillRoundRect(x + 1, y + 6, 12, 9, 2, 2);
     }
 
     private void handleRightClick(MouseEvent e) {
@@ -2851,12 +2937,52 @@ public class SchemaCanvasPanel extends JPanel {
      *  (переименование/тип/карты — свойства ОДНОГО конкретного узла). */
     private void showMultiNodeMenu(int x, int y) {
         JPopupMenu menu = new JPopupMenu();
+        addSelectionGeometryMenuItems(menu, selectedNodes);
+        menu.addSeparator();
         addBlockLayoutMenuItems(menu, selectedNodes);
         menu.addSeparator();
         javax.swing.JMenuItem del = new javax.swing.JMenuItem("Удалить выбранные (" + selectedNodes.size() + ")");
         del.addActionListener(ev -> deleteSelected());
         menu.add(del);
         menu.show(this, x, y);
+    }
+
+    /** Команды аккуратного размещения блоков и фиксация их координат. Доступны
+     *  и без гнёзд, поэтому добавляются отдельно от меню раскладки портов. */
+    private void addSelectionGeometryMenuItems(JPopupMenu menu, Collection<SchemaNode> targets) {
+        boolean allLocked = !targets.isEmpty() && targets.stream().allMatch(SchemaNode::isPositionLocked);
+        javax.swing.JMenu arrange = new javax.swing.JMenu("Расположить");
+        addAlignmentItem(arrange, "По левому краю", AppModel.SchemaNodeAlignment.LEFT);
+        addAlignmentItem(arrange, "По центру по горизонтали", AppModel.SchemaNodeAlignment.CENTER_HORIZONTAL);
+        addAlignmentItem(arrange, "По правому краю", AppModel.SchemaNodeAlignment.RIGHT);
+        arrange.addSeparator();
+        addAlignmentItem(arrange, "По верхнему краю", AppModel.SchemaNodeAlignment.TOP);
+        addAlignmentItem(arrange, "По центру по вертикали", AppModel.SchemaNodeAlignment.CENTER_VERTICAL);
+        addAlignmentItem(arrange, "По нижнему краю", AppModel.SchemaNodeAlignment.BOTTOM);
+        if (targets.size() >= 3) {
+            arrange.addSeparator();
+            addAlignmentItem(arrange, "Равные промежутки по горизонтали", AppModel.SchemaNodeAlignment.DISTRIBUTE_HORIZONTAL);
+            addAlignmentItem(arrange, "Равные промежутки по вертикали", AppModel.SchemaNodeAlignment.DISTRIBUTE_VERTICAL);
+        }
+        arrange.setEnabled(targets.stream().filter(n -> !n.isPositionLocked()).count() >= 2);
+        menu.add(arrange);
+        javax.swing.JMenuItem lock = new javax.swing.JMenuItem(allLocked ? "Освободить положение" : "Закрепить положение");
+        lock.addActionListener(ev -> {
+            model.setSchemaNodesPositionLocked(targets, !allLocked);
+            onChanged.run();
+            repaint();
+        });
+        menu.add(lock);
+    }
+
+    private void addAlignmentItem(javax.swing.JMenu menu, String label, AppModel.SchemaNodeAlignment alignment) {
+        javax.swing.JMenuItem item = new javax.swing.JMenuItem(label);
+        item.addActionListener(ev -> {
+            model.alignSchemaNodes(selectedNodes, alignment);
+            onChanged.run();
+            repaint();
+        });
+        menu.add(item);
     }
 
     /** «Ориентация ▸ / Повернуть по часовой / Только задействованные гнёзда / Вернуть
@@ -3180,6 +3306,9 @@ public class SchemaCanvasPanel extends JPanel {
             menu.addSeparator();
             addBlockLayoutMenuItems(menu, List.of(node));
         }
+        menu.addSeparator();
+        addSelectionGeometryMenuItems(menu, selectedNodes.size() > 1 && selectedNodes.contains(node)
+                ? selectedNodes : List.of(node));
         menu.addSeparator();
         if (contentFitSize(node) != null) {
             javax.swing.JMenuItem fitItem = new javax.swing.JMenuItem(selectedNodes.size() > 1 && selectedNodes.contains(node)
@@ -3922,6 +4051,7 @@ public class SchemaCanvasPanel extends JPanel {
             g2.setColor(pending ? style.pendingOutline : (selected ? style.selectedOutline : style.nodeBorder));
             g2.setStroke(new BasicStroke(selected || pending ? 2.5f : 1.4f));
             g2.drawRoundRect((int) n.getX(), (int) n.getY(), nw, nh, 10, 10);
+            drawPositionLock(g2, n, nw);
 
             // Перегрузка силового узла (Task #87) — суммарная нагрузка, уходящая через
             // исходящие связи узла, превышает ёмкость его входных разъёмов (см.
@@ -5907,6 +6037,7 @@ public class SchemaCanvasPanel extends JPanel {
             g2.setColor(pending ? style.pendingOutline : (selected ? style.selectedOutline : style.nodeBorder));
             g2.setStroke(new BasicStroke(selected || pending ? 2.5f : 1.4f));
             g2.drawRoundRect((int) n.getX(), (int) n.getY(), nw, nh, 10, 10);
+            drawPositionLock(g2, n, nw);
 
             com.vjstb.ledscheme.service.SchemaLoadCalc.NodeLoad nodeLoad = null;
             if (mode == SchemaMode.POWER && n.getType() != SchemaNodeType.SCREEN

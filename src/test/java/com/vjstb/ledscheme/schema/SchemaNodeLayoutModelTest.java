@@ -133,4 +133,24 @@ class SchemaNodeLayoutModelTest {
         explicitAuto.setRouteMode(EdgeRouteMode.AUTO);
         assertEquals(EdgeRouteMode.AUTO, explicitAuto.effectiveRouteMode(), "явный режим всегда побеждает legacy-резолв");
     }
+
+    /** Блоки, уже выверенные на большой схеме, пользователь фиксирует перед
+     *  выравниванием остальной группы: они не должны незаметно сдвинуться. */
+    @Test
+    void lockedNodeStaysPutWhileOtherSelectedNodesAreAligned(@TempDir Path dir) {
+        AppModel model = freshModel(dir);
+        model.selectProject(model.addProject("P"));
+        model.selectScene(model.addScene("S"));
+        SchemaNode locked = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.SOURCE, "Закреплён", 20, 60, null);
+        SchemaNode free = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.SOURCE, "Свободен", 160, 10, null);
+        SchemaNode free2 = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.SOURCE, "Свободен 2", 300, 80, null);
+        model.setSchemaNodesPositionLocked(List.of(locked), true);
+
+        model.alignSchemaNodes(List.of(locked, free, free2), AppModel.SchemaNodeAlignment.TOP);
+
+        assertTrue(locked.isPositionLocked());
+        assertEquals(60, locked.getY(), 1e-6, "зафиксированный блок не участвует в перемещении");
+        assertEquals(10, free.getY(), 1e-6);
+        assertEquals(10, free2.getY(), 1e-6);
+    }
 }

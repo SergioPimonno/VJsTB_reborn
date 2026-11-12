@@ -31,10 +31,9 @@ import java.util.regex.Pattern;
  *
  * <p>{@link #roleLineColor}/{@link #powerNominalLineColor} — цвет связи ПО
  * УМОЛЧАНИЮ (роль гнезда-источника для сигнала, номинал разъёма для питания); это
- * ещё не подключено к отрисовке связей (см. PLAN.md, задача T4.4) — сейчас связь
- * всегда рисуется {@link #defaultEdgeColor} (в точности как раньше {@code
- * Palette.MUTED}), пользовательский цвет ({@code SchemaEdge.getColor()}) как и
- * раньше важнее всего (D9 PLAN.md).
+ * используется отрисовкой связей; для экранного пресета пользователь может
+ * переопределить его в профиле. Пользовательский цвет конкретной связи
+ * ({@code SchemaEdge.getColor()}) по-прежнему важнее всего (D9 PLAN.md).
  */
 public final class SchemaStyle {
 
@@ -179,8 +178,22 @@ public final class SchemaStyle {
                 .metaText(new Color(0, 0, 0, 160))
                 .nodeFill(fill)
                 .connectorPalette(connectorPalette)
-                .roleLineColors(new EnumMap<>(InterfaceRole.class)) // ещё не используется, см. T4.4
+                .roleLineColors(defaultScreenRoleLineColors())
                 .build();
+    }
+
+    /** Читаемые стартовые цвета инженерных ролей; их можно переопределить в профиле. */
+    public static Map<InterfaceRole, Color> defaultScreenRoleLineColors() {
+        Map<InterfaceRole, Color> colors = new EnumMap<>(InterfaceRole.class);
+        colors.put(InterfaceRole.NETWORK, new Color(0xD6, 0x2F, 0x2F));
+        colors.put(InterfaceRole.LED_DATA, new Color(0xD6, 0x2F, 0x2F));
+        colors.put(InterfaceRole.SYNC, new Color(0xED, 0x86, 0x1C));
+        colors.put(InterfaceRole.VIDEO, new Color(0x28, 0x79, 0xBD));
+        colors.put(InterfaceRole.AUDIO, new Color(0x8B, 0x55, 0xAD));
+        colors.put(InterfaceRole.CONTROL, new Color(0x16, 0x86, 0x6F));
+        colors.put(InterfaceRole.OTHER, Palette.MUTED);
+        colors.put(InterfaceRole.POWER, Palette.MUTED);
+        return colors;
     }
 
     /** "Печатный" — белый фон, жёлтые блоки с чёрной рамкой, чёрный текст, как на

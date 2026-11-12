@@ -164,6 +164,17 @@ public class SettingsManager {
         persist();
     }
 
+    /** Меняет цвет роли связи в активном профиле; null возвращает роль к цвету пресета. */
+    public void setSchemaRoleLineColor(com.vjstb.ledscheme.model.InterfaceRole role, Integer rgb) {
+        activeProfile().setSchemaRoleLineColor(role, rgb);
+        persist();
+    }
+
+    public void clearSchemaRoleLineColors() {
+        activeProfile().clearSchemaRoleLineColors();
+        persist();
+    }
+
     public void setPreviewWidgetEnabled(boolean enabled) {
         activeProfile().setPreviewWidgetEnabled(enabled);
         persist();
