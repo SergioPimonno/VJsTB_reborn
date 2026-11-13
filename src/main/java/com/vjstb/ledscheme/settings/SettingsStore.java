@@ -34,9 +34,7 @@ public class SettingsStore {
     }
 
     public static File defaultSettingsFile() {
-        String home = System.getProperty("user.home", ".");
-        File dir = new File(home, ".led-scheme");
-        return new File(dir, "settings.json");
+        return new File(com.vjstb.ledscheme.AppPaths.dataDir(), "settings.json");
     }
 
     public AppSettings load() {

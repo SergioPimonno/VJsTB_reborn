@@ -571,6 +571,7 @@ public class SurfaceInspectorPanel extends JPanel {
         private String lensSig = null;
 
         ProjectorRow() {
+            MathFields.enableExpressions(countSpinner);
             panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
             panel.setAlignmentX(Component.LEFT_ALIGNMENT);
             panel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Palette.BORDER),

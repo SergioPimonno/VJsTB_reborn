@@ -1,0 +1,14 @@
+{
+  "_comment": "Манифест внешних компонентов установщика. Файлы лежат в отдельном репозитории/релизе компонентов (запасной канал на случай недоступности сайта ffmpeg); sha256 проверяется установщиком. URL и хеши — заполнить после загрузки.",
+  "ffmpeg": {
+    "version": "8.1",
+    "license": "LGPL (BtbN/FFmpeg-Builds n8.1, win64 lgpl shared)",
+    "file": "ffmpeg-8.1-win64-lgpl-shared.zip",
+    "sha256": "EFFD59C96A6B9D76DF23E0356E2D15E41E5354F1E996061B4EAB095D904EE976",
+    "urls": [
+      "https://github.com/SergioPimonno/ave-toolbox-components/releases/download/ffmpeg-8.1/ffmpeg-8.1-win64-lgpl-shared.zip",
+      "https://ledschemedesigner.ru:8443/components/ffmpeg-8.1-win64-lgpl-shared.zip"
+    ],
+    "_status": "Архив собран (66 МБ, ffmpeg.exe/ffprobe.exe/DLL/LICENSE.txt из BtbN n8.1); В РЕПОЗИТОРИЙ КОМПОНЕНТОВ ЕЩЁ НЕ ВЫЛОЖЕН — создание публичного репозитория заблокировано классификатором, ждёт команды пользователя"
+  }
+}

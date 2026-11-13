@@ -85,7 +85,7 @@ public class SignalStagePanel extends JPanel {
     private final ContextBar contextBar;
     private final JCheckBox showAllScreens = new JCheckBox("Показать все экраны сцены");
     private final JToggleButton quickConnectBtn = new JToggleButton("⚡ Быстрое подключение");
-    private final JButton exportSchemeBtn = new JButton("Экспорт схемы…");
+    private final JButton exportSchemeBtn = new JButton("Экспорт схемы");
     private final SceneCanvasPanel sceneOverview;
     private final JScrollPane canvasScroll;
     private final com.vjstb.ledscheme.settings.SettingsManager settings;
@@ -506,7 +506,7 @@ public class SignalStagePanel extends JPanel {
         boolean modular = model.getCurrentScreen() != null
                 && com.vjstb.ledscheme.service.ScreenModules.of(model.getCurrentScreen(), model.getWorkspace())
                 .isModular();
-        cardsViewBtn.setVisible(modular);
+        cardsViewBtn.setVisible(modular && com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.RECEIVERS));
         if (!modular && cardsViewBtn.isSelected()) {
             chainViewBtn.setSelected(true);
             contextBar.setSchemaMode(null);
@@ -681,7 +681,7 @@ public class SignalStagePanel extends JPanel {
         }
         if (options.hidden() > 0) {
             menu.addSeparator();
-            javax.swing.JMenuItem hidden = new javax.swing.JMenuItem("Скрыто: " + options.hidden()
+            javax.swing.JMenuItem hidden = new javax.swing.JMenuItem("Скрыто:" + options.hidden()
                     + " — мало входов или портов под текущее расключение");
             hidden.setEnabled(false);
             menu.add(hidden);
@@ -927,7 +927,7 @@ public class SignalStagePanel extends JPanel {
                 JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
             }
         });
-        JButton editCtrl = new JButton("Скопировать и править…");
+        JButton editCtrl = new JButton("Скопировать и править");
         editCtrl.setToolTipText("Создать личную копию выбранного типа контроллера (включая карты) и открыть её"
                 + " на редактирование — исходный образец в библиотеке не меняется");
         editCtrl.addActionListener(e -> {
@@ -952,7 +952,7 @@ public class SignalStagePanel extends JPanel {
                 }
             }
         });
-        JButton cardsCtrl = new JButton("Карты…");
+        JButton cardsCtrl = new JButton("Карты");
         cardsCtrl.setToolTipText("Комплектация карт выбранного (в списке слева) типа контроллера — правит"
                 + " СРАЗУ библиотечный тип (как и одноимённая кнопка в разделе «Библиотеки»), без создания"
                 + " нового типа: раньше собрать карты для контроллера можно было только через отдельный"
@@ -978,7 +978,7 @@ public class SignalStagePanel extends JPanel {
         addRow.add(controllerTypeCombo, BorderLayout.CENTER);
         JPanel addButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         addButtons.setAlignmentX(LEFT_ALIGNMENT);
-        JButton replaceCtrl = new JButton("Заменить…");
+        JButton replaceCtrl = new JButton("Заменить");
         replaceCtrl.setToolTipText("Заменить выбранный в списке контроллер другой моделью: новая модель встаёт НА ЕГО"
                 + " МЕСТО (в списке остаётся столько же контроллеров), расключение переносится по номерам портов."
                 + " В меню — только модели, где хватает входов и портов под существующие цепочки.");
@@ -1442,7 +1442,7 @@ public class SignalStagePanel extends JPanel {
                     return false;
                 }
                 javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
-                javax.swing.JMenuItem colorItem = new javax.swing.JMenuItem("Цвет цепочки…");
+                javax.swing.JMenuItem colorItem = new javax.swing.JMenuItem("Цвет цепочки");
                 colorItem.addActionListener(ev -> {
                     java.awt.Color initial = chain.getColor() != null ? new java.awt.Color(chain.getColor()) : dot;
                     java.awt.Color chosen = UiKit.showColorChooser(SignalStagePanel.this,

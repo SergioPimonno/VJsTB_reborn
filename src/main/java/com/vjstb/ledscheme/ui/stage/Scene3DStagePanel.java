@@ -73,7 +73,10 @@ public class Scene3DStagePanel extends JPanel {
     private final JSpinner yawSpin = new JSpinner(new SpinnerNumberModel(0.0, -180.0, 180.0, 5.0));
     private final JCheckBox visibleCheck = new JCheckBox("Показывать экран");
     private final JCheckBox maskCheck = new JCheckBox("Маска сверху (иначе кабинеты)");
+    private final JCheckBox contentCheck = new JCheckBox("Контент слоёв (вместо кабинетов)");
     private final JCheckBox labelsCheck = new JCheckBox("Подписи экранов");
+    /** Момент таймлайна для кадров контента, секунды (воспроизведение — следующая волна). */
+    private double contentTimeSec;
     private final JComboBox<StageVizCamera> cameraCombo = new JComboBox<>();
     private final JSpinner renderW = new JSpinner(new SpinnerNumberModel(3840, 320, 16384, 160));
     private final JSpinner renderH = new JSpinner(new SpinnerNumberModel(2160, 240, 16384, 90));
@@ -88,6 +91,10 @@ public class Scene3DStagePanel extends JPanel {
     /** Открывает окно «Параметры экрана» (готовый инспектор Сетапа) для экрана. */
     private final java.util.function.Consumer<Screen> openScreenParams;
     private final StageVizWarningsBar warningsBar;
+    private final com.vjstb.ledscheme.ui.TimelinePanel timeline;
+    private com.vjstb.ledscheme.ui.MappingEditorDialog mappingDialog;
+    /** Потолок размера текстуры контента: во время воспроизведения она пересобирается каждый кадр, 4096 было бы тяжело. */
+    private static final int CONTENT_TEXTURE_MAX_PX = 1024;
 
     public Scene3DStagePanel(AppModel model, com.vjstb.ledscheme.settings.SettingsManager settings,
                              java.util.function.Consumer<Screen> openScreenParams) {
@@ -137,7 +144,18 @@ public class Scene3DStagePanel extends JPanel {
         add(top, BorderLayout.NORTH);
         JPanel center = new JPanel(new BorderLayout());
         center.add(viewer, BorderLayout.CENTER);
-        center.add(warningsBar, BorderLayout.SOUTH);
+        // таймлайн контента — сворачиваемая панель над «Замечаниями», по умолчанию открыта
+        this.timeline = new com.vjstb.ledscheme.ui.TimelinePanel(model, settings, () -> null, t -> {
+            contentTimeSec = t;
+            StageVizLayout l = currentLayout();
+            if (l != null && l.isContentMode()) {
+                viewer.invalidateTextures();
+            }
+        });
+        JPanel south = new JPanel(new BorderLayout());
+        south.add(timeline, BorderLayout.CENTER);
+        south.add(warningsBar, BorderLayout.SOUTH);
+        center.add(south, BorderLayout.SOUTH);
         add(center, BorderLayout.CENTER);
         add(buildSidePanel(), BorderLayout.EAST);
 
@@ -157,6 +175,9 @@ public class Scene3DStagePanel extends JPanel {
     // ---- боковая панель ----
 
     private JPanel buildSidePanel() {
+        for (JSpinner sp : new JSpinner[]{yawSpin, renderW, renderH}) {
+            com.vjstb.ledscheme.ui.MathFields.enableExpressions(sp); // поля чисел принимают выражения
+        }
         JPanel side = UiKit.vboxFixedWidth(290);
         side.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
 
@@ -171,7 +192,7 @@ public class Scene3DStagePanel extends JPanel {
         JButton add = new JButton("+");
         add.setToolTipText("Новая раскладка");
         add.addActionListener(e -> onAddLayout());
-        JButton rename = new JButton("Имя…");
+        JButton rename = new JButton("Имя");
         rename.addActionListener(e -> onRenameLayout());
         JButton dup = new JButton("Копия");
         dup.addActionListener(e -> onDuplicateLayout());
@@ -213,12 +234,18 @@ public class Scene3DStagePanel extends JPanel {
         pos.add(UiKit.formRow("Глубина Z, м", zSpin));
         pos.add(UiKit.formRow("Поворот, °", yawSpin));
         pos.add(visibleCheck);
-        JButton params = new JButton("Параметры экрана…");
+        JButton params = new JButton("Параметры экрана");
         params.setToolTipText("Открыть инспектор параметров выбранного экрана (как в «Сетапе»)");
         params.addActionListener(e -> {
-            Screen s = screenList.getSelectedValue();
-            if (s != null) {
-                openScreenParams.accept(s);
+            // выбор мог прийти из 3D-вида (а не из списка) — берём по id выбранного, а не по выделению в списке
+            Scene scene = model.getCurrentScene();
+            if (scene != null && selectedId != null) {
+                for (Screen s : model.screensWithSurfaces(scene)) {
+                    if (s.getId().equals(selectedId)) {
+                        openScreenParams.accept(s);
+                        return;
+                    }
+                }
             }
         });
         pos.add(params);
@@ -230,15 +257,26 @@ public class Scene3DStagePanel extends JPanel {
 
         JPanel view = UiKit.vbox();
         view.add(maskCheck);
+        view.add(contentCheck);
         view.add(labelsCheck);
         maskCheck.addActionListener(e -> onViewFlags());
+        contentCheck.addActionListener(e -> onViewFlags());
         labelsCheck.addActionListener(e -> onViewFlags());
         side.add(UiKit.section("Вид", view));
+        JButton mappingsBtn = new JButton("Маппинги");
+        mappingsBtn.setToolTipText("Отдельное окно: создание и правка маппингов (какой участок контента показывает каждый экран)");
+        mappingsBtn.addActionListener(e -> {
+            if (mappingDialog == null) {
+                mappingDialog = new com.vjstb.ledscheme.ui.MappingEditorDialog(SwingUtilities.getWindowAncestor(this), model, settings);
+            }
+            mappingDialog.open(null);
+        });
+        side.add(UiKit.section("Маппинги контента", mappingsBtn));
 
         JPanel cams = UiKit.vbox();
         cams.add(cameraCombo);
         JPanel camBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
-        JButton saveCam = new JButton("Сохранить ракурс…");
+        JButton saveCam = new JButton("Сохранить ракурс");
         saveCam.addActionListener(e -> onSaveCamera());
         JButton delCam = new JButton("✕");
         delCam.setToolTipText("Удалить ракурс");
@@ -271,9 +309,9 @@ public class Scene3DStagePanel extends JPanel {
         size.add(new JLabel("px"));
         render.add(size);
         JPanel rb = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
-        JButton one = new JButton("Рендер текущего вида…");
+        JButton one = new JButton("Рендер текущего вида");
         one.addActionListener(e -> onRender(false));
-        JButton all = new JButton("Все ракурсы…");
+        JButton all = new JButton("Все ракурсы");
         all.addActionListener(e -> onRender(true));
         rb.add(one);
         rb.add(all);
@@ -326,9 +364,17 @@ public class Scene3DStagePanel extends JPanel {
             items.add(new StageViz3DPanel.Item(s.getId(), s.getName(), sub, lay.widthMm(), lay.heightMm(), p,
                     boxes, lay.maskRectMm(), lay.maskOnMissingRectsMm(),
                     () -> StageVizTextures.cabinets(s, t, model.getWorkspace(), TEXTURE_MAX_PX),
-                    () -> StageVizTextures.mask(s, t, model.getWorkspace(), TEXTURE_MAX_PX)));
+                    () -> layout.isContentMode() ? contentTexture(s, t) : StageVizTextures.mask(s, t, model.getWorkspace(), TEXTURE_MAX_PX)));
         }
         return items;
+    }
+
+    /** Текстура экрана в режиме «Контент»: кадр слоёв поверх чёрного, в размере маски экрана (не больше лимита текстуры). */
+    private java.awt.image.BufferedImage contentTexture(Screen s, CabinetType t) {
+        com.vjstb.ledscheme.service.MaskGeometry geo = com.vjstb.ledscheme.service.MaskGeometry.of(s, t, model.getWorkspace());
+        double k = Math.min(1.0, CONTENT_TEXTURE_MAX_PX / (double) Math.max(1, Math.max(geo.width(), geo.height())));
+        java.awt.image.BufferedImage frame = model.contentFrame(s, contentTimeSec, k);
+        return StageVizTextures.contentOnBlack(frame, (int) Math.round(geo.width() * k), (int) Math.round(geo.height() * k));
     }
 
     /** Пересчитывает полосу «Замечания» по текущей раскладке и экранам сцены. */
@@ -412,6 +458,7 @@ public class Scene3DStagePanel extends JPanel {
                     model.stageVizLayoutEdited();
                 }
                 maskCheck.setSelected(layout.isMaskOverlay());
+                contentCheck.setSelected(layout.isContentMode());
                 labelsCheck.setSelected(layout.isShowLabels());
                 cameraCombo.setModel(new DefaultComboBoxModel<>(layout.getCameras().toArray(new StageVizCamera[0])));
                 cameraCombo.setSelectedItem(null);
@@ -456,7 +503,20 @@ public class Scene3DStagePanel extends JPanel {
                 }
             }
             if (found != null) {
-                screenList.setSelectedValue(found, true);
+                // поверхности приходят в список новыми временными экранами при каждой перестройке — ищем по id, не по ссылке
+                javax.swing.DefaultListModel<Screen> lm = (javax.swing.DefaultListModel<Screen>) screenList.getModel();
+                int idx = -1;
+                for (int i = 0; i < lm.size(); i++) {
+                    if (lm.get(i).getId().equals(screenId)) {
+                        idx = i;
+                    }
+                }
+                if (idx >= 0) {
+                    screenList.setSelectedIndex(idx);
+                    screenList.ensureIndexIsVisible(idx);
+                } else {
+                    screenList.clearSelection();
+                }
             } else {
                 screenList.clearSelection();
             }
@@ -522,6 +582,7 @@ public class Scene3DStagePanel extends JPanel {
             return;
         }
         l.setMaskOverlay(maskCheck.isSelected());
+        l.setContentMode(contentCheck.isSelected());
         l.setShowLabels(labelsCheck.isSelected());
         viewer.invalidateTextures();
         viewer.reload();
@@ -674,6 +735,8 @@ public class Scene3DStagePanel extends JPanel {
     }
 
     private static JSpinner metersSpinner(double min, double max) {
-        return new JSpinner(new SpinnerNumberModel(0.0, min, max, 0.1));
+        JSpinner sp = new JSpinner(new SpinnerNumberModel(0.0, min, max, 0.1));
+        com.vjstb.ledscheme.ui.MathFields.enableExpressions(sp);
+        return sp;
     }
 }

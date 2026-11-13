@@ -20,6 +20,9 @@ public class StageVizLayout {
     /** Как рисовать экран: {@code false} — чистые кабинеты из сетапа (с метками других типов кабинетов),
      *  {@code true} — поверх кабинетов маска этого экрана (запрос 2026-11-12). */
     private boolean maskOverlay = false;
+    /** «Маппинг» (v3.0): вместо кабинетов/маски на экранах показан контент слоёв сцены ({@code ContentLayer}); имеет
+     *  приоритет над {@link #maskOverlay}. Чёрное — там, где контента нет. */
+    private boolean contentMode = false;
     /** Подписи «имя + разрешение» над экранами. */
     private boolean showLabels = true;
     /** Ширина и глубина пола-сетки, мм. */
@@ -90,6 +93,14 @@ public class StageVizLayout {
 
     public void setMaskOverlay(boolean maskOverlay) {
         this.maskOverlay = maskOverlay;
+    }
+
+    public boolean isContentMode() {
+        return contentMode;
+    }
+
+    public void setContentMode(boolean contentMode) {
+        this.contentMode = contentMode;
     }
 
     public boolean isShowLabels() {

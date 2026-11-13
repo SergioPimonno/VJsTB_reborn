@@ -76,7 +76,7 @@ public final class PlannerEditorPanel extends JPanel implements PlannerSession.L
     private final JButton redoBtn = new JButton("Вернуть");
     private final JToggleButton libToggle = new JToggleButton("Библиотека", true);
     private final JToggleButton specToggle = new JToggleButton("Спецификация");
-    private final JButton roomBtn = new JButton("Размер зоны…");
+    private final JButton roomBtn = new JButton("Размер зоны");
     private final JComboBox<RoomUnitsFormat.Mode> unitsBox = new JComboBox<>(RoomUnitsFormat.Mode.values());
     private final JSplitPane leftSplit;
     private final JSplitPane rightSplit;
@@ -415,7 +415,7 @@ public final class PlannerEditorPanel extends JPanel implements PlannerSession.L
             planTools.add(Box.createHorizontalStrut(10));
             RoomTheme th = RoomTheme.current();
             for (RoomRun r : l.getRuns()) {
-                JButton b = new JButton("● " + r.getName() + " · "
+                JButton b = new JButton("●" + r.getName() + " · "
                         + RoomUnits.num(com.vjstb.ledscheme.service.room.RoomRunMath.length(r) / 100, 1) + " м");
                 b.setForeground(th.runColor(RoomRunKind.of(r.getKind())));
                 b.setBorderPainted(false);

@@ -98,7 +98,7 @@ public class VehicleCalculatorDialog extends JDialog {
     private final JCheckBox weightCheck = new JCheckBox("Учитывать вес", true);
     private final JCheckBox snapCheck = new JCheckBox("Прилипание кофров в визуализаторе", true);
     private final JLabel resultLabel = new JLabel(" ");
-    private final JButton visualizeBtn = new JButton("Визуализация загрузки…");
+    private final JButton visualizeBtn = new JButton("Визуализация загрузки");
     private final JComboBox<CaseType> typeCombo = new JComboBox<>();
 
     private CalcScope scope = CalcScope.SCENE;
@@ -380,7 +380,7 @@ public class VehicleCalculatorDialog extends JDialog {
                 recalculate();
             }
         });
-        JButton newType = new JButton("+ Новый тип кофра…");
+        JButton newType = new JButton("+ Новый тип кофра");
         newType.setToolTipText("Библиотека не предусмотрела нужный кофр? Задайте свой прямо здесь — сохранится"
                 + " в личную библиотеку и сразу станет доступен ниже, можно предложить в общую на модерацию.");
         newType.addActionListener(e -> createCustomCaseType());

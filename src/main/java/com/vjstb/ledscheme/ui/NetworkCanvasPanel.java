@@ -1073,7 +1073,7 @@ public class NetworkCanvasPanel extends JPanel {
         List<NetworkAttachment> attachments = device.getAttachments();
 
         if (attachments.size() <= 1) {
-            JMenuItem ping = new JMenuItem("Пинг…");
+            JMenuItem ping = new JMenuItem("Пинг");
             String ip = attachments.isEmpty() ? "" : attachments.get(0).getIpAddress();
             ping.setEnabled(ip != null && !ip.isBlank());
             ping.addActionListener(e -> pingDevice(ip));
@@ -1098,7 +1098,7 @@ public class NetworkCanvasPanel extends JPanel {
 
         menu.addSeparator();
 
-        JMenuItem params = new JMenuItem("Параметры устройства…");
+        JMenuItem params = new JMenuItem("Параметры устройства");
         params.addActionListener(e -> editParams(device));
         menu.add(params);
 

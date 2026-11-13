@@ -3,6 +3,7 @@ package com.vjstb.ledscheme.ui.stage;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Project;
 import com.vjstb.ledscheme.model.ProjectionSurface;
+import com.vjstb.ledscheme.model.SurfaceGroup;
 import com.vjstb.ledscheme.model.Scene;
 import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.model.ScreenGroup;
@@ -73,7 +74,7 @@ public class SetupStagePanel extends JPanel {
      *  #addSurface}. */
     private final JButton addSurfaceBtn = new JButton("+ Поверхность");
     private final JButton arrangeScreensBtn = new JButton("Расставить экраны без наложения");
-    private final JButton exportScreensOverviewBtn = new JButton("Экспорт таблицы экранов…");
+    private final JButton exportScreensOverviewBtn = new JButton("Экспорт таблицы экранов");
     private final JButton deleteNodeBtn = new JButton("✕ Удалить");
     /** Кнопка «+ Проект» на плашке над деревом (в отличие от контекстной {@link
      *  #addNodeBtn} всегда создаёт именно проект). */
@@ -522,7 +523,8 @@ public class SetupStagePanel extends JPanel {
         Scene scene = null;
         for (TreePath p : paths) {
             Object o = userObj(p);
-            if (!(o instanceof Screen) && !(o instanceof ScreenGroup) && !(o instanceof ProjectionSurface)) {
+            if (!(o instanceof Screen) && !(o instanceof ScreenGroup) && !(o instanceof ProjectionSurface)
+                    && !(o instanceof SurfaceGroup)) {
                 return false;
             }
             Scene s = ancestorOfType(p, Scene.class);
@@ -555,7 +557,7 @@ public class SetupStagePanel extends JPanel {
         // запоминаем его отдельно, чтобы syncTree не схлопнул его до одного экрана
         // (см. navSel).
         navSel.clear();
-        if (paths.length > 1 || leadObj instanceof ScreenGroup) {
+        if (paths.length > 1 || leadObj instanceof ScreenGroup || leadObj instanceof SurfaceGroup) {
             for (TreePath p : paths) {
                 navSel.add(userObj(p));
             }
@@ -564,7 +566,7 @@ public class SetupStagePanel extends JPanel {
         selectedSurfaceId = leadObj instanceof ProjectionSurface ps ? ps.getId() : null;
         selectInModel(lead);
         updateNavButtons();
-        if (leadObj instanceof ScreenGroup || leadObj instanceof ProjectionSurface) {
+        if (leadObj instanceof ScreenGroup || leadObj instanceof ProjectionSurface || leadObj instanceof SurfaceGroup) {
             // «Выбрана группа/плоскость» = ни один экран не активен (инспектор экрана закрывается)
             if (model.getCurrentScreen() != null) {
                 model.selectScreen(null);
@@ -578,13 +580,37 @@ public class SetupStagePanel extends JPanel {
         return selectedSurfaceId == null ? null : ProjectionSurfaces.byId(model.getCurrentScene(), selectedSurfaceId);
     }
 
+    /** Плоскости выделения: явно выделенные + члены выделенных групп плоскостей. */
     private List<ProjectionSurface> selectedSurfaces() {
         List<ProjectionSurface> out = new ArrayList<>();
         TreePath[] paths = navTree.getSelectionPaths();
         if (paths != null) {
             for (TreePath p : paths) {
-                if (userObj(p) instanceof ProjectionSurface s) {
+                Object o = userObj(p);
+                if (o instanceof ProjectionSurface s && !out.contains(s)) {
                     out.add(s);
+                } else if (o instanceof SurfaceGroup g) {
+                    Scene scene = ancestorOfType(p, Scene.class);
+                    if (scene != null) {
+                        for (ProjectionSurface s : scene.surfacesOf(g)) {
+                            if (!out.contains(s)) {
+                                out.add(s);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    private List<SurfaceGroup> selectedSurfaceGroups() {
+        List<SurfaceGroup> out = new ArrayList<>();
+        TreePath[] paths = navTree.getSelectionPaths();
+        if (paths != null) {
+            for (TreePath p : paths) {
+                if (userObj(p) instanceof SurfaceGroup g) {
+                    out.add(g);
                 }
             }
         }
@@ -715,6 +741,8 @@ public class SetupStagePanel extends JPanel {
         if (refreshing) return;
         if (userObj(path) instanceof ScreenGroup g) {
             model.setGroupCollapsed(g, collapsed);
+        } else if (userObj(path) instanceof SurfaceGroup sg) {
+            model.setSurfaceGroupCollapsed(sg, collapsed);
         }
     }
 
@@ -883,25 +911,27 @@ public class SetupStagePanel extends JPanel {
         List<Screen> screens = selectedScreens();
         Scene scene = selectionScene();
         Object atObj = userObj(at);
-        if (!groups.isEmpty()) {
+        if (!selectedSurfaceGroups().isEmpty()) {
+            addSurfaceGroupMenuItems(menu, scene, selectedSurfaceGroups());
+        } else if (!groups.isEmpty()) {
             addGroupMenuItems(menu, scene, groups);
         } else if (!screens.isEmpty()) {
             addScreenMenuItems(menu, scene, screens);
         } else if (!selectedSurfaces().isEmpty()) {
             addSurfaceMenuItems(menu, selectedSurfaces());
         } else if (atObj instanceof Scene) {
-            menu.add(menuItem("+ Добавить экран…", this::addScreen));
+            menu.add(menuItem("+ Добавить экран", this::addScreen));
             menu.add(menuItem("+ Добавить поверхность", this::addSurface));
             javax.swing.JMenuItem paste = menuItem(pasteLabel(), java.awt.event.KeyEvent.VK_V,
                 this::pasteScreensFromClipboard);
             paste.setEnabled(!screenClipboard.isEmpty());
             menu.add(paste);
             menu.addSeparator();
-            menu.add(menuItem("Удалить сцену…", this::deleteSelectedNodes));
+            menu.add(menuItem("Удалить сцену", this::deleteSelectedNodes));
         } else if (atObj instanceof Project) {
-            menu.add(menuItem("+ Добавить сцену…", this::addContextualNode));
+            menu.add(menuItem("+ Добавить сцену", this::addContextualNode));
             menu.addSeparator();
-            menu.add(menuItem("Удалить проект…", this::deleteSelectedNodes));
+            menu.add(menuItem("Удалить проект", this::deleteSelectedNodes));
         }
         return menu;
     }
@@ -927,7 +957,7 @@ public class SetupStagePanel extends JPanel {
 
     private void addGroupMenuItems(javax.swing.JPopupMenu menu, Scene scene, List<ScreenGroup> groups) {
         if (groups.size() == 1) {
-            menu.add(menuItem("Переименовать…", () -> renameGroup(groups.get(0))));
+            menu.add(menuItem("Переименовать", () -> renameGroup(groups.get(0))));
         }
         // Цвет группы = метка всех её экранов (см. AppModel#setGroupColor)
         javax.swing.JMenu colorMenu = new javax.swing.JMenu("Цвет группы");
@@ -952,13 +982,13 @@ public class SetupStagePanel extends JPanel {
         addClipboardMenuItems(menu);
         menu.addSeparator();
         menu.add(menuItem("Разгруппировать", () -> model.dissolveGroups(scene, groups)));
-        menu.add(menuItem(groups.size() == 1 ? "Удалить группу с экранами…" : "Удалить группы с экранами…",
+        menu.add(menuItem(groups.size() == 1 ? "Удалить группу с экранами" : "Удалить группы с экранами",
                 this::deleteSelectedNodes));
     }
 
     private void addScreenMenuItems(javax.swing.JPopupMenu menu, Scene scene, List<Screen> screens) {
         if (screens.size() >= 2) {
-            menu.add(menuItem("Объединить в группу…", () -> createGroupFrom(scene, screens)));
+            menu.add(menuItem("Объединить в группу", () -> createGroupFrom(scene, screens)));
         }
         // «Добавить в группу ▸» — список уже созданных групп сцены (кроме тех, где
         // ВСЕ выделенные экраны и так состоят) + «Новая группа…»
@@ -975,7 +1005,7 @@ public class SetupStagePanel extends JPanel {
         if (addTo.getItemCount() > 0) {
             addTo.addSeparator();
         }
-        addTo.add(menuItem("Новая группа…", () -> createGroupFrom(scene, screens)));
+        addTo.add(menuItem("Новая группа", () -> createGroupFrom(scene, screens)));
         menu.add(addTo);
         if (screens.stream().anyMatch(s -> scene.groupOf(s) != null)) {
             menu.add(menuItem("Разгруппировать", () -> model.ungroupScreens(scene, screens)));
@@ -983,9 +1013,9 @@ public class SetupStagePanel extends JPanel {
         menu.addSeparator();
         addClipboardMenuItems(menu);
         menu.addSeparator();
-        menu.add(menuItem(screens.size() == 1 ? "Преобразовать в поверхность…"
+        menu.add(menuItem(screens.size() == 1 ? "Преобразовать в поверхность"
                 : "Преобразовать в поверхности (" + screens.size() + ")…", () -> convertScreensToSurfaces(screens)));
-        menu.add(menuItem(screens.size() == 1 ? "Удалить экран…" : "Удалить экраны (" + screens.size() + ")…",
+        menu.add(menuItem(screens.size() == 1 ? "Удалить экран" : "Удалить экраны (" + screens.size() + ")",
                 this::deleteSelectedNodes));
     }
 
@@ -1041,12 +1071,111 @@ public class SetupStagePanel extends JPanel {
         if (surfaces.size() == 1) {
             ProjectionSurface s = surfaces.get(0);
             menu.add(menuItem("Копия", () -> duplicateSelectedSurfaces()));
-            menu.add(menuItem("Переименовать…", () -> renameSurface(s)));
-            menu.add(menuItem("Преобразовать в экран…", () -> convertSurfaceToScreen(s)));
+            menu.add(menuItem("Переименовать", () -> renameSurface(s)));
+            menu.add(menuItem("Преобразовать в экран", () -> convertSurfaceToScreen(s)));
             menu.addSeparator();
         }
+        boolean allHidden = surfaces.stream().allMatch(ProjectionSurface::isHiddenInSetup);
+        menu.add(menuItem(allHidden ? "Показать на плане" : "Скрыть на плане",
+                () -> model.setSurfacesHiddenInSetup(selectionScene(), surfaces, !allHidden)));
+        addSurfaceGroupingItems(menu, selectionScene(), surfaces);
+        menu.addSeparator();
         menu.add(menuItem(surfaces.size() == 1 ? "Удалить" : "Удалить поверхности (" + surfaces.size() + ")",
                 this::deleteSelectedNodes));
+    }
+
+    /** «Объединить в группу…», «Добавить в группу ▸», «Разгруппировать» для плоскостей (группы плоскостей — отдельные
+     *  от групп экранов). */
+    private void addSurfaceGroupingItems(javax.swing.JPopupMenu menu, Scene scene, List<ProjectionSurface> surfaces) {
+        if (scene == null) {
+            return;
+        }
+        menu.addSeparator();
+        if (surfaces.size() >= 2) {
+            menu.add(menuItem("Объединить в группу", () -> createSurfaceGroupFrom(scene, surfaces)));
+        }
+        javax.swing.JMenu addTo = new javax.swing.JMenu("Добавить в группу");
+        for (SurfaceGroup g : scene.getSurfaceGroups()) {
+            boolean alreadyAll = surfaces.stream().allMatch(s -> g.getId().equals(s.getGroupId()));
+            if (alreadyAll) {
+                continue;
+            }
+            javax.swing.JMenuItem item = new javax.swing.JMenuItem(g.getName(),
+                    new SurfaceDotIcon(g.getTagColor().color()));
+            item.addActionListener(e -> model.addSurfacesToGroup(scene, surfaces, g));
+            addTo.add(item);
+        }
+        if (addTo.getItemCount() > 0) {
+            addTo.addSeparator();
+        }
+        addTo.add(menuItem("Новая группа", () -> createSurfaceGroupFrom(scene, surfaces)));
+        menu.add(addTo);
+        if (surfaces.stream().anyMatch(s -> s.getGroupId() != null)) {
+            menu.add(menuItem("Разгруппировать", () -> model.ungroupSurfaces(scene, surfaces)));
+        }
+    }
+
+    private void addSurfaceGroupMenuItems(javax.swing.JPopupMenu menu, Scene scene, List<SurfaceGroup> groups) {
+        if (groups.size() == 1) {
+            SurfaceGroup g = groups.get(0);
+            menu.add(menuItem("Переименовать", () -> {
+                String name = JOptionPane.showInputDialog(this, "Название группы:", g.getName());
+                if (name != null && !name.trim().isEmpty() && !name.trim().equals(g.getName())) {
+                    model.renameSurfaceGroup(g, name.trim());
+                }
+            }));
+        }
+        javax.swing.JMenu colorMenu = new javax.swing.JMenu("Цвет группы");
+        boolean same = groups.stream().allMatch(g -> g.getTagColor() == groups.get(0).getTagColor());
+        javax.swing.ButtonGroup bg = new javax.swing.ButtonGroup();
+        for (ScreenTagColor c : ScreenTagColor.values()) {
+            javax.swing.JRadioButtonMenuItem item = new javax.swing.JRadioButtonMenuItem(c.getLabel(),
+                    new TagDotIcon(c.color()), same && c == groups.get(0).getTagColor());
+            item.addActionListener(e -> {
+                for (SurfaceGroup g : groups) {
+                    model.setSurfaceGroupColor(scene, g, c);
+                }
+            });
+            bg.add(item);
+            colorMenu.add(item);
+        }
+        menu.add(colorMenu);
+        boolean allCollapsed = groups.stream().allMatch(SurfaceGroup::isCollapsed);
+        menu.add(menuItem(allCollapsed ? "Развернуть" : "Свернуть", () -> {
+            TreePath[] paths = navTree.getSelectionPaths();
+            if (paths != null) {
+                for (TreePath p : paths) {
+                    if (userObj(p) instanceof SurfaceGroup) {
+                        if (allCollapsed) {
+                            navTree.expandPath(p);
+                        } else {
+                            navTree.collapsePath(p);
+                        }
+                    }
+                }
+            }
+        }));
+        List<ProjectionSurface> members = selectedSurfaces();
+        boolean allHidden = members.stream().allMatch(ProjectionSurface::isHiddenInSetup);
+        menu.add(menuItem(allHidden ? "Показать на плане" : "Скрыть на плане",
+                () -> model.setSurfacesHiddenInSetup(scene, members, !allHidden)));
+        menu.addSeparator();
+        menu.add(menuItem("Разгруппировать", () -> model.dissolveSurfaceGroups(scene, groups)));
+        menu.add(menuItem(groups.size() == 1 ? "Удалить группу с плоскостями" : "Удалить группы с плоскостями",
+                this::deleteSelectedNodes));
+    }
+
+    private void createSurfaceGroupFrom(Scene scene, List<ProjectionSurface> surfaces) {
+        int n = scene.getSurfaceGroups().size() + 1;
+        String name = JOptionPane.showInputDialog(this, "Название группы плоскостей:", "Плоскости " + n);
+        if (name == null || name.trim().isEmpty()) {
+            return;
+        }
+        tryRun(() -> {
+            SurfaceGroup g = model.groupSurfaces(scene, surfaces, name.trim());
+            navSel.clear();
+            navSel.add(g);
+        });
     }
 
     private void renameSurface(ProjectionSurface s) {
@@ -1285,6 +1414,8 @@ public class SetupStagePanel extends JPanel {
             private List<Screen> dragScreens;
             private Scene dragScene;
             private boolean dragHasGroup;
+            /** Тащат плоскости (а не экраны): бросить можно на группу плоскостей или на сцену (убрать из группы). */
+            private List<ProjectionSurface> dragSurfaces;
 
             @Override
             public int getSourceActions(JComponent c) {
@@ -1295,9 +1426,16 @@ public class SetupStagePanel extends JPanel {
             protected java.awt.datatransfer.Transferable createTransferable(JComponent c) {
                 dragScreens = null;
                 dragScene = null;
+                dragSurfaces = null;
                 TreePath[] paths = navTree.getSelectionPaths();
+                if (paths != null && isValidMultiSelection(paths) && !selectedSurfaces().isEmpty()
+                        && selectedScreens().isEmpty()) {
+                    dragSurfaces = selectedSurfaces();
+                    dragScene = ancestorOfType(paths[0], Scene.class);
+                    return new java.awt.datatransfer.StringSelection(dragSurfaces.get(0).getId());
+                }
                 if (paths == null || !isValidMultiSelection(paths) || !selectedSurfaces().isEmpty()) {
-                    return null; // плоскости порядок экранов не меняют — вместе с ними не таскаем
+                    return null; // плоскости вместе с экранами не таскаем
                 }
                 List<Screen> screens = selectedScreens();
                 if (screens.isEmpty()) {
@@ -1314,6 +1452,12 @@ public class SetupStagePanel extends JPanel {
 
             @Override
             public boolean canImport(TransferSupport support) {
+                if (support.isDrop() && dragSurfaces != null) {
+                    TreePath sp = ((JTree.DropLocation) support.getDropLocation()).getPath();
+                    Object target = sp != null ? userObj(sp) : null;
+                    return target == dragScene
+                            || (target instanceof SurfaceGroup g && dragScene.getSurfaceGroups().contains(g));
+                }
                 if (!support.isDrop() || dragScreens == null) {
                     return false;
                 }
@@ -1338,6 +1482,19 @@ public class SetupStagePanel extends JPanel {
                 if (!canImport(support)) {
                     return false;
                 }
+                if (dragSurfaces != null) {
+                    Object target = userObj(((JTree.DropLocation) support.getDropLocation()).getPath());
+                    List<ProjectionSurface> moving = dragSurfaces;
+                    Scene scene = dragScene;
+                    dragSurfaces = null;
+                    dragScene = null;
+                    if (target instanceof SurfaceGroup g) {
+                        model.addSurfacesToGroup(scene, moving, g);
+                    } else {
+                        model.ungroupSurfaces(scene, moving);
+                    }
+                    return true;
+                }
                 JTree.DropLocation dl = (JTree.DropLocation) support.getDropLocation();
                 DefaultMutableTreeNode parentNode = (DefaultMutableTreeNode) dl.getPath().getLastPathComponent();
                 ScreenGroup targetGroup = parentNode.getUserObject() instanceof ScreenGroup g ? g : null;
@@ -1359,6 +1516,7 @@ public class SetupStagePanel extends JPanel {
 
             @Override
             protected void exportDone(JComponent source, java.awt.datatransfer.Transferable data, int action) {
+                dragSurfaces = null;
                 dragScreens = null;
                 dragScene = null;
             }
@@ -1426,18 +1584,18 @@ public class SetupStagePanel extends JPanel {
         // «Параметры экрана…» — первой, в отличие от «Подвес…»/«Конструктив…» видна
         // ВСЕГДА, пока выбран экран (не зависит от способа монтажа), см.
         // applyMountTypeVisibility.
-        screenParamsQuickBtn = new JButton("Параметры экрана…");
+        screenParamsQuickBtn = new JButton("Параметры экрана");
         screenParamsQuickBtn.setToolTipText("Название, кабинет, сетка колонн/строк, положение X/Y, способ монтажа,"
                 + " метка зоны, герцовка контента и глубина цвета выбранного экрана.");
         screenParamsQuickBtn.addActionListener(e -> showInspector("screen"));
-        riggingQuickBtn = new JButton("Подвес…");
+        riggingQuickBtn = new JButton("Подвес");
         riggingQuickBtn.setToolTipText("Лебёдки (модель/WLL, точки, запас прочности) и ферма (тип/длина/отступы)"
                 + " одного экрана вместе — то же самое открывается кликом по ферме/точкам над экраном на холсте.");
         riggingQuickBtn.addActionListener(e -> showInspector("rigging"));
-        structureQuickBtn = new JButton("Конструктив…");
+        structureQuickBtn = new JButton("Конструктив");
         structureQuickBtn.setToolTipText("Наземный конструктив (башня/рама/балласт) выбранного экрана.");
         structureQuickBtn.addActionListener(e -> showInspector("structure"));
-        floorQuickBtn = new JButton("Пол…");
+        floorQuickBtn = new JButton("Пол");
         floorQuickBtn.setToolTipText("Напольный каркас (рамы плашмя на ножках, стаканы, болты, зубы) выбранного"
                 + " напольного экрана.");
         floorQuickBtn.addActionListener(e -> showInspector("floor"));
@@ -1451,7 +1609,7 @@ public class SetupStagePanel extends JPanel {
         // ПРАВЕЕ трёх кнопок выше (запрос пользователя), чтобы визуально читаться
         // отдельно от них: те правят выбранный экран, эта — стартовые значения
         // ДЛЯ БУДУЩИХ экранов сцены.
-        defaultsQuickBtn = new JButton("Параметры по умолчанию…");
+        defaultsQuickBtn = new JButton("Параметры по умолчанию");
         defaultsQuickBtn.setToolTipText("Стартовые значения (тип кабинета, способ монтажа, герцовка, глубина"
                 + " цвета, цвет маски/метки зоны, ключевые параметры подвеса и конструктива) для НОВЫХ экранов"
                 + " ЭТОЙ сцены — задаются один раз для сцены, вместо того чтобы выставлять их руками на каждом"
@@ -1933,6 +2091,27 @@ public class SetupStagePanel extends JPanel {
      *  Swing сам забирает её обратно (карточка может быть только в одном контейнере). */
     private javax.swing.JDialog screenParamsDialog;
 
+    private javax.swing.JDialog surfaceParamsDialog;
+    private SurfaceInspectorPanel surfaceDialogPanel;
+
+    /** Окно «Параметры поверхности» поверх любого этапа (запрос 2026-11-12: инспектор открывается прямо в окне «3D-сцена»,
+     *  без перехода в Сетап). Свой экземпляр {@link SurfaceInspectorPanel}: он правит модель сам, поэтому копия не расходится
+     *  с инспектором Сетапа. */
+    public void showSurfaceParamsDialog(java.awt.Window owner, ProjectionSurface s) {
+        if (surfaceParamsDialog == null) {
+            surfaceDialogPanel = new SurfaceInspectorPanel(model, settings);
+            surfaceParamsDialog = new javax.swing.JDialog(owner, "Параметры поверхности", java.awt.Dialog.ModalityType.MODELESS);
+            surfaceParamsDialog.setDefaultCloseOperation(javax.swing.WindowConstants.HIDE_ON_CLOSE);
+            surfaceParamsDialog.getContentPane().add(new javax.swing.JScrollPane(surfaceDialogPanel), BorderLayout.CENTER);
+            surfaceParamsDialog.setSize(380, 720);
+            surfaceParamsDialog.setLocationRelativeTo(owner);
+        }
+        surfaceDialogPanel.setSurface(s);
+        surfaceParamsDialog.setTitle("Параметры поверхности — " + s.getName());
+        surfaceParamsDialog.setVisible(true);
+        surfaceParamsDialog.toFront();
+    }
+
     public void showScreenParamsDialog(java.awt.Window owner, Screen screen) {
         if (screen != null) {
             model.selectScreen(screen);
@@ -2261,8 +2440,8 @@ public class SetupStagePanel extends JPanel {
         boolean floor = mountType == com.vjstb.ledscheme.model.ScreenMountType.FLOOR;
         if (riggingQuickBtn != null) {
             riggingQuickBtn.setVisible(rigged);
-            structureQuickBtn.setVisible(structure);
-            floorQuickBtn.setVisible(floor);
+            structureQuickBtn.setVisible(structure && com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.STRUCTURE));
+            floorQuickBtn.setVisible(floor && com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.STRUCTURE));
         }
         if (screenParamsQuickBtn != null) {
             screenParamsQuickBtn.setEnabled(hasScreen);
@@ -3829,8 +4008,19 @@ public class SetupStagePanel extends JPanel {
                 }
                 // Проекционные плоскости — после экранов и групп, отдельным типом узла.
                 for (ProjectionSurface ps : s.getProjectionSurfaces()) {
+                    SurfaceGroup sg = s.surfaceGroupById(ps.getGroupId());
+                    DefaultMutableTreeNode psParent = sNode;
+                    if (sg != null) {
+                        DefaultMutableTreeNode sgNode = nodeOf.get(sg);
+                        if (sgNode == null) {
+                            sgNode = new DefaultMutableTreeNode(sg);
+                            sNode.add(sgNode);
+                            nodeOf.put(sg, sgNode);
+                        }
+                        psParent = sgNode;
+                    }
                     DefaultMutableTreeNode psNode = new DefaultMutableTreeNode(ps);
-                    sNode.add(psNode);
+                    psParent.add(psNode);
                     nodeOf.put(ps, psNode);
                 }
             }
@@ -3854,6 +4044,10 @@ public class SetupStagePanel extends JPanel {
             if (userObj(path) instanceof Screen && parent != null && parent.getUserObject() instanceof ScreenGroup g) {
                 g.setCollapsed(false);
             }
+            if (userObj(path) instanceof ProjectionSurface && parent != null
+                    && parent.getUserObject() instanceof SurfaceGroup sg) {
+                sg.setCollapsed(false);
+            }
         }
 
         navTreeModel.reload();
@@ -3876,6 +4070,9 @@ public class SetupStagePanel extends JPanel {
                 for (int k = 0; k < sNode.getChildCount(); k++) {
                     DefaultMutableTreeNode child = (DefaultMutableTreeNode) sNode.getChildAt(k);
                     if (child.getUserObject() instanceof ScreenGroup g && !g.isCollapsed()) {
+                        navTree.expandPath(new TreePath(child.getPath()));
+                    }
+                    if (child.getUserObject() instanceof SurfaceGroup sg && !sg.isCollapsed()) {
                         navTree.expandPath(new TreePath(child.getPath()));
                     }
                 }
@@ -4020,6 +4217,41 @@ public class SetupStagePanel extends JPanel {
         }
     }
 
+    /** Значок группы плоскостей: два вложенных контура прямоугольника («стопка» плоскостей) — отличается и от значка
+     *  плоскости, и от кружка-метки группы экранов. */
+    private static final class SurfaceGroupIcon implements javax.swing.Icon {
+        private final java.awt.Color color;
+
+        SurfaceGroupIcon(java.awt.Color color) {
+            this.color = color;
+        }
+
+        @Override
+        public void paintIcon(Component c, java.awt.Graphics g, int x, int y) {
+            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(Palette.MUTED);
+            g2.drawRect(x + 3, y, 10, 9);
+            if (color != null) {
+                g2.setColor(color);
+                g2.fillRect(x, y + 3, 10, 9);
+            }
+            g2.setColor(Palette.MUTED);
+            g2.drawRect(x, y + 3, 10, 9);
+            g2.dispose();
+        }
+
+        @Override
+        public int getIconWidth() {
+            return 16;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return 13;
+        }
+    }
+
     /** Рендерер узла дерева — жирное название + серая мелкая строка-пояснение,
      *  как раньше {@code NamedRenderer} у трёх отдельных JList (см. git-историю);
      *  у экранов и групп — ещё цветной квадратик метки. */
@@ -4043,8 +4275,12 @@ public class SetupStagePanel extends JPanel {
                         + (s.getProjectionSurfaces().isEmpty() ? ""
                         : " · " + s.getProjectionSurfaces().size() + " пл.")));
             } else if (obj instanceof ProjectionSurface ps) {
-                setText(navTreeText(Palette.MUTED, ps.getName(), SurfaceInspectorPanel.nodeMeta(ps)));
+                setText(navTreeText(Palette.MUTED, ps.getName(), SurfaceInspectorPanel.nodeMeta(ps)
+                        + (ps.isHiddenInSetup() ? " · скрыта на плане" : "")));
                 setIcon(new SurfaceDotIcon(ps.getTagColor().color()));
+            } else if (obj instanceof SurfaceGroup sg) {
+                setText(navTreeText(Palette.MUTED, sg.getName(), "группа плоскостей · " + node.getChildCount() + " пл."));
+                setIcon(new SurfaceGroupIcon(sg.getTagColor().color()));
             } else if (obj instanceof ScreenGroup g) {
                 setText(navTreeText(Palette.MUTED, g.getName(), "группа · " + node.getChildCount() + " экранов"));
                 setIcon(new TagDotIcon(g.getTagColor().color()));

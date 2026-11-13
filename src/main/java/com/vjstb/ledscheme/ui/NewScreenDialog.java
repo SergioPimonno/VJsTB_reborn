@@ -163,7 +163,7 @@ public class NewScreenDialog extends JDialog {
      *  Созданный тип сразу попадает в личную библиотеку ({@code
      *  model.addCabinetType}) и становится выбранным в {@link #typeField}. */
     private JButton buildNewCabinetButton() {
-        JButton btn = new JButton("Новый кабинет…");
+        JButton btn = new JButton("Новый кабинет");
         btn.addActionListener(e -> {
             CabinetType ct = new CabinetTypeDialog(this, model, null).showDialog();
             if (ct == null) {

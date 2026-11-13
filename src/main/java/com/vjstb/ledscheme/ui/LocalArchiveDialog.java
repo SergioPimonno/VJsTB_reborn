@@ -69,7 +69,7 @@ public class LocalArchiveDialog extends JDialog {
         content.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
 
         JPanel folderRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        JButton chooseFolder = new JButton("Папка архива…");
+        JButton chooseFolder = new JButton("Папка архива");
         chooseFolder.addActionListener(e -> chooseFolder());
         folderRow.add(chooseFolder);
         folderRow.add(folderLabel);

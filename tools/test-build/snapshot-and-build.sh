@@ -90,6 +90,15 @@ else
   echo "[exe] приложение запущено — jar в exe не заменён (закрой его или запусти скрипт с --restart)"
 fi
 
+# --- 4c. данные тестового билда отдельно от основного (решение пользователя 2026-11-13) ------------------
+# portable.flag рядом с exe → AppPaths.dataDir() = AVE_ToolBox_test/data, а не ~/.led-scheme: тест 3.0 не пишет в
+# рабочий workspace.json основной версии. Папку data скрипт не трогает (там копия проектов, сделанная один раз).
+if [ -d "$APPDIR" ] && [ ! -f "$APPDIR/portable.flag" ]; then
+  : > "$APPDIR/portable.flag"
+  mkdir -p "$APPDIR/data"
+  echo "[data] создан portable.flag: данные теста — $APPDIR/data"
+fi
+
 # --- 5. перезапуск (только свои процессы) ------------------------------------------------
 if [ "$RESTART" = "--restart" ]; then
   powershell.exe -NoProfile -Command '

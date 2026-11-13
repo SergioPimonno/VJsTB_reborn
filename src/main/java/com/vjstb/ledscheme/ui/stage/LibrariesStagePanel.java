@@ -197,10 +197,12 @@ public class LibrariesStagePanel extends JPanel {
         body.add(UiKit.vgap(10));
         body.add(networkDeviceSection);
         body.add(UiKit.vgap(10));
-        body.add(receiverCardSection);
-        body.add(UiKit.vgap(10));
-        body.add(powerSupplySection);
-        body.add(UiKit.vgap(10));
+        if (com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.RECEIVERS)) {
+            body.add(receiverCardSection);
+            body.add(UiKit.vgap(10));
+            body.add(powerSupplySection);
+            body.add(UiKit.vgap(10));
+        }
         body.add(powerConnectorPresetSection);
         body.add(javax.swing.Box.createVerticalGlue());
 
@@ -362,12 +364,12 @@ public class LibrariesStagePanel extends JPanel {
         JButton del = new JButton("Удалить");
         del.addActionListener(e -> deleteSelectedCabinetType.run());
         UiKit.bindDeleteKey(libList, deleteSelectedCabinetType);
-        JButton propose = new JButton("Предложить…");
+        JButton propose = new JButton("Предложить");
         propose.addActionListener(e -> {
             CabinetType sel = libList.getSelectedValue();
             if (sel != null) ProposeDialog.show(topWindow(), settings, "CABINET", sel.getName(), sel);
         });
-        JButton copyEdit = new JButton("Скопировать и править…");
+        JButton copyEdit = new JButton("Скопировать и править");
         copyEdit.setToolTipText("Создать личную копию общего кабинета и сразу открыть её на редактирование —"
                 + " оригинал не меняется; если вы вошли в аккаунт, эти же правки заодно предложатся как патч"
                 + " общего элемента.");
@@ -540,7 +542,7 @@ public class LibrariesStagePanel extends JPanel {
                 });
             }
         });
-        JButton cardsBtn = new JButton(mode == SchemaMode.POWER ? "Разъёмы…" : "Карты…");
+        JButton cardsBtn = new JButton(mode == SchemaMode.POWER ? "Разъёмы" : "Карты");
         cardsBtn.addActionListener(e -> {
             EquipmentPreset sel = presetList.getSelectedValue();
             if (sel == null) return;
@@ -580,12 +582,12 @@ public class LibrariesStagePanel extends JPanel {
         JButton del = new JButton("Удалить");
         del.addActionListener(e -> deleteSelectedPreset.run());
         UiKit.bindDeleteKey(presetList, deleteSelectedPreset);
-        JButton propose = new JButton("Предложить…");
+        JButton propose = new JButton("Предложить");
         propose.addActionListener(e -> {
             EquipmentPreset sel = presetList.getSelectedValue();
             if (sel != null) ProposeDialog.show(topWindow(), settings, "EQUIPMENT", sel.getName(), sel);
         });
-        JButton copyEdit = new JButton("Скопировать и править…");
+        JButton copyEdit = new JButton("Скопировать и править");
         copyEdit.setToolTipText("Создать личную копию общего пресета (включая разъёмы/карты) и сразу открыть её"
                 + " на редактирование — оригинал не меняется; если вы вошли в аккаунт, эти же правки заодно"
                 + " предложатся как патч общего элемента.");
@@ -669,7 +671,7 @@ public class LibrariesStagePanel extends JPanel {
         cableList.setCellRenderer(cableRenderer);
 
         JPanel addRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
-        JButton add = new JButton("+ Добавить кабель…");
+        JButton add = new JButton("+ Добавить кабель");
         add.addActionListener(e -> {
             com.vjstb.ledscheme.ui.CableTypeDialog dlg = new com.vjstb.ledscheme.ui.CableTypeDialog(topWindow(), model);
             String label = dlg.showDialog();
@@ -686,7 +688,7 @@ public class LibrariesStagePanel extends JPanel {
         JButton del = new JButton("Удалить");
         del.addActionListener(e -> deleteSelectedCable.run());
         UiKit.bindDeleteKey(cableList, deleteSelectedCable);
-        JButton propose = new JButton("Предложить…");
+        JButton propose = new JButton("Предложить");
         propose.addActionListener(e -> {
             CableType sel = cableList.getSelectedValue();
             if (sel != null) ProposeDialog.show(topWindow(), settings, "CABLE", sel.getLabel(), sel);
@@ -726,7 +728,7 @@ public class LibrariesStagePanel extends JPanel {
         cableLengthProfileList.setCellRenderer(cableLengthProfileRenderer);
 
         JPanel addRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
-        JButton add = new JButton("+ Добавить каталог…");
+        JButton add = new JButton("+ Добавить каталог");
         add.addActionListener(e -> {
             CableLengthProfile created = new CableLengthProfileDialog(topWindow(), null).showDialog();
             if (created != null) {
@@ -752,12 +754,12 @@ public class LibrariesStagePanel extends JPanel {
         JButton del = new JButton("Удалить");
         del.addActionListener(e -> deleteSelectedCableLengthProfile.run());
         UiKit.bindDeleteKey(cableLengthProfileList, deleteSelectedCableLengthProfile);
-        JButton propose = new JButton("Предложить…");
+        JButton propose = new JButton("Предложить");
         propose.addActionListener(e -> {
             CableLengthProfile sel = cableLengthProfileList.getSelectedValue();
             if (sel != null) ProposeDialog.show(topWindow(), settings, "CABLE_LENGTH_PROFILE", sel.getName(), sel);
         });
-        JButton copyEdit = new JButton("Скопировать и править…");
+        JButton copyEdit = new JButton("Скопировать и править");
         copyEdit.setToolTipText("Создать личную копию общего каталога длин и сразу открыть её на редактирование —"
                 + " оригинал не меняется; если вы вошли в аккаунт, эти же правки заодно предложатся как патч"
                 + " общего элемента.");
@@ -835,7 +837,7 @@ public class LibrariesStagePanel extends JPanel {
         JButton del = new JButton("Удалить");
         del.addActionListener(e -> deleteSelectedInterfaceType.run());
         UiKit.bindDeleteKey(interfaceTypeList, deleteSelectedInterfaceType);
-        JButton propose = new JButton("Предложить…");
+        JButton propose = new JButton("Предложить");
         propose.addActionListener(e -> {
             InterfaceType sel = interfaceTypeList.getSelectedValue();
             if (sel != null) ProposeDialog.show(topWindow(), settings, "INTERFACE", sel.getName(), sel);
@@ -955,12 +957,12 @@ public class LibrariesStagePanel extends JPanel {
         JButton del = new JButton("Удалить");
         del.addActionListener(e -> deleteSelectedNetworkDeviceType.run());
         UiKit.bindDeleteKey(networkDeviceList, deleteSelectedNetworkDeviceType);
-        JButton propose = new JButton("Предложить…");
+        JButton propose = new JButton("Предложить");
         propose.addActionListener(e -> {
             NetworkDeviceType sel = networkDeviceList.getSelectedValue();
             if (sel != null) ProposeDialog.show(topWindow(), settings, "NETWORK_DEVICE", sel.getName(), sel);
         });
-        JButton copyEdit = new JButton("Скопировать и править…");
+        JButton copyEdit = new JButton("Скопировать и править");
         copyEdit.setToolTipText("Создать личную копию общего типа сетевого оборудования и сразу открыть её на"
                 + " редактирование — оригинал не меняется; если вы вошли в аккаунт, эти же правки заодно"
                 + " предложатся как патч общего элемента.");
@@ -1044,12 +1046,12 @@ public class LibrariesStagePanel extends JPanel {
         JButton del = new JButton("Удалить");
         del.addActionListener(e -> deleteSelected.run());
         UiKit.bindDeleteKey(receiverCardList, deleteSelected);
-        JButton propose = new JButton("Предложить…");
+        JButton propose = new JButton("Предложить");
         propose.addActionListener(e -> {
             ReceiverCardType sel = receiverCardList.getSelectedValue();
             if (sel != null) ProposeDialog.show(topWindow(), settings, "RECEIVER_CARD", sel.getName(), sel);
         });
-        JButton copyEdit = new JButton("Скопировать и править…");
+        JButton copyEdit = new JButton("Скопировать и править");
         copyEdit.setToolTipText("Создать личную копию общей приёмной карты и сразу открыть её на редактирование —"
                 + " оригинал не меняется; если вы вошли в аккаунт, эти же правки заодно предложатся как патч"
                 + " общего элемента.");
@@ -1127,12 +1129,12 @@ public class LibrariesStagePanel extends JPanel {
         JButton del = new JButton("Удалить");
         del.addActionListener(e -> deleteSelected.run());
         UiKit.bindDeleteKey(powerSupplyList, deleteSelected);
-        JButton propose = new JButton("Предложить…");
+        JButton propose = new JButton("Предложить");
         propose.addActionListener(e -> {
             PowerSupplyType sel = powerSupplyList.getSelectedValue();
             if (sel != null) ProposeDialog.show(topWindow(), settings, "POWER_SUPPLY", sel.getName(), sel);
         });
-        JButton copyEdit = new JButton("Скопировать и править…");
+        JButton copyEdit = new JButton("Скопировать и править");
         copyEdit.setToolTipText("Создать личную копию общего блока питания и сразу открыть её на редактирование —"
                 + " оригинал не меняется; если вы вошли в аккаунт, эти же правки заодно предложатся как патч"
                 + " общего элемента.");
@@ -1188,7 +1190,7 @@ public class LibrariesStagePanel extends JPanel {
         powerConnectorPresetList.setCellRenderer(powerConnectorPresetRenderer);
 
         JPanel crud = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
-        JButton add = new JButton("+ Добавить разъём…");
+        JButton add = new JButton("+ Добавить разъём");
         add.addActionListener(e -> {
             String name = JOptionPane.showInputDialog(this, "Название разъёма:", "");
             if (name != null && !name.trim().isEmpty()) {
@@ -1198,7 +1200,7 @@ public class LibrariesStagePanel extends JPanel {
                 });
             }
         });
-        JButton rename = new JButton("Переименовать…");
+        JButton rename = new JButton("Переименовать");
         rename.addActionListener(e -> {
             PowerConnectorPreset sel = powerConnectorPresetList.getSelectedValue();
             if (sel == null) return;
@@ -1298,12 +1300,12 @@ public class LibrariesStagePanel extends JPanel {
         JButton del = new JButton("Удалить");
         del.addActionListener(e -> deleteSelectedSignalPreset.run());
         UiKit.bindDeleteKey(signalPresetList, deleteSelectedSignalPreset);
-        JButton propose = new JButton("Предложить…");
+        JButton propose = new JButton("Предложить");
         propose.addActionListener(e -> {
             EquipmentPreset sel = signalPresetList.getSelectedValue();
             if (sel != null) ProposeDialog.show(topWindow(), settings, "EQUIPMENT", sel.getName(), sel);
         });
-        JButton copyEdit = new JButton("Скопировать и править…");
+        JButton copyEdit = new JButton("Скопировать и править");
         copyEdit.setToolTipText("Создать личную копию общего типа оборудования (включая карты) и сразу открыть"
                 + " её на редактирование — оригинал не меняется; если вы вошли в аккаунт, эти же правки заодно"
                 + " предложатся как патч общего элемента.");
@@ -1368,7 +1370,7 @@ public class LibrariesStagePanel extends JPanel {
                     CardsConfigDialog.forPreset(model, sel), model);
             dlg.setVisible(true);
         });
-        JButton cardCopy = new JButton("Копировать из…");
+        JButton cardCopy = new JButton("Копировать из");
         cardCopy.addActionListener(e -> {
             EquipmentPreset picked = signalPresetList.getSelectedValue();
             if (picked == null) {
@@ -1396,7 +1398,7 @@ public class LibrariesStagePanel extends JPanel {
         JButton cardDel = new JButton("Удалить карту");
         cardDel.addActionListener(e -> deleteSelectedSignalCard.run());
         UiKit.bindDeleteKey(signalCardList, deleteSelectedSignalCard);
-        JButton defaultLoadoutBtn = new JButton("По умолчанию…");
+        JButton defaultLoadoutBtn = new JButton("По умолчанию");
         defaultLoadoutBtn.setToolTipText("Задать комплектацию, с которой будет стартовать сборка узла из этого"
                 + " пресета в общей схеме, вместо пустого списка каждый раз");
         defaultLoadoutBtn.addActionListener(e -> {

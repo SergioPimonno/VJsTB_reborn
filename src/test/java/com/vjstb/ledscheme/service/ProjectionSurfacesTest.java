@@ -177,6 +177,28 @@ class ProjectionSurfacesTest {
     }
 
     @Test
+    void surfaceGroupsAreSeparateFromScreenGroupsPrunedAndUndoable(@TempDir Path dir) {
+        AppModel m = model(dir);
+        ProjectionSurface a = m.addProjectionSurface("A");
+        ProjectionSurface b = m.addProjectionSurface("B");
+        Scene scene = m.getCurrentScene();
+        com.vjstb.ledscheme.model.SurfaceGroup g = m.groupSurfaces(scene, List.of(a, b), "Проекторы");
+        assertEquals(g.getId(), a.getGroupId());
+        assertEquals(2, scene.surfacesOf(g).size());
+        assertTrue(scene.getScreenGroups().isEmpty(), "группы экранов не затронуты");
+        m.setSurfaceGroupColor(scene, g, com.vjstb.ledscheme.model.ScreenTagColor.values()[1]);
+        assertEquals(g.getTagColor(), b.getTagColor());
+        m.deleteProjectionSurface(a);
+        assertEquals(1, scene.getSurfaceGroups().size());
+        m.deleteProjectionSurface(scene.getProjectionSurfaces().get(0));
+        assertTrue(scene.getSurfaceGroups().isEmpty(), "пустая группа убирается");
+        m.undo();
+        assertEquals(1, m.getCurrentScene().getSurfaceGroups().size(), "отмена возвращает группу");
+        m.ungroupSurfaces(scene, scene.getProjectionSurfaces());
+        assertTrue(scene.getSurfaceGroups().isEmpty());
+    }
+
+    @Test
     void movingScreensIn3dSceneIsUndoable(@TempDir Path dir) {
         AppModel m = model(dir);
         ProjectionSurface s = m.addProjectionSurface("A");

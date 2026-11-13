@@ -1,0 +1,136 @@
+package com.vjstb.ledscheme.service;
+
+import com.vjstb.ledscheme.AppPaths;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Properties;
+
+/**
+ * Необязательные модули приложения (v3.0, установщик с конфигуратором, {@code docs/next-version/INSTALLER.md}, фаза 0).
+ * Какие модули поставлены, решает установщик и пишет {@code modules.properties} ({@code id=true|false}) в папку
+ * приложения; файла нет — включено всё (запуск из IDE/jar, старые установки). Выключенный модуль только скрывает свои
+ * пункты меню, этапы и кнопки: данные проекта (модель общая) остаются в файле и сохраняются как есть.
+ */
+public final class Modules {
+
+    /** 3D-сцена, таймлайн контента и маппинги. */
+    public static final String SCENE_3D = "scene3d";
+    /** Наземный конструктив, изогнутые/напольные экраны, 3D-вид конструктива. */
+    public static final String STRUCTURE = "structure";
+    /** Приёмные карты и блоки питания модульных экранов. */
+    public static final String RECEIVERS = "receivers";
+    /** Планер пультовой. */
+    public static final String PLANNER = "planner";
+    /** Калькулятор транспорта. */
+    public static final String VEHICLE = "vehicle";
+    /** Контент превью: видео в слоях (ffmpeg ставится вместе с модулем). */
+    public static final String CONTENT_PREVIEW = "content_preview";
+
+    /** Описание необязательного модуля для окна «Модули…». */
+    public record Info(String id, String title, String description) {
+    }
+
+    /** Необязательные модули в порядке показа (импорт и облако — в базовом комплекте, не выносятся). */
+    public static java.util.List<Info> optional() {
+        return java.util.List.of(
+                new Info(SCENE_3D, "3D-сцена и маппинг", "Этап «3D-сцена», таймлайн контента, слои и маппинги"),
+                new Info(STRUCTURE, "Конструктив", "Наземный конструктив, изогнутые и напольные экраны"),
+                new Info(RECEIVERS, "Приёмные карты и блоки питания", "Виды и библиотеки модульных экранов"),
+                new Info(PLANNER, "Планер пультовой", "Окно планирования пультовой на FOH"),
+                new Info(VEHICLE, "Калькулятор транспорта", "Подбор машины и числа кофров"),
+                new Info(CONTENT_PREVIEW, "Контент превью", "Видео в слоях контента (нужен ffmpeg)"));
+    }
+
+    /**
+     * Сохраняет выбор модулей в {@code modules.properties} в папке приложения, а если туда писать нельзя (установка «для
+     * всех» в Program Files) — в каталог данных. Применяется после перезапуска.
+     */
+    public static void save(java.util.Map<String, Boolean> flags) throws IOException {
+        save(flags, ffmpegDir());
+    }
+
+    /** Путь к папке со своим ffmpeg (ключ {@code ffmpeg.dir}); {@code null} — не задан. */
+    public static String ffmpegDir() {
+        String v = props().getProperty(FFMPEG_DIR_KEY);
+        return v == null || v.isBlank() ? null : v.trim();
+    }
+
+    public static final String FFMPEG_DIR_KEY = "ffmpeg.dir";
+
+    /** То же с путём к своему ffmpeg ({@code null} или пусто — не задавать). */
+    public static void save(java.util.Map<String, Boolean> flags, String ffmpegDir) throws IOException {
+        Properties p = new Properties();
+        if (ffmpegDir != null && !ffmpegDir.isBlank()) {
+            p.setProperty(FFMPEG_DIR_KEY, ffmpegDir.trim());
+        }
+        for (Info i : optional()) {
+            p.setProperty(i.id(), String.valueOf(flags.getOrDefault(i.id(), true)));
+        }
+        File target = new File(AppPaths.appDir(), "modules.properties");
+        try {
+            writeProps(p, target);
+        } catch (IOException e) {
+            target = new File(AppPaths.dataDir(), "modules.properties");
+            writeProps(p, target);
+        }
+        // каталог данных читается позже папки приложения и перекрывает её — чтобы выбор в нём не терялся, пишем
+        // туда же, если файл там уже был
+        File data = new File(AppPaths.dataDir(), "modules.properties");
+        if (data.isFile() && !data.equals(target)) {
+            writeProps(p, data);
+        }
+        reload();
+    }
+
+    private static void writeProps(Properties p, File f) throws IOException {
+        File dir = f.getParentFile();
+        if (dir != null && !dir.isDirectory() && !dir.mkdirs()) {
+            throw new IOException("Нет каталога " + dir);
+        }
+        try (java.io.OutputStream out = new java.io.FileOutputStream(f)) {
+            p.store(out, "Модули AVE_ToolBox (id=true|false); применяется после перезапуска");
+        }
+    }
+
+    private static volatile Properties props;
+
+    private Modules() {
+    }
+
+    /** Включён ли модуль (по умолчанию — да). */
+    public static boolean isEnabled(String id) {
+        Properties p = props();
+        return !"false".equalsIgnoreCase(p.getProperty(id, "true").trim());
+    }
+
+    /** Тесты и «Модули…»: перечитать файл при следующем обращении. */
+    public static void reload() {
+        props = null;
+    }
+
+    /** Тесты: задать значения напрямую, минуя файл. */
+    static void setForTest(Properties p) {
+        props = p;
+    }
+
+    private static Properties props() {
+        Properties p = props;
+        if (p == null) {
+            p = new Properties();
+            for (File f : new File[]{new File(AppPaths.appDir(), "modules.properties"),
+                    new File(AppPaths.dataDir(), "modules.properties")}) {
+                if (f.isFile()) {
+                    try (InputStream in = new FileInputStream(f)) {
+                        p.load(in);
+                    } catch (IOException ignored) {
+                        // нечитаемый файл — как будто его нет (включено всё)
+                    }
+                }
+            }
+            props = p;
+        }
+        return p;
+    }
+}

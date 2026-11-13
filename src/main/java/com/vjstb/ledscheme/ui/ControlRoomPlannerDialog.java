@@ -65,8 +65,8 @@ public class ControlRoomPlannerDialog extends JDialog {
     private final AppModel.Listener modelListener;
     private final JLabel sceneLabel = new JLabel(" ");
     private final JComboBox<ControlRoomLayout> layoutBox = new JComboBox<>();
-    private final JButton addBtn = new JButton("Новая…");
-    private final JButton renameBtn = new JButton("Переименовать…");
+    private final JButton addBtn = new JButton("Новая");
+    private final JButton renameBtn = new JButton("Переименовать");
     private final JButton dupBtn = new JButton("Дублировать");
     private final JButton delBtn = new JButton("Удалить");
     private final PlannerEditorPanel editor;
@@ -77,11 +77,11 @@ public class ControlRoomPlannerDialog extends JDialog {
     private final JCheckBox onlyMissing = new JCheckBox("Только без габаритов");
     private final JLabel libCount = new JLabel(" ");
     private final JTable libTable = new JTable(libModel);
-    private final JButton dimsBtn = new JButton("Указать габариты…");
+    private final JButton dimsBtn = new JButton("Указать габариты");
     private final JButton newItemBtn = new JButton("Новая позиция ▾");
-    private final JButton editItemBtn = new JButton("Изменить…");
-    private final JButton deleteItemBtn = new JButton("Удалить…");
-    private final JButton proposeBtn = new JButton("Предложить на сервер…");
+    private final JButton editItemBtn = new JButton("Изменить");
+    private final JButton deleteItemBtn = new JButton("Удалить");
+    private final JButton proposeBtn = new JButton("Предложить на сервер");
     private RoomLibraryAdapter libAdapter;
     private boolean updating;
 
@@ -94,8 +94,8 @@ public class ControlRoomPlannerDialog extends JDialog {
         }
         instance = new ControlRoomPlannerDialog(owner, model, settings);
         // ~/.led-scheme/logs/planner-stalls.log — длительность и стек каждого зависания интерфейса (см. EdtStallWatchdog)
-        instance.stallWatchdog = EdtStallWatchdog.start(java.nio.file.Path.of(System.getProperty("user.home"), ".led-scheme",
-                "logs", "planner-stalls.log"));
+        instance.stallWatchdog = EdtStallWatchdog.start(com.vjstb.ledscheme.AppPaths.dataDir().toPath()
+                .resolve("logs").resolve("planner-stalls.log"));
         instance.setVisible(true);
     }
 
@@ -211,15 +211,15 @@ public class ControlRoomPlannerDialog extends JDialog {
                 + "пока в общей библиотеке нет данных.");
         proposeBtn.setToolTipText("Отправить габариты администратору: они появятся в общей библиотеке у всех.");
         JPopupMenu newMenu = new JPopupMenu();
-        JMenuItem newDeck = new JMenuItem("Станок…");
+        JMenuItem newDeck = new JMenuItem("Станок");
         newDeck.addActionListener(e -> libraryUi.createFurniture(RoomFurnitureType.Kind.DECK));
-        JMenuItem newMon = new JMenuItem("Монитор…");
+        JMenuItem newMon = new JMenuItem("Монитор");
         newMon.addActionListener(e -> libraryUi.createFurniture(RoomFurnitureType.Kind.MONITOR));
-        JMenuItem newEquip = new JMenuItem("Блок в стойку или мелочь…");
-        JMenuItem newFurn = new JMenuItem("Стол, стул, мебель…");
+        JMenuItem newEquip = new JMenuItem("Блок в стойку или мелочь");
+        JMenuItem newFurn = new JMenuItem("Стол, стул, мебель");
         newEquip.addActionListener(e -> libraryUi.createEquipment());
         newFurn.addActionListener(e -> libraryUi.createFurniture(RoomFurnitureType.Kind.FURNITURE));
-        JMenuItem newCase = new JMenuItem("Рэк-кофр…");
+        JMenuItem newCase = new JMenuItem("Рэк-кофр");
         newCase.addActionListener(e -> libraryUi.createCase());
         newMenu.add(newDeck);
         newMenu.add(newFurn);

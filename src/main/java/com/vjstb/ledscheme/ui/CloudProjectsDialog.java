@@ -106,7 +106,7 @@ public class CloudProjectsDialog extends JDialog {
         JButton refreshCloud = new JButton("Обновить список");
         refreshCloud.addActionListener(e -> refreshCloud());
         rightButtons.add(refreshCloud);
-        JButton history = new JButton("История версий…");
+        JButton history = new JButton("История версий");
         history.addActionListener(e -> showHistory());
         rightButtons.add(history);
         right.add(rightButtons, BorderLayout.SOUTH);

@@ -213,19 +213,19 @@ public class NetworkManagerPanel extends JPanel {
 
     private JPanel buildToolbar() {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        JButton addressTable = new JButton("Таблица адресов…");
+        JButton addressTable = new JButton("Таблица адресов");
         addressTable.setToolTipText("Сводная таблица всех устройств всех сетей текущей сцены (с подсветкой"
                 + " конфликтующих IP) — держите открытой рядом как шпаргалку во время настройки.");
         addressTable.addActionListener(e -> openAddressTable());
         row.add(addressTable);
 
-        JButton scan = new JButton("Найти устройства (скан IP)…");
+        JButton scan = new JButton("Найти устройства (скан IP)");
         scan.setToolTipText("Пингует диапазон IP-адресов и находит отвечающие — удобно для устройств"
                 + " с неизвестным/забытым адресом. Найденное можно сразу добавить в выбранную слева сеть.");
         scan.addActionListener(e -> openScanDialog());
         row.add(scan);
 
-        JButton importFromSchema = new JButton("Перенести из схемы…");
+        JButton importFromSchema = new JButton("Перенести из схемы");
         importFromSchema.setToolTipText("Ищет на общей схеме сигнала устройства и коммутаторы, соединённые"
                 + " сетевыми (Ethernet/Fiber) связями, и предлагает перенести их в менеджер группами —"
                 + " по одной сети на связную группу. Уже перенесённые устройства повторно не предлагаются.");
@@ -238,7 +238,7 @@ public class NetworkManagerPanel extends JPanel {
         adminLaptop.addActionListener(e -> addAdminLaptop());
         row.add(adminLaptop);
 
-        JButton exportScheme = new JButton("Экспорт карты сети…");
+        JButton exportScheme = new JButton("Экспорт карты сети");
         exportScheme.setToolTipText("Сохранить карту ВСЕХ сетей текущей сцены (как сейчас на канвасе) в JPEG —"
                 + " папка спрашивается каждый раз, стартовая папка и качество берутся из настроек пакета"
                 + " документации (этап «Вывод»).");
@@ -390,9 +390,9 @@ public class NetworkManagerPanel extends JPanel {
         buttons.setLayout(new BoxLayout(buttons, BoxLayout.Y_AXIS));
         JButton add = new JButton("+ Сеть");
         add.addActionListener(e -> addNetwork());
-        JButton rename = new JButton("Переименовать…");
+        JButton rename = new JButton("Переименовать");
         rename.addActionListener(e -> renameSelectedNetwork());
-        JButton color = new JButton("Цвет…");
+        JButton color = new JButton("Цвет");
         color.addActionListener(e -> pickNetworkColor());
         JButton arrange = new JButton("Выровнять сеть");
         arrange.setToolTipText("Расставляет устройства ЭТОЙ сети аккуратной сеткой — другие сети на канвасе"
@@ -593,7 +593,7 @@ public class NetworkManagerPanel extends JPanel {
             }
             canvas.addCatalogDevice(sel);
         });
-        JButton newType = new JButton("+ Новый тип…");
+        JButton newType = new JButton("+ Новый тип");
         newType.setToolTipText("Библиотека не предусмотрела нужное оборудование? Задайте свой тип прямо здесь —"
                 + " сохранится в личную библиотеку и сразу станет доступен, можно предложить в общую на модерацию.");
         newType.addActionListener(e -> createCustomDeviceType());

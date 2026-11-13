@@ -103,11 +103,11 @@ final class LibraryPalette extends JPanel implements RoomDnd.Target, PlannerSess
     private final JToggleButton missingChip = chip("Без габаритов");
     private final JLabel count = new JLabel(" ");
     private final JButton addBtn = new JButton("Добавить");
-    private final JButton dimsBtn = new JButton("Габариты…");
+    private final JButton dimsBtn = new JButton("Габариты");
     private final JButton newBtn = new JButton("Новая ▾");
-    private final JButton editBtn = new JButton("Изменить…");
-    private final JButton deleteBtn = new JButton("Удалить…");
-    private final JButton proposeBtn = new JButton("Предложить…");
+    private final JButton editBtn = new JButton("Изменить");
+    private final JButton deleteBtn = new JButton("Удалить");
+    private final JButton proposeBtn = new JButton("Предложить");
     private final Set<String> collapsed = new HashSet<>();
     private Filter filter = Filter.ALL;
     private boolean trashHot;
@@ -279,11 +279,11 @@ final class LibraryPalette extends JPanel implements RoomDnd.Target, PlannerSess
             }
         });
         javax.swing.JPopupMenu newMenu = new javax.swing.JPopupMenu();
-        javax.swing.JMenuItem miDeck = new javax.swing.JMenuItem("Станок…");
-        javax.swing.JMenuItem miFurn = new javax.swing.JMenuItem("Стол, стул, мебель…");
-        javax.swing.JMenuItem miMon = new javax.swing.JMenuItem("Монитор…");
-        javax.swing.JMenuItem miBlock = new javax.swing.JMenuItem("Блок в стойку или мелочь…");
-        javax.swing.JMenuItem miCase = new javax.swing.JMenuItem("Рэк-кофр…");
+        javax.swing.JMenuItem miDeck = new javax.swing.JMenuItem("Станок");
+        javax.swing.JMenuItem miFurn = new javax.swing.JMenuItem("Стол, стул, мебель");
+        javax.swing.JMenuItem miMon = new javax.swing.JMenuItem("Монитор");
+        javax.swing.JMenuItem miBlock = new javax.swing.JMenuItem("Блок в стойку или мелочь");
+        javax.swing.JMenuItem miCase = new javax.swing.JMenuItem("Рэк-кофр");
         miDeck.addActionListener(e -> actions.createFurniture(RoomFurnitureType.Kind.DECK));
         miFurn.addActionListener(e -> actions.createFurniture(RoomFurnitureType.Kind.FURNITURE));
         miMon.addActionListener(e -> actions.createFurniture(RoomFurnitureType.Kind.MONITOR));

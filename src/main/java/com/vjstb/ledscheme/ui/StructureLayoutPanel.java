@@ -78,7 +78,7 @@ public class StructureLayoutPanel extends JPanel {
     private final JSpinner poseZ = spinner(0, 100);
     private final JSpinner poseYaw = spinner(0, 5);
     private final JSpinner elevation = spinner(0, 100);
-    private final JButton attachScreen = new JButton("Присоединить к экрану…");
+    private final JButton attachScreen = new JButton("Присоединить к экрану");
     private final JButton arrangeInLine = new JButton("Расставить в ряд");
     private final JButton detachLink = new JButton("Разорвать связь");
 

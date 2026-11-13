@@ -37,9 +37,7 @@ public class WorkspaceStore {
     }
 
     public static File defaultWorkspaceFile() {
-        String home = System.getProperty("user.home", ".");
-        File dir = new File(home, ".led-scheme");
-        return new File(dir, "workspace.json");
+        return new File(com.vjstb.ledscheme.AppPaths.dataDir(), "workspace.json");
     }
 
     public File getWorkspaceFile() {

@@ -41,9 +41,9 @@ public class ReceiverCardsView extends ModularEditorView implements CardAssignPa
     private final CardAssignPanel assign;
     private final NumberingPalette palette;
     private final JButton removeBtn = new JButton("Снять карту");
-    private final JToggleButton orderBtn = new JToggleButton("Порядок вручную…");
+    private final JToggleButton orderBtn = new JToggleButton("Порядок вручную");
     private final JButton resetOrderBtn = new JButton("Сбросить к шаблону");
-    private final JToggleButton hostBtn = new JToggleButton("Место карты…");
+    private final JToggleButton hostBtn = new JToggleButton("Место карты");
     private final JCheckBox ribbonsCheck = new JCheckBox("шлейфы");
 
     private Tool tool = Tool.SELECT;
@@ -117,9 +117,9 @@ public class ReceiverCardsView extends ModularEditorView implements CardAssignPa
         hostBtn.setEnabled(modular);
         resetOrderBtn.setEnabled(active != null && active.getManualPortOrder() != null);
         orderBtn.setSelected(tool == Tool.ORDER);
-        orderBtn.setText(tool == Tool.ORDER ? "Готово" : "Порядок вручную…");
+        orderBtn.setText(tool == Tool.ORDER ? "Готово" : "Порядок вручную");
         hostBtn.setSelected(tool == Tool.HOST);
-        hostBtn.setText(tool == Tool.HOST ? "Готово" : "Место карты…");
+        hostBtn.setText(tool == Tool.HOST ? "Готово" : "Место карты");
         canvas.setPreviewProvider(assign.autoMode() && tool == Tool.SELECT && data != null
                 ? rect -> ReceiverCardsCanvas.autoTiles(data.modules(), rect, assign.autoW(), assign.autoH()) : null);
         setHint(hintFor());

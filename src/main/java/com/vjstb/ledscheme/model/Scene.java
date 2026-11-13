@@ -93,6 +93,12 @@ public class Scene {
     private List<ProjectionSurface> projectionSurfaces = new ArrayList<>();
     /** Слои контента таймлайна сцены (v3.0, «Маппинг», см. {@link ContentLayer}): индекс 0 — нижний слой. */
     private List<ContentLayer> contentLayers = new ArrayList<>();
+    /** Группы проекционных плоскостей в дереве Сетапа (см. {@link SurfaceGroup}); отдельно от групп экранов. */
+    private List<SurfaceGroup> surfaceGroups = new ArrayList<>();
+    /** Маппинги контента сцены (см. {@link ContentMapping}); слои в режиме «по маппингу» выбирают один из них. */
+    private List<ContentMapping> contentMappings = new ArrayList<>();
+    /** Длина таймлайна контента, секунды (1–60: это превью, а не медиасервер). */
+    private double timelineDurationSec = 30;
 
     public Scene() {
     }
@@ -442,6 +448,64 @@ public class Scene {
 
     public void setProjectionSurfaces(List<ProjectionSurface> projectionSurfaces) {
         this.projectionSurfaces = projectionSurfaces != null ? projectionSurfaces : new ArrayList<>();
+    }
+
+    public double getTimelineDurationSec() {
+        return timelineDurationSec;
+    }
+
+    public void setTimelineDurationSec(double sec) {
+        this.timelineDurationSec = Math.max(1, Math.min(60, sec));
+    }
+
+    public List<ContentMapping> getContentMappings() {
+        return contentMappings;
+    }
+
+    public void setContentMappings(List<ContentMapping> contentMappings) {
+        this.contentMappings = contentMappings != null ? contentMappings : new ArrayList<>();
+    }
+
+    public ContentMapping contentMappingById(String id) {
+        if (id != null) {
+            for (ContentMapping m : contentMappings) {
+                if (id.equals(m.getId())) {
+                    return m;
+                }
+            }
+        }
+        return null;
+    }
+
+    public List<SurfaceGroup> getSurfaceGroups() {
+        return surfaceGroups;
+    }
+
+    public void setSurfaceGroups(List<SurfaceGroup> surfaceGroups) {
+        this.surfaceGroups = surfaceGroups != null ? surfaceGroups : new ArrayList<>();
+    }
+
+    /** Группа плоскостей по id; {@code null}, если такой нет. */
+    public SurfaceGroup surfaceGroupById(String id) {
+        if (id != null) {
+            for (SurfaceGroup g : surfaceGroups) {
+                if (id.equals(g.getId())) {
+                    return g;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Плоскости группы в порядке списка сцены. */
+    public List<ProjectionSurface> surfacesOf(SurfaceGroup group) {
+        List<ProjectionSurface> out = new ArrayList<>();
+        for (ProjectionSurface s : projectionSurfaces) {
+            if (group != null && group.getId().equals(s.getGroupId())) {
+                out.add(s);
+            }
+        }
+        return out;
     }
 
     public List<ContentLayer> getContentLayers() {

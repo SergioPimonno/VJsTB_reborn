@@ -54,7 +54,7 @@ public class UpdateNoticeDialog extends JDialog {
             settings.setDismissedUpdateVersion(newest.version());
             dispose();
         });
-        JButton updateNow = new JButton("Обновить сейчас…");
+        JButton updateNow = new JButton("Обновить сейчас");
         updateNow.addActionListener(e -> {
             dispose();
             UpdateDialog.show(owner, settings);

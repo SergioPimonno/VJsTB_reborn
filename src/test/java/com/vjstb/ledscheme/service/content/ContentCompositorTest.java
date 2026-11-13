@@ -207,6 +207,97 @@ class ContentCompositorTest {
         assertEquals(25, out.getWidth());
     }
 
+    private static BufferedImage renderWithMapping(ContentLayer l, com.vjstb.ledscheme.model.ContentMapping m,
+                                                   BufferedImage img, String screen, int dw, int dh) {
+        return ContentCompositor.renderScreen(List.of(l), id -> null, id -> m != null && m.getId().equals(id) ? m : null,
+                sources(Map.of("img", img)), screen, dw, dh, 0, 1);
+    }
+
+    /** Красный слева, синий справа, 100×100. */
+    private static BufferedImage halves() {
+        BufferedImage img = solid(100, 100, 0xFFFF0000);
+        Graphics2D g = img.createGraphics();
+        g.setColor(Color.BLUE);
+        g.fillRect(50, 0, 50, 100);
+        g.dispose();
+        return img;
+    }
+
+    @Test
+    void maskProjectionPutsTheWholeFileOnEveryScreenWithoutAnyCanvas() {
+        ContentLayer l = layer("img", null, ContentFit.STRETCH, 100);
+        l.setProjection(com.vjstb.ledscheme.model.ContentProjection.MASK);
+        for (String screen : new String[]{"a", "b"}) {
+            BufferedImage out = ContentCompositor.renderScreen(List.of(l), id -> null, sources(Map.of("img", halves())),
+                    screen, 40, 40, 0, 1);
+            assertNotNull(out);
+            assertEquals(0xFFFF0000, px(out, 5, 20));
+            assertEquals(0xFF0000FF, px(out, 35, 20), "каждый экран показывает файл целиком");
+        }
+    }
+
+    @Test
+    void mappingShowsTheChosenRegionRotationAndMultipleEntriesOfOneScreen() {
+        com.vjstb.ledscheme.model.ContentMapping m = new com.vjstb.ledscheme.model.ContentMapping("M");
+        // экран «a» видит правую половину (синюю); «b» — левую, повёрнутую на 90°
+        m.getRects().add(new com.vjstb.ledscheme.model.MappingRect("a", 0.5, 0, 0.5, 1));
+        com.vjstb.ledscheme.model.MappingRect rb = new com.vjstb.ledscheme.model.MappingRect("b", 0, 0, 1, 1);
+        rb.setRotation(90);
+        m.getRects().add(rb);
+        ContentLayer l = layer("img", null, ContentFit.STRETCH, 100);
+        l.setProjection(com.vjstb.ledscheme.model.ContentProjection.MAPPING);
+        l.setMappingId(m.getId());
+        BufferedImage a = renderWithMapping(l, m, halves(), "a", 20, 20);
+        assertEquals(0xFF0000FF, px(a, 3, 10));
+        assertEquals(0xFF0000FF, px(a, 17, 10), "виден только участок 0,5…1");
+        BufferedImage b = renderWithMapping(l, m, halves(), "b", 20, 20);
+        assertEquals(0xFFFF0000, px(b, 10, 3), "поворот по часовой: левая половина наверху");
+        assertEquals(0xFF0000FF, px(b, 10, 17));
+        assertNull(renderWithMapping(l, m, halves(), "c", 20, 20), "экрана нет в маппинге — контента нет");
+        // второе вхождение экрана «a» рисуется поверх первого
+        m.getRects().add(new com.vjstb.ledscheme.model.MappingRect("a", 0, 0, 0.5, 1));
+        BufferedImage twice = renderWithMapping(l, m, halves(), "a", 20, 20);
+        assertEquals(0xFFFF0000, px(twice, 10, 10), "вхождения накладываются по порядку списка");
+        l.setMappingId("missing");
+        assertNull(renderWithMapping(l, m, halves(), "a", 20, 20), "маппинг не найден — слой ничего не показывает");
+    }
+
+    @Test
+    void clipDurationEndsTheLayerAndTrimShiftsTheSourceTime() {
+        ContentCanvas c = canvas("c", 100, 100, "scr", 0, 0);
+        ContentLayer l = layer("clock", "c", ContentFit.STRETCH, 100);
+        l.setStartSec(1);
+        l.setDurationSec(2);
+        l.setTrimInSec(5);
+        double[] seen = {-1};
+        ContentCompositor.SourceProvider src = path -> new ContentSource() {
+            @Override
+            public int width() {
+                return 2;
+            }
+
+            @Override
+            public int height() {
+                return 2;
+            }
+
+            @Override
+            public double durationSec() {
+                return 60;
+            }
+
+            @Override
+            public BufferedImage frame(double tSec, boolean loop) {
+                seen[0] = tSec;
+                return solid(2, 2, 0xFFFF0000);
+            }
+        };
+        assertNull(ContentCompositor.renderScreen(List.of(l), id -> c, src, "scr", 10, 10, 0.5, 1), "до начала клипа");
+        assertNotNull(ContentCompositor.renderScreen(List.of(l), id -> c, src, "scr", 10, 10, 1.5, 1));
+        assertEquals(5.5, seen[0], 1e-9, "время источника = время клипа + обрезка начала");
+        assertNull(ContentCompositor.renderScreen(List.of(l), id -> c, src, "scr", 10, 10, 3.0, 1), "клип закончился");
+    }
+
     @Test
     void placementTransformFieldsRoundTripThroughJsonAndCopy() throws Exception {
         CanvasPlacement p = new CanvasPlacement("s", 1, 2);

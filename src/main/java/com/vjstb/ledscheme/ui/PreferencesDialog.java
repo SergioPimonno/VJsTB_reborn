@@ -296,7 +296,7 @@ public class PreferencesDialog extends JDialog {
         exportRow.setToolTipText("Папка, в которую по умолчанию сохраняются экспортированные схемы/маски/пресеты"
                 + " (пока не выбрана папка явно на конкретном этапе) — по умолчанию ~/Documents/Video. Явный выбор"
                 + " папки кнопкой «Папка…» на этапе Вывод/Генерация масок по-прежнему приоритетнее.");
-        JButton exportChooseBtn = new JButton("Папка экспорта…");
+        JButton exportChooseBtn = new JButton("Папка экспорта");
         exportChooseBtn.addActionListener(e -> {
             JFileChooser fc = new JFileChooser();
             fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
@@ -444,7 +444,7 @@ public class PreferencesDialog extends JDialog {
         logoRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         logoRow.setToolTipText("Свой логотип для «Генерация масок»: настраивается один раз здесь и дальше"
                 + " применяется на любом гриде любого проекта, где включён чекбокс «Лого» в таблице гридов.");
-        JButton logoBtn = new JButton("Логотип для масок…");
+        JButton logoBtn = new JButton("Логотип для масок");
         logoBtn.addActionListener(e -> {
             JFileChooser fc = new JFileChooser();
             fc.setDialogTitle("Выберите файл логотипа");

@@ -37,9 +37,7 @@ public class LibraryStore {
     }
 
     public static File defaultLibraryFile() {
-        String home = System.getProperty("user.home", ".");
-        File dir = new File(home, ".led-scheme");
-        return new File(dir, "library.json");
+        return new File(com.vjstb.ledscheme.AppPaths.dataDir(), "library.json");
     }
 
     public File getLibraryFile() {

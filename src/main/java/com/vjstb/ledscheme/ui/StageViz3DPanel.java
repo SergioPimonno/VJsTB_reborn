@@ -1300,7 +1300,7 @@ public class StageViz3DPanel extends JPanel {
             if (!isDrawable(it)) {
                 continue;
             }
-            drawCabinets(gl2, it, lay.isMaskOverlay(), ctx);
+            drawCabinets(gl2, it, lay.isMaskOverlay() || lay.isContentMode(), ctx);
             labelled.add(it);
         }
         gl2.glDisable(GL2.GL_POLYGON_OFFSET_FILL);
@@ -1314,7 +1314,7 @@ public class StageViz3DPanel extends JPanel {
         // 3) Призрак маски только на участках без кабинетов — после непрозрачного, с тестом глубины, без записи
         //    глубины. Никакого polygonOffset: он зависит от расстояния и давал «плиты»; вместо него подъём на
         //    фиксированные мм вдоль нормали (см. GHOST_LIFT_MM).
-        if (lay.isMaskOverlay()) {
+        if (lay.isMaskOverlay() && !lay.isContentMode()) {
             gl2.glDepthMask(false);
             for (Item it : labelled) {
                 drawMaskGhost(gl2, cam, it, ctx);

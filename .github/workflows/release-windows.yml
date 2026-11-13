@@ -1,0 +1,83 @@
+name: Release Windows installer
+
+# Собирает установщик Windows (Inno Setup, с выбором модулей) и портативный архив и прикладывает их к существующему
+# GitHub Release с указанным тегом. План и решения — docs/next-version/INSTALLER.md. Linux (.deb) и macOS (.dmg)
+# собирают соседние workflow release-linux.yml / release-macos.yml: jpackage собирает только под свою ОС.
+# Установщик докачивает ffmpeg для модуля «Контент превью» с хеш-проверкой из installer/components.json.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Тег релиза, к которому прикладывать установщик (например v3.0)'
+        required: true
+        default: 'v3.0'
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-installer:
+    runs-on: windows-latest
+    steps:
+      - name: Определить тег
+        id: ver
+        shell: bash
+        run: |
+          TAG="${{ github.event.inputs.tag }}"
+          if [ -z "$TAG" ]; then
+            TAG="${{ github.ref_name }}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ver.outputs.tag }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: SSH-агент для ledscheme-model (приватный репозиторий)
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.LEDSCHEME_MODEL_DEPLOY_KEY }}
+
+      - name: Собрать и установить ledscheme-model в локальный m2
+        shell: bash
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -H github.com >> ~/.ssh/known_hosts
+          git clone --depth 1 git@github.com:SergioPimonno/ledscheme-model.git /tmp/ledscheme-model
+          cd /tmp/ledscheme-model
+          mvn -q -DskipTests install
+
+      - name: Собрать jar
+        shell: bash
+        run: mvn -q -DskipTests package
+
+      - name: Поставить Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Собрать установщик и портативный архив
+        shell: pwsh
+        run: |
+          $env:PATH = "C:\Program Files (x86)\Inno Setup 6;" + $env:PATH
+          $sha = (Get-Content installer/components.json -Raw | ConvertFrom-Json).ffmpeg.sha256
+          ./installer/build-installer.ps1 -Version "${{ steps.ver.outputs.version }}" -FfmpegSha256 $sha
+
+      - name: Загрузить в релиз
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ steps.ver.outputs.tag }}" \
+            "dist/AVE_ToolBox_${{ steps.ver.outputs.version }}_setup.exe" \
+            "dist/AVE_ToolBox_${{ steps.ver.outputs.version }}_portable.zip" \
+            --repo "${{ github.repository }}" \
+            --clobber

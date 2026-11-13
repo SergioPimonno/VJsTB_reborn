@@ -147,7 +147,7 @@ public class SchemaPanel extends JPanel {
      *  Раньше обе кнопки стояли внизу боковой панели под длинным списком других
      *  (запрос 2026-10-01: вынести наверх, строкой над холстом, вправо). */
     private JPanel buildSchemeActionsBar() {
-        JButton fontBtn = new JButton("Шрифт схемы…");
+        JButton fontBtn = new JButton("Шрифт схемы");
         fontBtn.setToolTipText("Размер шрифта по умолчанию для блоков и подписей линий этой схемы."
                 + " Блоки и линии с собственным размером (ПКМ → «Размер шрифта…») не меняются.");
         fontBtn.addActionListener(e -> editSchemeFont());
@@ -187,7 +187,7 @@ public class SchemaPanel extends JPanel {
                 model.arrangeSchemaNodes(mode);
             }
         });
-        JButton importBtn = new JButton("Импорт .graphml…");
+        JButton importBtn = new JButton("Импорт .graphml");
         importBtn.setToolTipText("Перенести схему из файла yEd (.graphml) на НОВЫЙ лист: блоки подбираются из библиотеки"
                 + " оборудования по названию, экраны вы сопоставляете с экранами проекта, связи подключаются к гнёздам"
                 + " по типу разъёма. Текущие схемы не меняются; весь импорт отменяется одним Ctrl+Z.");
@@ -299,7 +299,7 @@ public class SchemaPanel extends JPanel {
             body.add(legendBtn);
             body.add(UiKit.vgap());
 
-            JButton exportLegendBtn = new JButton("Экспорт легенды портов…");
+            JButton exportLegendBtn = new JButton("Экспорт легенды портов");
             exportLegendBtn.setToolTipText("Сохранить ту же таблицу (экран / main / backup) отдельным PNG-файлом"
                     + " — для передачи заказчику/монтажникам без открытия программы");
             exportLegendBtn.addActionListener(e -> exportPortLegend());

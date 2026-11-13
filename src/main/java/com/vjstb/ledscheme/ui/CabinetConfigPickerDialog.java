@@ -100,7 +100,7 @@ public class CabinetConfigPickerDialog extends JDialog {
         status.setForeground(Palette.MUTED);
         bottom.add(status, BorderLayout.WEST);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        JButton download = new JButton("Скачать…");
+        JButton download = new JButton("Скачать");
         download.addActionListener(e -> downloadSelected());
         JButton close = new JButton("Закрыть");
         close.addActionListener(e -> dispose());

@@ -67,7 +67,7 @@ public class PowerStagePanel extends JPanel {
     private final ContextBar contextBar;
     private final JCheckBox showAllScreens = new JCheckBox("Показать все экраны сцены");
     private final JToggleButton quickConnectBtn = new JToggleButton("⚡ Быстрое подключение");
-    private final JButton exportSchemeBtn = new JButton("Экспорт схемы…");
+    private final JButton exportSchemeBtn = new JButton("Экспорт схемы");
     private final SceneCanvasPanel sceneOverview;
     private final JScrollPane canvasScroll;
     private final com.vjstb.ledscheme.settings.SettingsManager settings;
@@ -309,7 +309,7 @@ public class PowerStagePanel extends JPanel {
         boolean modular = model.getCurrentScreen() != null
                 && com.vjstb.ledscheme.service.ScreenModules.of(model.getCurrentScreen(), model.getWorkspace())
                 .isModular();
-        suppliesViewBtn.setVisible(modular);
+        suppliesViewBtn.setVisible(modular && com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.RECEIVERS));
         if (!modular && suppliesViewBtn.isSelected()) {
             chainViewBtn.setSelected(true);
             contextBar.setSchemaMode(null);
@@ -680,7 +680,7 @@ public class PowerStagePanel extends JPanel {
                     return false;
                 }
                 javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
-                javax.swing.JMenuItem colorItem = new javax.swing.JMenuItem("Цвет цепочки…");
+                javax.swing.JMenuItem colorItem = new javax.swing.JMenuItem("Цвет цепочки");
                 colorItem.addActionListener(ev -> {
                     java.awt.Color initial = chain.getColor() != null ? new java.awt.Color(chain.getColor()) : dot;
                     java.awt.Color chosen = UiKit.showColorChooser(PowerStagePanel.this,

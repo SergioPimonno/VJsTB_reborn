@@ -97,7 +97,7 @@ final class RoomDimensionsPanel extends JPanel {
             depthField.setEnabled(!has);
         }
         weightField.setEnabled(!has || com.vjstb.ledscheme.model.PhysicalPart.totalWeightKg(parts) == null);
-        partsButton.setText(has ? "Блоков: " + parts.size() + " — изменить…" : "Разбить на блоки…");
+        partsButton.setText(has ? "Блоков: " + parts.size() + " — изменить" : "Разбить на блоки");
         partsButton.setToolTipText(has ? "Размеры и вес считаются по блокам; «Одной коробкой» в окне блоков убирает их"
                 : "Позиция по умолчанию — одна коробка. Блоки нужны, если форма сложнее: экран на подставке, стол, пульт");
     }

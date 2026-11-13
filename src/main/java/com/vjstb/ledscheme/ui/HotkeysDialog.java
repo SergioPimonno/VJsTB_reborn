@@ -89,7 +89,7 @@ public class HotkeysDialog extends JDialog {
         comboLabel.setHorizontalAlignment(JLabel.CENTER);
         comboLabels.put(action, comboLabel);
 
-        JButton rebind = new JButton("Назначить…");
+        JButton rebind = new JButton("Назначить");
         rebind.addActionListener(e -> {
             KeyCombo combo = captureCombo();
             if (combo != null) {

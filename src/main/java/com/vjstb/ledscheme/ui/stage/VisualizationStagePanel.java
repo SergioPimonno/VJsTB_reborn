@@ -87,7 +87,7 @@ public class VisualizationStagePanel extends JPanel {
 
     private final JCheckBox largeGridNamesCheck = new JCheckBox("Крупные имена гридов");
     private final JCheckBox dropShadowCheck = new JCheckBox("Тень текста");
-    private final JButton textColorBtn = new JButton("Цвет текста…");
+    private final JButton textColorBtn = new JButton("Цвет текста");
     private Color currentTextColor = Color.WHITE;
     /** Подавляет обратные вызовы в AppModel при программной синхронизации контролов
      *  глобальных настроек маски под смену выбранного канваса (см. syncCanvasMaskSettingsControls) —
@@ -116,10 +116,6 @@ public class VisualizationStagePanel extends JPanel {
         JPanel editorWithBar = new JPanel(new BorderLayout());
         editorWithBar.add(buildPreviewResolutionBar(), BorderLayout.NORTH);
         editorWithBar.add(canvasEditor, BorderLayout.CENTER);
-        com.vjstb.ledscheme.ui.ContentLayersPanel layersPanel =
-                new com.vjstb.ledscheme.ui.ContentLayersPanel(model, () -> currentCanvas);
-        layersPanel.setPreferredSize(new java.awt.Dimension(300, 200));
-        editorWithBar.add(layersPanel, BorderLayout.EAST);
         JSplitPane canvasSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, editorWithBar, canvasSide);
         canvasSplit.setContinuousLayout(true);
         canvasSplit.setResizeWeight(0.62);
@@ -153,13 +149,43 @@ public class VisualizationStagePanel extends JPanel {
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         bar.add(new JLabel("Разрешение превью:"));
         bar.add(combo);
-        javax.swing.JCheckBox contentCheck = new javax.swing.JCheckBox("Показать контент вместо масок");
-        contentCheck.setToolTipText("<html>Как слои контента (справа) ложатся на размещённые экраны канваса:"
-                + "<br>вне экранов — чёрное поле, где контента нет; прозрачные места контента (каша, рамка)"
-                + "<br>показывают нижние слои.</html>");
-        contentCheck.addActionListener(e -> canvasEditor.setShowContent(contentCheck.isSelected()));
-        bar.add(contentCheck);
         return bar;
+    }
+
+    /** «Трансформация контента…»: участок-источник (0 = размер маски экрана), поворот и зеркала выбранного размещения. */
+    private void editPlacementTransform() {
+        int row = placementsTable.getSelectedRow();
+        if (currentCanvas == null || row < 0 || row >= currentCanvas.getPlacements().size()) {
+            JOptionPane.showMessageDialog(this, "Выберите строку (размещённый экран) в таблице ниже",
+                    "Нет выбранного экрана", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        CanvasPlacement pl = currentCanvas.getPlacements().get(row);
+        JSpinner w = new JSpinner(new SpinnerNumberModel(pl.getSrcW() != null ? pl.getSrcW() : 0, 0, MaskLimits.MAX_SIDE_PX, 1));
+        JSpinner h = new JSpinner(new SpinnerNumberModel(pl.getSrcH() != null ? pl.getSrcH() : 0, 0, MaskLimits.MAX_SIDE_PX, 1));
+        com.vjstb.ledscheme.ui.MathFields.enableExpressions(w);
+        com.vjstb.ledscheme.ui.MathFields.enableExpressions(h);
+        JComboBox<Integer> rot = new JComboBox<>(new Integer[]{0, 90, 180, 270});
+        rot.setSelectedItem(pl.getRotation());
+        javax.swing.JCheckBox fx = new javax.swing.JCheckBox("Зеркало по горизонтали", pl.isFlipX());
+        javax.swing.JCheckBox fy = new javax.swing.JCheckBox("Зеркало по вертикали", pl.isFlipY());
+        JPanel form = new JPanel(new java.awt.GridLayout(0, 2, 8, 6));
+        form.add(new JLabel("Участок канваса: ширина, px (0 = как маска)"));
+        form.add(w);
+        form.add(new JLabel("Участок канваса: высота, px (0 = как маска)"));
+        form.add(h);
+        form.add(new JLabel("Поворот контента, °"));
+        form.add(rot);
+        form.add(fx);
+        form.add(fy);
+        if (JOptionPane.showConfirmDialog(this, form, "Трансформация контента на экране", JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
+            return;
+        }
+        int sw = (Integer) w.getValue();
+        int sh = (Integer) h.getValue();
+        model.updatePlacementContentTransform(pl, sw > 0 ? sw : null, sh > 0 ? sh : null,
+                (Integer) rot.getSelectedItem(), fx.isSelected(), fy.isSelected());
     }
 
     // ---- канвасы ----
@@ -322,6 +348,11 @@ public class VisualizationStagePanel extends JPanel {
         placeRow.add(addScreenCombo);
         placeRow.add(addScreenBtn);
         placeRow.add(removeSelectedBtn);
+        JButton transformBtn = new JButton("Трансформация контента");
+        transformBtn.setToolTipText("<html>Для режима слоя «По канвасу»: какой участок канваса видит выбранный экран<br>"
+                + "(масштаб), поворот контента на экране и зеркала. На маску и её экспорт не влияет.</html>");
+        transformBtn.addActionListener(e -> editPlacementTransform());
+        placeRow.add(transformBtn);
         controls.add(placeRow);
 
         textColorBtn.addActionListener(e -> {
@@ -333,7 +364,7 @@ public class VisualizationStagePanel extends JPanel {
         });
         largeGridNamesCheck.addActionListener(e -> pushCanvasMaskSettings());
         dropShadowCheck.addActionListener(e -> pushCanvasMaskSettings());
-        JButton logoPrefsBtn = new JButton("Логотип маски (в «Предпочтениях»)…");
+        JButton logoPrefsBtn = new JButton("Логотип маски (в «Предпочтениях»)");
         logoPrefsBtn.addActionListener(e -> new PreferencesDialog(
                 SwingUtilities.getWindowAncestor(this), settings).setVisible(true));
         JPanel maskGlobalsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
@@ -382,23 +413,23 @@ public class VisualizationStagePanel extends JPanel {
         body.add(UiKit.vgap(4));
         JPanel folderRow = new JPanel(new BorderLayout(6, 0));
         folderField.setEditable(false);
-        JButton chooseFolderBtn = new JButton("Папка…");
+        JButton chooseFolderBtn = new JButton("Папка");
         chooseFolderBtn.addActionListener(e -> chooseFolder());
         folderRow.add(folderField, BorderLayout.CENTER);
         folderRow.add(chooseFolderBtn, BorderLayout.EAST);
         body.add(UiKit.section("Папка для масок/пресетов", folderRow));
 
         JPanel exportRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
-        JButton exportMasks = new JButton("Экспорт масок (экраны + канвасы)…");
+        JButton exportMasks = new JButton("Экспорт масок (экраны + канвасы)");
         exportMasks.addActionListener(e -> exportMasks());
-        JButton exportSelectedCanvas = new JButton("Экспорт текущего канваса…");
+        JButton exportSelectedCanvas = new JButton("Экспорт текущего канваса");
         exportSelectedCanvas.setToolTipText("Маска только ВЫБРАННОГО сейчас в списке выше канваса (плюс маски"
                 + " экранов, размещённых именно на нём) — без остальных канвасов и сцен проекта, в отличие от"
                 + " «Экспорт масок» (та выгружает всё сразу).");
         exportSelectedCanvas.addActionListener(e -> exportSelectedCanvasMask());
-        JButton exportResolume = new JButton("Экспорт под Resolume…");
+        JButton exportResolume = new JButton("Экспорт под Resolume");
         exportResolume.addActionListener(e -> exportResolumePreset());
-        JButton exportAfterEffects = new JButton("Экспорт под After Effects…");
+        JButton exportAfterEffects = new JButton("Экспорт под After Effects");
         exportAfterEffects.addActionListener(e -> exportAfterEffectsPreset());
         exportAfterEffects.setToolTipText("По .jsx-скрипту на каждый канвас текущей сцены — при запуске в AE"
                 + " (File → Scripts → Run Script File) создаёт композицию размером с канвас, в ней по прекомпозиции"

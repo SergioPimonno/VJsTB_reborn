@@ -71,10 +71,8 @@ public class MainFrame extends JFrame {
                     com.vjstb.ledscheme.model.ProjectionSurface surface = com.vjstb.ledscheme.service.ProjectionSurfaces
                             .byId(model.getCurrentScene(), screen.getId());
                     if (surface != null) {
-                        // поверхность — не экран: её инспектор живёт в Сетапе, переходим туда и выбираем её
-                        stageSwitcher.select(StageSwitcher.SETUP);
-                        switchStage(StageSwitcher.SETUP);
-                        setupStage.showSurfaceParams(surface);
+                        // поверхность — не экран: свой инспектор в окне поверх 3D-сцены, без перехода в Сетап
+                        setupStage.showSurfaceParamsDialog(this, surface);
                     } else {
                         setupStage.showScreenParamsDialog(this, screen);
                     }

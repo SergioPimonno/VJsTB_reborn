@@ -13,6 +13,8 @@ public final class AppInfo {
     public static final String AUTHOR = "SergioPimonno";
     public static final String REPOSITORY_URL = "https://github.com/SergioPimonno/VJsTB_reborn";
     public static final String NEW_ISSUE_URL = REPOSITORY_URL + "/issues/new";
+    /** Чат поддержки приложения в Telegram (запрос пользователя 2026-11-13). */
+    public static final String SUPPORT_CHAT_URL = "https://t.me/+aQTlwRKsDmw5NjMy";
 
     private AppInfo() {
     }

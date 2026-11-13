@@ -2434,7 +2434,7 @@ public class SchemaCanvasPanel extends JPanel {
         JPopupMenu menu = new JPopupMenu();
         if (hit.merged()) {
             if (hit.editable()) {
-                javax.swing.JMenuItem label = new javax.swing.JMenuItem("Подпись шины…");
+                javax.swing.JMenuItem label = new javax.swing.JMenuItem("Подпись шины");
                 label.addActionListener(ev -> editBundleLabel(hit));
                 menu.add(label);
             }
@@ -2468,7 +2468,7 @@ public class SchemaCanvasPanel extends JPanel {
             });
             menu.add(merge);
         }
-        javax.swing.JMenuItem fontSizeItem = new javax.swing.JMenuItem("Размер шрифта…");
+        javax.swing.JMenuItem fontSizeItem = new javax.swing.JMenuItem("Размер шрифта");
         fontSizeItem.addActionListener(ev -> promptFontSize("Размер шрифта подписи шины",
                 sharedFontSize(hit.edges()), schemeEdgeFontSize(), size -> {
                     model.setSchemaEdgesFontSize(hit.edges(), size);
@@ -3194,7 +3194,7 @@ public class SchemaCanvasPanel extends JPanel {
             Scene scene = model.getCurrentScene();
             List<com.vjstb.ledscheme.model.ControllerInstance> controllers =
                     scene != null ? model.controllersInScene(scene) : List.of();
-            javax.swing.JMenu linkMenu = new javax.swing.JMenu("Связать с…");
+            javax.swing.JMenu linkMenu = new javax.swing.JMenu("Связать с");
             linkMenu.setEnabled(!controllers.isEmpty());
             for (com.vjstb.ledscheme.model.ControllerInstance ci : controllers) {
                 boolean current = ci.getId().equals(node.getControllerInstanceRefId());
@@ -3234,7 +3234,7 @@ public class SchemaCanvasPanel extends JPanel {
         // прочее оборудование) не было способа добавить/отредактировать карты
         // вручную — хотя они могли УЖЕ иметь карты (например, из пресета).
         if (node.getMode() == SchemaMode.SIGNAL && node.getType() != SchemaNodeType.SCREEN && !node.isAutoPortLegend()) {
-            javax.swing.JMenuItem cards = new javax.swing.JMenuItem("Комплектация карт…");
+            javax.swing.JMenuItem cards = new javax.swing.JMenuItem("Комплектация карт");
             cards.addActionListener(ev -> {
                 CardsConfigDialog dlg = new CardsConfigDialog(SwingUtilities.getWindowAncestor(this), model, node);
                 dlg.setVisible(true);
@@ -3249,7 +3249,7 @@ public class SchemaCanvasPanel extends JPanel {
         // экранов, авто-легенд и сетевого оборудования (у него своя библиотека типов).
         if (node.getType() != SchemaNodeType.SCREEN && !node.isAutoPortLegend() && !node.isAutoLineLegend()
                 && node.getNetworkDeviceTypeId() == null) {
-            javax.swing.JMenuItem saveToLibrary = new javax.swing.JMenuItem("Сохранить блок в библиотеку…");
+            javax.swing.JMenuItem saveToLibrary = new javax.swing.JMenuItem("Сохранить блок в библиотеку");
             boolean hasContent = !node.getCards().isEmpty() || !node.getPowerConnectors().isEmpty();
             saveToLibrary.setEnabled(hasContent);
             if (!hasContent) {
@@ -3276,7 +3276,7 @@ public class SchemaCanvasPanel extends JPanel {
             menu.add(refreshPorts);
         }
         if (node.getMode() == SchemaMode.POWER && node.getType() != SchemaNodeType.SCREEN) {
-            javax.swing.JMenuItem connectors = new javax.swing.JMenuItem("Разъёмы питания…");
+            javax.swing.JMenuItem connectors = new javax.swing.JMenuItem("Разъёмы питания");
             connectors.addActionListener(ev -> {
                 String title = node.getLabel() == null || node.getLabel().isEmpty()
                         ? model.categoryLabel(node.getType()) : node.getLabel();
@@ -3288,7 +3288,7 @@ public class SchemaCanvasPanel extends JPanel {
                 repaint();
             });
             menu.add(connectors);
-            javax.swing.JMenuItem stats = new javax.swing.JMenuItem("Статистика блока…");
+            javax.swing.JMenuItem stats = new javax.swing.JMenuItem("Статистика блока");
             stats.addActionListener(ev -> showNodeLoadStats(node));
             menu.add(stats);
         }
@@ -3317,7 +3317,7 @@ public class SchemaCanvasPanel extends JPanel {
                     selectedNodes.size() > 1 && selectedNodes.contains(node) ? new ArrayList<>(selectedNodes) : List.of(node)));
             menu.add(fitItem);
         }
-        javax.swing.JMenuItem fontSizeItem = new javax.swing.JMenuItem("Размер шрифта…");
+        javax.swing.JMenuItem fontSizeItem = new javax.swing.JMenuItem("Размер шрифта");
         fontSizeItem.addActionListener(ev -> promptFontSize("Размер шрифта блока", node.getFontSize(), schemeNodeFontSize(), size -> {
             model.setSchemaNodesFontSize(List.of(node), size);
             onChanged.run();
@@ -3482,7 +3482,7 @@ public class SchemaCanvasPanel extends JPanel {
 
     private void showEdgeMenu(SchemaEdge edge, int x, int y) {
         JPopupMenu menu = new JPopupMenu();
-        javax.swing.JMenuItem label = new javax.swing.JMenuItem("Подпись связи…");
+        javax.swing.JMenuItem label = new javax.swing.JMenuItem("Подпись связи");
         label.addActionListener(ev -> editEdgeLabel(edge));
         menu.add(label);
 
@@ -3494,7 +3494,7 @@ public class SchemaCanvasPanel extends JPanel {
         });
         menu.add(dashedItem);
 
-        javax.swing.JMenuItem colorItem = new javax.swing.JMenuItem("Цвет линии…");
+        javax.swing.JMenuItem colorItem = new javax.swing.JMenuItem("Цвет линии");
         colorItem.addActionListener(ev -> {
             Color initial = edge.getColor() != null ? new Color(edge.getColor()) : style.defaultEdgeColor;
             Color chosen = UiKit.showColorChooser(this, "Цвет линии связи", initial, settings);
@@ -3515,7 +3515,7 @@ public class SchemaCanvasPanel extends JPanel {
             menu.add(resetColor);
         }
 
-        javax.swing.JMenuItem fontSizeItem = new javax.swing.JMenuItem("Размер шрифта…");
+        javax.swing.JMenuItem fontSizeItem = new javax.swing.JMenuItem("Размер шрифта");
         fontSizeItem.addActionListener(ev -> promptFontSize("Размер шрифта подписи связи", edge.getFontSize(), schemeEdgeFontSize(), size -> {
             model.setSchemaEdgeFontSize(edge, size);
             onChanged.run();

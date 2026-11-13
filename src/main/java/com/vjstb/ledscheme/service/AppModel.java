@@ -163,7 +163,9 @@ public class AppModel {
                               List<com.vjstb.ledscheme.model.ProjectionSurface> surfacesSnapshot,
                               java.util.Map<com.vjstb.ledscheme.model.StageVizLayout,
                                       List<com.vjstb.ledscheme.model.StageVizPlacement>> stageVizPlacementsSnapshot,
-                              List<com.vjstb.ledscheme.model.ContentLayer> contentLayersSnapshot) {
+                              List<com.vjstb.ledscheme.model.ContentLayer> contentLayersSnapshot,
+                              List<com.vjstb.ledscheme.model.SurfaceGroup> surfaceGroupsSnapshot,
+                              List<com.vjstb.ledscheme.model.ContentMapping> contentMappingsSnapshot) {
     }
 
     /** Свойства маски экрана на момент снимка отмены (2026-09-30: пресет/своя пара цветов и
@@ -489,7 +491,102 @@ public class AppModel {
             l.getPlacements().removeIf(p -> id.equals(p.getScreenId()));
         }
         surfaceTypes.remove(ProjectionSurfaces.TYPE_ID_PREFIX + id);
+        pruneEmptySurfaceGroups(currentScene);
         changed();
+    }
+
+    // ---- группы проекционных плоскостей (отдельно от групп экранов, см. model.SurfaceGroup) ----
+
+    /** Убирает группы без плоскостей и ссылки плоскостей на несуществующие группы. */
+    private static void pruneEmptySurfaceGroups(Scene scene) {
+        for (com.vjstb.ledscheme.model.ProjectionSurface s : scene.getProjectionSurfaces()) {
+            if (s.getGroupId() != null && scene.surfaceGroupById(s.getGroupId()) == null) {
+                s.setGroupId(null);
+            }
+        }
+        scene.getSurfaceGroups().removeIf(g -> scene.surfacesOf(g).isEmpty());
+    }
+
+    public com.vjstb.ledscheme.model.SurfaceGroup groupSurfaces(Scene scene,
+            List<com.vjstb.ledscheme.model.ProjectionSurface> members, String name) {
+        pushUndo("Группа плоскостей", true, scene);
+        com.vjstb.ledscheme.model.SurfaceGroup g = new com.vjstb.ledscheme.model.SurfaceGroup(name);
+        scene.getSurfaceGroups().add(g);
+        for (com.vjstb.ledscheme.model.ProjectionSurface s : members) {
+            s.setGroupId(g.getId());
+        }
+        pruneEmptySurfaceGroups(scene);
+        changed();
+        return g;
+    }
+
+    public void addSurfacesToGroup(Scene scene, List<com.vjstb.ledscheme.model.ProjectionSurface> surfaces,
+                                   com.vjstb.ledscheme.model.SurfaceGroup group) {
+        pushUndo("Плоскости в группу", true, scene);
+        for (com.vjstb.ledscheme.model.ProjectionSurface s : surfaces) {
+            s.setGroupId(group.getId());
+            if (group.getTagColor() != com.vjstb.ledscheme.model.ScreenTagColor.NONE) {
+                s.setTagColor(group.getTagColor());
+            }
+        }
+        pruneEmptySurfaceGroups(scene);
+        changed();
+    }
+
+    public void ungroupSurfaces(Scene scene, List<com.vjstb.ledscheme.model.ProjectionSurface> surfaces) {
+        pushUndo("Плоскости из группы", true, scene);
+        for (com.vjstb.ledscheme.model.ProjectionSurface s : surfaces) {
+            s.setGroupId(null);
+        }
+        pruneEmptySurfaceGroups(scene);
+        changed();
+    }
+
+    public void dissolveSurfaceGroups(Scene scene, List<com.vjstb.ledscheme.model.SurfaceGroup> groups) {
+        pushUndo("Разгруппировать плоскости", true, scene);
+        for (com.vjstb.ledscheme.model.SurfaceGroup g : groups) {
+            for (com.vjstb.ledscheme.model.ProjectionSurface s : scene.surfacesOf(g)) {
+                s.setGroupId(null);
+            }
+        }
+        pruneEmptySurfaceGroups(scene);
+        changed();
+    }
+
+    public void renameSurfaceGroup(com.vjstb.ledscheme.model.SurfaceGroup group, String name) {
+        pushUndo("Переименование группы плоскостей", true);
+        group.setName(name);
+        changed();
+    }
+
+    /** Цвет группы = метка всех её плоскостей. */
+    public void setSurfaceGroupColor(Scene scene, com.vjstb.ledscheme.model.SurfaceGroup group,
+                                     com.vjstb.ledscheme.model.ScreenTagColor color) {
+        com.vjstb.ledscheme.model.ScreenTagColor c = color != null ? color : com.vjstb.ledscheme.model.ScreenTagColor.NONE;
+        pushUndo("Цвет группы плоскостей", true, scene);
+        group.setTagColor(c);
+        for (com.vjstb.ledscheme.model.ProjectionSurface s : scene.surfacesOf(group)) {
+            s.setTagColor(c);
+        }
+        changed();
+    }
+
+    /** Скрыть/показать плоскости на плане Сетапа (только вид: на канвасы, 3D и экспорты не влияет). */
+    public void setSurfacesHiddenInSetup(Scene scene, List<com.vjstb.ledscheme.model.ProjectionSurface> surfaces,
+                                         boolean hidden) {
+        pushUndo(hidden ? "Скрыть плоскости на плане" : "Показать плоскости на плане", true, scene);
+        for (com.vjstb.ledscheme.model.ProjectionSurface s : surfaces) {
+            s.setHiddenInSetup(hidden);
+        }
+        changed();
+    }
+
+    /** Сворачивание узла группы плоскостей в дереве — только сохранение (как у {@link #setGroupCollapsed}). */
+    public void setSurfaceGroupCollapsed(com.vjstb.ledscheme.model.SurfaceGroup group, boolean collapsed) {
+        if (group.isCollapsed() != collapsed) {
+            group.setCollapsed(collapsed);
+            persist();
+        }
     }
 
     /**
@@ -588,6 +685,7 @@ public class AppModel {
         currentScene.getProjectionSurfaces().remove(surface);
         surfaceTypes.remove(ProjectionSurfaces.TYPE_ID_PREFIX + surface.getId());
         currentScene.getScreens().add(scr);
+        pruneEmptySurfaceGroups(currentScene);
         changed();
         return scr;
     }
@@ -6923,6 +7021,11 @@ public class AppModel {
     private final com.vjstb.ledscheme.service.content.ContentLibrary contentLibrary =
             new com.vjstb.ledscheme.service.content.ContentLibrary();
 
+    {
+        // видео раскладывается на кадры в фоне: по готовности (или ошибке) перерисовываем интерфейс
+        contentLibrary.setOnReady(() -> javax.swing.SwingUtilities.invokeLater(this::fireChanged));
+    }
+
     public com.vjstb.ledscheme.service.content.ContentLibrary contentLibrary() {
         return contentLibrary;
     }
@@ -6930,6 +7033,119 @@ public class AppModel {
     /** Слои текущей сцены, индекс 0 — нижний. */
     public List<com.vjstb.ledscheme.model.ContentLayer> contentLayers() {
         return currentScene != null ? currentScene.getContentLayers() : List.of();
+    }
+
+    /**
+     * Трансформация контента размещения экрана на канвасе («Маппинг», режим «по канвасу»): участок канваса {@code srcW × srcH}
+     * (px; {@code null} — размер маски экрана), поворот 0/90/180/270° и зеркала. На маску и экспорт масок не влияет.
+     */
+    public void updatePlacementContentTransform(com.vjstb.ledscheme.model.CanvasPlacement pl, Integer srcW, Integer srcH,
+                                                int rotation, boolean flipX, boolean flipY) {
+        requireSceneForLayouts();
+        pushUndo("Трансформация контента на канвасе");
+        pl.setSrcW(srcW);
+        pl.setSrcH(srcH);
+        pl.setRotation(rotation);
+        pl.setFlipX(flipX);
+        pl.setFlipY(flipY);
+        changed();
+    }
+
+    /** Длина таймлайна контента (1–60 с); одной записью отмены. */
+    public void setTimelineDurationSec(double sec) {
+        requireSceneForLayouts();
+        currentScene.setTimelineDurationSec(sec);
+        changed();
+    }
+
+    // ---- маппинги контента (v3.0, «Маппинг»): см. model.ContentMapping ----
+
+    public List<com.vjstb.ledscheme.model.ContentMapping> contentMappings() {
+        return currentScene != null ? currentScene.getContentMappings() : List.of();
+    }
+
+    /** Новый пустой маппинг; пустое имя — «Маппинг N». */
+    public com.vjstb.ledscheme.model.ContentMapping addContentMapping(String name) {
+        requireSceneForLayouts();
+        pushUndo("Новый маппинг");
+        com.vjstb.ledscheme.model.ContentMapping m = new com.vjstb.ledscheme.model.ContentMapping(
+                name == null || name.isBlank() ? "Маппинг " + (currentScene.getContentMappings().size() + 1) : name.trim());
+        applyDefaultMappingResolution(m);
+        currentScene.getContentMappings().add(m);
+        changed();
+        return m;
+    }
+
+    /** Разрешение нового маппинга по умолчанию — размер первого канваса сцены (опорного), иначе 1920×1080. */
+    private void applyDefaultMappingResolution(com.vjstb.ledscheme.model.ContentMapping m) {
+        if (!currentScene.getCanvases().isEmpty()) {
+            m.setWidthPx(currentScene.getCanvases().get(0).getWidthPx());
+            m.setHeightPx(currentScene.getCanvases().get(0).getHeightPx());
+        }
+    }
+
+    /** Direct-маппинг: каждый экран и плоскость сцены показывает весь контент целиком (как «по маске» раньше). */
+    public com.vjstb.ledscheme.model.ContentMapping addDirectMapping(String name) {
+        requireSceneForLayouts();
+        pushUndo("Новый Direct-маппинг");
+        com.vjstb.ledscheme.model.ContentMapping m = new com.vjstb.ledscheme.model.ContentMapping(
+                name == null || name.isBlank() ? "Direct " + (currentScene.getContentMappings().size() + 1) : name.trim());
+        m.setType(com.vjstb.ledscheme.model.MappingType.DIRECT);
+        for (Screen s : screensWithSurfaces(currentScene)) {
+            m.getRects().add(new com.vjstb.ledscheme.model.MappingRect(s.getId(), 0, 0, 1, 1));
+        }
+        currentScene.getContentMappings().add(m);
+        changed();
+        return m;
+    }
+
+    /** Маппинг «все экраны и плоскости сцены — каждый на весь кадр контента» (быстрый старт для «один файл на все экраны»). */
+    public com.vjstb.ledscheme.model.ContentMapping addFullFrameMapping(String name) {
+        requireSceneForLayouts();
+        pushUndo("Новый маппинг");
+        com.vjstb.ledscheme.model.ContentMapping m = new com.vjstb.ledscheme.model.ContentMapping(
+                name == null || name.isBlank() ? "Маппинг " + (currentScene.getContentMappings().size() + 1) : name.trim());
+        applyDefaultMappingResolution(m);
+        for (Screen s : screensWithSurfaces(currentScene)) {
+            m.getRects().add(new com.vjstb.ledscheme.model.MappingRect(s.getId(), 0, 0, 1, 1));
+        }
+        currentScene.getContentMappings().add(m);
+        changed();
+        return m;
+    }
+
+    public com.vjstb.ledscheme.model.ContentMapping duplicateContentMapping(
+            com.vjstb.ledscheme.model.ContentMapping source) {
+        requireSceneForLayouts();
+        pushUndo("Копия маппинга");
+        com.vjstb.ledscheme.model.ContentMapping c = source.copy();
+        c.setId(java.util.UUID.randomUUID().toString());
+        c.setName(source.getName() + " (копия)");
+        currentScene.getContentMappings().add(Math.min(currentScene.getContentMappings().size(),
+                currentScene.getContentMappings().indexOf(source) + 1), c);
+        changed();
+        return c;
+    }
+
+    /** Правка маппинга одной записью отмены: {@code edit} меняет имя/прямоугольники. */
+    public void updateContentMapping(com.vjstb.ledscheme.model.ContentMapping mapping, String label, Runnable edit) {
+        requireSceneForLayouts();
+        pushUndo(label);
+        edit.run();
+        changed();
+    }
+
+    /** Удаляет маппинг; слои, которые на него ссылались, остаются без маппинга (ничего не показывают). */
+    public void deleteContentMapping(com.vjstb.ledscheme.model.ContentMapping mapping) {
+        requireSceneForLayouts();
+        pushUndo("Удаление маппинга");
+        currentScene.getContentMappings().remove(mapping);
+        for (com.vjstb.ledscheme.model.ContentLayer l : currentScene.getContentLayers()) {
+            if (mapping.getId().equals(l.getMappingId())) {
+                l.setMappingId(null);
+            }
+        }
+        changed();
     }
 
     /** Новый слой поверх остальных; имя — по файлу. */
@@ -6943,6 +7159,19 @@ public class AppModel {
         currentScene.getContentLayers().add(layer);
         changed();
         return layer;
+    }
+
+    /** Копия слоя поверх исходного (тот же файл, канвас, проекция, клип). */
+    public com.vjstb.ledscheme.model.ContentLayer duplicateContentLayer(com.vjstb.ledscheme.model.ContentLayer source) {
+        requireSceneForLayouts();
+        pushUndo("Копия слоя контента");
+        com.vjstb.ledscheme.model.ContentLayer c = source.copy();
+        c.setId(java.util.UUID.randomUUID().toString());
+        c.setName(source.getName() + " (копия)");
+        List<com.vjstb.ledscheme.model.ContentLayer> list = currentScene.getContentLayers();
+        list.add(Math.min(list.size(), list.indexOf(source) + 1), c);
+        changed();
+        return c;
     }
 
     /** Правка слоя одной записью отмены: {@code edit} меняет его поля. */
@@ -6987,7 +7216,7 @@ public class AppModel {
         Scene scene = currentScene;
         return com.vjstb.ledscheme.service.content.ContentCompositor.renderScreen(scene.getContentLayers(),
                 id -> scene.getCanvases().stream().filter(c -> c.getId().equals(id)).findFirst().orElse(null),
-                contentLibrary, screen.getId(), geo.width(), geo.height(), tSec, scale);
+                scene::contentMappingById, contentLibrary, screen.getId(), geo.width(), geo.height(), tSec, scale);
     }
 
     // ---- проекторы (сцена-scoped данные; UI-калькулятор выпилен, модель и её
@@ -9849,12 +10078,20 @@ public class AppModel {
         for (com.vjstb.ledscheme.model.StageVizLayout l : currentScene.getStageVizLayouts()) {
             vizPlacements.put(l, copyPlacements(l.getPlacements()));
         }
+        List<com.vjstb.ledscheme.model.ContentMapping> mapSnap = new ArrayList<>();
+        for (com.vjstb.ledscheme.model.ContentMapping m : currentScene.getContentMappings()) {
+            mapSnap.add(m.copy());
+        }
+        List<com.vjstb.ledscheme.model.SurfaceGroup> sgSnap = new ArrayList<>();
+        for (com.vjstb.ledscheme.model.SurfaceGroup g : currentScene.getSurfaceGroups()) {
+            sgSnap.add(g.copy());
+        }
         List<com.vjstb.ledscheme.model.ContentLayer> layersSnap = new ArrayList<>();
         for (com.vjstb.ledscheme.model.ContentLayer l : currentScene.getContentLayers()) {
             layersSnap.add(l.copy());
         }
         undoStack.push(new UndoEntry(screenSnap, pc, sc, cv, sn, se, sh, actionLabel, screens, groups, meta,
-                maskProps, poses, extra, surf, vizPlacements, layersSnap));
+                maskProps, poses, extra, surf, vizPlacements, layersSnap, sgSnap, mapSnap));
         while (undoStack.size() > UNDO_LIMIT) {
             undoStack.removeLast();
         }
@@ -9907,6 +10144,8 @@ public class AppModel {
         currentScene.setSchemaSheets(snap.schemaSheetsSnapshot());
         currentScene.setProjectionSurfaces(new ArrayList<>(snap.surfacesSnapshot()));
         currentScene.setContentLayers(new ArrayList<>(snap.contentLayersSnapshot()));
+        currentScene.setSurfaceGroups(new ArrayList<>(snap.surfaceGroupsSnapshot()));
+        currentScene.setContentMappings(new ArrayList<>(snap.contentMappingsSnapshot()));
         if (snap.stageVizPlacementsSnapshot() != null) {
             snap.stageVizPlacementsSnapshot().forEach((layout, placements) -> {
                 if (currentScene.getStageVizLayouts().contains(layout)) { // раскладку могли удалить после снимка

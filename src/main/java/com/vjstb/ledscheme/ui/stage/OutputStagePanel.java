@@ -114,7 +114,7 @@ public class OutputStagePanel extends JPanel {
         JPanel folderRow = new JPanel(new BorderLayout(6, 0));
         folderField.setEditable(false);
         folderField.setText("(не выбрана)");
-        JButton choose = new JButton("Выбрать папку…");
+        JButton choose = new JButton("Выбрать папку");
         choose.addActionListener(e -> chooseFolder());
         folderRow.add(folderField, BorderLayout.CENTER);
         folderRow.add(choose, BorderLayout.EAST);
@@ -124,7 +124,7 @@ public class OutputStagePanel extends JPanel {
         // Формат/DPI/сжатие — в отдельном окне «Параметры экспорта» (по запросу
         // пользователя; раньше здесь был только выпадающий DPI). Тут — сводка.
         JPanel optionsRow = new JPanel(new BorderLayout(6, 0));
-        JButton options = new JButton("Параметры экспорта…");
+        JButton options = new JButton("Параметры экспорта");
         options.addActionListener(e -> {
             if (ExportSettingsDialog.show(this, settings)) {
                 refreshExportOptionsSummary();

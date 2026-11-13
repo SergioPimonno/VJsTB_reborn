@@ -1110,6 +1110,9 @@ public class SceneCanvasPanel extends JPanel {
         }
         if (showSurfaces && screenFilter == null) {
             for (com.vjstb.ledscheme.model.ProjectionSurface ps : scene.getProjectionSurfaces()) {
+                if (ps.isHiddenInSetup()) {
+                    continue;
+                }
                 minX = Math.min(minX, ps.getPosXMm());
                 minY = Math.min(minY, ps.getPosYMm());
                 maxX = Math.max(maxX, ps.getPosXMm() + Math.max(1, ps.getWidthMm()));
@@ -1141,6 +1144,9 @@ public class SceneCanvasPanel extends JPanel {
         int padding = padding();
         List<com.vjstb.ledscheme.model.ProjectionSurface> all = scene.getProjectionSurfaces();
         for (int i = all.size() - 1; i >= 0; i--) {
+            if (all.get(i).isHiddenInSetup()) {
+                continue;
+            }
             int[] box = surfaceBoxPx(all.get(i), b, sc, padding);
             if (px >= box[0] && px <= box[0] + box[2] && py >= box[1] && py <= box[1] + box[3]) {
                 return all.get(i);
@@ -1159,6 +1165,9 @@ public class SceneCanvasPanel extends JPanel {
      *  помещается, иначе над рамкой; в обычном (не компактном) виде добавляются размер и разрешение. */
     private void paintSurfaces(Graphics2D g2, Scene scene, double[] b, double sc, int padding) {
         for (com.vjstb.ledscheme.model.ProjectionSurface ps : scene.getProjectionSurfaces()) {
+            if (ps.isHiddenInSetup()) {
+                continue;
+            }
             int[] box = surfaceBoxPx(ps, b, sc, padding);
             int x = box[0], y = box[1], w = box[2], h = box[3];
             boolean selected = ps.getId().equals(selectedSurfaceId);

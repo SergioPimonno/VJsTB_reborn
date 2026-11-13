@@ -72,7 +72,7 @@ final class RoomDimensionsDialog extends JDialog {
         JLabel noteLabel = UiKit.muted(UiKit.wrapHtml(note));
 
         JButton save = new JButton("Сохранить");
-        JButton propose = new JButton("Сохранить и предложить…");
+        JButton propose = new JButton("Сохранить и предложить");
         JButton clear = new JButton("Убрать мои габариты");
         JButton cancel = new JButton("Отмена");
         save.addActionListener(e -> save(false));

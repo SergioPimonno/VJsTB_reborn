@@ -29,28 +29,37 @@ public class MainMenuBar extends JMenuBar {
     private JMenu buildSettingsMenu(JFrame owner, AppModel model, SettingsManager settings) {
         JMenu menu = new JMenu("Настройки");
 
-        JMenuItem reportBug = new JMenuItem("Сообщить о баге…");
+        JMenuItem reportBug = new JMenuItem("Сообщить о баге");
         reportBug.addActionListener(e -> UiKit.openUrl(owner, AppInfo.NEW_ISSUE_URL));
         menu.add(reportBug);
 
-        JMenuItem onboarding = new JMenuItem("Показать приветствие снова…");
+        JMenuItem supportChat = new JMenuItem("Чат поддержки (Telegram)");
+        supportChat.addActionListener(e -> UiKit.openUrl(owner, AppInfo.SUPPORT_CHAT_URL));
+        menu.add(supportChat);
+
+        JMenuItem modulesItem = new JMenuItem("Модули");
+        modulesItem.setToolTipText("Какие необязательные модули включены; докачка ffmpeg для «Контента превью»");
+        modulesItem.addActionListener(e -> new ModulesDialog(owner).setVisible(true));
+        menu.add(modulesItem);
+
+        JMenuItem onboarding = new JMenuItem("Показать приветствие снова");
         onboarding.addActionListener(e -> new OnboardingDialog(owner, model, settings).setVisible(true));
         menu.add(onboarding);
 
-        JMenuItem scenarios = new JMenuItem("Интерактивные примеры…");
+        JMenuItem scenarios = new JMenuItem("Интерактивные примеры");
         scenarios.addActionListener(e ->
                 ScenarioListDialog.show(owner, model.getWorkspace().getLibrary().getInteractiveScenarios()));
         menu.add(scenarios);
 
-        JMenuItem update = new JMenuItem("Обновить версию…");
+        JMenuItem update = new JMenuItem("Обновить версию");
         update.addActionListener(e -> com.vjstb.ledscheme.ui.UpdateDialog.show(owner, settings));
         menu.add(update);
 
         menu.addSeparator();
-        JMenuItem version = new JMenuItem("Версия: " + AppInfo.VERSION);
+        JMenuItem version = new JMenuItem("Версия:" + AppInfo.VERSION);
         version.setEnabled(false);
         menu.add(version);
-        JMenuItem author = new JMenuItem("Автор: " + AppInfo.AUTHOR);
+        JMenuItem author = new JMenuItem("Автор:" + AppInfo.AUTHOR);
         author.setEnabled(false);
         menu.add(author);
 
@@ -65,32 +74,32 @@ public class MainMenuBar extends JMenuBar {
     private JMenu buildDatabaseMenu(JFrame owner, AppModel model, SettingsManager settings) {
         JMenu menu = new JMenu("База данных");
 
-        JMenuItem librarySync = new JMenuItem("Синхронизировать библиотеку…");
+        JMenuItem librarySync = new JMenuItem("Синхронизировать библиотеку");
         librarySync.setToolTipText("Забрать обновления общей библиотеки с сервера — анонимно, только чтение"
                 + " (первый шаг синхронизации клиент-сервер, без входа в аккаунт)");
         librarySync.addActionListener(e -> LibrarySyncDialog.show(owner, model, settings));
         menu.add(librarySync);
 
-        JMenuItem moderation = new JMenuItem("Модерация предложений…");
+        JMenuItem moderation = new JMenuItem("Модерация предложений");
         moderation.setToolTipText("Список предложений в общую библиотеку, ожидающих решения — нужна роль"
                 + " модератора/админа (Аккаунт…)");
         moderation.addActionListener(e -> ModerationDialog.show(owner, settings));
         menu.add(moderation);
 
-        JMenuItem cloudProjects = new JMenuItem("Облачные проекты…");
+        JMenuItem cloudProjects = new JMenuItem("Облачные проекты");
         cloudProjects.setToolTipText("Загрузить/скачать свои проекты целиком на сервер — нужен вход в аккаунт"
                 + " (Аккаунт…), но подойдёт любая роль");
         cloudProjects.addActionListener(e -> CloudProjectsDialog.show(owner, model, settings));
         menu.add(cloudProjects);
 
-        JMenuItem cabinetConfig = new JMenuItem("Скачать конфиг приёмной карты…");
+        JMenuItem cabinetConfig = new JMenuItem("Скачать конфиг приёмной карты");
         cabinetConfig.setToolTipText("Файл настроек приёмной карты NovaLCT (.rcfgx) для типа кабинета —"
                 + " по герцовке и требуемой яркости, из общей библиотеки на сервере");
         cabinetConfig.addActionListener(e -> CabinetConfigPickerDialog.show(owner, model, settings));
         menu.add(cabinetConfig);
 
         menu.addSeparator();
-        JMenuItem account = new JMenuItem("Аккаунт…");
+        JMenuItem account = new JMenuItem("Аккаунт");
         account.setToolTipText("Вход/регистрация — предложения в библиотеку, облачные проекты и записи библиотеки"
                 + " вашей команды; без входа видны только записи без команды");
         account.addActionListener(e -> AccountDialog.show(owner, settings,
@@ -115,32 +124,36 @@ public class MainMenuBar extends JMenuBar {
         // несколько экранов сразу (LCTPresetMaster). И Standard, и Complex Screen
         // полностью подтверждены (побайтовое совпадение с
         // реальными файлами NovaLCT).
-        JMenuItem novaLctControllerExport = new JMenuItem("Экспорт NovaLCT для контроллера…");
+        JMenuItem novaLctControllerExport = new JMenuItem("Экспорт NovaLCT для контроллера");
         novaLctControllerExport.addActionListener(e ->
                 com.vjstb.ledscheme.ui.NovaLctControllerExportDialog.showExportFlow(owner, model, settings));
         menu.add(novaLctControllerExport);
 
-        JMenuItem videoTiming = new JMenuItem("Калькулятор видеотайминга…");
+        JMenuItem videoTiming = new JMenuItem("Калькулятор видеотайминга");
         videoTiming.setToolTipText("Расчёт частоты пикселей (VESA CVT/CVT-RB/CVT-RBv2) и проверка, помещается ли"
                 + " она в полосу DisplayPort/HDMI/SDI/Ethernet без сжатия — полезно при подборе медиасервера"
                 + " и разъёма под нестандартное разрешение LED-стены");
         videoTiming.addActionListener(e -> new VideoTimingCalculatorDialog(owner).setVisible(true));
         menu.add(videoTiming);
 
-        JMenuItem vehicleCalc = new JMenuItem("Калькулятор транспорта…");
+        JMenuItem vehicleCalc = new JMenuItem("Калькулятор транспорта");
         vehicleCalc.setToolTipText("Подбор минимально достаточной машины для перевозки кофров проекта"
                 + " (кабинетов, коммутации, прочего оборудования) с учётом штабелирования и габаритов кузова");
         vehicleCalc.addActionListener(e -> new VehicleCalculatorDialog(owner, model, settings).setVisible(true));
-        menu.add(vehicleCalc);
+        if (com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.VEHICLE)) {
+            menu.add(vehicleCalc);
+        }
 
-        JMenuItem planner = new JMenuItem("Планер пультовой…");
+        JMenuItem planner = new JMenuItem("Планер пультовой");
         planner.setToolTipText("Планирование пультовой на FOH: башни из кофров и стопки без кофра, станки, мебель,"
                 + " мониторы, трассы кабеля; у каждой сцены свой список раскладок (этап 1: каркас, редактор — далее)");
         planner.addActionListener(e -> ControlRoomPlannerDialog.showWindow(owner, model, settings));
-        menu.add(planner);
+        if (com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.PLANNER)) {
+            menu.add(planner);
+        }
 
         menu.addSeparator();
-        JMenuItem localArchive = new JMenuItem("Архив проектов…");
+        JMenuItem localArchive = new JMenuItem("Архив проектов");
         localArchive.setToolTipText("Убрать проект с рабочего стола в отдельную папку на диске (контроль версий"
                 + " и автосохранение там не ведутся) и вернуть его обратно для правок — папка архива"
                 + " выбирается в этом же окне");
@@ -151,7 +164,7 @@ public class MainMenuBar extends JMenuBar {
         // ещё осталось что переносить — пункт меню тут ТОЛЬКО на случай, если
         // пользователь нажал "Не сейчас" и хочет вернуться к переносу вручную,
         // не перезапуская приложение (см. class-javadoc ControllerLibraryMigrationDialog).
-        JMenuItem controllerMigration = new JMenuItem("Перенос библиотеки контроллеров…");
+        JMenuItem controllerMigration = new JMenuItem("Перенос библиотеки контроллеров");
         controllerMigration.addActionListener(e -> {
             if (new com.vjstb.ledscheme.ui.ControllerLibraryMigrationDialog(owner, model).showDialog()) {
                 settings.setControllerLibraryMigrated(true);
@@ -190,7 +203,7 @@ public class MainMenuBar extends JMenuBar {
         menu.add(light);
 
         menu.addSeparator();
-        JMenuItem colors = new JMenuItem("Цвета и профили…");
+        JMenuItem colors = new JMenuItem("Цвета и профили");
         colors.addActionListener(e -> {
             if (colorsDialog == null) {
                 colorsDialog = new PersonalizationDialog(owner, settings);
@@ -200,7 +213,7 @@ public class MainMenuBar extends JMenuBar {
         });
         menu.add(colors);
 
-        JMenuItem preferences = new JMenuItem("Предпочтения…");
+        JMenuItem preferences = new JMenuItem("Предпочтения");
         preferences.addActionListener(e -> {
             if (preferencesDialog == null) {
                 preferencesDialog = new PreferencesDialog(owner, settings);
@@ -210,7 +223,7 @@ public class MainMenuBar extends JMenuBar {
         });
         menu.add(preferences);
 
-        JMenuItem hotkeys = new JMenuItem("Горячие клавиши…");
+        JMenuItem hotkeys = new JMenuItem("Горячие клавиши");
         hotkeys.addActionListener(e -> {
             if (hotkeysDialog == null) {
                 hotkeysDialog = new HotkeysDialog(owner, settings);
@@ -266,7 +279,10 @@ public class MainMenuBar extends JMenuBar {
                 "AVE_ToolBox\nv" + AppInfo.VERSION + "\nАвтор: " + AppInfo.AUTHOR
                         + "\n\nПроектирование схем коммутации LED-экранов и видеосопровождения.",
                 "О программе", JOptionPane.INFORMATION_MESSAGE));
+        JMenuItem support = new JMenuItem("Чат поддержки (Telegram)");
+        support.addActionListener(e -> UiKit.openUrl(null, AppInfo.SUPPORT_CHAT_URL));
         menu.add(shortcuts);
+        menu.add(support);
         menu.add(about);
         return menu;
     }

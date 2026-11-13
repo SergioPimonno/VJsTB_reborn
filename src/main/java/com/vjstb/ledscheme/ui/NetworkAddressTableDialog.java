@@ -99,7 +99,7 @@ public class NetworkAddressTableDialog extends JDialog {
 
         JPanel bottom = new JPanel(new BorderLayout());
         JPanel leftButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        JButton fillSequential = new JButton("Заполнить IP по порядку…");
+        JButton fillSequential = new JButton("Заполнить IP по порядку");
         fillSequential.setToolTipText("Выделите 2 и более строк (Ctrl/Shift+клик) — заполнит их адреса подряд"
                 + " от введённого начального, увеличивая только последний октет.");
         fillSequential.addActionListener(e -> fillSequentialIps());

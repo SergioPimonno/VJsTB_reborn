@@ -58,8 +58,8 @@ public class LibraryExportImportPanel extends JPanel {
     public LibraryExportImportPanel(AppModel model) {
         super(new FlowLayout(FlowLayout.LEFT, 6, 4));
         JComboBox<Kind> kindBox = new JComboBox<>(Kind.values());
-        JButton exportBtn = new JButton("Экспорт…");
-        JButton importBtn = new JButton("Импорт…");
+        JButton exportBtn = new JButton("Экспорт");
+        JButton importBtn = new JButton("Импорт");
 
         exportBtn.addActionListener(e -> {
             Kind kind = (Kind) kindBox.getSelectedItem();
@@ -114,10 +114,10 @@ public class LibraryExportImportPanel extends JPanel {
             }
         });
 
-        JButton xlsxImportBtn = new JButton("Импорт из Excel…");
+        JButton xlsxImportBtn = new JButton("Импорт из Excel");
         xlsxImportBtn.setToolTipText("Загрузить кабинеты, оборудование и кабели из таблицы Excel по шаблону");
         xlsxImportBtn.addActionListener(e -> importFromExcel(model));
-        JButton templateBtn = new JButton("Шаблон Excel…");
+        JButton templateBtn = new JButton("Шаблон Excel");
         templateBtn.setToolTipText("Сохранить пустой шаблон таблицы со списком оборудования для заполнения");
         templateBtn.addActionListener(e -> saveTemplate(model));
 

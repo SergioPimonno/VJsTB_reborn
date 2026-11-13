@@ -37,7 +37,7 @@ public class PowerSuppliesView extends ModularEditorView implements PowerAssignP
     private final PowerSuppliesCanvas canvas = new PowerSuppliesCanvas();
     private final PowerAssignPanel assign;
     private final JButton removeBtn = new JButton("Снять блок");
-    private final JToggleButton hostBtn = new JToggleButton("Место блока…");
+    private final JToggleButton hostBtn = new JToggleButton("Место блока");
     private final JCheckBox cablesCheck = new JCheckBox("кабели питания");
 
     private Tool tool = Tool.SELECT;
@@ -97,7 +97,7 @@ public class PowerSuppliesView extends ModularEditorView implements PowerAssignP
         removeBtn.setEnabled(activeSupplyId != null);
         hostBtn.setEnabled(modular);
         hostBtn.setSelected(tool == Tool.HOST);
-        hostBtn.setText(tool == Tool.HOST ? "Готово" : "Место блока…");
+        hostBtn.setText(tool == Tool.HOST ? "Готово" : "Место блока");
         setHint(hintFor());
     }
 

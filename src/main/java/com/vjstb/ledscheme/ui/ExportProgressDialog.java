@@ -67,7 +67,7 @@ public final class ExportProgressDialog implements AutoCloseable {
         cancelButton.addActionListener(e -> {
             cancelled = true;
             cancelButton.setEnabled(false);
-            cancelButton.setText("Отменяется…");
+            cancelButton.setText("Отменяется");
         });
         JPanel south = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         south.add(cancelButton);

@@ -553,11 +553,11 @@ final class RacksPanel extends JPanel implements RoomDnd.Target, PlannerSession.
         RoomPlanCalc.Result calc = session.calc();
         text(g, RoomUnitsFormat.height(session.units(), t.calc.heightCm(), t.calc.unitsTotal()),
                 t.card.x + t.card.width / 2, t.header.y + HEADER_BRACKET_Y(), 11, false, true);
-        button(g, t.addTop, "＋ сверху…");
+        button(g, t.addTop, "＋ сверху");
         for (RackGeometry.SegBox s : t.segs) {
             paintSegment(g, t, s);
         }
-        button(g, t.addBottom, "＋ снизу…");
+        button(g, t.addBottom, "＋ снизу");
         g.setColor(theme.muted);
         String foot = (t.calc.unitsTotal() > 0 ? t.calc.unitsUsed() + "/" + t.calc.unitsTotal() + "U" : "без кофра")
                 + (t.calc.unitsTotal() > 0 && t.calc.stackItems() > 0 ? " · +" + t.calc.stackItems() + " без кофра" : "")

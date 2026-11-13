@@ -26,10 +26,14 @@ public class StageSwitcher extends JPanel {
     private final Map<String, JToggleButton> buttons = new LinkedHashMap<>();
 
     public StageSwitcher(Consumer<String> onSelect) {
-        setLayout(new GridLayout(1, STAGES.length));
+        boolean with3d = com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.SCENE_3D);
+        setLayout(new GridLayout(1, with3d ? STAGES.length : STAGES.length - 1));
         setBorder(BorderFactory.createEmptyBorder());
         ButtonGroup group = new ButtonGroup();
         for (String stage : STAGES) {
+            if (!with3d && SCENE_3D.equals(stage)) {
+                continue; // модуль «3D-сцена и маппинг» не установлен — этапа нет
+            }
             JToggleButton b = new JToggleButton(stage);
             b.setFocusPainted(false);
             b.setPreferredSize(new Dimension(120, 34));

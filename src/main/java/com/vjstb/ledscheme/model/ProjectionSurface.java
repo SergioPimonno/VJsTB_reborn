@@ -39,6 +39,10 @@ public class ProjectionSurface {
     private int maskHeightMultiplier = 2;
     private ScreenTagColor tagColor = ScreenTagColor.NONE;
     private String notes;
+    /** Группа плоскостей в дереве Сетапа ({@link SurfaceGroup}), {@code null} — вне групп. */
+    private String groupId;
+    /** Не рисовать на плане сцены в Сетапе (чтобы не занимала место); на канвасы, в 3D и экспорты не влияет. */
+    private boolean hiddenInSetup;
     private List<SurfaceProjector> projectors = new ArrayList<>();
 
     public ProjectionSurface() {
@@ -65,6 +69,8 @@ public class ProjectionSurface {
         c.maskHeightMultiplier = maskHeightMultiplier;
         c.tagColor = tagColor;
         c.notes = notes;
+        c.groupId = groupId;
+        c.hiddenInSetup = hiddenInSetup;
         for (SurfaceProjector p : projectors) {
             c.projectors.add(p.copy());
         }
@@ -197,6 +203,22 @@ public class ProjectionSurface {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public boolean isHiddenInSetup() {
+        return hiddenInSetup;
+    }
+
+    public void setHiddenInSetup(boolean hiddenInSetup) {
+        this.hiddenInSetup = hiddenInSetup;
+    }
+
+    public String getGroupId() {
+        return groupId;
+    }
+
+    public void setGroupId(String groupId) {
+        this.groupId = groupId;
     }
 
     public List<SurfaceProjector> getProjectors() {

@@ -18,10 +18,50 @@ public final class ContentLibrary implements ContentCompositor.SourceProvider {
     /** Расширения, которые умеем открывать сейчас. */
     public static final String[] IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "bmp", "gif"};
 
+    /** Все расширения для выбора файла: картинки, GIF и видео (до минуты, через ffmpeg). */
+    public static String[] allExtensions() {
+        if (!com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.CONTENT_PREVIEW)) {
+            return IMAGE_EXTENSIONS.clone(); // без модуля «Контент превью» видео не предлагается
+        }
+        String[] all = new String[IMAGE_EXTENSIONS.length + VideoContentSource.EXTENSIONS.length];
+        System.arraycopy(IMAGE_EXTENSIONS, 0, all, 0, IMAGE_EXTENSIONS.length);
+        System.arraycopy(VideoContentSource.EXTENSIONS, 0, all, IMAGE_EXTENSIONS.length, VideoContentSource.EXTENSIONS.length);
+        return all;
+    }
+
     private record Entry(long modified, long length, ContentSource source, String error) {
     }
 
     private final Map<String, Entry> cache = new ConcurrentHashMap<>();
+    /** Каталог кеша кадров видео; в тестах подменяется. */
+    private final File videoCacheRoot;
+    private volatile Runnable onReady = () -> { };
+    private final java.util.concurrent.ExecutorService videoWorker = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "video-prepare");
+        t.setDaemon(true);
+        return t;
+    });
+
+    public ContentLibrary() {
+        this(new File(com.vjstb.ledscheme.AppPaths.dataDir(), "cache/video"));
+    }
+
+    public ContentLibrary(File videoCacheRoot) {
+        this.videoCacheRoot = videoCacheRoot;
+    }
+
+    /** Вызывается из фонового потока, когда видео подготовлено (или подготовка не удалась) — обновить интерфейс. */
+    public void setOnReady(Runnable onReady) {
+        this.onReady = onReady != null ? onReady : () -> { };
+    }
+
+    /** Видео ещё раскладывается на кадры (источник появится позже). */
+    public boolean isPreparing(String path) {
+        Entry e = cache.get(path);
+        return e != null && e.source() == null && PREPARING.equals(e.error());
+    }
+
+    private static final String PREPARING = "Видео подготавливается (раскладывается на кадры)…";
 
     @Override
     public ContentSource get(String path) {
@@ -48,6 +88,26 @@ public final class ContentLibrary implements ContentCompositor.SourceProvider {
         Entry cached = cache.get(path);
         if (cached != null && cached.modified() == mod && cached.length() == len) {
             return cached;
+        }
+        if (f.isFile() && VideoContentSource.isVideo(extension(f.getName()))) {
+            if (!com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.CONTENT_PREVIEW)) {
+                Entry off = new Entry(mod, len, null, "Видео требует модуля «Контент превью» (он не установлен)");
+                cache.put(path, off);
+                return off;
+            }
+            Entry pending = new Entry(mod, len, null, PREPARING);
+            cache.put(path, pending);
+            videoWorker.submit(() -> {
+                Entry done;
+                try {
+                    done = new Entry(mod, len, VideoContentSource.prepare(f, videoCacheRoot), null);
+                } catch (IOException | RuntimeException e) {
+                    done = new Entry(mod, len, null, e.getMessage());
+                }
+                cache.put(path, done);
+                onReady.run();
+            });
+            return pending;
         }
         Entry fresh = load(f, mod, len);
         cache.put(path, fresh);

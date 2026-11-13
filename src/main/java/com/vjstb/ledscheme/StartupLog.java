@@ -49,7 +49,7 @@ public final class StartupLog {
     /** Каталог логов по умолчанию — рядом с остальными данными пользователя
      *  ({@code ~/.led-scheme/}, см. SettingsStore/WorkspaceStore). */
     public static Path defaultDir() {
-        return Path.of(System.getProperty("user.home", "."), ".led-scheme", "logs");
+        return AppPaths.dataDir().toPath().resolve("logs");
     }
 
     public static StartupLog forDefaultLocation() {

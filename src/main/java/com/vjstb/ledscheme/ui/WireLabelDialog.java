@@ -229,12 +229,12 @@ public class WireLabelDialog extends JDialog {
             clearRequested = true;
             dispose();
         });
-        JButton saveAsAdapter = new JButton("💾 Как переходник…");
+        JButton saveAsAdapter = new JButton("💾 Как переходник");
         saveAsAdapter.setToolTipText("Разъёмы на концах разные — сохранить в библиотеку переходников"
                 + " (см. class-javadoc CableType), появится в списке в следующий раз");
         saveAsAdapter.addActionListener(e -> registerAsAdapter());
         saveAsAdapter.setEnabled(model != null);
-        JButton saveAsLengthProfile = new JButton("💾 Как каталог длин…");
+        JButton saveAsLengthProfile = new JButton("💾 Как каталог длин");
         saveAsLengthProfile.setToolTipText("Однородный кабель (одинаковый разъём на обоих концах) — сохранить"
                 + " в каталог длин, чтобы для него считалась сплайсовка в спецификации");
         saveAsLengthProfile.addActionListener(e -> registerAsLengthProfile());

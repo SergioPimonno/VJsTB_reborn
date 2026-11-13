@@ -172,7 +172,7 @@ public final class SchemaGraphImportDialog extends JDialog {
                 c.gridx = 2;
                 c.fill = GridBagConstraints.NONE;
                 c.weightx = 0;
-                JButton other = new JButton("…");
+                JButton other = new JButton("");
                 other.setToolTipText("Выбрать любое оборудование из библиотеки");
                 other.addActionListener(e -> chooseFromLibrary(combo, library));
                 grid.add(other, c);

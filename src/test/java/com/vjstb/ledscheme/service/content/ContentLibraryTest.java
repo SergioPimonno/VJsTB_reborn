@@ -58,10 +58,10 @@ class ContentLibraryTest {
         java.nio.file.Files.writeString(bad.toPath(), "not an image");
         assertNull(lib.get(bad.getPath()));
         assertNotNull(lib.errorFor(bad.getPath()));
-        File video = dir.resolve("clip.mp4").toFile();
-        java.nio.file.Files.writeString(video.toPath(), "x");
-        assertNull(lib.get(video.getPath()));
-        assertTrue(lib.errorFor(video.getPath()).contains("не поддерживается"));
+        File other = dir.resolve("clip.xyz").toFile();
+        java.nio.file.Files.writeString(other.toPath(), "x");
+        assertNull(lib.get(other.getPath()));
+        assertTrue(lib.errorFor(other.getPath()).contains("не поддерживается"));
         assertNull(lib.get(""));
     }
 

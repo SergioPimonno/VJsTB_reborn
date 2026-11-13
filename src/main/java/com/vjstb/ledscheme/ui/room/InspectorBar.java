@@ -187,7 +187,7 @@ final class InspectorBar extends JPanel implements PlannerSession.Listener {
                     actions.add(pos);
                 }
                 Window w = SwingUtilities.getWindowAncestor(this);
-                actions.add(button("Параметры…", () -> RoomOverridesDialog.show(w, session, f)));
+                actions.add(button("Параметры", () -> RoomOverridesDialog.show(w, session, f)));
                 actions.add(button("Повернуть на 90°", () -> session.edit(() -> RoomEditor.rotate(l, sel))));
                 actions.add(button("Убрать", this::removeSelection));
             }

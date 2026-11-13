@@ -114,6 +114,26 @@ public final class StageVizTextures {
         return img;
     }
 
+    /**
+     * Вид «контент» («Маппинг»): кадр контента экрана поверх чёрного — чёрное означает «контента нет» (прозрачные
+     * места контента и экран без слоёв дают чёрное). {@code frame == null} — просто чёрная текстура. Размер
+     * {@code w × h} — в той же системе координат, что и маска экрана, поэтому UV кабинетов те же.
+     */
+    public static BufferedImage contentOnBlack(BufferedImage frame, int w, int h) {
+        BufferedImage img = new BufferedImage(Math.max(2, w), Math.max(2, h), BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        try {
+            g.setColor(Color.BLACK);
+            g.fillRect(0, 0, img.getWidth(), img.getHeight());
+            if (frame != null) {
+                g.drawImage(frame, 0, 0, img.getWidth(), img.getHeight(), null);
+            }
+        } finally {
+            g.dispose();
+        }
+        return img;
+    }
+
     /** Стабильный цвет типа кабинета (по id): тот же тип — тот же цвет в любой раскладке. */
     static Color typeColor(CabinetType t) {
         int h = (t.getId() == null ? 0 : t.getId().hashCode()) & 0x7fffffff;

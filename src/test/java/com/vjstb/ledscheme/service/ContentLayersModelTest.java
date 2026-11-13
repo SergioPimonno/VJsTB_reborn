@@ -17,6 +17,7 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.file.Path;
+import java.util.List;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -79,6 +80,69 @@ class ContentLayersModelTest {
         assertEquals(keep.getId(), m.contentLayers().get(0).getCanvasId());
         m.undo();
         assertEquals(2, m.contentLayers().size());
+    }
+
+    @Test
+    void mappingsAreUndoableAndDeletingOneClearsLayerReferences(@TempDir Path dir) throws Exception {
+        AppModel m = model(dir);
+        ProjectionSurface s = m.addProjectionSurface("P");
+        ContentCanvas c = m.addCanvas("C", 100, 100);
+        ContentLayer layer = m.addContentLayer(png(dir, "a.png", 0xFFFF0000).getPath(), c.getId());
+        com.vjstb.ledscheme.model.ContentMapping map = m.addFullFrameMapping(null);
+        assertEquals(1, map.getRects().size(), "плоскость сцены получила прямоугольник на весь кадр");
+        assertEquals(s.getId(), map.getRects().get(0).getScreenId());
+        m.updateContentLayer(layer, "Проекция", () -> {
+            layer.setProjection(com.vjstb.ledscheme.model.ContentProjection.MAPPING);
+            layer.setMappingId(map.getId());
+        });
+        BufferedImage frame = m.contentFrame(m.screenOrSurfaceById(m.getCurrentScene(), s.getId()), 0, 0.1);
+        assertNotNull(frame, "слой по маппингу показывается без канваса и размещений");
+        m.deleteContentMapping(m.contentMappings().get(0));
+        assertNull(m.contentLayers().get(0).getMappingId());
+        assertNull(m.contentFrame(m.screenOrSurfaceById(m.getCurrentScene(), s.getId()), 0, 0.1));
+        m.undo();
+        assertEquals(1, m.contentMappings().size());
+        assertEquals(map.getId(), m.contentLayers().get(0).getMappingId());
+    }
+
+    @Test
+    void directMappingShowsTheWholeFileOnItsScreensAndLayersStackByListOrder(@TempDir Path dir) throws Exception {
+        AppModel m = model(dir);
+        ProjectionSurface s = m.addProjectionSurface("P");
+        ProjectionSurface other = m.addProjectionSurface("Q");
+        com.vjstb.ledscheme.model.ContentMapping direct = m.addDirectMapping(null);
+        assertEquals(com.vjstb.ledscheme.model.MappingType.DIRECT, direct.getType());
+        m.updateContentMapping(direct, "Состав", () -> direct.getRects().removeIf(r -> r.getScreenId().equals(other.getId())));
+        ContentCanvas c = m.addCanvas("C", 100, 100);
+        ContentLayer low = m.addContentLayer(png(dir, "low.png", 0xFF0000FF).getPath(), c.getId());
+        ContentLayer high = m.addContentLayer(png(dir, "high.png", 0xFFFF0000).getPath(), c.getId());
+        for (ContentLayer l : List.of(low, high)) {
+            m.updateContentLayer(l, "Проекция", () -> {
+                l.setProjection(com.vjstb.ledscheme.model.ContentProjection.MAPPING);
+                l.setMappingId(direct.getId());
+                l.setFit(com.vjstb.ledscheme.model.ContentFit.STRETCH);
+            });
+        }
+        BufferedImage frame = m.contentFrame(m.screenOrSurfaceById(m.getCurrentScene(), s.getId()), 0, 0.1);
+        assertNotNull(frame);
+        assertEquals(0xFFFF0000, frame.getRGB(20, 20), "верхний слой стопки перекрывает нижний");
+        assertNull(m.contentFrame(m.screenOrSurfaceById(m.getCurrentScene(), other.getId()), 0, 0.1),
+                "экрана нет в Direct-маппинге — контента нет");
+    }
+
+    @Test
+    void placementContentTransformIsUndoable(@TempDir Path dir) {
+        AppModel m = model(dir);
+        ProjectionSurface s = m.addProjectionSurface("P");
+        ContentCanvas c = m.addCanvas("C", 100, 100);
+        m.addScreenToCanvas(c, s.getId(), 0, 0);
+        com.vjstb.ledscheme.model.CanvasPlacement pl = m.getCurrentScene().getCanvases().get(0).getPlacements().get(0);
+        m.updatePlacementContentTransform(pl, 50, null, 90, true, false);
+        assertEquals(90, pl.getRotation());
+        m.undo();
+        com.vjstb.ledscheme.model.CanvasPlacement back = m.getCurrentScene().getCanvases().get(0).getPlacements().get(0);
+        assertEquals(0, back.getRotation());
+        assertNull(back.getSrcW());
     }
 
     @Test

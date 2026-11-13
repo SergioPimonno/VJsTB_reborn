@@ -21,11 +21,19 @@ public class ContentLayer {
     /** Канвас сцены, на который выведен слой; {@code null} — слой никуда не выведен. */
     private String canvasId;
     private ContentFit fit = ContentFit.FIT;
+    /** Как слой ложится на экраны: по канвасу ({@link #canvasId}), по маске или по маппингу ({@link #mappingId}). */
+    private ContentProjection projection = ContentProjection.CANVAS;
+    /** Маппинг сцены для {@link ContentProjection#MAPPING}; {@code null} — не выбран (слой ничего не показывает). */
+    private String mappingId;
     /** Непрозрачность слоя, 0–100 %. */
     private int opacity = 100;
     private boolean visible = true;
     /** Когда слой начинает играть на таймлайне, секунды. */
     private double startSec = 0;
+    /** Длина клипа на таймлайне, секунды; {@code 0} — до конца таймлайна. */
+    private double durationSec = 0;
+    /** Сколько секунд начала источника отрезано (обрезка слева у клипа). */
+    private double trimInSec = 0;
     /** Зацикливать анимированный контент (GIF, видео); иначе после конца остаётся последний кадр. */
     private boolean loop = true;
 
@@ -42,9 +50,13 @@ public class ContentLayer {
         ContentLayer c = new ContentLayer(name, sourcePath, canvasId);
         c.id = id;
         c.fit = fit;
+        c.projection = projection;
+        c.mappingId = mappingId;
         c.opacity = opacity;
         c.visible = visible;
         c.startSec = startSec;
+        c.durationSec = durationSec;
+        c.trimInSec = trimInSec;
         c.loop = loop;
         return c;
     }
@@ -89,6 +101,22 @@ public class ContentLayer {
         this.fit = fit != null ? fit : ContentFit.FIT;
     }
 
+    public ContentProjection getProjection() {
+        return projection;
+    }
+
+    public void setProjection(ContentProjection projection) {
+        this.projection = projection != null ? projection : ContentProjection.CANVAS;
+    }
+
+    public String getMappingId() {
+        return mappingId;
+    }
+
+    public void setMappingId(String mappingId) {
+        this.mappingId = mappingId;
+    }
+
     public int getOpacity() {
         return opacity;
     }
@@ -111,6 +139,27 @@ public class ContentLayer {
 
     public void setStartSec(double startSec) {
         this.startSec = Math.max(0, startSec);
+    }
+
+    public double getDurationSec() {
+        return durationSec;
+    }
+
+    public void setDurationSec(double durationSec) {
+        this.durationSec = Math.max(0, durationSec);
+    }
+
+    public double getTrimInSec() {
+        return trimInSec;
+    }
+
+    public void setTrimInSec(double trimInSec) {
+        this.trimInSec = Math.max(0, trimInSec);
+    }
+
+    /** Момент таймлайна, когда клип заканчивается; {@code +∞}, если длительность не задана (до конца таймлайна). */
+    public double endSec() {
+        return durationSec > 0 ? startSec + durationSec : Double.POSITIVE_INFINITY;
     }
 
     public boolean isLoop() {

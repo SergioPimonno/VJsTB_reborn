@@ -304,7 +304,7 @@ public class VehicleLoadVisualizerDialog extends JDialog {
          *  VehicleLoadCanvasPanel#autoPlaceAll(Map, boolean)}. */
         final JCheckBox verticalCheck = new JCheckBox("Вертикально");
         final JButton clearAllBtn = new JButton("Убрать все");
-        final JButton newVehicleTypeBtn = new JButton("+ Новый тип машины…");
+        final JButton newVehicleTypeBtn = new JButton("+ Новый тип машины");
         final JPanel wrapper = new JPanel(new BorderLayout(4, 4));
         /** Именованный листенер (не инлайн-лямбда) — {@link #refreshVehicleCombos}
          *  должен уметь временно снять его перед программной перестройкой пунктов

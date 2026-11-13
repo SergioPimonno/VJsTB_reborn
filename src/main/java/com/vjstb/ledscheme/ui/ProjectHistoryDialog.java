@@ -74,7 +74,7 @@ public class ProjectHistoryDialog extends JDialog {
         JButton downloadVersion = new JButton("Скачать как копию");
         downloadVersion.addActionListener(e -> downloadSelected());
         buttons.add(downloadVersion);
-        JButton restore = new JButton("Восстановить как текущую…");
+        JButton restore = new JButton("Восстановить как текущую");
         restore.addActionListener(e -> restoreSelected());
         buttons.add(restore);
         JButton close = new JButton("Закрыть");

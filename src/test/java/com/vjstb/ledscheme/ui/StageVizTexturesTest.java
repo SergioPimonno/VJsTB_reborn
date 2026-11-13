@@ -115,4 +115,14 @@ class StageVizTexturesTest {
         f.model.deleteStageVizLayout(copy);
         assertEquals(1, f.model.stageVizLayouts().size());
     }
+
+    @Test
+    void contentTextureIsContentOverBlackWithAlphaHolesBlack() {
+        BufferedImage frame = new BufferedImage(10, 10, BufferedImage.TYPE_INT_ARGB);
+        frame.setRGB(2, 2, 0xFFFF0000); // красный пиксель, остальное прозрачно
+        BufferedImage img = StageVizTextures.contentOnBlack(frame, 10, 10);
+        assertEquals(0xFFFF0000, img.getRGB(2, 2));
+        assertEquals(0xFF000000, img.getRGB(7, 7), "прозрачное место контента — чёрное («контента нет»)");
+        assertEquals(0xFF000000, StageVizTextures.contentOnBlack(null, 4, 4).getRGB(1, 1), "экран без слоёв — чёрный");
+    }
 }
