@@ -7807,6 +7807,62 @@ public class AppModel {
 
     // ---- cabinet edits ----
 
+    /** Сторона, с которой добавляется кабинет рядом с выбранным. */
+    public enum CabinetSide {
+        LEFT(0, -1), RIGHT(0, 1), TOP(-1, 0), BOTTOM(1, 0);
+
+        public final int dRow;
+        public final int dCol;
+
+        CabinetSide(int dRow, int dCol) {
+            this.dRow = dRow;
+            this.dCol = dCol;
+        }
+    }
+
+    /** Можно ли добавить кабинет рядом с {@code cabId} с этой стороны: соседняя ячейка вне сетки или скрыта (занятая
+     *  видимым кабинетом — нельзя). */
+    public boolean canAddCabinetNextTo(Screen screen, String cabId, CabinetSide side) {
+        CabinetInstance cab = screen == null ? null : screen.cabinetById(cabId);
+        if (cab == null) {
+            return false;
+        }
+        int r = cab.getRowIndex() + side.dRow;
+        int c = cab.getColIndex() + side.dCol;
+        for (CabinetInstance other : screen.getCabinets()) {
+            if (other.getRowIndex() == r && other.getColIndex() == c) {
+                return other.isHidden();
+            }
+        }
+        return true; // за границей сетки
+    }
+
+    /** Добавляет кабинет рядом с {@code cabId} (см. {@link ScreenLogic#addCabinetAt}); одна запись отмены. Возвращает
+     *  добавленный кабинет; {@link ScreenLogic.CabinetAddException} — если добавить нельзя (текст — пользователю). */
+    public CabinetInstance addCabinetNextTo(String cabId, CabinetSide side) {
+        Screen screen = currentScreen;
+        CabinetInstance cab = screen == null ? null : screen.cabinetById(cabId);
+        if (cab == null) {
+            return null;
+        }
+        int r = cab.getRowIndex() + side.dRow;
+        int c = cab.getColIndex() + side.dCol;
+        // сначала проверка без изменений (исключение не должно оставлять запись отмены)
+        Screen probe = screen.copy();
+        ScreenLogic.addCabinetAt(probe, typeOf(screen), r, c);
+        pushUndo("Добавление кабинета");
+        boolean rebuildStructure = c < 0 && screen.getStructureVerticalFramesPerTower() > 0;
+        CabinetInstance added = ScreenLogic.addCabinetAt(screen, typeOf(screen), r, c);
+        if (rebuildStructure) {
+            regenerateStructure(screen); // сдвиг влево сбросил ячейки башен — собрать заново по новой форме
+        }
+        reconcileModules(screen);
+        resyncPowerSockets(screen);
+        resyncSignalSockets(screen);
+        changed();
+        return added;
+    }
+
     public void toggleCabinetHidden(String cabId) {
         if (currentScreen == null) {
             return;

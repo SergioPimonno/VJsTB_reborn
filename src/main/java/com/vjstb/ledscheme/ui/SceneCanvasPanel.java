@@ -759,6 +759,12 @@ public class SceneCanvasPanel extends JPanel {
         List<RadialMenu.Item> items = new ArrayList<>();
         items.add(RadialMenu.Item.leaf(cab.isHidden() ? "Восстановить кабинет" : "Удалить кабинет",
                 Palette.MUTED, () -> model.toggleCabinetHidden(cabId)));
+        if (!cab.isHidden()) {
+            List<RadialMenu.Item> sides = addCabinetSubmenu(scr, cabId);
+            if (!sides.isEmpty()) {
+                items.add(RadialMenu.Item.branch("Добавить", Palette.ACCENT, sides));
+            }
+        }
         // Пункт "Форма" виден только если у эффективного типа этого кабинета вообще
         // есть выбор — если физически возможна только одна форма (обычный случай),
         // пункт скрывается целиком: выбирать всё равно не из чего.
@@ -794,6 +800,33 @@ public class SceneCanvasPanel extends JPanel {
         // цикла событий, защита остаётся активной до конца обработки текущего клика.
         RadialMenu.show(this, screenPt.x, screenPt.y, items,
                 () -> javax.swing.SwingUtilities.invokeLater(() -> radialMenuActive = false));
+    }
+
+    /** «Добавить» — кабинет рядом с выбранным с любой свободной стороны (занятая видимым кабинетом сторона не
+     *  показывается). За границей сетки экран растёт на ряд/столбец, новые лишние ячейки остаются скрытыми, см.
+     *  {@code ScreenLogic#addCabinetAt}. */
+    private List<RadialMenu.Item> addCabinetSubmenu(Screen scr, String cabId) {
+        List<RadialMenu.Item> items = new ArrayList<>();
+        Object[][] sides = {
+                {com.vjstb.ledscheme.service.AppModel.CabinetSide.LEFT, "Слева"},
+                {com.vjstb.ledscheme.service.AppModel.CabinetSide.TOP, "Сверху"},
+                {com.vjstb.ledscheme.service.AppModel.CabinetSide.RIGHT, "Справа"},
+                {com.vjstb.ledscheme.service.AppModel.CabinetSide.BOTTOM, "Снизу"}};
+        for (Object[] sd : sides) {
+            com.vjstb.ledscheme.service.AppModel.CabinetSide side = (com.vjstb.ledscheme.service.AppModel.CabinetSide) sd[0];
+            if (!model.canAddCabinetNextTo(scr, cabId, side)) {
+                continue;
+            }
+            items.add(RadialMenu.Item.leaf((String) sd[1], Palette.ACCENT, () -> {
+                try {
+                    model.addCabinetNextTo(cabId, side);
+                } catch (com.vjstb.ledscheme.service.ScreenLogic.CabinetAddException ex) {
+                    javax.swing.JOptionPane.showMessageDialog(SceneCanvasPanel.this, ex.getMessage(),
+                            "Добавить кабинет", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                }
+            }));
+        }
+        return items;
     }
 
     private List<RadialMenu.Item> shapeSubmenu(String cabId, CabinetType effective) {

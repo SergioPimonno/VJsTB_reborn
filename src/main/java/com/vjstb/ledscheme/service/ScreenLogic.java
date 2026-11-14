@@ -529,6 +529,101 @@ public final class ScreenLogic {
         }
     }
 
+    /** Бросается {@link #addCabinetAt}, когда добавление невозможно (текст показывается пользователю). */
+    public static final class CabinetAddException extends RuntimeException {
+        public CabinetAddException(String message) {
+            super(message);
+        }
+    }
+
+    /** Переносит данные экрана, привязанные к сетке, при добавлении кабинета слева/сверху (индексы кабинетов уже
+     *  сдвинуты). Напольные рамы адресуются {@code (ряд, колонка)} кабинета — сдвигаются вместе с ними. Ручные башни
+     *  лежат в координатах экрана — при сдвиге влево едут на ширину ячейки. Ячейки автоматического конструктива
+     *  адресуются индексом башни (x-геометрия, не колонка кабинета), поэтому при сдвиге влево сбрасываются и
+     *  пересобираются {@code AppModel} по новой форме (ручные клики по рамам в этом случае теряются); сдвиг вверх
+     *  башен не меняет — как и рост вниз, конструктив пересчитывается по новой высоте. */
+    private static void shiftStructureData(Screen screen, CabinetType type, int shiftRows, int shiftCols) {
+        for (com.vjstb.ledscheme.model.FloorFrameCell f : screen.getFloorFrameCells()) {
+            f.setRow(f.getRow() + shiftRows);
+            f.setCol(f.getCol() + shiftCols);
+        }
+        if (shiftCols > 0) {
+            if (type != null) {
+                for (com.vjstb.ledscheme.model.StructureTowerPlacement t : screen.getStructureTowerPlacements()) {
+                    t.setAnchorXMm(t.getAnchorXMm() + shiftCols * type.getWidthMm());
+                }
+            }
+            clearStructureCells(screen);
+        }
+    }
+
+    /**
+     * Добавляет кабинет в ячейку {@code (row, col)} сетки экрана — вплоть до одной ячейки за каждой границей
+     * (запрос 2026-11-14: «добавить кабинет», а не «нарастить экран и удалить лишние»).
+     *
+     * <ul>
+     * <li>Ячейка внутри сетки и скрыта — просто возвращается на место (как «Восстановить кабинет»); уже видимая —
+     *     ничего не меняется.</li>
+     * <li>Ячейка за правой/нижней границей — сетка растёт, новые ячейки, кроме нужной, создаются СКРЫТЫМИ (экран не
+     *     обрастает лишними кабинетами). Остальные кабинеты не двигаются.</li>
+     * <li>Ячейка за левой/верхней границей ({@code col < 0}, {@code row < 0}) — индексы всех кабинетов сдвигаются, а
+     *     позиция экрана на сцене уменьшается на размер ячейки, чтобы существующие кабинеты физически остались на месте.
+     *     Подписи «ряд,колонка» на масках пересчитываются (нумерация идёт от левого верхнего угла сетки, как всегда).</li>
+     * </ul>
+     * Разрешение экрана и маски всегда считаются по всей сетке {@code rows × cols} (скрытые ячейки занимают своё
+     * место), поэтому после добавления оно меняется ровно на столбец/ряд ячеек. Цепочки ссылаются на кабинеты по id и
+     * не затрагиваются.
+     *
+     * @return добавленный (или возвращённый) кабинет
+     * @throws CabinetAddException ячейка дальше чем на одну за границей
+     */
+    public static CabinetInstance addCabinetAt(Screen screen, CabinetType defaultType, int row, int col) {
+        if (row < -1 || col < -1 || row > screen.getRows() || col > screen.getCols()) {
+            throw new CabinetAddException("Кабинет можно добавить только рядом с экраном (на одну ячейку за границей).");
+        }
+        int shiftRows = row < 0 ? 1 : 0;
+        int shiftCols = col < 0 ? 1 : 0;
+        int r = row + shiftRows;
+        int c = col + shiftCols;
+        int newRows = Math.max(screen.getRows() + shiftRows, r + 1);
+        int newCols = Math.max(screen.getCols() + shiftCols, c + 1);
+        CabinetInstance existing = findAt(screen.getCabinets(), row, col);
+        if (existing != null) {
+            existing.setHidden(false); // ячейка внутри сетки: восстановить, если была скрыта
+            return existing;
+        }
+        if (shiftRows > 0 || shiftCols > 0) {
+            for (CabinetInstance cab : screen.getCabinets()) {
+                cab.setRowIndex(cab.getRowIndex() + shiftRows);
+                cab.setColIndex(cab.getColIndex() + shiftCols);
+            }
+            if (defaultType != null) {
+                screen.setPosXMm(screen.getPosXMm() - shiftCols * defaultType.getWidthMm());
+                screen.setPosYMm(screen.getPosYMm() - shiftRows * defaultType.getHeightMm());
+            }
+            shiftStructureData(screen, defaultType, shiftRows, shiftCols);
+        }
+        List<CabinetInstance> all = new ArrayList<>(screen.getCabinets());
+        CabinetInstance added = null;
+        for (int rr = 0; rr < newRows; rr++) {
+            for (int cc = 0; cc < newCols; cc++) {
+                if (findAt(all, rr, cc) == null) {
+                    CabinetInstance cab = new CabinetInstance(rr, cc);
+                    boolean target = rr == r && cc == c;
+                    cab.setHidden(!target);
+                    all.add(cab);
+                    if (target) {
+                        added = cab;
+                    }
+                }
+            }
+        }
+        screen.setCabinets(all);
+        screen.setRows(newRows);
+        screen.setCols(newCols);
+        return added;
+    }
+
     /** Башня в позиции {@code towerX} (мм, центр) поддерживает хотя бы один РЕАЛЬНО
      *  существующий (не {@code hidden}) кабинет НА САМОМ НИЖНЕМ РЯДУ экрана в своей зоне
      *  ответственности ({@code towerX} ± половина шага башен) — по прямому указанию
