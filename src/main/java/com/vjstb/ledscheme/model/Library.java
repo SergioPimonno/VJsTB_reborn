@@ -142,6 +142,9 @@ public class Library {
     private List<ReceiverCardType> sharedReceiverCardTypes = new ArrayList<>();
     private List<PowerSupplyType> sharedPowerSupplyTypes = new ArrayList<>();
     private List<EquipmentSeries> sharedEquipmentSeries = new ArrayList<>();
+    /** Шаблоны ТЗ на контент, пришедшие с сервера (вид {@code TZ_TEMPLATE}, шаблоны команды). Личные шаблоны лежат отдельно:
+     *  {@code service.tz.TzTemplateStore} (файл {@code tz-templates.json}) — в общую библиотеку они попадают через предложение модератору. */
+    private List<TzTemplate> sharedTzTemplates = new ArrayList<>();
 
     public List<CabinetType> getCabinetTypes() {
         return cabinetTypes;
@@ -568,6 +571,14 @@ public class Library {
 
     public void setPowerSupplyTypes(List<PowerSupplyType> powerSupplyTypes) {
         this.powerSupplyTypes = powerSupplyTypes == null ? new ArrayList<>() : powerSupplyTypes;
+    }
+
+    public List<TzTemplate> getSharedTzTemplates() {
+        return sharedTzTemplates;
+    }
+
+    public void setSharedTzTemplates(List<TzTemplate> sharedTzTemplates) {
+        this.sharedTzTemplates = sharedTzTemplates == null ? new ArrayList<>() : sharedTzTemplates;
     }
 
     public List<PowerSupplyType> getSharedPowerSupplyTypes() {

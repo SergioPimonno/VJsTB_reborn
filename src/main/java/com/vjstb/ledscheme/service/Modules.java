@@ -28,6 +28,9 @@ public final class Modules {
     /** Контент превью: видео в слоях (ffmpeg ставится вместе с модулем). */
     public static final String CONTENT_PREVIEW = "content_preview";
 
+    /** Генератор технических заданий на контент (.docx/.pdf, конструктор шаблона). */
+    public static final String CONTENT_TZ = "content_tz";
+
     /** Описание необязательного модуля для окна «Модули…». */
     public record Info(String id, String title, String description) {
     }
@@ -40,7 +43,8 @@ public final class Modules {
                 new Info(RECEIVERS, "Приёмные карты и блоки питания", "Виды и библиотеки модульных экранов"),
                 new Info(PLANNER, "Планер пультовой", "Окно планирования пультовой на FOH"),
                 new Info(VEHICLE, "Калькулятор транспорта", "Подбор машины и числа кофров"),
-                new Info(CONTENT_PREVIEW, "Контент превью", "Видео в слоях контента (нужен ffmpeg)"));
+                new Info(CONTENT_PREVIEW, "Контент превью", "Видео в слоях контента (нужен ffmpeg)"),
+                new Info(CONTENT_TZ, "ТЗ на контент", "Конструктор технических заданий для контентщиков (Word и PDF)"));
     }
 
     /**

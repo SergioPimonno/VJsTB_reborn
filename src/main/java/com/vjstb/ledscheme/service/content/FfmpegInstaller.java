@@ -34,16 +34,57 @@ public final class FfmpegInstaller {
     record Manifest(List<String> urls, String sha256) {
     }
 
+    /** Манифест на нашем сервере: новую версию ffmpeg можно выкатить без релиза клиента. */
+    static final String REMOTE_MANIFEST_URL = "https://ledschemedesigner.ru:8443/components/components.json";
+
+    /** Сначала манифест с сервера (короткий таймаут), при любой неудаче — встроенный в приложение. */
     static Manifest manifest() throws IOException {
+        Manifest remote = remoteManifest();
+        return remote != null ? remote : bundledManifest();
+    }
+
+    private static Manifest remoteManifest() {
+        try {
+            HttpClient c = HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(5)).build();
+            HttpResponse<InputStream> r = c.send(HttpRequest.newBuilder(URI.create(REMOTE_MANIFEST_URL))
+                    .timeout(java.time.Duration.ofSeconds(8)).GET().build(), HttpResponse.BodyHandlers.ofInputStream());
+            if (r.statusCode() != 200) {
+                return null;
+            }
+            try (InputStream in = r.body()) {
+                return parse(in);
+            }
+        } catch (IOException | RuntimeException e) {
+            return null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+    }
+
+    static Manifest bundledManifest() throws IOException {
         try (InputStream in = FfmpegInstaller.class.getResourceAsStream("/components.json")) {
             if (in == null) {
                 throw new IOException("В приложении нет манифеста компонентов");
             }
-            JsonNode f = new ObjectMapper().readTree(in).path("ffmpeg");
-            List<String> urls = new ArrayList<>();
-            f.path("urls").forEach(n -> urls.add(n.asText()));
-            return new Manifest(urls, f.path("sha256").asText());
+            Manifest m = parse(in);
+            if (m == null) {
+                throw new IOException("Манифест компонентов повреждён");
+            }
+            return m;
         }
+    }
+
+    /** Разбор секции ffmpeg; {@code null}, если нет источников или хеша (чужой/битый ответ не принимаем). */
+    static Manifest parse(InputStream in) throws IOException {
+        JsonNode f = new ObjectMapper().readTree(in).path("ffmpeg");
+        List<String> urls = new ArrayList<>();
+        f.path("urls").forEach(n -> urls.add(n.asText()));
+        String sha = f.path("sha256").asText();
+        if (urls.isEmpty() || !sha.matches("(?i)[0-9a-f]{64}")) {
+            return null;
+        }
+        return new Manifest(urls, sha);
     }
 
     /**

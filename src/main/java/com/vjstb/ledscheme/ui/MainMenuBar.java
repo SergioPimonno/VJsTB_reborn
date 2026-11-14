@@ -152,6 +152,14 @@ public class MainMenuBar extends JMenuBar {
             menu.add(planner);
         }
 
+        JMenuItem tz = new JMenuItem("ТЗ на контент");
+        tz.setToolTipText("Конструктор технического задания для контентщиков: блоки, таблицы поверхностей, маски и"
+                + " требования к файлам; шаблоны сохраняются, выход — документ Word");
+        tz.addActionListener(e -> TzEditorDialog.showWindow(owner, model, settings));
+        if (com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.CONTENT_TZ)) {
+            menu.add(tz);
+        }
+
         menu.addSeparator();
         JMenuItem localArchive = new JMenuItem("Архив проектов");
         localArchive.setToolTipText("Убрать проект с рабочего стола в отдельную папку на диске (контроль версий"

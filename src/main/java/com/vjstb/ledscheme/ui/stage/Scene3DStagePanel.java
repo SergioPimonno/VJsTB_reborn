@@ -159,6 +159,24 @@ public class Scene3DStagePanel extends JPanel {
         add(center, BorderLayout.CENTER);
         add(buildSidePanel(), BorderLayout.EAST);
 
+        com.vjstb.ledscheme.service.tz.TzShotProvider.Registry.register(new com.vjstb.ledscheme.service.tz.TzShotProvider() {
+            @Override
+            public List<String> cameraNames() {
+                StageVizLayout l = currentLayout();
+                List<String> names = new ArrayList<>();
+                if (l != null) {
+                    for (StageVizCamera c : l.getCameras()) {
+                        names.add(c.getName());
+                    }
+                }
+                return names;
+            }
+
+            @Override
+            public java.awt.image.BufferedImage render(String cameraName, boolean content, double timeSec, int w, int h) {
+                return renderShot(cameraName, content, timeSec, w, h);
+            }
+        });
         model.addListener(() -> SwingUtilities.invokeLater(this::refresh));
         // раскладка создаётся и расстановка подтягивается, когда этап реально показан (а не при старте окна)
         addHierarchyListener(e -> {
@@ -375,6 +393,69 @@ public class Scene3DStagePanel extends JPanel {
         double k = Math.min(1.0, CONTENT_TEXTURE_MAX_PX / (double) Math.max(1, Math.max(geo.width(), geo.height())));
         java.awt.image.BufferedImage frame = model.contentFrame(s, contentTimeSec, k);
         return StageVizTextures.contentOnBlack(frame, (int) Math.round(geo.width() * k), (int) Math.round(geo.height() * k));
+    }
+
+    /**
+     * Кадр сцены для блока «Превью 3D-сцены» в ТЗ на контент ({@code service.tz.TzShotProvider}): ракурс по имени (иначе
+     * текущий), контент слоёв или маски на экранах, момент таймлайна. Режим контента и время на время рендера подменяются
+     * и возвращаются; рендер идёт в потоке интерфейса, как и «Рендер превью».
+     */
+    private java.awt.image.BufferedImage renderShot(String cameraName, boolean content, double timeSec, int w, int h) {
+        final java.awt.image.BufferedImage[] out = new java.awt.image.BufferedImage[1];
+        final RuntimeException[] err = new RuntimeException[1];
+        Runnable job = () -> {
+            StageVizLayout l = currentLayout();
+            if (l == null) {
+                err[0] = new IllegalStateException("в сцене нет раскладки 3D — откройте этап «3D-сцена»");
+                return;
+            }
+            if (l.getPlacements().isEmpty() && !model.getCurrentScene().getScreens().isEmpty()) {
+                err[0] = new IllegalStateException("расстановка экранов в 3D ещё не создана — один раз откройте этап «3D-сцена»");
+                return;
+            }
+            boolean oldContent = l.isContentMode();
+            double oldTime = contentTimeSec;
+            try {
+                viewer.reload(); // панель могла ни разу не показываться: подтянуть экраны и раскладку без побочных правок сцены
+                viewer.invalidateTextures();
+                StageVizCamera cam = null;
+                if (cameraName != null && !cameraName.isBlank()) {
+                    for (StageVizCamera c : l.getCameras()) {
+                        if (cameraName.equals(c.getName())) {
+                            cam = c;
+                        }
+                    }
+                }
+                if (cam == null) {
+                    cam = viewer.getCamera();
+                }
+                l.setContentMode(content);
+                contentTimeSec = timeSec;
+                out[0] = viewer.renderImage(cam, w, h);
+            } catch (RuntimeException e) {
+                err[0] = e;
+            } finally {
+                l.setContentMode(oldContent);
+                contentTimeSec = oldTime;
+                viewer.invalidateTextures(); // живая панель вернётся к своим текстурам
+            }
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            job.run();
+        } else {
+            try {
+                SwingUtilities.invokeAndWait(job);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Рендер прерван");
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                throw new IllegalStateException(e.getCause() != null ? e.getCause().getMessage() : e.getMessage());
+            }
+        }
+        if (err[0] != null) {
+            throw err[0];
+        }
+        return out[0];
     }
 
     /** Пересчитывает полосу «Замечания» по текущей раскладке и экранам сцены. */

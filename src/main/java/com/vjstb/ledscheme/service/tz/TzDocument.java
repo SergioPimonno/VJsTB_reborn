@@ -1,0 +1,38 @@
+package com.vjstb.ledscheme.service.tz;
+
+import java.awt.image.BufferedImage;
+import java.util.List;
+
+/**
+ * Готовое к выводу содержимое ТЗ: нейтральный список элементов, одинаковый для .docx, .pdf и живого превью — переменные
+ * уже подставлены, таблицы и картинки собраны из сцены ({@link TzDocumentBuilder}).
+ */
+public record TzDocument(String fontName, String accentColor, String logoPath, List<Element> elements) {
+
+    /** Элемент документа. */
+    public sealed interface Element permits Heading, Paragraph, Bullets, Table, KeyValue, Picture, PageBreak {
+    }
+
+    public record Heading(String text, int level) implements Element {
+    }
+
+    public record Paragraph(String text, boolean monospace) implements Element {
+    }
+
+    public record Bullets(List<String> items) implements Element {
+    }
+
+    /** Таблица с подписью (может быть пустой) и строками; пустая таблица не выводится сборщиком. */
+    public record Table(String caption, List<String> header, List<List<String>> rows) implements Element {
+    }
+
+    public record KeyValue(String caption, List<String[]> rows) implements Element {
+    }
+
+    /** Картинка шириной {@code widthPercent} % области текста; {@code image} может быть {@code null} (нет данных). */
+    public record Picture(String caption, BufferedImage image, int widthPercent) implements Element {
+    }
+
+    public record PageBreak() implements Element {
+    }
+}

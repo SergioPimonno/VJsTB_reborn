@@ -3,6 +3,7 @@ package com.vjstb.ledscheme.service.content;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -32,11 +33,27 @@ class FfmpegInstallerTest {
 
     @Test
     void manifestHasSourcesAndHashAndMatchesTheInstallerScript() throws Exception {
-        FfmpegInstaller.Manifest m = FfmpegInstaller.manifest();
+        FfmpegInstaller.Manifest m = FfmpegInstaller.bundledManifest();
         assertFalse(m.urls().isEmpty());
         assertEquals(64, m.sha256().length(), "SHA-256 в манифесте заполнен");
         String iss = Files.readString(Path.of("installer/ave_toolbox.iss"));
         assertTrue(iss.contains(m.sha256()), "хеш в установщике и в манифесте приложения совпадает");
+    }
+
+    @Test
+    void remoteManifestWithoutSourcesOrWithBadHashIsRejected() throws Exception {
+        java.util.function.Function<String, FfmpegInstaller.Manifest> p = json -> {
+            try {
+                return FfmpegInstaller.parse(new java.io.ByteArrayInputStream(json.getBytes()));
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        };
+        String hash = "a".repeat(64);
+        assertNotNull(p.apply("{\"ffmpeg\":{\"urls\":[\"https://x/y.zip\"],\"sha256\":\"" + hash + "\"}}"));
+        assertNull(p.apply("{\"ffmpeg\":{\"urls\":[],\"sha256\":\"" + hash + "\"}}"), "нет источников");
+        assertNull(p.apply("{\"ffmpeg\":{\"urls\":[\"https://x\"],\"sha256\":\"zz\"}}"), "битый хеш");
+        assertNull(p.apply("{}"), "нет секции ffmpeg");
     }
 
     private static File zipOf(Path dir, String... namesAndData) throws IOException {

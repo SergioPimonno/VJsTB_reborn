@@ -6091,6 +6091,12 @@ public class AppModel {
                             workspace.getPowerSupplyTypes(), dto, PowerSupplyType.class,
                             PowerSupplyType::getId, PowerSupplyType::setId, PowerSupplyType::getName,
                             this::migratePowerSupplyTypeReferences);
+                    // Шаблоны ТЗ на контент команды: личные лежат в отдельном файле (TzTemplateStore), поэтому в качестве
+                    // «личного списка» — пустой: продвижение по имени там не нужно, ссылок на id в проектах нет.
+                    case "TZ_TEMPLATE" -> applyOne(workspace.getLibrary().getSharedTzTemplates(), new ArrayList<>(), dto,
+                            com.vjstb.ledscheme.model.TzTemplate.class, com.vjstb.ledscheme.model.TzTemplate::getId,
+                            com.vjstb.ledscheme.model.TzTemplate::setId, com.vjstb.ledscheme.model.TzTemplate::getName,
+                            NO_REFERENCE_MIGRATION);
                     case "VEHICLE" -> applyOne(workspace.getSharedVehicleTypes(), workspace.getVehicleTypes(), dto,
                             VehicleType.class, VehicleType::getId, VehicleType::setId, VehicleType::getName,
                             NO_REFERENCE_MIGRATION);
@@ -6164,6 +6170,7 @@ public class AppModel {
                     ReceiverCardType::getId, this::isReceiverCardTypeReferenced);
             case "POWER_SUPPLY" -> removeSharedIfUnreferenced(workspace.getSharedPowerSupplyTypes(), dto.id(),
                     PowerSupplyType::getId, this::isPowerSupplyTypeReferenced);
+            case "TZ_TEMPLATE" -> workspace.getLibrary().getSharedTzTemplates().removeIf(t -> t.getId().equals(dto.id()));
             case "VEHICLE" -> workspace.getSharedVehicleTypes().removeIf(v -> v.getId().equals(dto.id()));
             case "NETWORK_DEVICE" -> workspace.getSharedNetworkDeviceTypes().removeIf(t -> t.getId().equals(dto.id()));
             case "EQUIPMENT_SERIES" -> workspace.getSharedEquipmentSeries().removeIf(s -> s.getId().equals(dto.id()));
