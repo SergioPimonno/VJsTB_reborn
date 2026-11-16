@@ -1122,7 +1122,7 @@ public class SchemaCanvasPanel extends JPanel {
             try {
                 model.updateSchemaEdgeWire(edge, dlg.getCount(), dlg.getWireType(), dlg.getLengthM());
             } catch (RuntimeException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(dialogOwner(), ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
                 return;
             }
         }
@@ -1234,7 +1234,7 @@ public class SchemaCanvasPanel extends JPanel {
         panel.add(new javax.swing.JLabel("Метраж, м (необязательно):"));
         panel.add(lengthField);
         Object[] options = {"Сохранить", "Очистить подпись", "Отмена"};
-        int result = JOptionPane.showOptionDialog(this, panel, "Подпись шины связей",
+        int result = JOptionPane.showOptionDialog(dialogOwner(), panel, "Подпись шины связей",
                 JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[0]);
         if (result == 1) {
             model.clearSchemaEdgesWireShared(hit.edges());
@@ -1247,14 +1247,14 @@ public class SchemaCanvasPanel extends JPanel {
         }
         String type = String.valueOf(typeCombo.getEditor().getItem()).trim();
         if (type.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Укажите тип линии", "Проверка данных", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(dialogOwner(), "Укажите тип линии", "Проверка данных", JOptionPane.WARNING_MESSAGE);
             return;
         }
         Double length = MathExpr.tryEval(lengthField.getText());
         try {
             model.updateSchemaEdgesWireShared(hit.edges(), type, length);
         } catch (RuntimeException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(dialogOwner(), ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
             return;
         }
         onChanged.run();
@@ -1790,6 +1790,13 @@ public class SchemaCanvasPanel extends JPanel {
         model.moveSchemaNodes(moves);
         onChanged.run();
         repaint();
+    }
+
+    /** Родитель для диалогов: окно приложения, а не сам холст. Холст огромный и прокручивается — окно, центрированное
+     *  по нему, вылетало за край экрана (To-Do v3.0, п. 16). */
+    java.awt.Component dialogOwner() {
+        java.awt.Window w = SwingUtilities.getWindowAncestor(this);
+        return w != null ? w : this;
     }
 
     javax.swing.JViewport viewportOrNull() {

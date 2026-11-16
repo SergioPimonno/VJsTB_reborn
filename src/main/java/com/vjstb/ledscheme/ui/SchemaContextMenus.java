@@ -520,7 +520,7 @@ final class SchemaContextMenus {
                     panel.onChanged.run();
                     panel.repaint();
                 } catch (RuntimeException ex) {
-                    JOptionPane.showMessageDialog(panel, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(panel.dialogOwner(), ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
                 }
             });
             menu.add(refreshPorts);
@@ -626,14 +626,14 @@ final class SchemaContextMenus {
         form.add(new javax.swing.JLabel("Будет сохранено: " + cardCount + " карт, " + portCount
                 + " портов, " + connectorCount + " разъёмов питания"));
         while (true) {
-            int result = JOptionPane.showConfirmDialog(panel, form, "Сохранить блок в библиотеку",
+            int result = JOptionPane.showConfirmDialog(panel.dialogOwner(), form, "Сохранить блок в библиотеку",
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (result != JOptionPane.OK_OPTION) {
                 return;
             }
             String name = nameField.getText().trim();
             if (name.isEmpty()) {
-                JOptionPane.showMessageDialog(panel, "Укажите название пресета", "Ошибка",
+                JOptionPane.showMessageDialog(panel.dialogOwner(), "Укажите название пресета", "Ошибка",
                         JOptionPane.ERROR_MESSAGE);
                 continue;
             }
@@ -641,7 +641,7 @@ final class SchemaContextMenus {
                 com.vjstb.ledscheme.model.EquipmentPreset existing = panel.model.findPersonalPresetForNode(node, name);
                 if (existing != null) {
                     Object[] options = {"Заменить", "Другое имя", "Отмена"};
-                    int choice = JOptionPane.showOptionDialog(panel,
+                    int choice = JOptionPane.showOptionDialog(panel.dialogOwner(),
                             "В личной библиотеке уже есть пресет «" + existing.getName() + "» этой категории.\n"
                                     + "Заменить его карты и разъёмы содержимым блока?",
                             "Пресет уже существует", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE,
@@ -660,7 +660,7 @@ final class SchemaContextMenus {
                 announcePresetSaved(name, node, false);
                 return;
             } catch (RuntimeException ex) {
-                JOptionPane.showMessageDialog(panel, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(panel.dialogOwner(), ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
                 return;
             }
         }
@@ -669,7 +669,7 @@ final class SchemaContextMenus {
     /** Сообщение после сохранения пресета: где его искать. Список пресетов в форме
      *  «Добавить узел» обновляется сам — SchemaPanel подписан на изменения модели. */
     void announcePresetSaved(String name, SchemaNode node, boolean replaced) {
-        JOptionPane.showMessageDialog(panel,
+        JOptionPane.showMessageDialog(panel.dialogOwner(),
                 "Пресет «" + name + "» " + (replaced ? "обновлён" : "сохранён") + " в личную библиотеку.\n"
                         + "Найти его можно на этапе «Библиотеки» (категория «" + panel.model.categoryLabel(node.getType())
                         + "») и в списке пресетов формы «Добавить узел».",
@@ -708,7 +708,7 @@ final class SchemaContextMenus {
         form.add(new javax.swing.JLabel("Размер шрифта, пункты (0 — как у схемы, сейчас " + schemeSize + "):"),
                 java.awt.BorderLayout.WEST);
         form.add(spinner, java.awt.BorderLayout.CENTER);
-        int result = JOptionPane.showConfirmDialog(panel, form, title, JOptionPane.OK_CANCEL_OPTION,
+        int result = JOptionPane.showConfirmDialog(panel.dialogOwner(), form, title, JOptionPane.OK_CANCEL_OPTION,
                 JOptionPane.PLAIN_MESSAGE);
         if (result != JOptionPane.OK_OPTION) {
             return;
@@ -720,7 +720,7 @@ final class SchemaContextMenus {
     void addRenameMenuItem(JPopupMenu menu, SchemaNode node) {
         javax.swing.JMenuItem rename = new javax.swing.JMenuItem("Переименовать");
         rename.addActionListener(ev -> {
-            String input = JOptionPane.showInputDialog(panel, "Подпись узла:", node.getLabel());
+            String input = LabelEditDialog.show(panel, "Название блока", "Подпись узла:", node.getLabel());
             if (input != null) {
                 panel.model.updateSchemaNode(node, input.trim(), node.getType(), node.getScreenRefId());
                 panel.onChanged.run();

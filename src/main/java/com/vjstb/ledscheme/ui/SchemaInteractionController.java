@@ -278,7 +278,7 @@ final class SchemaInteractionController extends MouseAdapter {
                                         panel.settings.activeProfile().getNewEdgeRouteMode());
                                 panel.onChanged.run();
                             } catch (RuntimeException ex) {
-                                JOptionPane.showMessageDialog(panel, ex.getMessage(),
+                                JOptionPane.showMessageDialog(panel.dialogOwner(), ex.getMessage(),
                                         "Ошибка", JOptionPane.ERROR_MESSAGE);
                             }
                             panel.connectPendingId = null;
@@ -308,7 +308,7 @@ final class SchemaInteractionController extends MouseAdapter {
                             String dirError = capError == null
                                     ? panel.directionError(fromNode, fromPort, socketHit.node(), toPort) : null;
                             if (capError != null || dirError != null) {
-                                JOptionPane.showMessageDialog(panel, capError != null ? capError : dirError,
+                                JOptionPane.showMessageDialog(panel.dialogOwner(), capError != null ? capError : dirError,
                                         "Ошибка", JOptionPane.ERROR_MESSAGE);
                             } else {
                                 try {
@@ -318,7 +318,7 @@ final class SchemaInteractionController extends MouseAdapter {
                                             panel.settings.activeProfile().getNewEdgeRouteMode());
                                     panel.onChanged.run();
                                 } catch (RuntimeException ex) {
-                                    JOptionPane.showMessageDialog(panel, ex.getMessage(),
+                                    JOptionPane.showMessageDialog(panel.dialogOwner(), ex.getMessage(),
                                             "Ошибка", JOptionPane.ERROR_MESSAGE);
                                 }
                             }
@@ -347,7 +347,7 @@ final class SchemaInteractionController extends MouseAdapter {
                                     panel.connectPendingCabinetInstanceId, hit.getId(), null, null, null,
                                     panel.settings.activeProfile().getNewEdgeRouteMode());
                         } catch (RuntimeException ex) {
-                            JOptionPane.showMessageDialog(panel, ex.getMessage(),
+                            JOptionPane.showMessageDialog(panel.dialogOwner(), ex.getMessage(),
                                     "Ошибка", JOptionPane.ERROR_MESSAGE);
                         }
                         panel.connectPendingId = null;
