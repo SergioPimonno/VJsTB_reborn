@@ -353,24 +353,21 @@ public class TzEditorDialog extends JDialog {
         JPanel p = new JPanel(new BorderLayout(0, 6));
         p.setPreferredSize(new Dimension(260, 400));
         blockList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        // Одна строка фиксированной высоты: перенос по ширине (п. 22) давал строки разной высоты с огромными пустыми полями,
+        // т.к. высота ячейки кэшируется списком и считалась по устаревшей ширине. Название блока и так укорочено blockLabel.
+        blockList.setFixedCellHeight(26);
         blockList.setCellRenderer((list, b, index, sel, focus) -> {
-            // название блока переносится по ширине списка, а не обрезается с горизонтальной прокруткой (п. 22)
-            JLabel l = new JLabel(UiKit.wrappedCellHtml(blockLabel(b), list.getWidth() - 36));
+            JLabel l = new JLabel(blockLabel(b));
             l.setOpaque(true);
             l.setBorder(BorderFactory.createEmptyBorder(3, 6, 3, 6));
             l.setBackground(sel ? list.getSelectionBackground() : list.getBackground());
             l.setForeground(!b.isEnabled() ? java.awt.Color.GRAY : sel ? list.getSelectionForeground() : list.getForeground());
+            l.setToolTipText(blockLabel(b));
             return l;
         });
         blockList.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 showBlock();
-            }
-        });
-        blockList.addComponentListener(new java.awt.event.ComponentAdapter() {
-            @Override
-            public void componentResized(java.awt.event.ComponentEvent e) {
-                blockList.setCellRenderer(blockList.getCellRenderer()); // ширина изменилась — перенос пересчитывается
             }
         });
         p.add(new JLabel("Блоки документа"), BorderLayout.NORTH);

@@ -151,6 +151,8 @@ public class CardsConfigDialog extends JDialog {
     private final JLabel totalsLabel = new JLabel();
 
     private final JTextField nameField = new JTextField();
+    /** To-Do v3.0, п. 14: при установке такой карты в блок её название дописывается к названию блока. */
+    private final javax.swing.JCheckBox appendToNodeNameBox = new javax.swing.JCheckBox("Добавлять название карты к названию блока");
     final InterfaceTypeVersionPicker connectorPicker;
     final javax.swing.JComboBox<PortDirection> directionCombo = new javax.swing.JComboBox<>(PortDirection.values());
     final JSpinner countSpinner = new JSpinner(new SpinnerNumberModel(1, 1, 64, 1));
@@ -300,6 +302,8 @@ public class CardsConfigDialog extends JDialog {
         nameField.putClientProperty("JTextField.placeholderText", "например, «Видеовход 1»…");
         nameForm.add(new JLabel("Название карты"));
         nameForm.add(nameField);
+        nameForm.add(new JLabel(""));
+        nameForm.add(appendToNodeNameBox);
         mid.add(Box.createVerticalStrut(6));
         mid.add(nameForm);
 
@@ -491,6 +495,10 @@ public class CardsConfigDialog extends JDialog {
         if (editingCardId != null) {
             String cardId = editingCardId;
             try {
+                SchemaCard editing = host.getCards().stream().filter(c -> c.getId().equals(cardId)).findFirst().orElse(null);
+                if (editing != null) {
+                    editing.setAppendToNodeName(appendToNodeNameBox.isSelected());
+                }
                 host.updateCard(cardId, name, new ArrayList<>(pendingPorts));
             } catch (RuntimeException ex) {
                 JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
@@ -499,7 +507,13 @@ public class CardsConfigDialog extends JDialog {
             cancelEdit();
         } else {
             host.addCard(name, new ArrayList<>(pendingPorts));
+            if (appendToNodeNameBox.isSelected() && !host.getCards().isEmpty()) {
+                SchemaCard added = host.getCards().get(host.getCards().size() - 1);
+                added.setAppendToNodeName(true);
+                host.updateCard(added.getId(), name, new ArrayList<>(pendingPorts)); // сохранить флаг через обычный путь изменения
+            }
             nameField.setText("");
+            appendToNodeNameBox.setSelected(false);
         }
         pendingPorts.clear();
         refreshPending();
@@ -523,6 +537,7 @@ public class CardsConfigDialog extends JDialog {
         }
         editingCardId = sel.getId();
         nameField.setText(sel.getName());
+        appendToNodeNameBox.setSelected(sel.isAppendToNodeName());
         pendingPorts.clear();
         for (CardPort p : sel.getPorts()) {
             pendingPorts.add(p.copy());
@@ -560,6 +575,7 @@ public class CardsConfigDialog extends JDialog {
     private void cancelEdit() {
         editingCardId = null;
         nameField.setText("");
+        appendToNodeNameBox.setSelected(false);
         pendingPorts.clear();
         refreshPending();
         saveButton.setText("+ Сохранить карту");

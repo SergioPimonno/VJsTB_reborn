@@ -3861,6 +3861,14 @@ public class AppModel {
         changed();
     }
 
+    /** Умолчание свёртки групп гнёзд для режима схемы (из профиля пользователя; AppModel профиль не видит). Задаёт UI;
+     *  {@code null} в ответе — «авто» (свёрнуты незадействованные). По умолчанию — как раньше, «всегда развёрнуто». */
+    private java.util.function.Function<SchemaMode, Boolean> groupCollapseDefault = m -> Boolean.FALSE;
+
+    public void setGroupCollapseDefault(java.util.function.Function<SchemaMode, Boolean> f) {
+        this.groupCollapseDefault = f != null ? f : m -> Boolean.FALSE;
+    }
+
     public void autoFitNodeToPorts(SchemaNode node) {
         List<com.vjstb.ledscheme.service.schemalayout.NodePortLayout.CardGroup> cardGroups = new ArrayList<>();
         for (SchemaCard c : node.getCards()) {
@@ -3889,7 +3897,7 @@ public class AppModel {
                 // связи ЛИСТА узла, а не открытого листа: узел может стоять не на
                 // текущем листе (автозаполнение пишет в первый, D2 — 2026-09-30)
                 schemaEdgesInSheetOf(node), node.getPortPlacements(), node.isOnlyUsedPorts(),
-                Boolean.FALSE, getInterfaceTypes(),
+                groupCollapseDefault.apply(node.getMode()), getInterfaceTypes(),
                 com.vjstb.ledscheme.service.schemalayout.TextMeasure.awt(), labelFontSize, 20);
         com.vjstb.ledscheme.service.schemalayout.NodePortLayout.Size size =
                 com.vjstb.ledscheme.service.schemalayout.NodePortLayout.minimumSize(in);
@@ -6865,6 +6873,7 @@ public class AppModel {
         for (SchemaCard c : preset.getCards()) {
             node.getCards().add(duplicateCardWithFreshIds(c));
         }
+        appendCardNamesToLabel(node, preset.getCards());
         for (CardPort p : preset.getPowerConnectors()) {
             node.getPowerConnectors().add(duplicatePortWithFreshId(p));
         }
@@ -6889,6 +6898,7 @@ public class AppModel {
         for (SchemaCard template : picked) {
             node.getCards().add(duplicateCardWithFreshIds(template));
         }
+        appendCardNamesToLabel(node, picked);
         for (CardPort p : preset.getPowerConnectors()) {
             node.getPowerConnectors().add(duplicatePortWithFreshId(p));
         }
@@ -6970,6 +6980,21 @@ public class AppModel {
      *  на гнездо одного блока (например "Проходная") ошибочно делился бы на ВСЕ
      *  узлы, созданные из того же пресета, вместо того чтобы считаться отдельно для
      *  каждого физического экземпляра. */
+    /** To-Do v3.0, п. 14: карты с флагом «Добавлять название карты к названию блока» дописывают своё название к подписи
+     *  блока в скобках (один раз; повтор карты не дублирует). */
+    static void appendCardNamesToLabel(SchemaNode node, List<SchemaCard> cards) {
+        StringBuilder suffix = new StringBuilder();
+        java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+        for (SchemaCard c : cards) {
+            if (c.isAppendToNodeName() && c.getName() != null && !c.getName().isBlank() && seen.add(c.getName())) {
+                suffix.append(suffix.length() == 0 ? "" : ", ").append(c.getName());
+            }
+        }
+        if (suffix.length() > 0) {
+            node.setLabel(node.getLabel() + " (" + suffix + ")");
+        }
+    }
+
     private static SchemaCard duplicateCardWithFreshIds(SchemaCard template) {
         SchemaCard c = template.copy();
         c.setId(java.util.UUID.randomUUID().toString());

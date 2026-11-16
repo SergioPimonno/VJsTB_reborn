@@ -105,7 +105,8 @@ final class SchemaSnapper {
 
     /** Привязка размеров растягиваемого узла (Shift во время resize за юго-восточный уголок). Двигаются ПРАВАЯ грань
      *  (x = moving.getX()+w) и НИЖНЯЯ (y = moving.getY()+h); они сравниваются с левым/центром/правым краем и
-     *  верхом/центром/низом остальных узлов — как в {@link #position}, но кандидат по каждой оси один (сам уголок).
+     *  верхом/центром/низом остальных узлов — как в {@link #position}, но кандидат по каждой оси один (сам уголок); кроме того, размер
+     *  притягивается к ширине/высоте соседних блоков (одного типа охотнее).
      *  Возвращает {snappedW, snappedH}. */
     double[] resize(SchemaNode moving, double candidateW, double candidateH) {
         clearGuides();
@@ -137,6 +138,21 @@ final class SchemaSnapper {
                     snappedH = Math.max(minNodeH, SnapMath.blend(candidateH, oy - moving.getY(), strength));
                     guideY = oy;
                 }
+            }
+            // Привязка к ГАБАРИТАМ соседа (как в yEd, To-Do v3.0, п. 10): ширина/высота становятся равными ширине/высоте
+            // похожего блока. Блок того же типа притягивается охотнее (его расстояние считается на 4 px короче).
+            double bonus = other.getType() == moving.getType() ? 4 : 0;
+            double dw = Math.abs(candidateW - ow) - bonus;
+            if (dw < bestDx) {
+                bestDx = dw;
+                snappedW = Math.max(minNodeW, SnapMath.blend(candidateW, ow, strength));
+                guideX = moving.getX() + ow;
+            }
+            double dh = Math.abs(candidateH - oh) - bonus;
+            if (dh < bestDy) {
+                bestDy = dh;
+                snappedH = Math.max(minNodeH, SnapMath.blend(candidateH, oh, strength));
+                guideY = moving.getY() + oh;
             }
         }
         return new double[]{snappedW, snappedH};

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -32,7 +33,7 @@ class TzEditorLayoutTest {
     }
 
     @Test
-    void formsFollowTheWindowWidthAndLongBlockNamesWrap(@TempDir Path dir) throws Exception {
+    void formsFollowTheWindowWidthAndBlockRowsAreUniform(@TempDir Path dir) throws Exception {
         Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         System.setProperty("ave.data", dir.toString());
         AppModel m = new AppModel(new WorkspaceStore(new File(dir.toFile(), "workspace.json")));
@@ -59,7 +60,8 @@ class TzEditorLayoutTest {
                         maxH = Math.max(maxH, r.height);
                         minH = Math.min(minH, r.height);
                     }
-                    assertTrue(maxH > minH, "длинные названия блоков занимают больше одной строки");
+                    assertEquals(minH, maxH, "строки списка блоков одной высоты (без пустых полей от переносов)");
+                    assertTrue(maxH <= 40, "строка списка блоков компактна: " + maxH);
                     listChecked = true;
                 }
             }

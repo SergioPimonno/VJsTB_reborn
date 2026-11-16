@@ -90,4 +90,14 @@ class SchemaSnapperTest {
         double[] tiny = s.resize(moving, 20, 10);
         assertEquals(20, tiny[0], 1e-9, "без цели рядом размер не трогаем (минимум применяет вызывающий)");
     }
+
+    @Test
+    void resizeSnapsToNeighbourWidthAndHeight() {
+        SchemaNode twin = node(0, 500, 220, 140);
+        SchemaNode moving = node(600, 0, 150, 100);
+        SchemaSnapper s = snapper(List.of(twin, moving), java.util.Set.of());
+        double[] size = s.resize(moving, 215, 146); // правая грань и низ далеко от чужих рамок
+        assertEquals(220, size[0], 1e-9, "ширина равна ширине соседа");
+        assertEquals(140, size[1], 1e-9, "высота равна высоте соседа");
+    }
 }

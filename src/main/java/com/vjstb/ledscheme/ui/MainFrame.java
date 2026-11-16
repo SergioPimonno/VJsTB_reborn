@@ -59,6 +59,12 @@ public class MainFrame extends JFrame {
         super("AVE_ToolBox");
         this.model = model;
         this.settings = settings;
+        // подгонка блоков под гнёзда учитывает режим свёртки групп из профиля (п. 1: блоки растягивались под «всё развёрнуто»)
+        model.setGroupCollapseDefault(mode -> switch (settings.activeProfile().getGroupDisplay(mode)) {
+            case ALWAYS_COLLAPSED -> Boolean.TRUE;
+            case ALWAYS_EXPANDED -> Boolean.FALSE;
+            case AUTO -> null;
+        });
         // колесо мыши в активном числовом поле меняет значение (все поля приложения)
         SpinnerWheel.installGlobally();
 
