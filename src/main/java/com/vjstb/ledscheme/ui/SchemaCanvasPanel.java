@@ -172,9 +172,10 @@ public class SchemaCanvasPanel extends JPanel {
      *  картинке, только шум), см. {@link #shouldShowEmptyLabelChip}. */
     private boolean exporting;
 
-    /** Масштаб отрисовки схемы — 1.0 = как раньше (не было вовсе); Ctrl+колесо
-     *  меняет его (см. mouseWheelMoved), применяется как Graphics2D.scale в paint(). */
-    private double scale = 1.0;
+    /** Вид холста: масштаб и перевод экранных координат в модельные (этап Р1 плана docs/next-version/CANVAS_VIEWPORT.md).
+     *  1.0 = как раньше; Ctrl+колесо меняет масштаб (см. mouseWheelMoved), применяется как Graphics2D.scale в paint().
+     *  Только через него переводятся координаты мыши — не делить на масштаб самостоятельно. */
+    private final CanvasViewport view = new CanvasViewport(MIN_SCALE, MAX_SCALE);
     /** Активные направляющие линии привязки (Shift-перетаскивание, см.
      *  snapPosition) — модельные координаты; null — сейчас не привязано ни к чему
      *  по этой оси. Рисуются в paint() и сбрасываются при отпускании/без Shift. */
@@ -985,9 +986,7 @@ public class SchemaCanvasPanel extends JPanel {
             public void mouseWheelMoved(java.awt.event.MouseWheelEvent e) {
                 if (e.isControlDown()) {
                     double delta = -e.getPreciseWheelRotation() * 0.1;
-                    double newScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale + delta));
-                    if (newScale != scale) {
-                        scale = newScale;
+                    if (view.zoomBy(delta)) {
                         revalidate();
                         repaint();
                     }
@@ -1305,7 +1304,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  пространстве, где хранятся координаты узлов/точек излома — все хит-тесты и
      *  запись позиций работают в этом пространстве независимо от текущего scale. */
     private Point toModel(Point screenPt) {
-        return new Point((int) Math.round(screenPt.x / scale), (int) Math.round(screenPt.y / scale));
+        return view.toModel(screenPt);
     }
 
     /** Привязка перетаскиваемого узла к краю/центру другого узла сцены (Shift во
@@ -3701,7 +3700,7 @@ public class SchemaCanvasPanel extends JPanel {
     @Override
     public String getToolTipText(MouseEvent e) {
         // loadBadgeRects хранит координаты в МОДЕЛЬНОМ пространстве (как и все
-        // остальные хит-тесты) — курсор нужно перевести через текущий scale, иначе
+        // остальные хит-тесты) — курсор нужно перевести через вид (view.toModel), иначе
         // подсказка перестаёт совпадать со значком при отличном от 1.0 масштабе.
         Point mp = toModel(e.getPoint());
         for (var entry : loadBadgeRects.entrySet()) {
@@ -3743,7 +3742,7 @@ public class SchemaCanvasPanel extends JPanel {
             maxX = Math.max(maxX, n.getX() + n.getWidth() + MARGIN);
             maxY = Math.max(maxY, n.getY() + n.getHeight() + MARGIN);
         }
-        return new Dimension((int) Math.round(maxX * scale), (int) Math.round(maxY * scale));
+        return view.screenSize(maxX, maxY);
     }
 
     @Override
@@ -3754,9 +3753,9 @@ public class SchemaCanvasPanel extends JPanel {
         // renderImage (экспорт пакета документации) вызывает paint(...) напрямую в
         // обход этого метода и всегда рендерит в полном/логическом масштабе 1:1,
         // независимо от того, что сейчас видно на экране у инженера.
-        g2.scale(scale, scale);
-        int logicalW = (int) Math.ceil(getWidth() / scale);
-        int logicalH = (int) Math.ceil(getHeight() / scale);
+        g2.scale(view.scale(), view.scale());
+        int logicalW = view.logicalSize(getWidth());
+        int logicalH = view.logicalSize(getHeight());
         paint(g2, logicalW, logicalH, settings.activeProfile().isSchemaScreensAsWiringDiagram());
         drawSnapGuides(g2, logicalW, logicalH);
         drawRubberBand(g2);
@@ -5675,6 +5674,36 @@ public class SchemaCanvasPanel extends JPanel {
      *  приёмки "клик по пину и привязка линии совпадают с нарисованным") — открывает
      *  {@link #socketPosition} и {@link #nodeLayout} пакетному тесту без рефлексии;
      *  сама раскладка/привязка остаются приватными для остального кода. */
+    /** Хит-тесты в МОДЕЛЬНЫХ координатах — страховочные тесты рефакторинга (docs/next-version/CANVAS_VIEWPORT.md, этап Р0). */
+    SchemaNode nodeAtForTest(Point modelPoint) {
+        return nodeAt(modelPoint);
+    }
+
+    SchemaNode resizeHandleAtForTest(Point modelPoint) {
+        return resizeHandleAt(modelPoint);
+    }
+
+    SchemaEdge edgeAtForTest(Point modelPoint) {
+        return edgeAt(modelPoint);
+    }
+
+    /** {@code {edge, index}} или null. */
+    Object[] waypointAtForTest(Point modelPoint) {
+        WaypointHit h = waypointAt(modelPoint);
+        return h == null ? null : new Object[]{h.edge(), h.index()};
+    }
+
+    /** {@code {edge, wpA, wpB}} или null. */
+    Object[] segmentAtForTest(Point modelPoint) {
+        SegmentHit h = segmentAt(modelPoint);
+        return h == null ? null : new Object[]{h.edge(), h.wpA(), h.wpB()};
+    }
+
+    /** Экранная точка → модельная при текущем масштабе. */
+    Point toModelForTest(Point screenPoint) {
+        return toModel(screenPoint);
+    }
+
     Point socketPositionForTest(SchemaNode node, String portId, SchemaEdge forEdge) {
         return socketPosition(node, portId, forEdge);
     }
