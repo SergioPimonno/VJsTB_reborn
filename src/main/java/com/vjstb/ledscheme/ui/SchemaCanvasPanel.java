@@ -65,8 +65,8 @@ import javax.swing.SwingUtilities;
  */
 public class SchemaCanvasPanel extends JPanel {
 
-    private static final int MARGIN = 40;
-    private static final int RESIZE_HANDLE = 14;
+    static final int MARGIN = 40;
+    static final int RESIZE_HANDLE = 14;
     static final double MIN_NODE_W = 110;
     static final double MIN_NODE_H = 44;
     private static final double MIN_SCALE = 0.3;
@@ -183,6 +183,9 @@ public class SchemaCanvasPanel extends JPanel {
     /** Маршруты связей — {@link SchemaRouting}, этап Р4. */
     final SchemaRouting routing = new SchemaRouting(this);
 
+    /** Вынесено в {@link ClassicSchemaRenderer} (этап Р5). */
+    final ClassicSchemaRenderer classic = new ClassicSchemaRenderer(this);
+
     final SchemaSnapper snapper = new SchemaSnapper(new SchemaSnapper.Context() {
         @Override
         public List<SchemaNode> nodes() {
@@ -256,7 +259,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  Порядок вставки (LinkedHashSet) не используется для логики, просто
      *  предсказуем при отладке. */
     final Set<SchemaNode> selectedNodes = new LinkedHashSet<>();
-    private SchemaEdge selectedEdge;
+    SchemaEdge selectedEdge;
     /** Многовыделение связей (баг-репорт пользователя 2026-09-18: "не работает
      *  групповое выделение линий, только по одной") — Shift/Ctrl+клик по связи
      *  добавляет/убирает её из набора, как уже работало для {@link #selectedNodes}.
@@ -270,7 +273,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  #rerouteSelected}/{@link #getSelectedEdges}); ВСЕГДА содержит {@code
      *  selectedEdge}, если тот не {@code null} (инвариант поддерживается на каждом
      *  присваивании {@code selectedEdge}, а не проверяется отдельно). */
-    private final Set<SchemaEdge> selectedEdges = new LinkedHashSet<>();
+    final Set<SchemaEdge> selectedEdges = new LinkedHashSet<>();
 
     /** Устанавливает ОДНУ связь как единственное выделение (обычный клик без
      *  Shift/Ctrl, либо программное выделение) — синхронизирует {@link
@@ -330,7 +333,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  {@link LoadBadge}) для каждого узла с известной ёмкостью на ПОСЛЕДНЕЙ отрисовке —
      *  в модельных координатах, используется только для наведения мыши (getToolTipText),
      *  пересчитывается заново в каждом paintComponent. */
-    private final java.util.Map<SchemaNode, java.awt.Rectangle> loadBadgeRects = new java.util.HashMap<>();
+    final java.util.Map<SchemaNode, java.awt.Rectangle> loadBadgeRects = new java.util.HashMap<>();
 
     /** Одна "шина" (пучок 2+ связей в одно гнездо, см. {@link #drawEdgeBundleMarkers})
      *  на ПОСЛЕДНЕЙ отрисовке — чип у точки РЕАЛЬНОГО расхождения маршрутов (см.
@@ -356,7 +359,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  приём, что уже используют {@link #mode}/{@link #model}. Дефолт на случай
      *  вызова геттеров вне {@code paint()} (например, {@link #nodeColor}, см. его
      *  javadoc). */
-    private SchemaStyle style = SchemaStyle.screen();
+    SchemaStyle style = SchemaStyle.screen();
 
     public SchemaCanvasPanel(AppModel model, SchemaMode mode, com.vjstb.ledscheme.settings.SettingsManager settings) {
         this.model = model;
@@ -908,14 +911,14 @@ public class SchemaCanvasPanel extends JPanel {
         repaint();
     }
 
-    private static final Font EDGE_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 10);
+    static final Font EDGE_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 10);
 
     /** Шрифт подписи ЭТОЙ связи — {@link EDGE_FONT}, изменённый на {@link
      *  SchemaEdge#getFontSize()}, если размер задан вручную через контекстное меню
      *  линии («Размер шрифта…»), иначе на умолчание схемы для линий («Шрифт схемы…»,
      *  запрос 2026-09-30, пункт 1), иначе стандартный {@link #EDGE_FONT} как раньше.
      *  Разрешение — единое, {@link AppModel#schemaEdgeFontSizeOverride}. */
-    private Font edgeFont(SchemaEdge edge) {
+    Font edgeFont(SchemaEdge edge) {
         Integer size = model.schemaEdgeFontSizeOverride(edge);
         return size != null ? EDGE_FONT.deriveFont((float) size) : EDGE_FONT;
     }
@@ -923,7 +926,7 @@ public class SchemaCanvasPanel extends JPanel {
     /** Границы кликабельного «чипа» подписи связи (на середине ЛОМАНОЙ линии, не
      *  просто между началом и концом) — используются и при отрисовке, и при
      *  хит-тесте клика, чтобы не разъезжались. */
-    private java.awt.Rectangle labelChipBounds(SchemaEdge edge) {
+    java.awt.Rectangle labelChipBounds(SchemaEdge edge) {
         List<double[]> pts = routePoints(edge);
         if (pts == null) {
             return null;
@@ -1328,7 +1331,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  см. {@link com.vjstb.ledscheme.service.schemalayout.SchemaUsage#usedCount}
      *  (перенесено туда в задаче T2.3, здесь только тонкая обёртка над {@link
      *  #edges()}, docs/schema-ports-rework/PLAN.md). */
-    private int usedCount(String portId, SchemaEdge exclude) {
+    int usedCount(String portId, SchemaEdge exclude) {
         return com.vjstb.ledscheme.service.schemalayout.SchemaUsage.usedCount(edges(), portId, exclude);
     }
 
@@ -1477,7 +1480,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  {@link SchemaStyle#defaultEdgeColor}, как и раньше у ЛЮБОЙ связи без своего
      *  цвета. Источник (не приёмник) — связь визуально "начинается" от него, поэтому
      *  его роль интуитивно и определяет цвет линии, как её тип сигнала/питания. */
-    private Color edgeDefaultColor(SchemaEdge edge) {
+    Color edgeDefaultColor(SchemaEdge edge) {
         // цвет по ТИПУ кабеля (таблица «Цвета кабелей») — выше цвета роли/номинала, ниже собственного цвета связи
         Integer cableRgb = edge.getWireType() != null ? settings.activeProfile().getSchemaCableLineColor(edge.getWireType()) : null;
         if (cableRgb != null) {
@@ -1517,7 +1520,7 @@ public class SchemaCanvasPanel extends JPanel {
     }
 
     /** Небольшой значок в углу — положение, а не содержимое блока, закреплено. */
-    private void drawPositionLock(Graphics2D g2, SchemaNode node, int nodeWidth) {
+    void drawPositionLock(Graphics2D g2, SchemaNode node, int nodeWidth) {
         if (!node.isPositionLocked()) {
             return;
         }
@@ -2311,7 +2314,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  может быть шумом, а может быть нужно (проект «Жара», 2026-10-22, «кольца не рисуются»).
      *  Треугольник перегрузки остаётся в экспорте при любом значении. Без значка — узлы без известной ёмкости ({@code nodeLoad
      *  == null} или нераспознанные входные разъёмы). */
-    private void paintLoadBadge(Graphics2D g2, SchemaNode n, com.vjstb.ledscheme.service.SchemaLoadCalc.NodeLoad nodeLoad) {
+    void paintLoadBadge(Graphics2D g2, SchemaNode n, com.vjstb.ledscheme.service.SchemaLoadCalc.NodeLoad nodeLoad) {
         if (nodeLoad == null || !nodeLoad.capacityKnown()) {
             return;
         }
@@ -2583,7 +2586,7 @@ public class SchemaCanvasPanel extends JPanel {
                 : settings.activeProfile().getSchemaStylePreset();
     }
 
-    private void paint(Graphics2D g2, int width, int height, boolean renderScreenWiring) {
+    void paint(Graphics2D g2, int width, int height, boolean renderScreenWiring) {
         // При экспорте оформление выбирается в «Параметрах экспорта» (по умолчанию — то же, что в
         // Персонализации), на экране — всегда из Персонализации.
         style = SchemaStyle.forPreset(activePreset());
@@ -2866,7 +2869,7 @@ public class SchemaCanvasPanel extends JPanel {
         g2.dispose();
     }
 
-    private String resolveScreenLabel(SchemaNode n) {
+    String resolveScreenLabel(SchemaNode n) {
         Screen scr = screenById(n.getScreenRefId());
         return scr != null ? scr.getName() : "(экран удалён)";
     }
@@ -2878,7 +2881,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  свободно и от метки контроллера не зависит, без этого сопоставить блок на холсте
      *  со строкой легенды было нечем. Ничего не делает для узлов без связи с реальным
      *  контроллером или если метка уже совпадает с подписью (не дублировать "N (N)"). */
-    private String withControllerLegendTag(SchemaNode n, String title) {
+    String withControllerLegendTag(SchemaNode n, String title) {
         if (n.getType() != SchemaNodeType.CONTROLLER || n.getControllerInstanceRefId() == null) {
             return title;
         }
@@ -2893,7 +2896,7 @@ public class SchemaCanvasPanel extends JPanel {
 
     /** Конвертеру (CVT) дописывает в скобках режим подключённого контроллера — «Main» или «Backup»; смешанный контроллер
      *  или нет связи — подпись без изменений. Только надпись при отрисовке, имя блока остаётся как есть. */
-    private String withConverterModeTag(SchemaNode n, String title) {
+    String withConverterModeTag(SchemaNode n, String title) {
         if (n.getType() != SchemaNodeType.CONVERTER) {
             return title;
         }
@@ -2904,7 +2907,7 @@ public class SchemaCanvasPanel extends JPanel {
         return title + " (" + mode + ")";
     }
 
-    private String screenMeta(SchemaNode n) {
+    String screenMeta(SchemaNode n) {
         Screen scr = screenById(n.getScreenRefId());
         if (scr == null) {
             return "ссылка недействительна";
@@ -3016,7 +3019,7 @@ public class SchemaCanvasPanel extends JPanel {
         return new ThumbGeometry(scr, t, left, top, cellW, cellH);
     }
 
-    private void drawScreenWiringThumbnail(Graphics2D g2, SchemaNode n, int nw, int nh) {
+    void drawScreenWiringThumbnail(Graphics2D g2, SchemaNode n, int nw, int nh) {
         ThumbGeometry g = wiringThumbGeometry(n);
         if (g == null) {
             return;
@@ -3048,7 +3051,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  обрезаются (растянуть блок ниже — уголком, как у любого другого узла). Ничего
      *  не показывает в режиме ПИТАНИЯ — деление на main/backup имеет смысл только для
      *  сигнала. */
-    private void drawPortLegendContent(Graphics2D g2, SchemaNode n, int nw, int nh) {
+    void drawPortLegendContent(Graphics2D g2, SchemaNode n, int nw, int nh) {
         int left = (int) n.getX() + 8;
         int top = (int) n.getY() + 38;
         int maxY = (int) n.getY() + nh - 4;
@@ -3236,7 +3239,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  каждой строки — тот же {@link SchemaStyle#roleLineColor}/{@link
      *  SchemaStyle#powerNominalLineColor}, что реально красит линию (см. {@link
      *  #edgeDefaultColor}), с тем же откатом на {@link SchemaStyle#defaultEdgeColor}. */
-    private void drawLineLegendContent(Graphics2D g2, SchemaNode n, int nw, int nh) {
+    void drawLineLegendContent(Graphics2D g2, SchemaNode n, int nw, int nh) {
         int left = (int) n.getX() + 8;
         int top = (int) n.getY() + 38;
         int maxY = (int) n.getY() + nh - 4;
@@ -3379,14 +3382,14 @@ public class SchemaCanvasPanel extends JPanel {
      *  {@link com.vjstb.ledscheme.settings.UserProfile#getSchemaLabelPaddingPx()}),
      *  не константа -- общая для MODERN ({@link #drawBay}/{@link #drawPin}) и
      *  CLASSIC ({@link #paintCardBlockHeaderClassic}/{@link #drawConnectorRowsClassic}). */
-    private int labelPaddingPx() {
+    int labelPaddingPx() {
         return settings.activeProfile().getSchemaLabelPaddingPx();
     }
 
     /** Цвет точки-гнезда по типу разъёма — см. {@link SchemaStyle#connectorDotColor}
      *  (docs/schema-ports-rework/PLAN.md, задача T3.1 — раньше палитра/хэш были
      *  захардкожены прямо здесь, теперь часть пресета оформления). */
-    private Color connectorColor(String type) {
+    Color connectorColor(String type) {
         return style.connectorDotColor(type);
     }
 
@@ -3405,7 +3408,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  для всей схемы («Шрифт схемы…», запрос 2026-09-30, пункт 1 — тогда это размер
      *  схемы, см. {@link AppModel#schemaNodeFontSizeOverride}), иначе
      *  стандартные 12pt (как метка/гнёзда узла — см. {@link #nodeMetaFont}). */
-    private Font nodeTitleFont(SchemaNode n) {
+    Font nodeTitleFont(SchemaNode n) {
         Integer size = model.schemaNodeFontSizeOverride(n);
         return getFont().deriveFont(Font.BOLD, size != null ? size + 2f : 12f);
     }
@@ -3413,7 +3416,7 @@ public class SchemaCanvasPanel extends JPanel {
     /** Шрифт подписей содержимого блока (гнёзда/метаданные) — {@link
      *  SchemaNode#getFontSize()}, если задан, иначе стандартные 10pt. Тот же размер
      *  передаётся в {@link #drawNodeSockets} для подписей гнёзд/карт этого узла. */
-    private Font nodeMetaFont(SchemaNode n) {
+    Font nodeMetaFont(SchemaNode n) {
         Integer size = model.schemaNodeFontSizeOverride(n);
         return getFont().deriveFont(size != null ? (float) size : 10f);
     }
@@ -4398,590 +4401,16 @@ public class SchemaCanvasPanel extends JPanel {
         this.exporting = exporting;
     }
 
-    // ======================================================================
-    //  Классический режим отрисовки (docs/schema-ports-rework/PLAN.md, задача
-    //  T5.5, решение D16) — дорефакторинговые приватные методы раскладки/
-    //  отрисовки/хит-тестинга гнёзд, перенесённые ОДИН В ОДИН из версии
-    //  SchemaCanvasPanel на master ДО этого плана (коммит 5fad735, см. DIALOG.md
-    //  реплика 4): гнёзда строкой у одного из двух краёв узла (см.
-    //  isConnectorsVertical) — не на рамке через NodePortLayout, без ролей,
-    //  ориентации, орто-трассировки и перетаскивания групп. Переключается
-    //  глобально через UserProfile.schemaRenderMode (см. classicMode() выше) —
-    //  ни одна строка MODERN-пути (NodePortLayout/OrthogonalRouter/раздел выше)
-    //  этим блоком не затронута. Цвета по-прежнему берутся из общего SchemaStyle
-    //  (T3.1) — вынос цветов из литералов в объект стиля ортогонален этой задаче
-    //  (это более ранняя переработка), поэтому пресет «Печатный» (§2.7 PLAN.md)
-    //  работает и в классическом режиме тоже; проверено, что "Экранный" пресет
-    //  задаёт ТЕ ЖЕ цвета, что были здесь захардкожены до T3.1.
-    // ======================================================================
-
-    /** Одна карта/группа разъёмов классической раскладки — см. {@code PortEntry}
-     *  версии до этого плана. */
-    private record PortEntryClassic(CardPort port, String groupName, String cardId) {
+    Point socketPositionClassic(SchemaNode node, String portId, SchemaEdge forEdge) {
+        return classic.socketPositionClassic(node, portId, forEdge);
     }
 
-    /** Одно гнездо классической раскладки — см. {@code SocketRect} версии до
-     *  этого плана. */
-    private record SocketRectClassic(PortEntryClassic entry, boolean isIn, int dotX, int dotY, int slotIndex) {
-        int centerX() {
-            return dotX + CLASSIC_CONNECTOR_DOT_D / 2;
-        }
-
-        int centerY() {
-            return dotY + CLASSIC_CONNECTOR_DOT_D / 2;
-        }
+    SocketHit socketAtClassic(Point p) {
+        return classic.socketAtClassic(p);
     }
 
-    private static final int CLASSIC_CONNECTOR_ROW_H = 13;
-    private static final int CLASSIC_CONNECTOR_DOT_D = 7;
-    private static final int CLASSIC_PORT_ROWS_TOP_OFFSET = 38;
-    private static final int CLASSIC_CARD_HEADER_H = CLASSIC_CONNECTOR_ROW_H;
-    private static final int CLASSIC_CARD_BLOCK_PAD = 3;
-    private static final int CLASSIC_CARD_BLOCK_GAP = 6;
-    private static final int CLASSIC_CONNECTOR_COL_W = 18;
-    private static final int CLASSIC_CARD_HEADER_W = CLASSIC_CONNECTOR_COL_W;
-    private static final int CLASSIC_SOCKET_EDGE_MARGIN = 6;
-    private static final int CLASSIC_SOCKET_ROW_HIT_PAD = 3;
-
-    private static List<PortEntryClassic> flattenCardPortsClassic(List<SchemaCard> cards) {
-        List<PortEntryClassic> all = new ArrayList<>();
-        for (SchemaCard c : cards) {
-            for (CardPort p : c.getPorts()) {
-                all.add(new PortEntryClassic(p, c.getName(), c.getId()));
-            }
-        }
-        return all;
-    }
-
-    /** Список гнёзд узла в классической раскладке — см. {@code portsOf} версии
-     *  до этого плана. */
-    private static List<PortEntryClassic> portsOfClassic(SchemaNode n) {
-        if (!n.getCards().isEmpty()) {
-            return flattenCardPortsClassic(n.getCards());
-        }
-        if (n.getMode() == SchemaMode.POWER && !n.getPowerConnectors().isEmpty()) {
-            List<PortEntryClassic> all = new ArrayList<>();
-            for (CardPort p : n.getPowerConnectors()) {
-                all.add(new PortEntryClassic(p, null, null));
-            }
-            return all;
-        }
-        return List.of();
-    }
-
-    /** Геометрия гнёзд разъёмов узла в классической раскладке — см. {@code
-     *  computeSocketRects} версии до этого плана. */
-    private List<SocketRectClassic> computeSocketRectsClassic(List<PortEntryClassic> ports, int x, int y, int w, int h) {
-        boolean individual = settings.activeProfile().getConnectorDisplayMode(mode) == ConnectorDisplayMode.INDIVIDUAL;
-        boolean vertical = settings.activeProfile().isConnectorsVertical(mode);
-        List<SocketRectClassic> rects = new ArrayList<>();
-        String prevCardId = null;
-        boolean started = false;
-        int along = (vertical ? x : y) + CLASSIC_PORT_ROWS_TOP_OFFSET;
-        int alongMax = (vertical ? x + w : y + h) - 4;
-        int alongStep = vertical ? CLASSIC_CONNECTOR_COL_W : CLASSIC_CONNECTOR_ROW_H;
-        int headerStep = vertical ? CLASSIC_CARD_HEADER_W : CLASSIC_CARD_HEADER_H;
-        int acrossNear = vertical ? y + CLASSIC_PORT_ROWS_TOP_OFFSET : x;
-        int acrossFar = vertical ? y + h - 4 : x + w;
-        outer:
-        for (PortEntryClassic entry : ports) {
-            String cardId = entry.cardId();
-            if (!started || !Objects.equals(cardId, prevCardId)) {
-                if (started) {
-                    along += CLASSIC_CARD_BLOCK_GAP;
-                }
-                if (cardId != null) {
-                    along += headerStep;
-                }
-                prevCardId = cardId;
-                started = true;
-            }
-            PortDirection dir = entry.port().getDirection();
-            int slots = individual && dir != PortDirection.IN_OUT ? Math.max(1, entry.port().getCount()) : 1;
-            for (int slot = 0; slot < slots; slot++) {
-                if (along > alongMax) {
-                    break outer;
-                }
-                if (vertical) {
-                    int dotX = along;
-                    if (dir == PortDirection.IN_OUT) {
-                        rects.add(new SocketRectClassic(entry, true, dotX, acrossNear + CLASSIC_SOCKET_EDGE_MARGIN, slot));
-                        rects.add(new SocketRectClassic(entry, false, dotX,
-                                acrossFar - CLASSIC_CONNECTOR_DOT_D - CLASSIC_SOCKET_EDGE_MARGIN, slot));
-                    } else {
-                        boolean isIn = dir == PortDirection.IN;
-                        int dotY = isIn ? acrossNear + CLASSIC_SOCKET_EDGE_MARGIN
-                                : acrossFar - CLASSIC_CONNECTOR_DOT_D - CLASSIC_SOCKET_EDGE_MARGIN;
-                        rects.add(new SocketRectClassic(entry, isIn, dotX, dotY, slot));
-                    }
-                } else {
-                    int dotY = along - CLASSIC_CONNECTOR_DOT_D;
-                    if (dir == PortDirection.IN_OUT) {
-                        rects.add(new SocketRectClassic(entry, true, acrossNear + CLASSIC_SOCKET_EDGE_MARGIN, dotY, slot));
-                        rects.add(new SocketRectClassic(entry, false,
-                                acrossFar - CLASSIC_CONNECTOR_DOT_D - CLASSIC_SOCKET_EDGE_MARGIN, dotY, slot));
-                    } else {
-                        boolean isIn = dir == PortDirection.IN;
-                        int dotX = isIn ? acrossNear + CLASSIC_SOCKET_EDGE_MARGIN
-                                : acrossFar - CLASSIC_CONNECTOR_DOT_D - CLASSIC_SOCKET_EDGE_MARGIN;
-                        rects.add(new SocketRectClassic(entry, isIn, dotX, dotY, slot));
-                    }
-                }
-                along += alongStep;
-            }
-        }
-        return rects;
-    }
-
-    /** Рамки-блоки карт — см. {@code drawCardBlockBorders} версии до этого плана. */
-    private void drawCardBlockBordersClassic(Graphics2D g2, List<SocketRectClassic> rects, int x, int y, int w, int h) {
-        boolean vertical = settings.activeProfile().isConnectorsVertical(mode);
-        int acrossNear = vertical ? y + CLASSIC_PORT_ROWS_TOP_OFFSET : x;
-        int acrossFar = vertical ? y + h - 4 : x + w;
-        String curCardId = null;
-        String curCardName = null;
-        int blockStart = -1;
-        int blockEnd = -1;
-        boolean open = false;
-        for (SocketRectClassic r : rects) {
-            String cardId = r.entry().cardId();
-            int alongPos = vertical ? r.dotX() : r.dotY();
-            if (!open || !Objects.equals(cardId, curCardId)) {
-                if (open && curCardId != null) {
-                    paintCardBlockBorderClassic(g2, vertical, acrossNear, acrossFar, blockStart, blockEnd);
-                }
-                curCardId = cardId;
-                curCardName = r.entry().groupName();
-                int headerAlong = alongPos - (vertical ? CLASSIC_CARD_HEADER_W : CLASSIC_CARD_HEADER_H);
-                blockStart = headerAlong - CLASSIC_CARD_BLOCK_PAD;
-                blockEnd = alongPos + CLASSIC_CONNECTOR_DOT_D + CLASSIC_CARD_BLOCK_PAD;
-                open = true;
-                if (cardId != null) {
-                    paintCardBlockHeaderClassic(g2, vertical, acrossNear, acrossFar, headerAlong, curCardName);
-                }
-            } else {
-                blockEnd = Math.max(blockEnd, alongPos + CLASSIC_CONNECTOR_DOT_D + CLASSIC_CARD_BLOCK_PAD);
-            }
-        }
-        if (open && curCardId != null) {
-            paintCardBlockBorderClassic(g2, vertical, acrossNear, acrossFar, blockStart, blockEnd);
-        }
-    }
-
-    private void paintCardBlockBorderClassic(Graphics2D g2, boolean vertical, int acrossNear, int acrossFar,
-                                              int alongStart, int alongEnd) {
-        g2.setColor(style.cardBlockBorder);
-        g2.setStroke(new BasicStroke(1f));
-        if (vertical) {
-            g2.drawRoundRect(alongStart, acrossNear + 3, alongEnd - alongStart, acrossFar - acrossNear - 6, 6, 6);
-        } else {
-            g2.drawRoundRect(acrossNear + 3, alongStart, acrossFar - acrossNear - 6, alongEnd - alongStart, 6, 6);
-        }
-    }
-
-    private void paintCardBlockHeaderClassic(Graphics2D g2, boolean vertical, int acrossNear, int acrossFar,
-                                              int headerAlong, String cardName) {
-        if (cardName == null || cardName.isEmpty()) {
-            return;
-        }
-        int pad = labelPaddingPx();
-        g2.setColor(style.cardBlockHeaderText);
-        if (vertical) {
-            int maxLen = (acrossFar - acrossNear) - 12 - pad * 2;
-            drawVerticalLabelCenteredClassic(g2, cardName, headerAlong + CLASSIC_CONNECTOR_DOT_D / 2,
-                    (acrossNear + acrossFar) / 2, maxLen);
-        } else {
-            String clipped = clipToWidth(g2, cardName, (acrossFar - acrossNear) - 16 - pad * 2);
-            g2.drawString(clipped, acrossNear + 8 + pad, headerAlong + CLASSIC_CONNECTOR_DOT_D);
-        }
-    }
-
-    private void drawVerticalLabelGrowUpClassic(Graphics2D g2, String text, int centerX, int bottomY, int maxLen) {
-        if (text == null || text.isEmpty()) {
-            return;
-        }
-        String clipped = clipToWidth(g2, text, Math.max(0, maxLen));
-        FontMetrics fm = g2.getFontMetrics();
-        Graphics2D g2r = (Graphics2D) g2.create();
-        g2r.translate(centerX + fm.getAscent() / 2.0, bottomY);
-        g2r.rotate(-Math.PI / 2);
-        g2r.drawString(clipped, 0, 0);
-        g2r.dispose();
-    }
-
-    private void drawVerticalLabelGrowDownClassic(Graphics2D g2, String text, int centerX, int topY, int maxLen) {
-        if (text == null || text.isEmpty()) {
-            return;
-        }
-        String clipped = clipToWidth(g2, text, Math.max(0, maxLen));
-        FontMetrics fm = g2.getFontMetrics();
-        Graphics2D g2r = (Graphics2D) g2.create();
-        g2r.translate(centerX - fm.getAscent() / 2.0, topY);
-        g2r.rotate(Math.PI / 2);
-        g2r.drawString(clipped, 0, 0);
-        g2r.dispose();
-    }
-
-    private void drawVerticalLabelCenteredClassic(Graphics2D g2, String text, int centerX, int centerY, int maxLen) {
-        if (text == null || text.isEmpty()) {
-            return;
-        }
-        String clipped = clipToWidth(g2, text, Math.max(0, maxLen));
-        int textLen = g2.getFontMetrics().stringWidth(clipped);
-        drawVerticalLabelGrowUpClassic(g2, clipped, centerX, centerY + textLen / 2, maxLen);
-    }
-
-    /** Разъёмы узла построчно в классической раскладке — см. {@code
-     *  drawConnectorRows} версии до этого плана. */
-    private void drawConnectorRowsClassic(Graphics2D g2, SchemaNode node, List<PortEntryClassic> ports,
-                                           int x, int y, int w, int h) {
-        boolean vertical = settings.activeProfile().isConnectorsVertical(mode);
-        List<SocketRectClassic> rects = computeSocketRectsClassic(ports, x, y, w, h);
-        drawCardBlockBordersClassic(g2, rects, x, y, w, h);
-        int acrossNear = vertical ? y + CLASSIC_PORT_ROWS_TOP_OFFSET : x;
-        int acrossFar = vertical ? y + h - 4 : x + w;
-        for (SocketRectClassic r : rects) {
-            CardPort port = r.entry().port();
-            boolean hovered = hoveredSocket != null && hoveredSocket.node() == node && hoveredSocket.port() == port;
-            g2.setColor(connectorColor(port.getConnectorType()));
-            g2.fillOval(r.dotX(), r.dotY(), CLASSIC_CONNECTOR_DOT_D, CLASSIC_CONNECTOR_DOT_D);
-            g2.setColor(hovered ? style.socketRingHovered : style.socketRingDefault);
-            g2.setStroke(new BasicStroke(hovered ? 2f : 1f));
-            int ring = hovered ? 2 : 0;
-            g2.drawOval(r.dotX() - ring, r.dotY() - ring,
-                    CLASSIC_CONNECTOR_DOT_D + ring * 2, CLASSIC_CONNECTOR_DOT_D + ring * 2);
-
-            if (vertical && !r.isIn() && port.getDirection() == PortDirection.IN_OUT) {
-                continue;
-            }
-
-            boolean expandedRow = settings.activeProfile().getConnectorDisplayMode(mode) == ConnectorDisplayMode.INDIVIDUAL
-                    && port.getCount() > 1 && port.getDirection() != PortDirection.IN_OUT;
-            String label = expandedRow ? port.getConnectorType() + " #" + (r.slotIndex() + 1)
-                    : port.getCount() + "×" + port.getConnectorType();
-            g2.setColor(style.socketLabelText);
-            int pad = labelPaddingPx();
-            if (vertical) {
-                int maxLen = (acrossFar - acrossNear) / 2 - CLASSIC_CONNECTOR_DOT_D - 8 - pad * 2;
-                int labelCenterX = r.dotX() + CLASSIC_CONNECTOR_DOT_D / 2;
-                if (r.isIn()) {
-                    drawVerticalLabelGrowDownClassic(g2, label, labelCenterX,
-                            r.dotY() + CLASSIC_CONNECTOR_DOT_D + 4 + pad, maxLen);
-                } else {
-                    drawVerticalLabelGrowUpClassic(g2, label, labelCenterX, r.dotY() - 4 - pad, maxLen);
-                }
-            } else {
-                int maxTextW = w - CLASSIC_CONNECTOR_DOT_D - 16 - pad * 2;
-                String clipped = clipToWidth(g2, label, maxTextW);
-                FontMetrics fm = g2.getFontMetrics();
-                int textX = r.isIn() ? r.dotX() + CLASSIC_CONNECTOR_DOT_D + 4 + pad
-                        : r.dotX() - 4 - pad - fm.stringWidth(clipped);
-                g2.drawString(clipped, textX, r.dotY() + CLASSIC_CONNECTOR_DOT_D);
-            }
-        }
-        long renderedEntries = rects.stream().map(SocketRectClassic::entry).distinct().count();
-        if (renderedEntries < ports.size()) {
-            int remaining = ports.size() - (int) renderedEntries;
-            g2.setColor(style.cardBlockHeaderText);
-            if (vertical) {
-                int hintX = rects.isEmpty() ? x + 4 : rects.get(rects.size() - 1).dotX() + CLASSIC_CONNECTOR_COL_W;
-                int hintY = acrossNear + (acrossFar - acrossNear) / 2;
-                g2.drawString("+" + remaining, hintX, hintY);
-            } else {
-                int hintY = rects.isEmpty() ? y + CLASSIC_PORT_ROWS_TOP_OFFSET
-                        : rects.get(rects.size() - 1).dotY() + CLASSIC_CONNECTOR_DOT_D + CLASSIC_CONNECTOR_ROW_H;
-                g2.drawString("+" + remaining + " ещё…", x + 10, hintY);
-            }
-        }
-    }
-
-    /** Экранные координаты гнезда в классической раскладке — см. {@code
-     *  socketPosition} версии до этого плана. */
-    private Point socketPositionClassic(SchemaNode node, String portId, SchemaEdge forEdge) {
-        if (portId == null) {
-            return null;
-        }
-        List<SocketRectClassic> rects = computeSocketRectsClassic(portsOfClassic(node), (int) node.getX(), (int) node.getY(),
-                (int) node.getWidth(), (int) node.getHeight());
-        List<SocketRectClassic> matches = new ArrayList<>();
-        for (SocketRectClassic r : rects) {
-            if (r.entry().port().getId().equals(portId)) {
-                matches.add(r);
-            }
-        }
-        if (matches.isEmpty()) {
-            return null;
-        }
-        if (matches.size() == 1 || matches.get(0).entry().port().getDirection() == PortDirection.IN_OUT) {
-            SocketRectClassic r = matches.get(0);
-            return new Point(r.centerX(), r.centerY());
-        }
-        int ordinal = forEdge != null
-                ? com.vjstb.ledscheme.service.schemalayout.SchemaUsage.edgeOrdinalForPort(edges(), forEdge, portId)
-                : usedCount(portId, null);
-        ordinal = Math.max(0, Math.min(ordinal, matches.size() - 1));
-        SocketRectClassic r = matches.get(ordinal);
-        return new Point(r.centerX(), r.centerY());
-    }
-
-    /** Гнездо разъёма под точкой клика/курсора в классической раскладке — см.
-     *  {@code socketAt} версии до этого плана. */
-    private SocketHit socketAtClassic(Point p) {
-        boolean vertical = settings.activeProfile().isConnectorsVertical(mode);
-        for (SchemaNode n : nodes()) {
-            List<PortEntryClassic> ports = portsOfClassic(n);
-            if (ports.isEmpty()) {
-                continue;
-            }
-            int nx = (int) n.getX(), ny = (int) n.getY(), nw = (int) n.getWidth(), nh = (int) n.getHeight();
-            if (vertical) {
-                if (p.y < ny || p.y > ny + nh) {
-                    continue;
-                }
-            } else {
-                if (p.x < nx || p.x > nx + nw) {
-                    continue;
-                }
-            }
-            List<SocketRectClassic> rects = computeSocketRectsClassic(ports, nx, ny, nw, nh);
-            for (SocketRectClassic r : rects) {
-                boolean hit;
-                if (vertical) {
-                    int colLeft = r.dotX() - CLASSIC_SOCKET_ROW_HIT_PAD;
-                    int colRight = r.dotX() + CLASSIC_CONNECTOR_DOT_D + CLASSIC_SOCKET_ROW_HIT_PAD;
-                    hit = p.x >= colLeft && p.x <= colRight;
-                } else {
-                    int rowTop = r.dotY() - CLASSIC_SOCKET_ROW_HIT_PAD;
-                    int rowBottom = r.dotY() + CLASSIC_CONNECTOR_DOT_D + CLASSIC_SOCKET_ROW_HIT_PAD;
-                    hit = p.y >= rowTop && p.y <= rowBottom;
-                }
-                if (hit) {
-                    return new SocketHit(n, r.entry().port());
-                }
-            }
-        }
-        return null;
-    }
-
-    /** Классический рендер (docs/schema-ports-rework/PLAN.md, задача T5.5) — см.
-     *  javadoc раздела выше. Отличия от MODERN {@link #paint}, помимо самой
-     *  раскладки гнёзд, воспроизводят поведение "как было до этого плана":
-     *  заголовок узла центрируется только при включённой вертикальной раскладке
-     *  (правило T3.2 "название под верхней строкой гнёзд" сюда не относится);
-     *  чип подписи связи всегда виден (D14/T4.5 ещё не существовало); стрелка —
-     *  на каждом отрезке маршрута (D15/T4.5 ещё не существовало); цвет связи по
-     *  умолчанию — фиксированный {@link SchemaStyle#defaultEdgeColor}, без
-     *  разрешения по роли гнезда (D9/T4.4 — {@link #edgeDefaultColor}); маршрут
-     *  связи никогда не считается через {@code OrthogonalRouter} (см. ветку
-     *  classicMode() в {@link #routePoints}). */
-    private void paintClassic(Graphics2D g2, int width, int height, boolean renderScreenWiring) {
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g2.setColor(style.background);
-        g2.fillRect(0, 0, width, height);
-
-        List<SchemaNode> ns = nodes();
-        List<SchemaEdge> es = edges();
-
-        if (ns.isEmpty() && es.isEmpty()) {
-            g2.setColor(style.mutedText);
-            g2.setFont(getFont().deriveFont(14f));
-            String msg = "Схема пока пуста. Добавьте узлы оборудования справа.";
-            g2.drawString(msg, MARGIN, MARGIN + 20);
-            g2.dispose();
-            return;
-        }
-
-        g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g2.setFont(EDGE_FONT);
-        Map<SchemaEdge, List<double[]>> routeCache = new IdentityHashMap<>();
-        for (SchemaEdge edge : es) {
-            routeCache.put(edge, routePoints(edge));
-        }
-        WireHopStyle hopStyle = settings.activeProfile().getSchemaWireHopStyle();
-        Map<SchemaEdge, List<double[]>> hopMap = hopStyle != WireHopStyle.NONE
-                ? computeWireHops(es, routeCache) : null;
-        WireHopGeometry.ArcShape arcShape = hopStyle == WireHopStyle.TRUNCATED
-                ? WireHopGeometry.ArcShape.FLAT_TOP : WireHopGeometry.ArcShape.CUBIC;
-        for (SchemaEdge edge : es) {
-            List<double[]> pts = routeCache.get(edge);
-            if (pts == null) {
-                continue;
-            }
-            // Подсветка — ЛЮБАЯ связь из многовыделения, точки излома (ниже) — только
-            // у "главной" {@link #selectedEdge} (см. симметричный комментарий в MODERN-
-            // пути выше, доводка T4.4, баг-репорт пользователя 2026-09-18).
-            boolean selected = selectedEdges.contains(edge);
-            Color customColor = edge.getColor() != null ? new Color(edge.getColor()) : null;
-            g2.setColor(selected ? style.accent : customColor != null ? customColor : style.defaultEdgeColor);
-            float strokeWidth = selected ? 3f : 2f;
-            g2.setStroke(edge.isDashed()
-                    ? new BasicStroke(strokeWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 0, new float[]{7, 5}, 0)
-                    : new BasicStroke(strokeWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            List<double[]> hops = hopMap == null ? null : hopMap.get(edge);
-            List<WireHopGeometry.HopSpan> hopSpans = hops == null || hops.isEmpty()
-                    ? List.of()
-                    : WireHopGeometry.hopSpans(pts, hops, SchemaRouting.HOP_RADIUS);
-            if (!hopSpans.isEmpty()) {
-                g2.draw(WireHopGeometry.hoppedPathFromSpans(pts, hopSpans, SchemaRouting.HOP_RADIUS, arcShape));
-            } else {
-                for (int i = 0; i < pts.size() - 1; i++) {
-                    g2.drawLine((int) Math.round(pts.get(i)[0]), (int) Math.round(pts.get(i)[1]),
-                            (int) Math.round(pts.get(i + 1)[0]), (int) Math.round(pts.get(i + 1)[1]));
-                }
-            }
-            // Стрелка — на КАЖДОМ отрезке (настройки T4.5/D15 "у приёмника /
-            // на каждом отрезке" до этого плана не было — старое поведение и
-            // есть нынешняя настройка "на каждом отрезке").
-            WireHopGeometry.RenderRoute rr = WireHopGeometry.renderPoints(pts, hopSpans);
-            List<double[]> rpts = rr.points();
-            boolean[] onArc = rr.arcSegment();
-            for (int i = 0; i < rpts.size() - 1; i++) {
-                if (onArc[i]) {
-                    continue;
-                }
-                drawArrow(g2, rpts.get(i)[0], rpts.get(i)[1], rpts.get(i + 1)[0], rpts.get(i + 1)[1]);
-            }
-            if (edge == selectedEdge) {
-                for (int i = 1; i < pts.size() - 1; i++) {
-                    int wx = (int) pts.get(i)[0], wy = (int) pts.get(i)[1];
-                    g2.setColor(Color.WHITE);
-                    g2.fillOval(wx - 4, wy - 4, 8, 8);
-                    g2.setColor(style.accent);
-                    g2.drawOval(wx - 4, wy - 4, 8, 8);
-                }
-            }
-            g2.setStroke(new BasicStroke(strokeWidth));
-
-            // Чип подписи — ВСЕГДА виден (D14/T4.5 "только при наведении/
-            // выделении" до этого плана не было).
-            java.awt.Rectangle chip = labelChipBounds(edge);
-            if (chip != null) {
-                String display = edge.displayLabel();
-                boolean hasLabel = display != null && !display.isEmpty();
-                g2.setColor(selected ? style.accent : (hasLabel ? style.labelChipBackground : style.labelChipBackgroundEmpty));
-                g2.fillRoundRect(chip.x, chip.y, chip.width, chip.height, 8, 8);
-                g2.setColor(selected ? style.selectedOutline : style.labelChipBorder);
-                g2.setStroke(new BasicStroke(1f));
-                g2.drawRoundRect(chip.x, chip.y, chip.width, chip.height, 8, 8);
-                g2.setColor(hasLabel || selected ? style.labelChipText : style.labelChipTextEmpty);
-                String text = hasLabel ? display : "+ подпись";
-                Font edgeLabelFont = edgeFont(edge);
-                g2.setFont(edgeLabelFont);
-                g2.drawString(text, chip.x + 7, chip.y + chip.height - g2.getFontMetrics().getDescent() - 2);
-                g2.setFont(EDGE_FONT);
-            }
-        }
-
-        if (interaction == Interaction.CONNECT && connectPendingId != null && lastMouse != null) {
-            SchemaNode pending = nodeById(connectPendingId);
-            if (pending != null) {
-                Point socket = connectPendingCabinetInstanceId != null
-                        ? cabinetSocketPosition(pending, connectPendingCabinetInstanceId)
-                        : socketPosition(pending, connectPendingPortId, null);
-                int px, py;
-                if (socket != null) {
-                    px = socket.x;
-                    py = socket.y;
-                } else {
-                    double[] center = {pending.getX() + pending.getWidth() / 2.0, pending.getY() + pending.getHeight() / 2.0};
-                    double[] clipped = clipToBorder(pending, center, new double[]{lastMouse.x, lastMouse.y});
-                    px = (int) clipped[0];
-                    py = (int) clipped[1];
-                }
-                g2.setColor(style.accent);
-                g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 0,
-                        new float[]{5, 4}, 0));
-                g2.drawLine(px, py, lastMouse.x, lastMouse.y);
-            }
-        }
-
-        boolean verticalConnectors = settings.activeProfile().isConnectorsVertical(mode);
-        loadBadgeRects.clear();
-        for (SchemaNode n : ns) {
-            Font titleFont = nodeTitleFont(n);
-            Font metaFont = nodeMetaFont(n);
-            boolean selected = selectedNodes.contains(n);
-            boolean pending = n.getId().equals(connectPendingId);
-            int nw = (int) n.getWidth(), nh = (int) n.getHeight();
-            Color fill = style.nodeFill(n.getType());
-            g2.setColor(fill);
-            g2.fillRoundRect((int) n.getX(), (int) n.getY(), nw, nh, 10, 10);
-            g2.setColor(pending ? style.pendingOutline : (selected ? style.selectedOutline : style.nodeBorder));
-            g2.setStroke(new BasicStroke(selected || pending ? 2.5f : 1.4f));
-            g2.drawRoundRect((int) n.getX(), (int) n.getY(), nw, nh, 10, 10);
-            drawPositionLock(g2, n, nw);
-
-            com.vjstb.ledscheme.service.SchemaLoadCalc.NodeLoad nodeLoad = null;
-            if (mode == SchemaMode.POWER && n.getType() != SchemaNodeType.SCREEN
-                    && settings.activeProfile().isLoadTrackingEnabled()) {
-                Scene loadScene = model.getCurrentScene();
-                if (loadScene != null) {
-                    nodeLoad = com.vjstb.ledscheme.service.SchemaLoadCalc.evaluate(n, loadScene, model);
-                }
-            }
-            boolean overloaded = nodeLoad != null && nodeLoad.overloaded();
-            if (overloaded) {
-                g2.setColor(style.warn);
-                g2.setStroke(new BasicStroke(3f));
-                g2.drawRoundRect((int) n.getX() - 1, (int) n.getY() - 1, nw + 2, nh + 2, 12, 12);
-            }
-
-            String title = n.getType() == SchemaNodeType.SCREEN ? resolveScreenLabel(n) : n.getLabel();
-            if (title == null || title.isEmpty()) {
-                title = model.categoryLabel(n.getType());
-            }
-            title = withConverterModeTag(n, withControllerLegendTag(n, title));
-            g2.setColor(style.titleText);
-            g2.setFont(titleFont);
-            // Название по центру блока — ТОЛЬКО когда включена вертикальная
-            // раскладка гнёзд (как до этого плана — см. javadoc paintClassic).
-            boolean centerTitle = verticalConnectors && n.getType() != SchemaNodeType.SCREEN
-                    && !portsOfClassic(n).isEmpty();
-            if (centerTitle) {
-                String clippedTitle = clipToWidth(g2, title, nw - 16);
-                int titleW = g2.getFontMetrics().stringWidth(clippedTitle);
-                int titleX = (int) n.getX() + (nw - titleW) / 2;
-                int titleY = (int) n.getY() + nh / 2 + g2.getFontMetrics().getAscent() / 2 - 2;
-                g2.drawString(clippedTitle, titleX, titleY);
-            } else {
-                drawClipped(g2, title, (int) n.getX() + 8 + labelPaddingPx(), (int) n.getY() + 20 + labelPaddingPx(),
-                        nw - 16);
-            }
-            g2.setFont(metaFont);
-            g2.setColor(style.metaText);
-            if (n.getType() == SchemaNodeType.SCREEN) {
-                if (renderScreenWiring) {
-                    drawScreenWiringThumbnail(g2, n, nw, nh);
-                } else {
-                    drawClipped(g2, screenMeta(n), (int) n.getX() + 8, (int) n.getY() + 38, nw - 16);
-                }
-            } else if (n.isAutoPortLegend()) {
-                drawPortLegendContent(g2, n, nw, nh);
-            } else if (n.isAutoLineLegend()) {
-                // Легенда линий (T5.4) — самостоятельная сущность холста, отдельная
-                // от старого/нового способа раскладки гнёзд как такового (не
-                // обращается к NodePortLayout) — по решению из отчёта T5.5 оставлена
-                // работающей в обоих режимах.
-                drawLineLegendContent(g2, n, nw, nh);
-            } else if (!portsOfClassic(n).isEmpty()) {
-                drawConnectorRowsClassic(g2, n, portsOfClassic(n), (int) n.getX(), (int) n.getY(), nw, nh);
-            } else {
-                drawClipped(g2, model.categoryLabel(n.getType()), (int) n.getX() + 8, (int) n.getY() + 38, nw - 16);
-            }
-
-            paintLoadBadge(g2, n, nodeLoad);
-
-            if (selected) {
-                int hx = (int) n.getX() + nw, hy = (int) n.getY() + nh;
-                int[] xs = {hx - RESIZE_HANDLE, hx, hx};
-                int[] ys = {hy, hy - RESIZE_HANDLE, hy};
-                g2.setColor(style.resizeHandle);
-                g2.fillPolygon(xs, ys, 3);
-            }
-        }
-
-        g2.dispose();
+    void paintClassic(Graphics2D g2, int width, int height, boolean renderScreenWiring) {
+        classic.paintClassic(g2, width, height, renderScreenWiring);
     }
 
     /** Только для тестов (docs/schema-ports-rework/PLAN.md, задача T5.5) —
@@ -5006,7 +4435,7 @@ public class SchemaCanvasPanel extends JPanel {
         return hit == null ? null : hit.node();
     }
 
-    private static String clipToWidth(Graphics2D g2, String text, int maxWidth) {
+    static String clipToWidth(Graphics2D g2, String text, int maxWidth) {
         FontMetrics fm = g2.getFontMetrics();
         String s = text;
         if (fm.stringWidth(s) > maxWidth) {
@@ -5018,7 +4447,7 @@ public class SchemaCanvasPanel extends JPanel {
         return s;
     }
 
-    private static void drawClipped(Graphics2D g2, String text, int x, int y, int maxWidth) {
+    static void drawClipped(Graphics2D g2, String text, int x, int y, int maxWidth) {
         g2.drawString(clipToWidth(g2, text, maxWidth), x, y);
     }
 
@@ -5053,7 +4482,7 @@ public class SchemaCanvasPanel extends JPanel {
         return arrowSegmentIndices(pointCount, onArc, placement);
     }
 
-    private static void drawArrow(Graphics2D g2, double ax, double ay, double bx, double by) {
+    static void drawArrow(Graphics2D g2, double ax, double ay, double bx, double by) {
         double dx = bx - ax, dy = by - ay;
         double len = Math.hypot(dx, dy);
         // Стрелка рисуется на каждом сегменте маршрута; на совсем коротком стубе
