@@ -67,68 +67,68 @@ public class SchemaCanvasPanel extends JPanel {
 
     private static final int MARGIN = 40;
     private static final int RESIZE_HANDLE = 14;
-    private static final double MIN_NODE_W = 110;
-    private static final double MIN_NODE_H = 44;
+    static final double MIN_NODE_W = 110;
+    static final double MIN_NODE_H = 44;
     private static final double MIN_SCALE = 0.3;
     private static final double MAX_SCALE = 2.5;
-    private final AppModel model;
-    private final SchemaMode mode;
-    private final com.vjstb.ledscheme.settings.SettingsManager settings;
-    private Runnable onChanged = () -> { };
-    private Consumer<Screen> onScreenActivated;
+    final AppModel model;
+    final SchemaMode mode;
+    final com.vjstb.ledscheme.settings.SettingsManager settings;
+    Runnable onChanged = () -> { };
+    Consumer<Screen> onScreenActivated;
 
     public enum Interaction { MOVE, CONNECT }
 
-    private Interaction interaction = Interaction.MOVE;
-    private SchemaNode dragNode;
-    private double dragOffX, dragOffY;
+    Interaction interaction = Interaction.MOVE;
+    SchemaNode dragNode;
+    double dragOffX, dragOffY;
     /** Стартовые (x,y) КАЖДОГО выделенного узла на момент начала перетаскивания
      *  {@link #dragNode} — позволяет тащить ВСЕ выделенные узлы разом, сохраняя
      *  их взаимное расположение (см. mouseDragged): дельта считается по anchor'у
      *  ({@link #dragNode}), затем применяется ко всем остальным от их собственных
      *  стартовых координат. Очищается по отпусканию кнопки. */
-    private final java.util.Map<SchemaNode, double[]> dragStartPositions = new java.util.LinkedHashMap<>();
+    final java.util.Map<SchemaNode, double[]> dragStartPositions = new java.util.LinkedHashMap<>();
     /** Исходные координаты ручных изломов на время перетаскивания блоков. Нужны,
      *  чтобы кадры драга пересчитывались от одной базы, а не сдвигали трассу
      *  повторно от уже изменённых точек. */
-    private final Map<SchemaEdge, List<double[]>> dragStartWaypoints = new IdentityHashMap<>();
-    private SchemaNode resizeNode;
+    final Map<SchemaEdge, List<double[]>> dragStartWaypoints = new IdentityHashMap<>();
+    SchemaNode resizeNode;
     /** Точка излома связи, которую сейчас тащат мышью (см. Task #85/v1.4) — null,
      *  если ничего не тащат. */
-    private SchemaEdge draggingWaypointEdge;
-    private int draggingWaypointIndex = -1;
+    SchemaEdge draggingWaypointEdge;
+    int draggingWaypointIndex = -1;
     /** Отрезок маршрута ВЫДЕЛЕННОЙ связи, который тащат целиком — null, если не
      *  тащат. Двигаются обе его точки излома ({@link #draggingSegmentWpA} и
      *  {@link #draggingSegmentWpB}, индексы в {@code edge.getWaypoints()}) на одну
      *  дельту; крайние отрезки, упирающиеся в гнездо/узел, за целое не тащатся —
      *  при необходимости пользователь сам добавит точку излома. */
-    private SchemaEdge draggingSegmentEdge;
-    private int draggingSegmentWpA = -1;
-    private int draggingSegmentWpB = -1;
-    private Point draggingSegmentPressMp;
-    private double[] draggingSegmentStartA;
-    private double[] draggingSegmentStartB;
+    SchemaEdge draggingSegmentEdge;
+    int draggingSegmentWpA = -1;
+    int draggingSegmentWpB = -1;
+    Point draggingSegmentPressMp;
+    double[] draggingSegmentStartA;
+    double[] draggingSegmentStartB;
     /** Был ли реальный сдвиг за время нажатия на отрезок — как у чипа подписи
      *  ({@link #draggingLabelMoved}): клик без движения не должен ни писать снимок
      *  в отмену, ни менять маршрут, просто оставляет связь выделенной. */
-    private boolean draggingSegmentMoved;
+    boolean draggingSegmentMoved;
     /** Чип подписи связи, который сейчас тащат мышью (Task #3) — null, если ничего
      *  не тащат. Отличие от точки излома: короткий клик без реального сдвига должен
      *  по-прежнему открывать редактор подписи (см. draggingLabelMoved), а не просто
      *  сбрасывать смещение в исходное. */
-    private SchemaEdge draggingLabelEdge;
+    SchemaEdge draggingLabelEdge;
     /** Перетаскивание чипа подписи ОБЪЕДИНЁННОЙ шины (запрос 2026-10-01, «ее тоже я должен
      *  мочь двигать»): та же схема, что у {@link #draggingLabelEdge} — клик без сдвига
      *  открывает редактор общей подписи, перетаскивание сохраняет смещение. */
-    private BundleChipHit draggingBusHit;
-    private double draggingBusStartDx;
-    private double draggingBusStartDy;
-    private Point draggingBusPressMp;
-    private boolean draggingBusMoved;
-    private double draggingLabelStartDx;
-    private double draggingLabelStartDy;
-    private Point draggingLabelPressMp;
-    private boolean draggingLabelMoved;
+    BundleChipHit draggingBusHit;
+    double draggingBusStartDx;
+    double draggingBusStartDy;
+    Point draggingBusPressMp;
+    boolean draggingBusMoved;
+    double draggingLabelStartDx;
+    double draggingLabelStartDy;
+    Point draggingLabelPressMp;
+    boolean draggingLabelMoved;
 
     /** Перетаскивание ГРУППЫ гнёзд на другую сторону/позицию (docs/schema-ports-
      *  rework/PLAN.md, задача T3.3) — начинается нажатием на пин В РЕЖИМЕ
@@ -138,36 +138,36 @@ public class SchemaCanvasPanel extends JPanel {
      *  В режиме «Соединение» нажатие на пин по-прежнему начинает связь (см. ветку
      *  {@code Interaction.CONNECT} выше в mousePressed) — эти два поля друг друга
      *  не касаются. */
-    private SchemaNode draggingGroupNode;
-    private CardPort draggingGroupPort;
-    private Point draggingGroupPressMp;
-    private boolean draggingGroupMoved;
+    SchemaNode draggingGroupNode;
+    CardPort draggingGroupPort;
+    Point draggingGroupPressMp;
+    boolean draggingGroupMoved;
     /** Текущее превью цели драга группы (см. {@link
      *  com.vjstb.ledscheme.service.schemalayout.GroupDropTarget}) — пересчитывается
      *  на каждый mouseDragged, используется и для рамки-подсказки в paint(), и как
      *  окончательное значение на mouseReleased (сторона+порядок фиксируются РОВНО
      *  там, куда указывало последнее превью, что видел пользователь). */
-    private com.vjstb.ledscheme.model.NodeSide draggingGroupPreviewSide;
-    private Double draggingGroupPreviewOrder;
+    com.vjstb.ledscheme.model.NodeSide draggingGroupPreviewSide;
+    Double draggingGroupPreviewOrder;
 
-    private String connectPendingId;
+    String connectPendingId;
     /** Гнездо (CardPort), от которого начато соединение — только когда включена
      *  настройка «коммутация через гнёзда разъёмов»; null — соединение идёт от
      *  узла целиком, как раньше. */
-    private String connectPendingPortId;
+    String connectPendingPortId;
     /** Кабинет-«гнездо» (см. AppModel.chainEndpointSocketCabinetIds), от которого
      *  начато соединение — независимая ось от {@link #connectPendingPortId} (у одного
      *  начатого соединения задан не более чем один из двух). null — как раньше. */
-    private String connectPendingCabinetInstanceId;
-    private SocketHit hoveredSocket;
-    private CabinetSocketHit hoveredCabinetSocket;
+    String connectPendingCabinetInstanceId;
+    SocketHit hoveredSocket;
+    CabinetSocketHit hoveredCabinetSocket;
     /** Связь под курсором в режиме «Перемещение» (docs/schema-ports-rework/PLAN.md,
      *  задача T4.5/D14) — нужна ТОЛЬКО чтобы решить, показывать ли пустой чип-
      *  приглашение «+ подпись» (см. {@link #shouldShowEmptyLabelChip}); саму связь
      *  под курсором (для перетаскивания/меню) по-прежнему находит {@link #edgeAt}
      *  напрямую в момент клика, этот кэш — только для перерисовки при наведении. */
-    private SchemaEdge hoveredEdge;
-    private Point lastMouse;
+    SchemaEdge hoveredEdge;
+    Point lastMouse;
     /** true — текущая отрисовка идёт в {@link #renderImage} (экспорт), а не на
      *  живой холст (docs/schema-ports-rework/PLAN.md, задача T4.5/D14) — пустой чип-
      *  приглашение «+ подпись» в экспорт не идёт вовсе (некликабелен на статичной
@@ -177,10 +177,10 @@ public class SchemaCanvasPanel extends JPanel {
     /** Вид холста: масштаб и перевод экранных координат в модельные (этап Р1 плана docs/next-version/CANVAS_VIEWPORT.md).
      *  1.0 = как раньше; Ctrl+колесо меняет масштаб (см. mouseWheelMoved), применяется как Graphics2D.scale в paint().
      *  Только через него переводятся координаты мыши — не делить на масштаб самостоятельно. */
-    private final CanvasViewport view = new CanvasViewport(MIN_SCALE, MAX_SCALE);
+    final CanvasViewport view = new CanvasViewport(MIN_SCALE, MAX_SCALE);
     /** Прилипание при Shift-перетаскивании (блоки, размеры, изломы) и его направляющие — этап Р2 плана
      *  docs/next-version/CANVAS_VIEWPORT.md; сама логика в {@link SchemaSnapper}. */
-    private final SchemaSnapper snapper = new SchemaSnapper(new SchemaSnapper.Context() {
+    final SchemaSnapper snapper = new SchemaSnapper(new SchemaSnapper.Context() {
         @Override
         public List<SchemaNode> nodes() {
             return SchemaCanvasPanel.this.nodes();
@@ -242,8 +242,8 @@ public class SchemaCanvasPanel extends JPanel {
 
     /** Зажатая СКМ — перемещение вьюпорта охватывающего JScrollPane (см.
      *  mousePressed/mouseDragged/mouseReleased ниже); null — сейчас не тащим. */
-    private Point panStartScreen;
-    private Point panStartViewPosition;
+    Point panStartScreen;
+    Point panStartViewPosition;
 
     /** Множественное выделение узлов (баг-репорт: "возможность выделять несколько
      *  блоков... для перетаскивания и удаления") — клик по узлу с зажатым Shift
@@ -252,7 +252,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  (см. {@link #rubberBandStart}) и выделяет все узлы, пересекшиеся с ним.
      *  Порядок вставки (LinkedHashSet) не используется для логики, просто
      *  предсказуем при отладке. */
-    private final Set<SchemaNode> selectedNodes = new LinkedHashSet<>();
+    final Set<SchemaNode> selectedNodes = new LinkedHashSet<>();
     private SchemaEdge selectedEdge;
     /** Многовыделение связей (баг-репорт пользователя 2026-09-18: "не работает
      *  групповое выделение линий, только по одной") — Shift/Ctrl+клик по связи
@@ -277,7 +277,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  и т.п. — те продолжают явно вызывать {@code selectSingleEdge(null)}, а не
      *  просто {@code selectedEdge = null}, чтобы не забыть про {@link
      *  #selectedEdges}). */
-    private void selectSingleEdge(SchemaEdge edge) {
+    void selectSingleEdge(SchemaEdge edge) {
         selectedEdge = edge;
         selectedEdges.clear();
         if (edge != null) {
@@ -293,7 +293,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  «главная» для детальных операций типа перетаскивания точки излома), иначе
      *  (убрали) — любая оставшаяся связь набора, либо {@code null}, если набор
      *  опустел. */
-    private void toggleEdgeSelection(SchemaEdge edge) {
+    void toggleEdgeSelection(SchemaEdge edge) {
         if (!selectedEdges.remove(edge)) {
             selectedEdges.add(edge);
             selectedEdge = edge;
@@ -320,8 +320,8 @@ public class SchemaCanvasPanel extends JPanel {
     private static final double PASTE_OFFSET = 24;
     /** Начало/текущая точка прямоугольника-«резинки» выделения (модельные
      *  координаты) — null, если сейчас не тянется. См. {@link #selectedNodes}. */
-    private Point rubberBandStart;
-    private Point rubberBandCurrent;
+    Point rubberBandStart;
+    Point rubberBandCurrent;
 
     /** Область наведения значка загрузки (кольцо или треугольник перегрузки, см.
      *  {@link LoadBadge}) для каждого узла с известной ёмкостью на ПОСЛЕДНЕЙ отрисовке —
@@ -337,13 +337,13 @@ public class SchemaCanvasPanel extends JPanel {
      *  связи пучка имеют один и тот же непустой {@code wireType} (иначе подпись
      *  общая не имеет смысла — пользователь подписывает каждый кабель отдельно,
      *  как раньше, через обычное меню связи). */
-    private record BundleChipHit(SchemaNode node, String portId, java.awt.Rectangle rect,
+    record BundleChipHit(SchemaNode node, String portId, java.awt.Rectangle rect,
                                   List<SchemaEdge> edges, boolean editable, boolean merged) { }
 
     private final List<BundleChipHit> bundleChipHits = new ArrayList<>();
 
     /** Одно гнездо разъёма конкретного узла — попадание клика/наведения мыши. */
-    private record SocketHit(SchemaNode node, CardPort port) { }
+    record SocketHit(SchemaNode node, CardPort port) { }
 
     /** Все цвета/толщины текущей отрисовки (docs/schema-ports-rework/PLAN.md,
      *  задача T3.1) — пересчитывается в начале каждого {@link #paint(Graphics2D,
@@ -370,689 +370,7 @@ public class SchemaCanvasPanel extends JPanel {
         // ниже (наведение на значок загрузки/перегрузки узла).
         setToolTipText("");
 
-        MouseAdapter mouse = new MouseAdapter() {
-            @Override
-            public void mousePressed(MouseEvent e) {
-                requestFocusInWindow();
-                if (SwingUtilities.isMiddleMouseButton(e)) {
-                    // Зажатая СКМ — перемещение по схеме без слайдеров (по просьбе
-                    // пользователя, привычно из графических/CAD-редакторов).
-                    javax.swing.JScrollPane sp = (javax.swing.JScrollPane)
-                            SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, SchemaCanvasPanel.this);
-                    if (sp != null) {
-                        panStartScreen = e.getLocationOnScreen();
-                        panStartViewPosition = sp.getViewport().getViewPosition();
-                        setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
-                    }
-                    return;
-                }
-                if (SwingUtilities.isRightMouseButton(e)) {
-                    handleRightClick(e);
-                    return;
-                }
-                if (!SwingUtilities.isLeftMouseButton(e)) {
-                    return;
-                }
-                Point mp = toModel(e.getPoint());
-                SchemaNode hit = nodeAt(mp);
-                if (interaction == Interaction.CONNECT) {
-                    // Чип подписи связи ("+ подпись"/уже назначенная подпись) должен
-                    // открывать редактор подписи независимо от текущего инструмента
-                    // (баг-репорт: назначение подписи работало только в режиме
-                    // "Перемещение", т.к. этот CONNECT-блок всегда завершался return
-                    // раньше, чем управление доходило до проверки чипа ниже,
-                    // применявшейся только в ветке MOVE — см. Task #95/v1.5).
-                    SchemaEdge chipHitConnect = edgeLabelChipAt(mp);
-                    if (chipHitConnect != null) {
-                        selectedNodes.clear();
-                        selectSingleEdge(chipHitConnect);
-                        repaint();
-                        editEdgeLabel(chipHitConnect);
-                        return;
-                    }
-                    CabinetSocketHit cabinetHit = cabinetSocketAt(mp);
-                    if (cabinetHit != null) {
-                        if (connectPendingId == null) {
-                            connectPendingId = cabinetHit.node().getId();
-                            connectPendingPortId = null;
-                            connectPendingCabinetInstanceId = cabinetHit.cabinetInstanceId();
-                        } else if (connectPendingId.equals(cabinetHit.node().getId())
-                                && cabinetHit.cabinetInstanceId().equals(connectPendingCabinetInstanceId)) {
-                            connectPendingId = null;
-                            connectPendingCabinetInstanceId = null;
-                        } else {
-                            try {
-                                model.addSchemaEdge(mode, connectPendingId, connectPendingPortId,
-                                        connectPendingCabinetInstanceId, cabinetHit.node().getId(), null,
-                                        cabinetHit.cabinetInstanceId(), null,
-                                        settings.activeProfile().getNewEdgeRouteMode());
-                                onChanged.run();
-                            } catch (RuntimeException ex) {
-                                JOptionPane.showMessageDialog(SchemaCanvasPanel.this, ex.getMessage(),
-                                        "Ошибка", JOptionPane.ERROR_MESSAGE);
-                            }
-                            connectPendingId = null;
-                            connectPendingPortId = null;
-                            connectPendingCabinetInstanceId = null;
-                        }
-                        repaint();
-                        return;
-                    }
-                    boolean socketMode = settings.activeProfile().isSocketWiringEnabled(mode);
-                    SocketHit socketHit = socketMode ? socketAt(mp) : null;
-                    if (socketHit != null) {
-                        if (connectPendingId == null) {
-                            connectPendingId = socketHit.node().getId();
-                            connectPendingPortId = socketHit.port().getId();
-                            connectPendingCabinetInstanceId = null;
-                        } else if (connectPendingId.equals(socketHit.node().getId())) {
-                            connectPendingId = null;
-                            connectPendingPortId = null;
-                            connectPendingCabinetInstanceId = null;
-                        } else {
-                            SchemaNode fromNode = nodeById(connectPendingId);
-                            CardPort fromPort = findPort(connectPendingId, connectPendingPortId);
-                            CardPort toPort = findPort(socketHit.node().getId(), socketHit.port().getId());
-                            String capError = capacityError(fromPort, connectPendingPortId,
-                                    toPort, socketHit.port().getId());
-                            String dirError = capError == null
-                                    ? directionError(fromNode, fromPort, socketHit.node(), toPort) : null;
-                            if (capError != null || dirError != null) {
-                                JOptionPane.showMessageDialog(SchemaCanvasPanel.this, capError != null ? capError : dirError,
-                                        "Ошибка", JOptionPane.ERROR_MESSAGE);
-                            } else {
-                                try {
-                                    model.addSchemaEdge(mode, connectPendingId, connectPendingPortId,
-                                            connectPendingCabinetInstanceId, socketHit.node().getId(),
-                                            socketHit.port().getId(), null, null,
-                                            settings.activeProfile().getNewEdgeRouteMode());
-                                    onChanged.run();
-                                } catch (RuntimeException ex) {
-                                    JOptionPane.showMessageDialog(SchemaCanvasPanel.this, ex.getMessage(),
-                                            "Ошибка", JOptionPane.ERROR_MESSAGE);
-                                }
-                            }
-                            connectPendingId = null;
-                            connectPendingPortId = null;
-                            connectPendingCabinetInstanceId = null;
-                        }
-                        repaint();
-                        return;
-                    }
-                    if (hit == null) {
-                        connectPendingId = null;
-                        connectPendingPortId = null;
-                        connectPendingCabinetInstanceId = null;
-                    } else if (connectPendingId == null) {
-                        connectPendingId = hit.getId();
-                        connectPendingPortId = null;
-                        connectPendingCabinetInstanceId = null;
-                    } else if (connectPendingId.equals(hit.getId())) {
-                        connectPendingId = null;
-                        connectPendingPortId = null;
-                        connectPendingCabinetInstanceId = null;
-                    } else {
-                        try {
-                            model.addSchemaEdge(mode, connectPendingId, connectPendingPortId,
-                                    connectPendingCabinetInstanceId, hit.getId(), null, null, null,
-                                    settings.activeProfile().getNewEdgeRouteMode());
-                        } catch (RuntimeException ex) {
-                            JOptionPane.showMessageDialog(SchemaCanvasPanel.this, ex.getMessage(),
-                                    "Ошибка", JOptionPane.ERROR_MESSAGE);
-                        }
-                        connectPendingId = null;
-                        connectPendingPortId = null;
-                        connectPendingCabinetInstanceId = null;
-                        onChanged.run();
-                    }
-                    repaint();
-                    return;
-                }
-                // Нажатие на пин В РЕЖИМЕ «Перемещение» — начало перетаскивания ГРУППЫ
-                // гнёзд (не узла целиком), проверяется раньше resizeHandleAt/nodeAt
-                // ниже — симметрично handleRightClick, который так же ставит socketAt
-                // впереди nodeAt (PLAN.md, задача T3.3).
-                // Перетаскивание ГРУППЫ гнёзд — только MODERN (docs/schema-ports-
-                // rework/PLAN.md, задача T5.5): в CLASSIC гнёзда не группируются
-                // через PortPlacement/NodePortLayout, нажатие на пин должно вести
-                // себя как раньше — то есть просто не совпасть ни с чем здесь и
-                // провалиться до обычного перетаскивания узла целиком ниже.
-                SocketHit groupDragHit = classicMode() ? null : socketAt(mp);
-                if (groupDragHit != null) {
-                    selectedNodes.clear();
-                    selectedNodes.add(groupDragHit.node());
-                    selectSingleEdge(null);
-                    draggingGroupNode = groupDragHit.node();
-                    draggingGroupPort = groupDragHit.port();
-                    draggingGroupPressMp = mp;
-                    draggingGroupMoved = false;
-                    draggingGroupPreviewSide = null;
-                    draggingGroupPreviewOrder = null;
-                    repaint();
-                    return;
-                }
-                SchemaNode resizeHit = resizeHandleAt(mp);
-                if (resizeHit != null) {
-                    // Хват за уголок ВСЕГДА сужает выделение до одного узла — resize
-                    // осмыслен только для одного блока за раз (см. isAutoSizedScreenWiringNode
-                    // и сам resize-drag ниже, которые оперируют ровно одним resizeNode).
-                    selectedNodes.clear();
-                    selectedNodes.add(resizeHit);
-                    selectSingleEdge(null);
-                    if (resizeHit.isPositionLocked()) {
-                        repaint();
-                        return;
-                    }
-                    resizeNode = resizeHit;
-                    repaint();
-                    return;
-                }
-                WaypointHit wpHit = waypointAt(mp);
-                if (wpHit != null) {
-                    selectSingleEdge(wpHit.edge());
-                    selectedNodes.clear();
-                    materializeAutoRouteIfNeeded(wpHit.edge());
-                    draggingWaypointEdge = wpHit.edge();
-                    draggingWaypointIndex = wpHit.index();
-                    repaint();
-                    return;
-                }
-                if (hit != null) {
-                    // Shift/Ctrl+клик по узлу — добавить/убрать его из выделения БЕЗ
-                    // начала перетаскивания (баг-репорт: "возможность выделять несколько
-                    // блоков... для перетаскивания и удаления") — как и в большинстве
-                    // редакторов схем, такой клик не двигает блок сам по себе.
-                    if (e.isShiftDown() || e.isControlDown()) {
-                        if (!selectedNodes.remove(hit)) {
-                            selectedNodes.add(hit);
-                        }
-                        selectSingleEdge(null);
-                        repaint();
-                        return;
-                    }
-                    // Обычный клик по узлу, УЖЕ входящему в многовыделение — не сбрасывает
-                    // его (тащить нужно ВСЮ группу), иначе (клик вне текущего выделения,
-                    // либо выделения не было) — сужает выделение до этого одного узла.
-                    if (!selectedNodes.contains(hit)) {
-                        selectedNodes.clear();
-                        selectedNodes.add(hit);
-                    }
-                    selectSingleEdge(null);
-                    if (hit.isPositionLocked()) {
-                        repaint();
-                        return;
-                    }
-                    dragNode = hit;
-                    dragOffX = mp.x - hit.getX();
-                    dragOffY = mp.y - hit.getY();
-                    dragStartPositions.clear();
-                    for (SchemaNode n : selectedNodes) {
-                        if (!n.isPositionLocked()) {
-                            dragStartPositions.put(n, new double[]{n.getX(), n.getY()});
-                        }
-                    }
-                    captureDragStartWaypoints();
-                    repaint();
-                    return;
-                }
-                BundleChipHit busChip = bundleChipAt(mp);
-                if (busChip != null && busChip.merged() && busChip.editable()) {
-                    selectedNodes.clear();
-                    selectSingleEdge(null);
-                    double[] off = busChip.node().getBusLabelOffsets().get(busChip.portId());
-                    draggingBusHit = busChip;
-                    draggingBusStartDx = off != null ? off[0] : 0;
-                    draggingBusStartDy = off != null ? off[1] : 0;
-                    draggingBusPressMp = mp;
-                    draggingBusMoved = false;
-                    repaint();
-                    return;
-                }
-                SchemaEdge chipHit = edgeLabelChipAt(mp);
-                if (chipHit != null) {
-                    selectedNodes.clear();
-                    selectSingleEdge(chipHit);
-                    // Не открываем редактор подписи сразу по нажатию — короткий клик
-                    // без сдвига мыши откроет его в mouseReleased (см. draggingLabelMoved),
-                    // а реальное перетаскивание сместит чип (Task #3).
-                    draggingLabelEdge = chipHit;
-                    draggingLabelStartDx = chipHit.getLabelDx();
-                    draggingLabelStartDy = chipHit.getLabelDy();
-                    draggingLabelPressMp = mp;
-                    draggingLabelMoved = false;
-                    repaint();
-                    return;
-                }
-                // Перетаскивание целого отрезка маршрута ВЫДЕЛЕННОЙ связи (после
-                // узла/гнезда/чипа — те приоритетнее). Двигаются обе точки излома
-                // отрезка на одну дельту; крайние отрезки segmentAt не отдаёт.
-                SegmentHit segHit = segmentAt(mp);
-                if (segHit != null) {
-                    selectedNodes.clear();
-                    selectSingleEdge(segHit.edge());
-                    materializeAutoRouteIfNeeded(segHit.edge());
-                    draggingSegmentEdge = segHit.edge();
-                    draggingSegmentWpA = segHit.wpA();
-                    draggingSegmentWpB = segHit.wpB();
-                    var wa = draggingSegmentEdge.getWaypoints().get(draggingSegmentWpA);
-                    var wb = draggingSegmentEdge.getWaypoints().get(draggingSegmentWpB);
-                    draggingSegmentStartA = new double[]{wa.getX(), wa.getY()};
-                    draggingSegmentStartB = new double[]{wb.getX(), wb.getY()};
-                    draggingSegmentPressMp = mp;
-                    draggingSegmentMoved = false;
-                    repaint();
-                    return;
-                }
-                // Клик прямо по связи (не узел/гнездо/чип/отрезок — те приоритетнее):
-                // Shift/Ctrl добавляет/убирает её из многовыделения БЕЗ сброса узлов
-                // (баг-репорт пользователя 2026-09-18: "не работает групповое
-                // выделение линий, только по одной") — тот же приём, что уже был у
-                // {@link #selectedNodes}. Пусто (не узел, не связь) — Shift/Ctrl
-                // добавляет к текущему выделению по завершении протяжки (см.
-                // mouseReleased), иначе выделение сбрасывается сразу (клик без
-                // движения = просто снять выделение, протяжка ниже — прямоугольник-
-                // «резинка», баг-репорт про выделение нескольких блоков).
-                SchemaEdge plainEdgeHit = edgeAt(mp);
-                if (plainEdgeHit != null && (e.isShiftDown() || e.isControlDown())) {
-                    toggleEdgeSelection(plainEdgeHit);
-                    repaint();
-                    return;
-                }
-                if (!(e.isShiftDown() || e.isControlDown())) {
-                    selectedNodes.clear();
-                    selectSingleEdge(null);
-                }
-                if (plainEdgeHit != null) {
-                    selectSingleEdge(plainEdgeHit);
-                } else {
-                    rubberBandStart = mp;
-                    rubberBandCurrent = mp;
-                }
-                repaint();
-            }
-
-            @Override
-            public void mouseDragged(MouseEvent e) {
-                if (panStartScreen != null) {
-                    javax.swing.JScrollPane sp = (javax.swing.JScrollPane)
-                            SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, SchemaCanvasPanel.this);
-                    if (sp != null) {
-                        Point now = e.getLocationOnScreen();
-                        int dx = now.x - panStartScreen.x;
-                        int dy = now.y - panStartScreen.y;
-                        int maxX = Math.max(0, getWidth() - sp.getViewport().getWidth());
-                        int maxY = Math.max(0, getHeight() - sp.getViewport().getHeight());
-                        Point newPos = new Point(
-                                Math.max(0, Math.min(maxX, panStartViewPosition.x - dx)),
-                                Math.max(0, Math.min(maxY, panStartViewPosition.y - dy)));
-                        sp.getViewport().setViewPosition(newPos);
-                    }
-                    return;
-                }
-                Point mp = toModel(e.getPoint());
-                if (resizeNode != null) {
-                    double newW = Math.max(MIN_NODE_W, mp.x - resizeNode.getX());
-                    double newH = Math.max(MIN_NODE_H, mp.y - resizeNode.getY());
-                    // Shift во время растягивания — привязка ПРАВОЙ и НИЖНЕЙ граней
-                    // (хват за юго-восточный уголок) к краям/центрам других узлов, как
-                    // при перетаскивании. Без Shift — свободный размер, как раньше.
-                    if (e.isShiftDown()) {
-                        double[] snapped = snapResize(resizeNode, newW, newH);
-                        newW = snapped[0];
-                        newH = snapped[1];
-                    } else {
-                        snapper.clearGuides();
-                    }
-                    // Узел-экран в режиме "схема расключения" — тянуть можно за любую
-                    // ось, но обводка блока всегда пересчитывается так, чтобы миниатюра
-                    // заполняла её БЕЗ пустого поля (см. AppModel.screenWiringHeightForWidth/
-                    // screenWiringWidthForHeight, запрос: "размер блока должен
-                    // выравниваться в зависимости от текущего размера схемы расключения
-                    // с учётом шапки") — берём вариант, что просит БОЛЬШУЮ площадь
-                    // (обычно тот, куда пользователь реально потянул).
-                    if (resizeNode.getType() == SchemaNodeType.SCREEN
-                            && settings.activeProfile().isSchemaScreensAsWiringDiagram()) {
-                        Screen scr = screenById(resizeNode.getScreenRefId());
-                        if (scr != null) {
-                            Double hForW = model.screenWiringHeightForWidth(scr, newW);
-                            Double wForH = model.screenWiringWidthForHeight(scr, newH);
-                            if (hForW != null && wForH != null) {
-                                if (newW * hForW >= wForH * newH) {
-                                    newH = Math.max(MIN_NODE_H, hForW);
-                                } else {
-                                    newW = Math.max(MIN_NODE_W, wForH);
-                                }
-                            }
-                        }
-                    }
-                    resizeNode.setWidth(newW);
-                    resizeNode.setHeight(newH);
-                    revalidate();
-                    repaint();
-                } else if (draggingWaypointEdge != null) {
-                    com.vjstb.ledscheme.model.EdgeWaypoint w =
-                            draggingWaypointEdge.getWaypoints().get(draggingWaypointIndex);
-                    double candidateX = mp.x;
-                    double candidateY = mp.y;
-                    // Shift во время перетаскивания точки излома провода — привязка к
-                    // краям/центрам узлов и к другим точкам излома (см. Task с уточнением:
-                    // привязки нужны именно узлам ПРОВОДОВ, а не блокам оборудования —
-                    // те двигаются свободно и без Shift, как раньше).
-                    if (e.isShiftDown()) {
-                        double[] snapped = snapWaypointPosition(draggingWaypointEdge, draggingWaypointIndex,
-                                candidateX, candidateY);
-                        candidateX = snapped[0];
-                        candidateY = snapped[1];
-                    } else {
-                        snapper.clearGuides();
-                    }
-                    w.setX(candidateX);
-                    w.setY(candidateY);
-                    repaint();
-                } else if (draggingSegmentEdge != null) {
-                    // Свободный 2D-перенос всего отрезка: дельта от точки нажатия,
-                    // обе точки излома едут на неё от своих стартовых координат.
-                    double dx = mp.x - draggingSegmentPressMp.x;
-                    double dy = mp.y - draggingSegmentPressMp.y;
-                    if (!draggingSegmentMoved && Math.hypot(dx, dy) > 3) {
-                        draggingSegmentMoved = true;
-                    }
-                    if (e.isShiftDown()) {
-                        // Привязка по «якорной» точке A (как при групповом драге
-                        // узлов), вторая точка B смещается на ту же итоговую дельту —
-                        // отрезок не искажается.
-                        double[] snapped = snapWaypointPosition(draggingSegmentEdge, draggingSegmentWpA,
-                                draggingSegmentStartA[0] + dx, draggingSegmentStartA[1] + dy);
-                        dx = snapped[0] - draggingSegmentStartA[0];
-                        dy = snapped[1] - draggingSegmentStartA[1];
-                    } else {
-                        snapper.clearGuides();
-                    }
-                    var wa = draggingSegmentEdge.getWaypoints().get(draggingSegmentWpA);
-                    var wb = draggingSegmentEdge.getWaypoints().get(draggingSegmentWpB);
-                    wa.setX(draggingSegmentStartA[0] + dx);
-                    wa.setY(draggingSegmentStartA[1] + dy);
-                    wb.setX(draggingSegmentStartB[0] + dx);
-                    wb.setY(draggingSegmentStartB[1] + dy);
-                    repaint();
-                } else if (draggingBusHit != null) {
-                    double dx = draggingBusStartDx + (mp.x - draggingBusPressMp.x);
-                    double dy = draggingBusStartDy + (mp.y - draggingBusPressMp.y);
-                    if (!draggingBusMoved
-                            && Math.hypot(mp.x - draggingBusPressMp.x, mp.y - draggingBusPressMp.y) > 3) {
-                        draggingBusMoved = true;
-                    }
-                    draggingBusHit.node().getBusLabelOffsets().put(draggingBusHit.portId(), new double[]{dx, dy});
-                    repaint();
-                } else if (draggingLabelEdge != null) {
-                    double dx = draggingLabelStartDx + (mp.x - draggingLabelPressMp.x);
-                    double dy = draggingLabelStartDy + (mp.y - draggingLabelPressMp.y);
-                    if (!draggingLabelMoved
-                            && Math.hypot(mp.x - draggingLabelPressMp.x, mp.y - draggingLabelPressMp.y) > 3) {
-                        draggingLabelMoved = true;
-                    }
-                    draggingLabelEdge.setLabelDx(dx);
-                    draggingLabelEdge.setLabelDy(dy);
-                    repaint();
-                } else if (draggingGroupNode != null) {
-                    lastMouse = mp;
-                    if (!draggingGroupMoved
-                            && Math.hypot(mp.x - draggingGroupPressMp.x, mp.y - draggingGroupPressMp.y) > 3) {
-                        draggingGroupMoved = true;
-                    }
-                    if (draggingGroupMoved) {
-                        var side = com.vjstb.ledscheme.service.schemalayout.GroupDropTarget.sideFor(
-                                draggingGroupNode.getX(), draggingGroupNode.getY(),
-                                draggingGroupNode.getWidth(), draggingGroupNode.getHeight(), mp.x, mp.y);
-                        List<com.vjstb.ledscheme.service.schemalayout.NodePortLayout.Pin> otherPins = new ArrayList<>();
-                        for (var p : nodeLayout(draggingGroupNode).pins()) {
-                            if (p.port() != draggingGroupPort) {
-                                otherPins.add(p);
-                            }
-                        }
-                        draggingGroupPreviewSide = side;
-                        draggingGroupPreviewOrder = com.vjstb.ledscheme.service.schemalayout.GroupDropTarget.orderFor(
-                                side, draggingGroupNode.getX(), draggingGroupNode.getY(), otherPins, mp.x, mp.y);
-                    }
-                    repaint();
-                } else if (dragNode != null) {
-                    double candidateX = mp.x - dragOffX;
-                    double candidateY = mp.y - dragOffY;
-                    // Shift во время перетаскивания — привязка к краям/центрам других
-                    // узлов (как в yEd): без Shift положение свободное, как раньше.
-                    // Работает и при групповом выделении: привязка считается по
-                    // якорному узлу (dragNode), остальные выделённые двигаются на ту же
-                    // дельту (см. ниже), поэтому взаимное расположение группы не
-                    // искажается. Сами перетаскиваемые узлы исключены из целей
-                    // привязки внутри snapPosition (иначе якорь липнул бы к соседям
-                    // по группе на их старых позициях).
-                    if (e.isShiftDown()) {
-                        double[] snapped = snapPosition(dragNode, candidateX, candidateY);
-                        candidateX = snapped[0];
-                        candidateY = snapped[1];
-                    } else {
-                        snapper.clearGuides();
-                    }
-                    // Двигаем ВСЕ выделенные узлы разом, от дельты anchor'а (dragNode) —
-                    // сохраняет их взаимное расположение (баг-репорт про множественное
-                    // выделение/перетаскивание).
-                    double[] anchorStart = dragStartPositions.get(dragNode);
-                    double dx = anchorStart != null ? candidateX - anchorStart[0] : 0;
-                    double dy = anchorStart != null ? candidateY - anchorStart[1] : 0;
-                    for (SchemaNode n : dragStartPositions.keySet()) {
-                        double[] start = dragStartPositions.get(n);
-                        if (start == null) {
-                            continue;
-                        }
-                        n.setX(Math.max(0, start[0] + dx));
-                        n.setY(Math.max(0, start[1] + dy));
-                    }
-                    adjustManualWaypointsForNodeDrag();
-                    revalidate();
-                    repaint();
-                } else if (rubberBandStart != null) {
-                    rubberBandCurrent = mp;
-                    repaint();
-                } else if (interaction == Interaction.CONNECT && connectPendingId != null) {
-                    lastMouse = mp;
-                    repaint();
-                }
-            }
-
-            @Override
-            public void mouseMoved(MouseEvent e) {
-                Point mp = toModel(e.getPoint());
-                if (interaction == Interaction.CONNECT) {
-                    if (connectPendingId != null) {
-                        lastMouse = mp;
-                    }
-                    CabinetSocketHit cabinetHover = cabinetSocketAt(mp);
-                    if (!java.util.Objects.equals(cabinetHover, hoveredCabinetSocket)) {
-                        hoveredCabinetSocket = cabinetHover;
-                        repaint();
-                    }
-                    SocketHit hover = cabinetHover == null && settings.activeProfile().isSocketWiringEnabled(mode)
-                            ? socketAt(mp) : null;
-                    if (!java.util.Objects.equals(hover, hoveredSocket)) {
-                        hoveredSocket = hover;
-                    }
-                    setCursor(Cursor.getPredefinedCursor(
-                            hover != null || cabinetHover != null ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
-                    repaint();
-                } else if (interaction == Interaction.MOVE) {
-                    boolean overHandle = resizeHandleAt(mp) != null;
-                    boolean overSegment = !overHandle && waypointAt(mp) == null && segmentAt(mp) != null;
-                    setCursor(Cursor.getPredefinedCursor(
-                            overHandle ? Cursor.SE_RESIZE_CURSOR
-                                    : overSegment ? Cursor.MOVE_CURSOR : Cursor.DEFAULT_CURSOR));
-                    SchemaEdge hover = edgeAt(mp);
-                    if (hover != hoveredEdge) {
-                        hoveredEdge = hover;
-                        repaint();
-                    }
-                }
-            }
-
-            @Override
-            public void mouseReleased(MouseEvent e) {
-                if (panStartScreen != null) {
-                    panStartScreen = null;
-                    panStartViewPosition = null;
-                    setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
-                    return;
-                }
-                if (resizeNode != null) {
-                    model.resizeSchemaNode(resizeNode, resizeNode.getWidth(), resizeNode.getHeight());
-                    resizeNode = null;
-                    onChanged.run();
-                } else if (draggingWaypointEdge != null) {
-                    model.setSchemaEdgeWaypoints(draggingWaypointEdge, draggingWaypointEdge.getWaypoints());
-                    draggingWaypointEdge = null;
-                    draggingWaypointIndex = -1;
-                    onChanged.run();
-                } else if (draggingSegmentEdge != null) {
-                    if (draggingSegmentMoved) {
-                        // Одна запись в отмену на весь драг (снимок делает
-                        // setSchemaEdgeWaypoints → «Правка маршрута связи»).
-                        model.setSchemaEdgeWaypoints(draggingSegmentEdge, draggingSegmentEdge.getWaypoints());
-                        onChanged.run();
-                    }
-                    // Клик без сдвига — связь просто осталась выделенной (см. mousePressed),
-                    // маршрут не трогаем и снимок не пишем.
-                    draggingSegmentEdge = null;
-                    draggingSegmentWpA = -1;
-                    draggingSegmentWpB = -1;
-                    draggingSegmentPressMp = null;
-                    draggingSegmentStartA = null;
-                    draggingSegmentStartB = null;
-                    draggingSegmentMoved = false;
-                    snapper.clearGuides();
-                } else if (draggingBusHit != null) {
-                    BundleChipHit hit = draggingBusHit;
-                    double[] now = hit.node().getBusLabelOffsets().get(hit.portId());
-                    double nx = now != null ? now[0] : 0;
-                    double ny = now != null ? now[1] : 0;
-                    // вернуть исходное смещение, чтобы запись отмены снимала СТАРОЕ состояние
-                    if (draggingBusStartDx == 0 && draggingBusStartDy == 0) {
-                        hit.node().getBusLabelOffsets().remove(hit.portId());
-                    } else {
-                        hit.node().getBusLabelOffsets().put(hit.portId(),
-                                new double[]{draggingBusStartDx, draggingBusStartDy});
-                    }
-                    draggingBusHit = null;
-                    draggingBusPressMp = null;
-                    boolean moved = draggingBusMoved;
-                    draggingBusMoved = false;
-                    if (moved) {
-                        model.setSchemaBusLabelOffset(hit.node(), hit.portId(), nx, ny);
-                        onChanged.run();
-                    } else {
-                        editBundleLabel(hit);
-                    }
-                    repaint();
-                } else if (draggingLabelEdge != null) {
-                    if (draggingLabelMoved) {
-                        model.setSchemaEdgeLabelOffset(draggingLabelEdge,
-                                draggingLabelEdge.getLabelDx(), draggingLabelEdge.getLabelDy());
-                    } else {
-                        // Клик без сдвига — вернуть смещение как было (на случай
-                        // микро-дрожания курсора) и открыть редактор подписи, как раньше.
-                        draggingLabelEdge.setLabelDx(draggingLabelStartDx);
-                        draggingLabelEdge.setLabelDy(draggingLabelStartDy);
-                        editEdgeLabel(draggingLabelEdge);
-                    }
-                    draggingLabelEdge = null;
-                    draggingLabelPressMp = null;
-                    draggingLabelMoved = false;
-                } else if (draggingGroupNode != null) {
-                    // Клик без сдвига — просто выделение узла (уже сделано в
-                    // mousePressed), раскладку не трогаем, как и у чипа подписи/
-                    // отрезка маршрута выше.
-                    if (draggingGroupMoved && draggingGroupPreviewSide != null) {
-                        model.setPortPlacement(draggingGroupNode, draggingGroupPort.getId(),
-                                draggingGroupPreviewSide, draggingGroupPreviewOrder);
-                        onChanged.run();
-                    }
-                    draggingGroupNode = null;
-                    draggingGroupPort = null;
-                    draggingGroupPressMp = null;
-                    draggingGroupMoved = false;
-                    draggingGroupPreviewSide = null;
-                    draggingGroupPreviewOrder = null;
-                } else if (dragNode != null) {
-                    if (selectedNodes.size() > 1) {
-                        java.util.Map<SchemaNode, double[]> positions = new java.util.LinkedHashMap<>();
-                        for (SchemaNode n : selectedNodes) {
-                            positions.put(n, new double[]{n.getX(), n.getY()});
-                        }
-                        model.moveSchemaNodes(positions);
-                    } else {
-                        model.moveSchemaNode(dragNode, dragNode.getX(), dragNode.getY());
-                    }
-                    dragNode = null;
-                    dragStartPositions.clear();
-                    dragStartWaypoints.clear();
-                    onChanged.run();
-                } else if (rubberBandStart != null) {
-                    finishRubberBandSelection();
-                    rubberBandStart = null;
-                    rubberBandCurrent = null;
-                    repaint();
-                }
-                snapper.clearGuides();
-                repaint();
-            }
-
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
-                    Point mp = toModel(e.getPoint());
-                    SchemaNode hit = nodeAt(mp);
-                    if (hit != null && hit.getType() == SchemaNodeType.SCREEN && hit.getScreenRefId() != null
-                            && onScreenActivated != null) {
-                        Screen scr = screenById(hit.getScreenRefId());
-                        if (scr != null) {
-                            onScreenActivated.accept(scr);
-                        }
-                        return;
-                    }
-                    // Двойной клик по пустому месту на линии связи (не по узлу, не по
-                    // чипу подписи) — добавляет точку излома маршрута прямо там, где
-                    // кликнули (см. Task #85/v1.4). Работает только в режиме
-                    // «Перемещение» — в режиме «Соединение» двойной клик там же ничего
-                    // особого не значит, но лучше не путать с логикой соединения гнёзд.
-                    if (hit == null && interaction == Interaction.MOVE && edgeLabelChipAt(mp) == null) {
-                        SchemaEdge edgeHit = edgeAt(mp);
-                        if (edgeHit != null) {
-                            insertWaypoint(edgeHit, mp);
-                        }
-                    }
-                }
-            }
-
-            /** Ctrl+колесо — масштаб схемы (нет способа приблизить/отдалить схему
-             *  сейчас вовсе); обычное колесо/Shift+колесо не трогаем — это стандартная
-             *  прокрутка JScrollPane, вокруг которого построен холст, и должна
-             *  продолжать работать как раньше. */
-            @Override
-            public void mouseWheelMoved(java.awt.event.MouseWheelEvent e) {
-                if (e.isControlDown()) {
-                    double delta = -e.getPreciseWheelRotation() * 0.1;
-                    if (view.zoomBy(delta)) {
-                        revalidate();
-                        repaint();
-                    }
-                } else {
-                    javax.swing.JScrollPane sp = (javax.swing.JScrollPane)
-                            SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, SchemaCanvasPanel.this);
-                    if (sp != null) {
-                        javax.swing.JScrollBar bar = e.isShiftDown() ? sp.getHorizontalScrollBar()
-                                : sp.getVerticalScrollBar();
-                        bar.setValue(bar.getValue() + e.getUnitsToScroll() * bar.getUnitIncrement());
-                    }
-                }
-            }
-        };
+        SchemaInteractionController mouse = new SchemaInteractionController(this);
         addMouseListener(mouse);
         addMouseMotionListener(mouse);
         addMouseWheelListener(mouse);
@@ -1308,7 +626,7 @@ public class SchemaCanvasPanel extends JPanel {
         }
     }
 
-    private Screen screenById(String id) {
+    Screen screenById(String id) {
         Scene scene = model.getCurrentScene();
         if (scene == null) {
             return null;
@@ -1335,7 +653,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  редакторов схем). Протяжка короче нескольких пикселей игнорируется — это
      *  был просто клик по пустому месту без реального намерения выделить область
      *  (выделение уже сброшено в mousePressed, если не был зажат Shift/Ctrl). */
-    private void finishRubberBandSelection() {
+    void finishRubberBandSelection() {
         double x1 = Math.min(rubberBandStart.x, rubberBandCurrent.x);
         double y1 = Math.min(rubberBandStart.y, rubberBandCurrent.y);
         double x2 = Math.max(rubberBandStart.x, rubberBandCurrent.x);
@@ -1355,19 +673,19 @@ public class SchemaCanvasPanel extends JPanel {
     /** Экранная точка мыши → координата в модельном (немасштабированном)
      *  пространстве, где хранятся координаты узлов/точек излома — все хит-тесты и
      *  запись позиций работают в этом пространстве независимо от текущего scale. */
-    private Point toModel(Point screenPt) {
+    Point toModel(Point screenPt) {
         return view.toModel(screenPt);
     }
 
-    private double[] snapPosition(SchemaNode moving, double candidateX, double candidateY) {
+    double[] snapPosition(SchemaNode moving, double candidateX, double candidateY) {
         return snapper.position(moving, candidateX, candidateY);
     }
 
-    private double[] snapResize(SchemaNode moving, double candidateW, double candidateH) {
+    double[] snapResize(SchemaNode moving, double candidateW, double candidateH) {
         return snapper.resize(moving, candidateW, candidateH);
     }
 
-    private double[] snapWaypointPosition(SchemaEdge movingEdge, int movingIndex, double candidateX, double candidateY) {
+    double[] snapWaypointPosition(SchemaEdge movingEdge, int movingIndex, double candidateX, double candidateY) {
         return snapper.waypoint(movingEdge, movingIndex, candidateX, candidateY);
     }
 
@@ -1379,15 +697,15 @@ public class SchemaCanvasPanel extends JPanel {
         return snapWaypointPosition(movingEdge, movingIndex, candidateX, candidateY);
     }
 
-    private SchemaNode nodeAt(Point p) {
+    SchemaNode nodeAt(Point p) {
         return hits.nodeAt(p);
     }
 
-    private SchemaNode resizeHandleAt(Point p) {
+    SchemaNode resizeHandleAt(Point p) {
         return hits.resizeHandleAt(p);
     }
 
-    private SchemaNode nodeById(String id) {
+    SchemaNode nodeById(String id) {
         for (SchemaNode n : nodes()) {
             if (n.getId().equals(id)) {
                 return n;
@@ -1866,11 +1184,11 @@ public class SchemaCanvasPanel extends JPanel {
         return pts.get(0);
     }
 
-    private SchemaEdge edgeAt(Point p) {
+    SchemaEdge edgeAt(Point p) {
         return hits.edgeAt(p);
     }
 
-    private WaypointHit waypointAt(Point p) {
+    WaypointHit waypointAt(Point p) {
         return hits.waypointAt(p);
     }
 
@@ -1886,7 +1204,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  меняя модель, иначе наведение мышью на AUTO-связь незаметно конвертировало бы
      *  её и засоряло историю отмены). Для уже-MANUAL/STRAIGHT связи или связи без
      *  посчитанного авто-маршрута — не делает ничего. */
-    private void materializeAutoRouteIfNeeded(SchemaEdge edge) {
+    void materializeAutoRouteIfNeeded(SchemaEdge edge) {
         if (edge.effectiveRouteMode() != EdgeRouteMode.AUTO) {
             return;
         }
@@ -1936,7 +1254,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  одинаково. Это сохраняет кропотливо расставленные пользователем изломы;
      *  когда движется только один конец, остаётся прежняя ортогональная подстройка
      *  ближайшей точки у соответствующего порта. */
-    private void adjustManualWaypointsForNodeDrag() {
+    void adjustManualWaypointsForNodeDrag() {
         for (Map.Entry<SchemaEdge, List<double[]>> entry : dragStartWaypoints.entrySet()) {
             SchemaEdge edge = entry.getKey();
             List<EdgeWaypoint> waypoints = edge.getWaypoints();
@@ -1973,7 +1291,7 @@ public class SchemaCanvasPanel extends JPanel {
         return start != null ? new double[]{node.getX() - start[0], node.getY() - start[1]} : null;
     }
 
-    private void captureDragStartWaypoints() {
+    void captureDragStartWaypoints() {
         dragStartWaypoints.clear();
         for (SchemaEdge edge : edges()) {
             if (edge.effectiveRouteMode() != EdgeRouteMode.MANUAL || edge.getWaypoints().isEmpty()) {
@@ -2002,14 +1320,14 @@ public class SchemaCanvasPanel extends JPanel {
         }
     }
 
-    private SegmentHit segmentAt(Point p) {
+    SegmentHit segmentAt(Point p) {
         return hits.segmentAt(p);
     }
 
     /** Добавляет новую точку излома в связь на месте клика — вставляется в список
      *  ровно на позицию отрезка ломаной, к которому клик ближе всего, чтобы новая
      *  точка встала в правильное место маршрута, а не всегда в конец списка. */
-    private void insertWaypoint(SchemaEdge edge, Point p) {
+    void insertWaypoint(SchemaEdge edge, Point p) {
         List<double[]> pts = routePoints(edge);
         if (pts == null) {
             return;
@@ -2078,7 +1396,7 @@ public class SchemaCanvasPanel extends JPanel {
         return !exporting && (selected || edge == hoveredEdge);
     }
 
-    private SchemaEdge edgeLabelChipAt(Point p) {
+    SchemaEdge edgeLabelChipAt(Point p) {
         for (SchemaEdge edge : edges()) {
             if (suppressedByBundleLabel(edge)) {
                 continue;
@@ -2093,7 +1411,7 @@ public class SchemaCanvasPanel extends JPanel {
 
     /** Чип общей подписи шины под курсором — см. {@link #bundleChipHits},
      *  заполняется на КАЖДОЙ отрисовке в {@link #drawEdgeBundleMarkers}. */
-    private BundleChipHit bundleChipAt(Point p) {
+    BundleChipHit bundleChipAt(Point p) {
         for (BundleChipHit hit : bundleChipHits) {
             if (hit.rect().contains(p)) {
                 return hit;
@@ -2102,7 +1420,7 @@ public class SchemaCanvasPanel extends JPanel {
         return null;
     }
 
-    private void editEdgeLabel(SchemaEdge edge) {
+    void editEdgeLabel(SchemaEdge edge) {
         CardPort fromPort = findPort(edge.getFromNodeId(), edge.getFromPortId());
         CardPort toPort = findPort(edge.getToNodeId(), edge.getToPortId());
         String lockedType = null;
@@ -2260,7 +1578,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  разные вторые концы), поэтому список не фильтруется, только предлагается
      *  (комбобокс остаётся редактируемым — запрос пользователя 2026-09-30: "нет
      *  дропдауна с доступными типами кабеля"). */
-    private void editBundleLabel(BundleChipHit hit) {
+    void editBundleLabel(BundleChipHit hit) {
         String sharedType = sharedWireType(hit.edges());
         Double sharedLength = null;
         boolean lengthConsistent = true;
@@ -2420,7 +1738,7 @@ public class SchemaCanvasPanel extends JPanel {
     /** Находит гнездо (карта или разъём питания) узла по id порта — используется
      *  для автоопределения типа кабеля и ограничения числа линий по факту
      *  доступных разъёмов группы (см. Task #60). */
-    private CardPort findPort(String nodeId, String portId) {
+    CardPort findPort(String nodeId, String portId) {
         if (nodeId == null || portId == null) {
             return null;
         }
@@ -2462,7 +1780,7 @@ public class SchemaCanvasPanel extends JPanel {
     /** Проверка при создании НОВОЙ связи через гнёзда: нельзя подключить кабель,
      *  если на одном из гнёзд уже заняты все разъёмы группы (например, в проходной
      *  с 6×CEE16 на выход нельзя завести седьмой кабель). */
-    private String capacityError(CardPort fromPort, String fromPortId, CardPort toPort, String toPortId) {
+    String capacityError(CardPort fromPort, String fromPortId, CardPort toPort, String toPortId) {
         if (fromPort != null && fromPort.getCount() - usedCount(fromPortId, null) <= 0) {
             return "Гнездо «" + fromPort.getConnectorType() + "» уже занято всеми "
                     + fromPort.getCount() + " линиями";
@@ -2494,7 +1812,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  com.vjstb.ledscheme.service.schemalayout.PortRoleResolver}), а не явным
      *  переопределением на самом гнезде (типичный случай — Ethernet у медиасервера
      *  вроде Disguise D3). */
-    private String directionError(SchemaNode fromNode, CardPort fromPort, SchemaNode toNode, CardPort toPort) {
+    String directionError(SchemaNode fromNode, CardPort fromPort, SchemaNode toNode, CardPort toPort) {
         if (!settings.activeProfile().isFoolProofWiringEnabled() || fromPort == null || toPort == null) {
             return null;
         }
@@ -2656,7 +1974,7 @@ public class SchemaCanvasPanel extends JPanel {
         g2.fillRoundRect(x + 1, y + 6, 12, 9, 2, 2);
     }
 
-    private void handleRightClick(MouseEvent e) {
+    void handleRightClick(MouseEvent e) {
         Point mp = toModel(e.getPoint());
         // ПКМ по чипу общей подписи шины — меню «Подпись шины…»/«Размер шрифта…»
         // (запрос пользователя 2026-09-30), проверяется ПЕРВЫМ: чип стоит в точке
@@ -3699,7 +3017,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  «как до этого плана») рендер и хит-тестинг общей схемы (docs/schema-ports-
      *  rework/PLAN.md, задача T5.5, решение D16) — по умолчанию {@code false}
      *  (см. {@link com.vjstb.ledscheme.settings.UserProfile#getSchemaRenderMode()}). */
-    private boolean classicMode() {
+    boolean classicMode() {
         return settings.activeProfile().getSchemaRenderMode() == SchemaRenderMode.CLASSIC;
     }
 
@@ -4440,10 +3758,10 @@ public class SchemaCanvasPanel extends JPanel {
      *  включены (см. {@link #drawChainEndpointSockets}). Хит-тест — по прямоугольнику
      *  ячейки кабинета целиком (как и рисуется), без отдельного запаса — ячейка и так
      *  обычно достаточно крупная цель. */
-    private record CabinetSocketHit(SchemaNode node, String cabinetInstanceId) {
+    record CabinetSocketHit(SchemaNode node, String cabinetInstanceId) {
     }
 
-    private CabinetSocketHit cabinetSocketAt(Point p) {
+    CabinetSocketHit cabinetSocketAt(Point p) {
         if (!settings.activeProfile().isSocketWiringEnabled(mode)
                 || !settings.activeProfile().isChainEndpointSocketsEnabled(mode)) {
             return null;
@@ -4571,7 +3889,7 @@ public class SchemaCanvasPanel extends JPanel {
     private final Map<SchemaNode, com.vjstb.ledscheme.service.schemalayout.NodePortLayout.Result> layoutCache =
             new IdentityHashMap<>();
 
-    private com.vjstb.ledscheme.service.schemalayout.NodePortLayout.Result nodeLayout(SchemaNode n) {
+    com.vjstb.ledscheme.service.schemalayout.NodePortLayout.Result nodeLayout(SchemaNode n) {
         return layoutCache.computeIfAbsent(n, node -> {
             List<com.vjstb.ledscheme.service.schemalayout.NodePortLayout.CardGroup> groups = cardGroupsOf(node);
             if (groups.isEmpty()) {
@@ -5407,7 +4725,7 @@ public class SchemaCanvasPanel extends JPanel {
      *  область {@link #SOCKET_HIT_PAD} вокруг самой точки (гнёзда лежат на рамке
      *  блока, не растянуты в строку на всю ширину, как в прежнем горизонтальном
      *  режиме — см. DIALOG.md/PLAN.md). */
-    private SocketHit socketAt(Point p) {
+    SocketHit socketAt(Point p) {
         // Развилка MODERN/CLASSIC (docs/schema-ports-rework/PLAN.md, задача T5.5) —
         // см. socketAtClassic в конце файла.
         return classicMode() ? socketAtClassic(p) : socketAtModern(p);
