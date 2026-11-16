@@ -76,6 +76,64 @@ final class SchemaInteractionController extends MouseAdapter {
         this.panel = panel;
     }
 
+    private static java.util.List<com.vjstb.ledscheme.model.EdgeWaypoint> copyWaypoints(
+            java.util.List<com.vjstb.ledscheme.model.EdgeWaypoint> src) {
+        java.util.List<com.vjstb.ledscheme.model.EdgeWaypoint> out = new java.util.ArrayList<>();
+        for (var w : src) {
+            out.add(new com.vjstb.ledscheme.model.EdgeWaypoint(w.getX(), w.getY()));
+        }
+        return out;
+    }
+
+    /** Подготовка группового переноса отрезка (To-Do v3.0, п. 22): для каждой другой выделенной связи ищется ближайший
+     *  средний отрезок ТОЙ ЖЕ ориентации (горизонтальный или вертикальный), что у основного; он тянется на ту же дельту.
+     *  Автомаршруты материализуются в ручные, как и у основной связи. Исходные ломаные всех связей запоминаются для отмены. */
+    private void startSegmentGroup(SegmentHit main, Point mp, boolean groupDrag) {
+        panel.draggingSegmentGroup.clear();
+        panel.draggingSegmentOriginals.clear();
+        panel.materializeAutoRouteIfNeeded(main.edge());
+        panel.draggingSegmentOriginals.put(main.edge(), copyWaypoints(main.edge().getWaypoints()));
+        if (!groupDrag) {
+            return;
+        }
+        var ma = main.edge().getWaypoints().get(main.wpA());
+        var mb = main.edge().getWaypoints().get(main.wpB());
+        boolean horizontal = Math.abs(ma.getY() - mb.getY()) <= Math.abs(ma.getX() - mb.getX());
+        for (SchemaEdge other : new java.util.ArrayList<>(panel.selectedEdges)) {
+            if (other == main.edge()) {
+                continue;
+            }
+            panel.materializeAutoRouteIfNeeded(other);
+            java.util.List<double[]> pts = panel.routePoints(other);
+            if (pts == null || pts.size() < 4) {
+                continue;
+            }
+            int best = -1;
+            double bestDist = Double.MAX_VALUE;
+            for (int i = 1; i <= pts.size() - 3; i++) {
+                boolean segHorizontal = Math.abs(pts.get(i)[1] - pts.get(i + 1)[1])
+                        <= Math.abs(pts.get(i)[0] - pts.get(i + 1)[0]);
+                if (segHorizontal != horizontal) {
+                    continue;
+                }
+                double d = SchemaHitTester.distanceToSegment(mp.x, mp.y, pts.get(i)[0], pts.get(i)[1],
+                        pts.get(i + 1)[0], pts.get(i + 1)[1]);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = i;
+                }
+            }
+            if (best < 0) {
+                continue;
+            }
+            var wa = other.getWaypoints().get(best - 1);
+            var wb = other.getWaypoints().get(best);
+            panel.draggingSegmentGroup.add(new SchemaCanvasPanel.SegmentGroupMember(other, best - 1, best,
+                    new double[]{wa.getX(), wa.getY()}, new double[]{wb.getX(), wb.getY()}));
+            panel.draggingSegmentOriginals.put(other, copyWaypoints(other.getWaypoints()));
+        }
+    }
+
     // ---- автопрокрутка при перетаскивании (этап С3 плана docs/next-version/CANVAS_VIEWPORT.md) ----
 
     /** Полоса у края окна, где начинается автопрокрутка, px. */
@@ -418,10 +476,15 @@ final class SchemaInteractionController extends MouseAdapter {
                 // Перетаскивание целого отрезка маршрута ВЫДЕЛЕННОЙ связи (после
                 // узла/гнезда/чипа — те приоритетнее). Двигаются обе точки излома
                 // отрезка на одну дельту; крайние отрезки segmentAt не отдаёт.
-                SegmentHit segHit = panel.segmentAt(mp);
+                SegmentHit segHit = panel.segmentAmongSelected(mp);
                 if (segHit != null) {
                     panel.selectedNodes.clear();
-                    panel.selectSingleEdge(segHit.edge());
+                    boolean groupDrag = panel.selectedEdges.size() > 1 && panel.selectedEdges.contains(segHit.edge());
+                    if (groupDrag) {
+                        panel.selectedEdge = segHit.edge(); // главная = та, за которую взялись; остальное выделение остаётся
+                    } else {
+                        panel.selectSingleEdge(segHit.edge());
+                    }
                     panel.materializeAutoRouteIfNeeded(segHit.edge());
                     panel.draggingSegmentEdge = segHit.edge();
                     panel.draggingSegmentWpA = segHit.wpA();
@@ -432,6 +495,7 @@ final class SchemaInteractionController extends MouseAdapter {
                     panel.draggingSegmentStartB = new double[]{wb.getX(), wb.getY()};
                     panel.draggingSegmentPressMp = mp;
                     panel.draggingSegmentMoved = false;
+                    startSegmentGroup(segHit, mp, groupDrag);
                     panel.repaint();
                     return;
                 }
@@ -569,6 +633,14 @@ final class SchemaInteractionController extends MouseAdapter {
                     wa.setY(panel.draggingSegmentStartA[1] + dy);
                     wb.setX(panel.draggingSegmentStartB[0] + dx);
                     wb.setY(panel.draggingSegmentStartB[1] + dy);
+                    for (SchemaCanvasPanel.SegmentGroupMember m : panel.draggingSegmentGroup) {
+                        var ma = m.edge().getWaypoints().get(m.wpA());
+                        var mb = m.edge().getWaypoints().get(m.wpB());
+                        ma.setX(m.startA()[0] + dx);
+                        ma.setY(m.startA()[1] + dy);
+                        mb.setX(m.startB()[0] + dx);
+                        mb.setY(m.startB()[1] + dy);
+                    }
                     panel.repaint();
                 } else if (panel.draggingBusHit != null) {
                     double dx = panel.draggingBusStartDx + (mp.x - panel.draggingBusPressMp.x);
@@ -712,11 +784,19 @@ final class SchemaInteractionController extends MouseAdapter {
                     panel.onChanged.run();
                 } else if (panel.draggingSegmentEdge != null) {
                     if (panel.draggingSegmentMoved) {
-                        // Одна запись в отмену на весь драг (снимок делает
-                        // setSchemaEdgeWaypoints → «Правка маршрута связи»).
-                        panel.model.setSchemaEdgeWaypoints(panel.draggingSegmentEdge, panel.draggingSegmentEdge.getWaypoints());
+                        // Одна запись в отмену на весь драг, в том числе для всей выделенной группы линий: итоговые изломы
+                        // запоминаем, исходные возвращаем (снимок отмены — «до»), затем записываем итог одним вызовом.
+                        java.util.Map<SchemaEdge, java.util.List<com.vjstb.ledscheme.model.EdgeWaypoint>> finals =
+                                new java.util.LinkedHashMap<>();
+                        for (var en : panel.draggingSegmentOriginals.entrySet()) {
+                            finals.put(en.getKey(), copyWaypoints(en.getKey().getWaypoints()));
+                            en.getKey().setWaypoints(copyWaypoints(en.getValue()));
+                        }
+                        panel.model.setSchemaEdgesWaypoints(finals);
                         panel.onChanged.run();
                     }
+                    panel.draggingSegmentGroup.clear();
+                    panel.draggingSegmentOriginals.clear();
                     // Клик без сдвига — связь просто осталась выделенной (см. mousePressed),
                     // маршрут не трогаем и снимок не пишем.
                     panel.draggingSegmentEdge = null;

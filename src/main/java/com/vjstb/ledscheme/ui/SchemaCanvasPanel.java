@@ -920,6 +920,29 @@ public class SchemaCanvasPanel extends JPanel {
         }
     }
 
+    /** Отрезок любой из ВЫДЕЛЕННЫХ связей под точкой (главная — первой): раньше искался только у главной, и нажатие на
+     *  другую выделенную линию сбрасывало многовыделение до одной (To-Do v3.0, п. 22). */
+    SegmentHit segmentAmongSelected(Point p) {
+        SegmentHit hit = hits.segmentAt(p);
+        if (hit != null) {
+            return hit;
+        }
+        for (SchemaEdge e : selectedEdges) {
+            if (e != selectedEdge && (hit = hits.segmentAt(p, e)) != null) {
+                return hit;
+            }
+        }
+        return null;
+    }
+
+    /** Остальные выделенные связи, тянущиеся вместе с главной за один отрезок: связь, её индексы изломов и исходные
+     *  координаты (для отката при записи и для расчёта сдвига). */
+    record SegmentGroupMember(SchemaEdge edge, int wpA, int wpB, double[] startA, double[] startB) { }
+
+    java.util.List<SegmentGroupMember> draggingSegmentGroup = new ArrayList<>();
+    /** Исходные ломаные всех тянущихся связей (глубокие копии) — снимок отмены берётся «до». */
+    java.util.Map<SchemaEdge, List<com.vjstb.ledscheme.model.EdgeWaypoint>> draggingSegmentOriginals = new java.util.LinkedHashMap<>();
+
     SegmentHit segmentAt(Point p) {
         return hits.segmentAt(p);
     }

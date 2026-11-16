@@ -4568,6 +4568,17 @@ public class AppModel {
         changed();
     }
 
+    /** Итоговые маршруты НЕСКОЛЬКИХ связей одним действием отмены — групповой перенос отрезков выделенных линий
+     *  (To-Do v3.0, п. 22). Вызывающий код возвращает связям ИСХОДНЫЕ изломы перед вызовом, чтобы снимок отмены был «до». */
+    public void setSchemaEdgesWaypoints(java.util.Map<SchemaEdge, List<com.vjstb.ledscheme.model.EdgeWaypoint>> finals) {
+        if (finals.isEmpty()) {
+            return;
+        }
+        pushUndo("Правка маршрутов связей");
+        finals.forEach(SchemaEdge::setWaypoints);
+        changed();
+    }
+
     public void setSchemaEdgeDashed(SchemaEdge edge, boolean dashed) {
         pushUndo("Связь пунктиром / сплошной");
         edge.setDashed(dashed);

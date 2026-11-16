@@ -142,6 +142,35 @@ class SchemaCanvasGestureTest {
     }
 
     @Test
+    void draggingASegmentMovesEveryEdgeOfTheSelectedGroupAsOneUndoStep(@TempDir Path dir) {
+        setup(dir);
+        CardPort out2 = model.addCardToNode(a, "Out2", List.of(new CardPort("Ethernet", PortDirection.OUT, 1)))
+                .getPorts().get(0);
+        CardPort in2 = model.addCardToNode(b, "In2", List.of(new CardPort("Ethernet", PortDirection.IN, 1)))
+                .getPorts().get(0);
+        SchemaEdge second = model.addSchemaEdge(SchemaMode.SIGNAL, a.getId(), out2.getId(), b.getId(), in2.getId(), null);
+        second.setRouteMode(EdgeRouteMode.MANUAL);
+        second.setWaypoints(List.of(new EdgeWaypoint(430, 160), new EdgeWaypoint(430, 260)));
+        canvas.renderImage(900, 600, false, 1.0);
+        canvas.selectSingleEdgeForTest(edge);
+        canvas.toggleEdgeSelectionForTest(second);
+        assertEquals(2, canvas.getSelectedEdges().size());
+
+        int undo = model.undoDepth();
+        drag(400, 245, 440, 245, 0); // не возле середины маршрута: там чип «+ подпись»
+        assertEquals(2, canvas.getSelectedEdges().size(), "многовыделение не сброшено нажатием на отрезок");
+        assertEquals(440, edge.getWaypoints().get(0).getX(), 6, "главная линия поехала");
+        assertEquals(470, second.getWaypoints().get(0).getX(), 6, "вторая выделенная — на ту же дельту");
+        assertEquals(undo + 1, model.undoDepth(), "одна запись отмены на всю группу");
+        model.undo();
+        // отмена подменяет объекты связей снимком — читаем их из модели заново
+        for (SchemaEdge e : model.schemaEdgesForCurrentScene(SchemaMode.SIGNAL)) {
+            double expected = e.getId().equals(edge.getId()) ? 400 : 430;
+            assertEquals(expected, e.getWaypoints().get(0).getX(), 1e-6, "отмена вернула обе линии");
+        }
+    }
+
+    @Test
     void ctrlWheelZoomsAndPlainWheelLeavesTheScaleAlone(@TempDir Path dir) {
         setup(dir);
         java.awt.Dimension before = canvas.getPreferredSize();

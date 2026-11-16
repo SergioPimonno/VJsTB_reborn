@@ -117,7 +117,11 @@ final class SchemaHitTester {
      *  под клик по подписи: иначе промах мимо чипа по лежащему под ним среднему отрезку хватал бы отрезок вместо открытия
      *  редактора подписи. */
     SegmentHit segmentAt(Point p) {
-        SchemaEdge selected = ctx.selectedEdge();
+        return segmentAt(p, ctx.selectedEdge());
+    }
+
+    /** То же для заданной связи (групповой перенос отрезков выделенных линий, To-Do v3.0, п. 22). */
+    SegmentHit segmentAt(Point p, SchemaEdge selected) {
         if (selected == null) {
             return null;
         }
