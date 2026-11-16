@@ -99,6 +99,9 @@ public class SetupStagePanel extends JPanel {
     private final JLabel prerigPower = new JLabel();
     private final JLabel prerigWeight = new JLabel();
     private final com.vjstb.ledscheme.ui.SceneCanvasPanel prerigPreview;
+    /** Панель группового редактирования кабинетов (ветка вариантов управления), {@code null} — выключено. */
+    private javax.swing.JComponent selectionToolbar;
+    private com.vjstb.ledscheme.ui.CabinetSelectionEditor selectionEditor;
     private final JButton calcRiggingBtn = new JButton("Рассчитать точки подвеса");
     private final JButton alignCabinetsBtn = new JButton("Выровнять кабинеты по сетке");
 
@@ -1759,6 +1762,15 @@ public class SetupStagePanel extends JPanel {
         canvasFooter.add(showCabinetsCheck);
         canvasFooter.add(UiKit.vgap(4));
         canvasFooter.add(alignCabinetsBtn);
+        boolean editEnabled = com.vjstb.ledscheme.ui.SetupVariant.enabled();
+        if (editEnabled) {
+            selectionEditor = new com.vjstb.ledscheme.ui.CabinetSelectionEditor(model, prerigPreview);
+            prerigPreview.setSelectionEditor(selectionEditor);
+            canvasFooter.add(UiKit.vgap(4));
+            selectionToolbar = selectionEditor.modePanel();
+            selectionToolbar.setVisible(false); // виден только в режиме «Кабинеты по отдельности»
+            canvasFooter.add(selectionToolbar);
+        }
         canvasArea.add(canvasFooter, BorderLayout.SOUTH);
 
         showCabinetsCheck.addActionListener(e -> {
@@ -1769,6 +1781,10 @@ public class SetupStagePanel extends JPanel {
             // порог привязки к соседям физически недостижим мышью при мелком виде).
             prerigPreview.setDetailMode(detail, true, !detail);
             alignCabinetsBtn.setVisible(detail);
+            if (selectionToolbar != null) {
+                selectionToolbar.setVisible(detail);
+                selectionEditor.setActive(detail);
+            }
             canvasFooter.revalidate();
             canvasFooter.repaint();
             if (prerigSection != null) {
@@ -1779,6 +1795,14 @@ public class SetupStagePanel extends JPanel {
             prerigPreview.revalidate();
             prerigPreview.repaint();
         });
+        if (editEnabled && com.vjstb.ledscheme.ui.SetupVariant.onlySetup()) {
+            // тестовая сборка варианта: сразу режим «Кабинеты по отдельности» — именно в нём работает выделение
+            javax.swing.SwingUtilities.invokeLater(() -> {
+                if (!showCabinetsCheck.isSelected()) {
+                    showCabinetsCheck.doClick();
+                }
+            });
+        }
 
         riggingFieldsPanel = UiKit.vbox();
         riggingFieldsPanel.add(UiKit.formRow("Точек подвеса", pRiggingPoints));

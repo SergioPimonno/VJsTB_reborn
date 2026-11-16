@@ -201,6 +201,43 @@ public class SceneCanvasPanel extends JPanel {
     private int viewPressX, viewPressY, viewPanStartX, viewPanStartY;
     private static final double VIEW_ZOOM_MAX = 8.0;
 
+    /** Групповое выделение кабинетов в Сетапе (ветка вариантов управления, см. {@link CabinetSelectionEditor}); {@code null} —
+     *  выключено, поведение холста прежнее. */
+    private CabinetSelectionEditor selectionEditor;
+
+    public void setSelectionEditor(CabinetSelectionEditor editor) {
+        this.selectionEditor = editor;
+        repaint();
+    }
+
+    /** Геометрия сетки экрана в px для редактора выделения: {@code {x0, y0, cellW, cellH}} — как у хит-теста. */
+    int[] gridGeometry(Screen s) {
+        double[] b = boundsMm();
+        CabinetType t = model.typeOf(s);
+        if (b == null || t == null) {
+            return null;
+        }
+        double sc = scaleFor(b, getWidth(), getHeight());
+        int cellW = (int) Math.round(t.getWidthMm() * sc);
+        int cellH = (int) Math.round(t.getHeightMm() * sc);
+        if (cellW <= 0 || cellH <= 0) {
+            return null;
+        }
+        int padding = padding();
+        return new int[]{screenGridX(s, b, sc, padding), screenGridY(s, b, sc, padding), cellW, cellH};
+    }
+
+    /** Прямоугольник кабинета в px с учётом смещения и переопределённого типа (по {@link #gridGeometry}). */
+    java.awt.Rectangle cabinetRect(Screen s, CabinetInstance cab, int[] geo) {
+        CabinetType t = model.typeOf(s);
+        return new java.awt.Rectangle(cabX(cab, t, geo[2], geo[0]), cabY(cab, t, geo[3], geo[1]),
+                effW(cab, t, geo[2]), effH(cab, t, geo[3]));
+    }
+
+    Screen screenAtPoint(int px, int py) {
+        return screenAt(px, py);
+    }
+
     public SceneCanvasPanel(AppModel model, SettingsManager settings) {
         this.model = model;
         this.settings = settings;
@@ -232,6 +269,10 @@ public class SceneCanvasPanel extends JPanel {
                     }
                     return;
                 }
+                if (selectionEditor != null && detailMode && chainController == null && !radialMenuActive
+                        && selectionEditor.mousePressed(e)) {
+                    return;
+                }
                 if (javax.swing.SwingUtilities.isRightMouseButton(e)) {
                     if (detailMode && chainController != null && chainController.isChainBuilding()) {
                         // Кабинет для удаления из строящейся цепочки может принадлежать
@@ -248,8 +289,10 @@ public class SceneCanvasPanel extends JPanel {
                         // в контексте прерига (не при построении цепочки — там ПКМ уже
                         // занят удалением из цепочки, см. ветку выше).
                         Object[] hit = screenAndCabinetAt(e.getX(), e.getY());
-                        if (hit != null && hit[1] != null) {
+                        if (hit != null && hit[1] != null && !((CabinetInstance) hit[1]).isHidden()) {
                             showCabinetRadialMenu(e, (Screen) hit[0], (CabinetInstance) hit[1]);
+                        } else {
+                            showEmptySpaceMenu(e);
                         }
                     }
                     return;
@@ -385,6 +428,9 @@ public class SceneCanvasPanel extends JPanel {
                     setCursor(java.awt.Cursor.getDefaultCursor());
                     return;
                 }
+                if (selectionEditor != null && selectionEditor.mouseReleased(e)) {
+                    return;
+                }
                 lastDragCabId = null;
                 snapGuideAbsMmX = null;
                 snapGuideAbsMmY = null;
@@ -468,6 +514,9 @@ public class SceneCanvasPanel extends JPanel {
                         int ny = Math.max(0, panViewStart.y - dy);
                         viewport.setViewPosition(new java.awt.Point(nx, ny));
                     }
+                    return;
+                }
+                if (selectionEditor != null && selectionEditor.mouseDragged(e)) {
                     return;
                 }
                 if (!javax.swing.SwingUtilities.isLeftMouseButton(e)) {
@@ -691,7 +740,7 @@ public class SceneCanvasPanel extends JPanel {
             // курсор в экран вообще", что рисует paint(), иначе кабинет, вытащенный
             // свободным смещением ЗА номинальную сетку, был бы виден, но недоступен
             // для клика/перетаскивания (баг-репорт).
-            int[] box = screenBoxPx(s, t, b, sc, padding);
+            int[] box = screenBoxPx(s, t, b, sc, padding, true);
             if (px >= box[0] && px <= box[0] + box[2] && py >= box[1] && py <= box[1] + box[3]) {
                 int gridX = screenGridX(s, b, sc, padding);
                 int gridY = screenGridY(s, b, sc, padding);
@@ -758,7 +807,18 @@ public class SceneCanvasPanel extends JPanel {
         String cabId = cab.getId();
         List<RadialMenu.Item> items = new ArrayList<>();
         items.add(RadialMenu.Item.leaf(cab.isHidden() ? "Восстановить кабинет" : "Удалить кабинет",
-                Palette.MUTED, () -> model.toggleCabinetHidden(cabId)));
+                Palette.MUTED, () -> {
+                    // «Инженер»: кабинет из выделенной области — удаляется вся область; вне области — выделение
+                    // сбрасывается и удаляется один кабинет
+                    java.util.Set<String> group = selectionEditor != null && !cab.isHidden()
+                            ? selectionEditor.groupFor(cabId) : java.util.Set.of();
+                    if (group.isEmpty()) {
+                        model.toggleCabinetHidden(cabId);
+                    } else {
+                        model.setCabinetsHidden(group, true);
+                        selectionEditor.clearSelection();
+                    }
+                }));
         if (!cab.isHidden()) {
             List<RadialMenu.Item> sides = addCabinetSubmenu(scr, cabId);
             if (!sides.isEmpty()) {
@@ -798,6 +858,32 @@ public class SceneCanvasPanel extends JPanel {
         // его вызвало — см. class-javadoc radialMenuActive про click-through.
         // SwingUtilities.invokeLater откладывает снятие флага на следующий проход
         // цикла событий, защита остаётся активной до конца обработки текущего клика.
+        RadialMenu.show(this, screenPt.x, screenPt.y, items,
+                () -> javax.swing.SwingUtilities.invokeLater(() -> radialMenuActive = false));
+    }
+
+    /** ПКМ по пустому месту при выбранном экране (запрос 2026-11-14): «Добавить кабинет» ставит кабинет в ячейку под
+     *  курсором — в любой точке, сетка экрана нарастает сама (новые промежуточные ячейки скрыты). Дальше кабинет можно
+     *  двигать как обычно. ПКМ по кабинету показывает его собственное меню, где «Добавить» даёт сторону. */
+    private void showEmptySpaceMenu(MouseEvent e) {
+        Screen scr = model.getCurrentScreen();
+        int[] geo = scr == null ? null : gridGeometry(scr);
+        if (geo == null) {
+            return;
+        }
+        int col = Math.floorDiv(e.getX() - geo[0], geo[2]);
+        int row = Math.floorDiv(e.getY() - geo[1], geo[3]);
+        List<RadialMenu.Item> items = new ArrayList<>();
+        items.add(RadialMenu.Item.leaf("Добавить кабинет", Palette.ACCENT, () -> {
+            try {
+                model.addCabinetsAtCells(List.of(new int[]{row, col}));
+            } catch (com.vjstb.ledscheme.service.ScreenLogic.CabinetAddException ex) {
+                javax.swing.JOptionPane.showMessageDialog(SceneCanvasPanel.this, ex.getMessage(),
+                        "Добавить кабинет", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+            }
+        }));
+        radialMenuActive = true;
+        java.awt.Point screenPt = e.getLocationOnScreen();
         RadialMenu.show(this, screenPt.x, screenPt.y, items,
                 () -> javax.swing.SwingUtilities.invokeLater(() -> radialMenuActive = false));
     }
@@ -912,7 +998,12 @@ public class SceneCanvasPanel extends JPanel {
 
     private void applyType(String cabId, String typeId) {
         try {
-            model.setCabinetTypeOverride(cabId, typeId);
+            java.util.Set<String> group = selectionEditor != null ? selectionEditor.groupFor(cabId) : java.util.Set.of();
+            if (group.isEmpty()) {
+                model.setCabinetTypeOverride(cabId, typeId);
+            } else {
+                model.setCabinetsType(group, typeId); // кабинет из выделенной области — тип всей области
+            }
         } catch (RuntimeException ex) {
             javax.swing.JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка",
                     javax.swing.JOptionPane.ERROR_MESSAGE);
@@ -1265,12 +1356,23 @@ public class SceneCanvasPanel extends JPanel {
      *  и той же формулы позиции кабинета, что и сама сетка — они больше не могут
      *  разъехаться, независимо от числа колонок. */
     private int[] screenBoxPx(Screen s, CabinetType t, double[] b, double sc, int padding) {
+        return screenBoxPx(s, t, b, sc, padding, false);
+    }
+
+    /** {@code includeGrid=true} — габарит для хит-теста: вся сетка вместе с удалёнными ячейками (по ним тоже кликают);
+     *  {@code false} — рамка экрана по видимым кабинетам. */
+    private int[] screenBoxPx(Screen s, CabinetType t, double[] b, double sc, int padding, boolean includeGrid) {
         int cellW = (int) Math.round(t.getWidthMm() * sc);
         int cellH = (int) Math.round(t.getHeightMm() * sc);
-        int minX = 0, minY = 0;
-        int maxX = s.getCols() * cellW;
-        int maxY = s.getRows() * cellH;
+        // Рамка = габарит ВИДИМЫХ кабинетов (запрос 2026-11-14: «рамка всегда пересчитывается от формы экрана»): удалённые
+        // (скрытые) ячейки остаются в сетке и в разрешении, но рамку не растягивают и не создают ложных «наложений» экранов.
+        // Экран без видимых кабинетов — прежняя рамка по всей сетке.
+        int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE;
         for (CabinetInstance cab : s.getCabinets()) {
+            if (cab.isHidden()) {
+                continue;
+            }
             CabinetType eff = ScreenLogic.effectiveType(cab, t, model.getWorkspace());
             int ew = (int) Math.round(ScreenLogic.effectiveCellW(eff, t, cellW));
             int eh = (int) Math.round(ScreenLogic.effectiveCellH(eff, t, cellH));
@@ -1282,6 +1384,12 @@ public class SceneCanvasPanel extends JPanel {
             minY = Math.min(minY, y0);
             maxX = Math.max(maxX, x0 + ew);
             maxY = Math.max(maxY, y0 + eh);
+        }
+        if (minX == Integer.MAX_VALUE || includeGrid) {
+            minX = Math.min(includeGrid && minX != Integer.MAX_VALUE ? minX : 0, 0);
+            minY = Math.min(includeGrid && minY != Integer.MAX_VALUE ? minY : 0, 0);
+            maxX = Math.max(maxX == Integer.MIN_VALUE ? 0 : maxX, s.getCols() * cellW);
+            maxY = Math.max(maxY == Integer.MIN_VALUE ? 0 : maxY, s.getRows() * cellH);
         }
         int x = screenGridX(s, b, sc, padding) + minX;
         int y = screenGridY(s, b, sc, padding) + minY;
@@ -1640,6 +1748,10 @@ public class SceneCanvasPanel extends JPanel {
         }
 
         drawSnapGuides(g2, screenBoxes, b, sc, padding, width, height);
+
+        if (selectionEditor != null && detailMode && chainController == null) {
+            selectionEditor.paintOverlay(g2);
+        }
 
         g2.dispose();
     }
@@ -2119,20 +2231,15 @@ public class SceneCanvasPanel extends JPanel {
             if (ta == null) {
                 continue;
             }
-            double aw = a.getCols() * ta.getWidthMm();
-            double ah = a.getRows() * ta.getHeightMm();
+            double[] ra = visibleRectMm(a, ta);
             for (int j = i + 1; j < screens.size(); j++) {
                 Screen b = screens.get(j);
                 CabinetType tb = model.typeOf(b);
                 if (tb == null) {
                     continue;
                 }
-                double bw = b.getCols() * tb.getWidthMm();
-                double bh = b.getRows() * tb.getHeightMm();
-                boolean disjoint = a.getPosXMm() + aw <= b.getPosXMm()
-                        || b.getPosXMm() + bw <= a.getPosXMm()
-                        || a.getPosYMm() + ah <= b.getPosYMm()
-                        || b.getPosYMm() + bh <= a.getPosYMm();
+                double[] rb = visibleRectMm(b, tb);
+                boolean disjoint = ra[2] <= rb[0] || rb[2] <= ra[0] || ra[3] <= rb[1] || rb[3] <= ra[1];
                 if (!disjoint) {
                     result.add(a);
                     result.add(b);
@@ -2140,6 +2247,28 @@ public class SceneCanvasPanel extends JPanel {
             }
         }
         return result;
+    }
+
+    /** Габарит ВИДИМЫХ кабинетов экрана на сцене, мм {@code {x0, y0, x1, y1}} — по нему считается наложение экранов:
+     *  удалённые (скрытые) ячейки остаются в сетке, но физически экран не занимают. Без видимых кабинетов — вся сетка. */
+    private static double[] visibleRectMm(Screen s, CabinetType t) {
+        double x0 = Double.MAX_VALUE, y0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, y1 = -Double.MAX_VALUE;
+        for (CabinetInstance c : s.getCabinets()) {
+            if (c.isHidden()) {
+                continue;
+            }
+            double cx = s.getPosXMm() + c.getColIndex() * t.getWidthMm() + c.getOffsetXMm();
+            double cy = s.getPosYMm() + c.getRowIndex() * t.getHeightMm() + c.getOffsetYMm();
+            x0 = Math.min(x0, cx);
+            y0 = Math.min(y0, cy);
+            x1 = Math.max(x1, cx + t.getWidthMm());
+            y1 = Math.max(y1, cy + t.getHeightMm());
+        }
+        if (x0 == Double.MAX_VALUE) {
+            return new double[]{s.getPosXMm(), s.getPosYMm(), s.getPosXMm() + s.getCols() * t.getWidthMm(),
+                    s.getPosYMm() + s.getRows() * t.getHeightMm()};
+        }
+        return new double[]{x0, y0, x1, y1};
     }
 
     private static Color blendRed(Color base) {

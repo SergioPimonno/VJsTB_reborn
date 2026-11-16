@@ -98,6 +98,10 @@ public class MainFrame extends JFrame {
         JPanel top = new JPanel(new BorderLayout());
         StageSwitcher switcher = new StageSwitcher(this::switchStage);
         this.stageSwitcher = switcher;
+        if (SetupVariant.onlySetup()) {
+            // тестовая сборка варианта управления Сетапом: остальные этапы скрыты
+            switcher.setVisible(false);
+        }
         top.add(switcher, BorderLayout.CENTER);
         JPanel toolRow = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 4));
         undoButton.setToolTipText("Отменить последнее действие (Ctrl+Z). ПКМ — список действий для отмены сразу нескольких");

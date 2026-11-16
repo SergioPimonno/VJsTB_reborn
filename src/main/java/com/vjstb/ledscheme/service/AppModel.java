@@ -7807,6 +7807,120 @@ public class AppModel {
 
     // ---- cabinet edits ----
 
+    // ---- массовые операции над кабинетами текущего экрана (выделение в Сетапе, 2026-11-14); каждая — ОДНА запись отмены ----
+
+    private List<CabinetInstance> cabinetsByIds(Screen screen, java.util.Collection<String> ids) {
+        List<CabinetInstance> list = new ArrayList<>();
+        for (CabinetInstance c : screen.getCabinets()) {
+            if (ids.contains(c.getId())) {
+                list.add(c);
+            }
+        }
+        return list;
+    }
+
+    /** Прячет («удаляет») или возвращает выбранные кабинеты; спрятанные убираются из цепочек, карт и блоков питания. */
+    public int setCabinetsHidden(java.util.Collection<String> ids, boolean hidden) {
+        Screen screen = currentScreen;
+        if (screen == null) {
+            return 0;
+        }
+        List<CabinetInstance> targets = new ArrayList<>();
+        for (CabinetInstance c : cabinetsByIds(screen, ids)) {
+            if (c.isHidden() != hidden) {
+                targets.add(c);
+            }
+        }
+        if (targets.isEmpty()) {
+            return 0;
+        }
+        pushUndo(hidden ? "Удаление кабинетов" : "Добавление кабинетов");
+        List<String> changedIds = new ArrayList<>();
+        for (CabinetInstance c : targets) {
+            c.setHidden(hidden);
+            changedIds.add(c.getId());
+            if (hidden) {
+                removeCabinetFromAllChains(c.getId());
+            }
+        }
+        if (hidden) {
+            dropModulesFromCardsAndSupplies(screen, changedIds);
+        }
+        resyncPowerSockets(screen);
+        resyncSignalSockets(screen);
+        changed();
+        return targets.size();
+    }
+
+    /** Назначает тип кабинета всем выбранным видимым ячейкам (null — тип экрана по умолчанию). */
+    public int setCabinetsType(java.util.Collection<String> ids, String cabinetTypeId) {
+        Screen screen = currentScreen;
+        if (screen == null) {
+            return 0;
+        }
+        if (cabinetTypeId != null && workspace.cabinetTypeById(cabinetTypeId) == null) {
+            throw new IllegalArgumentException("Тип кабинета не найден в библиотеке");
+        }
+        List<CabinetInstance> targets = new ArrayList<>();
+        for (CabinetInstance c : cabinetsByIds(screen, ids)) {
+            if (!c.isHidden()) {
+                targets.add(c);
+            }
+        }
+        if (targets.isEmpty()) {
+            return 0;
+        }
+        pushUndo("Смена типа кабинетов");
+        for (CabinetInstance cab : targets) {
+            cab.setCabinetTypeId(cabinetTypeId);
+            if (cab.getShapeOverride() != null) {
+                CabinetType effective = cabinetTypeId != null ? workspace.cabinetTypeById(cabinetTypeId) : typeOf(screen);
+                if (effective != null && !effective.getAllowedShapes().contains(cab.getShapeOverride())) {
+                    cab.setShapeOverride(null);
+                }
+            }
+        }
+        reconcileModules(screen);
+        changed();
+        return targets.size();
+    }
+
+    /** Сдвигает выбранные кабинеты по сетке на {@code (dRow, dCol)}; {@code false} — путь занят видимым кабинетом. */
+    public boolean moveCabinets(java.util.Collection<String> ids, int dRow, int dCol) {
+        Screen screen = currentScreen;
+        if (screen == null) {
+            return false;
+        }
+        Screen probe = screen.copy();
+        if (!ScreenLogic.moveCabinets(probe, typeOf(screen), new java.util.HashSet<>(ids), dRow, dCol)) {
+            return false;
+        }
+        pushUndo("Сдвиг группы кабинетов");
+        ScreenLogic.moveCabinets(screen, typeOf(screen), new java.util.HashSet<>(ids), dRow, dCol);
+        reconcileModules(screen);
+        resyncPowerSockets(screen);
+        resyncSignalSockets(screen);
+        changed();
+        return true;
+    }
+
+    /** Добавляет кабинеты в произвольные ячейки {@code (ряд, колонка)} текущего экрана (см. {@link
+     *  ScreenLogic#addCabinetsAt}); одна запись отмены. Возвращает id добавленных кабинетов. */
+    public List<String> addCabinetsAtCells(List<int[]> cells) {
+        Screen screen = currentScreen;
+        if (screen == null || cells.isEmpty()) {
+            return new ArrayList<>();
+        }
+        ScreenLogic.addCabinetsAt(screen.copy(), typeOf(screen), cells); // проба: исключение не оставляет записи отмены
+        pushUndo("Добавление кабинетов");
+        List<String> ids = ScreenLogic.addCabinetsAt(screen, typeOf(screen), cells);
+        reconcileModules(screen);
+        resyncPowerSockets(screen);
+        resyncSignalSockets(screen);
+        changed();
+        return ids;
+    }
+
     /** Сторона, с которой добавляется кабинет рядом с выбранным. */
     public enum CabinetSide {
         LEFT(0, -1), RIGHT(0, 1), TOP(-1, 0), BOTTOM(1, 0);

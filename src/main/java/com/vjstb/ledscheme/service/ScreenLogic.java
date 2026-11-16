@@ -1310,6 +1310,265 @@ public final class ScreenLogic {
         return Math.abs(sum) / 2;
     }
 
+    /**
+     * Сдвигает группу кабинетов по сетке на {@code (dRow, dCol)} ячеек (выделенная область целиком, запрос 2026-11-14).
+     * Целевая ячейка, не входящая в группу, должна быть СКРЫТА (или за границей сетки — тогда сетка растёт, новые ячейки
+     * скрытые); скрытая ячейка занимает освободившееся место. Сдвиг влево/вверх за границу сдвигает индексы всех
+     * кабинетов, а позицию экрана компенсирует, как {@link #addCabinetAt}.
+     *
+     * @return {@code false}, если путь занят видимым кабинетом — тогда ничего не меняется
+     */
+    public static boolean moveCabinets(Screen screen, CabinetType type, java.util.Set<String> ids, int dRow, int dCol) {
+        List<CabinetInstance> group = new ArrayList<>();
+        for (CabinetInstance c : screen.getCabinets()) {
+            if (ids.contains(c.getId()) && !c.isHidden()) { // пустые (удалённые) ячейки не двигаются
+                group.add(c);
+            }
+        }
+        if (group.isEmpty() || (dRow == 0 && dCol == 0)) {
+            return false;
+        }
+        for (CabinetInstance c : group) {
+            CabinetInstance occupant = findAt(screen.getCabinets(), c.getRowIndex() + dRow, c.getColIndex() + dCol);
+            if (occupant != null && !group.contains(occupant) && !occupant.isHidden()) {
+                return false;
+            }
+        }
+        int minRow = Integer.MAX_VALUE;
+        int minCol = Integer.MAX_VALUE;
+        int maxRow = Integer.MIN_VALUE;
+        int maxCol = Integer.MIN_VALUE;
+        for (CabinetInstance c : group) {
+            minRow = Math.min(minRow, c.getRowIndex() + dRow);
+            minCol = Math.min(minCol, c.getColIndex() + dCol);
+            maxRow = Math.max(maxRow, c.getRowIndex() + dRow);
+            maxCol = Math.max(maxCol, c.getColIndex() + dCol);
+        }
+        java.util.Set<CabinetInstance> preEmpty = emptyEdgeCabinets(screen);
+        int shiftRows = Math.max(0, -minRow);
+        int shiftCols = Math.max(0, -minCol);
+        growGrid(screen, type, shiftRows, shiftCols, Math.max(screen.getRows(), maxRow + shiftRows + 1),
+                Math.max(screen.getCols(), maxCol + shiftCols + 1));
+        List<int[]> vacated = new ArrayList<>();
+        for (CabinetInstance c : group) {
+            vacated.add(new int[]{c.getRowIndex(), c.getColIndex()});
+        }
+        List<CabinetInstance> swapped = new ArrayList<>();
+        for (CabinetInstance c : group) {
+            CabinetInstance occupant = findAt(screen.getCabinets(), c.getRowIndex() + dRow, c.getColIndex() + dCol);
+            if (occupant != null && !group.contains(occupant)) {
+                swapped.add(occupant);
+            }
+        }
+        for (CabinetInstance c : group) {
+            c.setRowIndex(c.getRowIndex() + dRow);
+            c.setColIndex(c.getColIndex() + dCol);
+        }
+        // освободившиеся места (не занятые новыми позициями группы) достаются вытесненным скрытым ячейкам
+        java.util.Iterator<CabinetInstance> it = swapped.iterator();
+        for (int[] v : vacated) {
+            boolean taken = false;
+            for (CabinetInstance c : group) {
+                taken |= c.getRowIndex() == v[0] && c.getColIndex() == v[1];
+            }
+            if (!taken && it.hasNext()) {
+                CabinetInstance occ = it.next();
+                occ.setRowIndex(v[0]);
+                occ.setColIndex(v[1]);
+            }
+        }
+        trimGrownEdges(screen, type, preEmpty);
+        return true;
+    }
+
+    /** Кабинеты крайних рядов/колонок, которые ДО операции уже были целиком пустыми (пользователь оставил их сам). */
+    private static java.util.Set<CabinetInstance> emptyEdgeCabinets(Screen screen) {
+        java.util.Set<CabinetInstance> set = new java.util.HashSet<>();
+        int[][] edges = {{1, 0}, {1, screen.getRows() - 1}, {0, 0}, {0, screen.getCols() - 1}};
+        for (int[] e : edges) {
+            boolean horizontal = e[0] == 1;
+            if (lineHidden(screen, horizontal, e[1])) {
+                for (CabinetInstance c : screen.getCabinets()) {
+                    if ((horizontal ? c.getRowIndex() : c.getColIndex()) == e[1]) {
+                        set.add(c);
+                    }
+                }
+            }
+        }
+        return set;
+    }
+
+    /** Есть ли в линии кабинет, которого не было среди заранее пустых (нарощенный операцией или бывший видимым). */
+    private static boolean lineIsOurs(Screen screen, boolean horizontal, int index, java.util.Set<CabinetInstance> pre) {
+        for (CabinetInstance c : screen.getCabinets()) {
+            if ((horizontal ? c.getRowIndex() : c.getColIndex()) == index && !pre.contains(c)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** После сдвига убирает пустые края, которые появились из-за самой операции (нарощенные или опустевшие после
+     *  сдвига), но не те пустые ряды/колонки, что пользователь оставил сам, — иначе экран разрастается пустой сеткой и
+     *  начинает «перекрываться» с соседями. */
+    private static void trimGrownEdges(Screen screen, CabinetType type, java.util.Set<CabinetInstance> pre) {
+        boolean again = true;
+        while (again) {
+            again = false;
+            int last = screen.getRows() - 1;
+            int lastC = screen.getCols() - 1;
+            if (screen.getRows() > 1 && lineHidden(screen, true, last) && lineIsOurs(screen, true, last, pre)) {
+                deleteLine(screen, type, true, last);
+                again = true;
+            } else if (screen.getRows() > 1 && lineHidden(screen, true, 0) && lineIsOurs(screen, true, 0, pre)) {
+                deleteLine(screen, type, true, 0);
+                again = true;
+            } else if (screen.getCols() > 1 && lineHidden(screen, false, lastC)
+                    && lineIsOurs(screen, false, lastC, pre)) {
+                deleteLine(screen, type, false, lastC);
+                again = true;
+            } else if (screen.getCols() > 1 && lineHidden(screen, false, 0) && lineIsOurs(screen, false, 0, pre)) {
+                deleteLine(screen, type, false, 0);
+                again = true;
+            }
+        }
+    }
+
+    private static boolean lineHidden(Screen screen, boolean horizontal, int index) {
+        for (CabinetInstance c : screen.getCabinets()) {
+            if ((horizontal ? c.getRowIndex() : c.getColIndex()) == index && !c.isHidden()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Добавляет кабинеты в произвольные ячейки {@code (ряд, колонка)} относительно сетки экрана — в любой точке, не только
+     * рядом с существующими (запрос 2026-11-14: «для выбранного экрана в любой точке можно добавить кабинет, а дальше
+     * размещать куда нужно»). Сетка нарастает до нужных ячеек (слева/сверху — со сдвигом индексов и компенсацией позиции
+     * экрана), промежуточные ячейки остаются скрытыми.
+     *
+     * @return id добавленных (или возвращённых) кабинетов
+     * @throws CabinetAddException сетка получилась бы неоправданно большой
+     */
+    public static List<String> addCabinetsAt(Screen screen, CabinetType type, List<int[]> cells) {
+        List<String> ids = new ArrayList<>();
+        if (cells.isEmpty()) {
+            return ids;
+        }
+        int minR = 0;
+        int minC = 0;
+        int maxR = screen.getRows() - 1;
+        int maxC = screen.getCols() - 1;
+        for (int[] cell : cells) {
+            minR = Math.min(minR, cell[0]);
+            minC = Math.min(minC, cell[1]);
+            maxR = Math.max(maxR, cell[0]);
+            maxC = Math.max(maxC, cell[1]);
+        }
+        long total = (long) (maxR - minR + 1) * (maxC - minC + 1);
+        if (total > 20000) {
+            throw new CabinetAddException("Экран получился бы слишком большим. Добавляйте кабинеты ближе к экрану.");
+        }
+        int shiftRows = -minR;
+        int shiftCols = -minC;
+        growGrid(screen, type, shiftRows, shiftCols, maxR + shiftRows + 1, maxC + shiftCols + 1);
+        for (int[] cell : cells) {
+            CabinetInstance cab = findAt(screen.getCabinets(), cell[0] + shiftRows, cell[1] + shiftCols);
+            if (cab != null) {
+                cab.setHidden(false);
+                ids.add(cab.getId());
+            }
+        }
+        return ids;
+    }
+
+    /** Наращивает сетку: {@code shiftRows/shiftCols} — на сколько сдвинуть существующие индексы (рост сверху/слева,
+     *  позиция экрана компенсируется), {@code newRows/newCols} — итоговый размер; новые ячейки — скрытые. */
+    private static void growGrid(Screen screen, CabinetType type, int shiftRows, int shiftCols, int newRows, int newCols) {
+        if (shiftRows > 0 || shiftCols > 0) {
+            for (CabinetInstance c : screen.getCabinets()) {
+                c.setRowIndex(c.getRowIndex() + shiftRows);
+                c.setColIndex(c.getColIndex() + shiftCols);
+            }
+            if (type != null) {
+                screen.setPosXMm(screen.getPosXMm() - shiftCols * type.getWidthMm());
+                screen.setPosYMm(screen.getPosYMm() - shiftRows * type.getHeightMm());
+            }
+            shiftStructureData(screen, type, shiftRows, shiftCols);
+        }
+        int rows = Math.max(newRows, screen.getRows() + shiftRows);
+        int cols = Math.max(newCols, screen.getCols() + shiftCols);
+        List<CabinetInstance> all = new ArrayList<>(screen.getCabinets());
+        for (int r = 0; r < rows; r++) {
+            for (int c = 0; c < cols; c++) {
+                if (findAt(all, r, c) == null) {
+                    CabinetInstance cab = new CabinetInstance(r, c);
+                    cab.setHidden(true);
+                    all.add(cab);
+                }
+            }
+        }
+        screen.setCabinets(all);
+        screen.setRows(rows);
+        screen.setCols(cols);
+    }
+
+    /** Удаляет ряд/колонку целиком (кабинеты вместе с ячейками, сетка уменьшается). Физическое положение оставшихся
+     *  не меняется: при удалении первого ряда/колонки позиция экрана компенсируется. Последний ряд/колонку удалить нельзя.
+     *  @return id удалённых кабинетов (для чистки цепочек), пусто — ничего не сделано */
+    private static List<String> deleteLine(Screen screen, CabinetType type, boolean horizontal, int index) {
+        int size = horizontal ? screen.getRows() : screen.getCols();
+        List<String> removed = new ArrayList<>();
+        if (size <= 1 || index < 0 || index >= size) {
+            return removed;
+        }
+        List<CabinetInstance> keep = new ArrayList<>();
+        for (CabinetInstance c : screen.getCabinets()) {
+            int v = horizontal ? c.getRowIndex() : c.getColIndex();
+            if (v == index) {
+                removed.add(c.getId());
+                continue;
+            }
+            if (v > index) {
+                if (horizontal) {
+                    c.setRowIndex(c.getRowIndex() - 1);
+                } else {
+                    c.setColIndex(c.getColIndex() - 1);
+                }
+            }
+            keep.add(c);
+        }
+        screen.setCabinets(keep);
+        if (horizontal) {
+            screen.setRows(size - 1);
+        } else {
+            screen.setCols(size - 1);
+        }
+        if (index == 0 && type != null) {
+            screen.setPosXMm(screen.getPosXMm() + (horizontal ? 0 : type.getWidthMm()));
+            screen.setPosYMm(screen.getPosYMm() + (horizontal ? type.getHeightMm() : 0));
+        }
+        List<com.vjstb.ledscheme.model.FloorFrameCell> floor = new ArrayList<>();
+        for (com.vjstb.ledscheme.model.FloorFrameCell f : screen.getFloorFrameCells()) {
+            int v = horizontal ? f.getRow() : f.getCol();
+            if (v == index) {
+                continue;
+            }
+            if (v > index) {
+                if (horizontal) {
+                    f.setRow(f.getRow() - 1);
+                } else {
+                    f.setCol(f.getCol() - 1);
+                }
+            }
+            floor.add(f);
+        }
+        screen.setFloorFrameCells(floor);
+        return removed;
+    }
+
     private static CabinetInstance findAt(List<CabinetInstance> list, int row, int col) {
         for (CabinetInstance c : list) {
             if (c.getRowIndex() == row && c.getColIndex() == col) {
