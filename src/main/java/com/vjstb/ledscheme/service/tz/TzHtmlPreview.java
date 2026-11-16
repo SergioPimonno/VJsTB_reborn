@@ -70,6 +70,17 @@ public final class TzHtmlPreview {
                     sb.append("<p align='center'><img src='").append(f.toURI()).append("' width='").append(w)
                             .append("'><br><i>").append(esc(pic.caption())).append("</i></p>");
                 }
+            } else if (e instanceof TzDocument.PictureRow row) {
+                sb.append("<table width='100%' cellpadding='2' cellspacing='0'><tr>");
+                for (TzDocument.Picture pic : row.pictures()) {
+                    File f = saveImage(pic.image(), pic.widthPercent(), imageDir, ++imgNo);
+                    if (f != null) {
+                        int w = PAGE_WIDTH * pic.widthPercent() / 100;
+                        sb.append("<td align='center' valign='top'><img src='").append(f.toURI()).append("' width='").append(w)
+                                .append("'><br><i>").append(esc(pic.caption())).append("</i></td>");
+                    }
+                }
+                sb.append("</tr></table>");
             } else if (e instanceof TzDocument.PageBreak) {
                 sb.append("<hr>");
             }

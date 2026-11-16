@@ -129,6 +129,8 @@ public final class TzDocxWriter {
             if (pic.image() != null) {
                 picture(d, pic.image(), pic.widthPercent(), pic.caption());
             }
+        } else if (e instanceof TzDocument.PictureRow row) {
+            pictureRow(d, row);
         } else if (e instanceof TzDocument.PageBreak) {
             d.createParagraph().createRun().addBreak(BreakType.PAGE);
         }
@@ -178,6 +180,42 @@ public final class TzDocxWriter {
             cell.getCTTc().addNewTcPr().addNewShd().setVal(STShd.CLEAR);
             cell.getCTTc().getTcPr().getShd().setFill(headerFill);
         }
+    }
+
+    /** Ряд картинок: таблица без границ, по ячейке на картинку; ширина ячейки — доля ширины текста картинки. */
+    private static void pictureRow(XWPFDocument d, TzDocument.PictureRow row) throws IOException,
+            org.apache.poi.openxml4j.exceptions.InvalidFormatException {
+        int n = row.pictures().size();
+        XWPFTable t = d.createTable(1, n);
+        t.setInsideHBorder(XWPFTable.XWPFBorderType.NONE, 0, 0, "FFFFFF");
+        t.setInsideVBorder(XWPFTable.XWPFBorderType.NONE, 0, 0, "FFFFFF");
+        t.setTopBorder(XWPFTable.XWPFBorderType.NONE, 0, 0, "FFFFFF");
+        t.setBottomBorder(XWPFTable.XWPFBorderType.NONE, 0, 0, "FFFFFF");
+        t.setLeftBorder(XWPFTable.XWPFBorderType.NONE, 0, 0, "FFFFFF");
+        t.setRightBorder(XWPFTable.XWPFBorderType.NONE, 0, 0, "FFFFFF");
+        for (int i = 0; i < n; i++) {
+            TzDocument.Picture p = row.pictures().get(i);
+            XWPFTableCell cell = t.getRow(0).getCell(i);
+            cell.getCTTc().addNewTcPr().addNewTcW().setW(java.math.BigInteger.valueOf(
+                    Math.round(TEXT_WIDTH_CM / 2.54 * 1440 * p.widthPercent() / 100.0)));
+            double wCm = TEXT_WIDTH_CM * p.widthPercent() / 100.0;
+            double hCm = wCm * p.image().getHeight() / Math.max(1, p.image().getWidth());
+            ByteArrayOutputStream png = new ByteArrayOutputStream();
+            ImageIO.write(toRgb(p.image()), "png", png);
+            XWPFParagraph pp = cell.getParagraphs().get(0);
+            pp.setAlignment(ParagraphAlignment.CENTER);
+            pp.createRun().addPicture(new ByteArrayInputStream(png.toByteArray()), XWPFDocument.PICTURE_TYPE_PNG, "image.png",
+                    Units.toEMU(wCm / 2.54 * 72), Units.toEMU(hCm / 2.54 * 72));
+            if (p.caption() != null && !p.caption().isBlank()) {
+                XWPFParagraph c = cell.addParagraph();
+                c.setAlignment(ParagraphAlignment.CENTER);
+                XWPFRun cr = c.createRun();
+                cr.setItalic(true);
+                cr.setFontSize(8);
+                cr.setText(p.caption());
+            }
+        }
+        d.createParagraph().setSpacingAfter(120);
     }
 
     private static void picture(XWPFDocument d, BufferedImage img, int widthPercent, String caption) throws IOException,

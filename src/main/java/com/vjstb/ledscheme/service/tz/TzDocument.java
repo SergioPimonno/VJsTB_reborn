@@ -10,7 +10,7 @@ import java.util.List;
 public record TzDocument(String fontName, String accentColor, String logoPath, List<Element> elements) {
 
     /** Элемент документа. */
-    public sealed interface Element permits Heading, Paragraph, Bullets, Table, KeyValue, Picture, PageBreak {
+    public sealed interface Element permits Heading, Paragraph, Bullets, Table, KeyValue, Picture, PictureRow, PageBreak {
     }
 
     public record Heading(String text, int level) implements Element {
@@ -31,6 +31,11 @@ public record TzDocument(String fontName, String accentColor, String logoPath, L
 
     /** Картинка шириной {@code widthPercent} % области текста; {@code image} может быть {@code null} (нет данных). */
     public record Picture(String caption, BufferedImage image, int widthPercent) implements Element {
+    }
+
+    /** Несколько картинок в один ряд; {@code widthPercent} каждой — её доля ширины области текста (с зазорами ряд
+     *  помещается в 100 %), см. {@link TzPictureLayout}. */
+    public record PictureRow(List<Picture> pictures) implements Element {
     }
 
     public record PageBreak() implements Element {

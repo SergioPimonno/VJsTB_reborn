@@ -468,15 +468,26 @@ public class SchemaPanel extends JPanel {
                 // узла (сколько экземпляров каждой карты), а не копировать пресет
                 // один-в-один как есть (одинаковых карт в устройстве может быть
                 // несколько, см. Task #59).
-                java.util.List<String> cardOrder = new AssembleCardsDialog(
-                        SwingUtilities.getWindowAncestor(this), preset, model.cardTemplatesOf(preset),
-                        preset.getDefaultCardTemplateIds(), "Состав карт — " + preset.getName(), "Добавить узел")
-                        .showDialog();
-                if (cardOrder == null) {
-                    return;
+                java.util.List<com.vjstb.ledscheme.model.SchemaCard> templates = model.cardTemplatesOf(preset);
+                java.util.List<String> defaults = preset.getDefaultCardTemplateIds();
+                java.util.List<String> cardOrder;
+                if (templates.size() == 1 && (defaults == null || defaults.isEmpty()
+                        || defaults.equals(java.util.List.of(templates.get(0).getId())))) {
+                    // единственная карта и она же по умолчанию — выбирать нечего: блок сразу на схему (To-Do v3.0, п. 14);
+                    // не хватает карты — редактор карт открывается уже из созданного блока
+                    cardOrder = java.util.List.of(templates.get(0).getId());
+                } else {
+                    cardOrder = new AssembleCardsDialog(
+                            SwingUtilities.getWindowAncestor(this), preset, templates,
+                            defaults, "Состав карт — " + preset.getName(), "Добавить узел")
+                            .showDialog();
+                    if (cardOrder == null) {
+                        return;
+                    }
                 }
+                java.util.List<String> order = cardOrder;
                 canvas.beginPlacement(preset.getName(), 220, 130,
-                        p -> model.addSchemaNodeFromPresetWithCardOrder(mode, preset, p.x, p.y, cardOrder));
+                        p -> model.addSchemaNodeFromPresetWithCardOrder(mode, preset, p.x, p.y, order));
             } else {
                 canvas.beginPlacement(preset.getName(), 220, 130,
                         p -> model.addSchemaNodeFromPreset(mode, preset, p.x, p.y));

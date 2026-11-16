@@ -231,6 +231,8 @@ public final class TzPdfWriter {
                 if (pic.image() != null) {
                     picture(pic.image(), pic.widthPercent(), pic.caption());
                 }
+            } else if (e instanceof TzDocument.PictureRow row) {
+                pictureRow(row);
             } else if (e instanceof TzDocument.PageBreak) {
                 newPage();
             }
@@ -330,6 +332,52 @@ public final class TzPdfWriter {
                 x += w[c];
             }
             y -= h;
+        }
+
+        /** Ряд картинок слева направо: ширины по долям области текста, подписи под каждой (с переносом по её ширине). */
+        void pictureRow(TzDocument.PictureRow row) throws IOException {
+            float gap = TEXT_W * (float) (TzPictureLayout.GAP_PERCENT / 100);
+            float maxPicH = 0;
+            float maxCapH = 0;
+            List<float[]> sizes = new ArrayList<>();
+            List<List<String>> caps = new ArrayList<>();
+            for (TzDocument.Picture p : row.pictures()) {
+                float w = TEXT_W * p.widthPercent() / 100f;
+                float h = w * p.image().getHeight() / Math.max(1, p.image().getWidth());
+                sizes.add(new float[]{w, h});
+                maxPicH = Math.max(maxPicH, h);
+                List<String> lines = p.caption() == null || p.caption().isBlank() ? List.of()
+                        : wrap(regular, p.caption(), 8, w);
+                caps.add(lines);
+                maxCapH = Math.max(maxCapH, lines.size() * 8 * LEADING);
+            }
+            need(maxPicH + maxCapH + 16);
+            y -= 6;
+            float total = -gap;
+            for (float[] sz : sizes) {
+                total += sz[0] + gap;
+            }
+            float x = MARGIN + (TEXT_W - total) / 2;
+            float top = y;
+            for (int i = 0; i < sizes.size(); i++) {
+                TzDocument.Picture p = row.pictures().get(i);
+                float[] sz = sizes.get(i);
+                PDImageXObject img = LosslessFactory.createFromImage(pdf, toRgb(p.image()));
+                cs.drawImage(img, x, top - sz[1], sz[0], sz[1]);
+                float cy = top - sz[1] - 4;
+                for (String line : caps.get(i)) {
+                    float lw = width(regular, line, 8);
+                    cy -= 8 * LEADING;
+                    cs.beginText();
+                    cs.setFont(regular, 8);
+                    cs.setNonStrokingColor(Color.DARK_GRAY);
+                    cs.newLineAtOffset(x + (sz[0] - lw) / 2, cy + 8 * (LEADING - 1));
+                    cs.showText(line);
+                    cs.endText();
+                }
+                x += sz[0] + gap;
+            }
+            y = top - maxPicH - 4 - maxCapH - 6;
         }
 
         void picture(BufferedImage img, int widthPercent, String caption) throws IOException {

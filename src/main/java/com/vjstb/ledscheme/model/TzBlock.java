@@ -72,6 +72,8 @@ public class TzBlock {
     private Image image = Image.MASK;
     private String imagePath;
     private int imageWidthPercent = 100;
+    /** Маски раскладываются по странице автоматически (узкие — в ряд, широкие — на всю ширину), см. TzPictureLayout. */
+    private boolean imageAutoLayout = true;
     private String previewCamera = "";
     private boolean previewContent = true;
     private double previewTimeSec;
@@ -97,6 +99,7 @@ public class TzBlock {
         c.image = image;
         c.imagePath = imagePath;
         c.imageWidthPercent = imageWidthPercent;
+        c.imageAutoLayout = imageAutoLayout;
         c.previewCamera = previewCamera;
         c.previewContent = previewContent;
         c.previewTimeSec = previewTimeSec;
@@ -184,6 +187,14 @@ public class TzBlock {
 
     public void setImagePath(String imagePath) {
         this.imagePath = imagePath;
+    }
+
+    public boolean isImageAutoLayout() {
+        return imageAutoLayout;
+    }
+
+    public void setImageAutoLayout(boolean imageAutoLayout) {
+        this.imageAutoLayout = imageAutoLayout;
     }
 
     public int getImageWidthPercent() {

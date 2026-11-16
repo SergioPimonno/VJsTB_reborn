@@ -104,6 +104,7 @@ public class TzEditorDialog extends JDialog {
     private final JComboBox<TzBlock.Image> imageCombo = new JComboBox<>(TzBlock.Image.values());
     private final JTextField imagePathField = new JTextField();
     private final JSpinner widthSpin = new JSpinner(new SpinnerNumberModel(100, 10, 100, 5));
+    private final javax.swing.JCheckBox autoLayoutBox = new javax.swing.JCheckBox("Маски по странице автоматически (узкие в ряд, широкие на всю ширину)");
     private final JComboBox<String> cameraCombo = new JComboBox<>();
     private final JCheckBox contentBox = new JCheckBox("Показать контент на экранах (иначе маски)");
     private final JSpinner timeSpin = new JSpinner(new SpinnerNumberModel(0.0, 0.0, 60.0, 0.5));
@@ -518,6 +519,7 @@ public class TzEditorDialog extends JDialog {
         rowIf(form, y++, "Момент таймлайна, с", timeSpin, b -> b.getImage() == TzBlock.Image.PREVIEW_3D, TzBlock.Type.IMAGE);
         rowIf(form, y++, "Ширина кадра, px (высота 16:9)", shotWidthSpin, b -> b.getImage() == TzBlock.Image.PREVIEW_3D, TzBlock.Type.IMAGE);
         row(form, y++, "Ширина, % страницы", widthSpin, TzBlock.Type.IMAGE);
+        row(form, y++, "", autoLayoutBox, TzBlock.Type.IMAGE);
         notesArea.setLineWrap(true);
         notesArea.setWrapStyleWord(true);
         row(form, y++, "Пояснения (по строке на пункт)", new JScrollPane(notesArea), TzBlock.Type.FILE_NAMING);
@@ -635,6 +637,7 @@ public class TzEditorDialog extends JDialog {
         cameraCombo.addActionListener(e -> edit(b -> b.setPreviewCamera(String.valueOf(cameraCombo.getEditor().getItem())), false));
         onText(imagePathField, b -> b.setImagePath(imagePathField.getText().isBlank() ? null : imagePathField.getText().trim()));
         widthSpin.addChangeListener(e -> edit(b -> b.setImageWidthPercent(((Number) widthSpin.getValue()).intValue()), false));
+        autoLayoutBox.addActionListener(e -> edit(b -> b.setImageAutoLayout(autoLayoutBox.isSelected()), false));
         onText(notesArea, b -> b.setNotes(splitLines(notesArea.getText())));
         for (var en : columnBoxes.entrySet()) {
             en.getValue().addActionListener(e -> edit(b -> {
@@ -800,6 +803,7 @@ public class TzEditorDialog extends JDialog {
             imageCombo.setSelectedItem(b.getImage());
             imagePathField.setText(b.getImagePath() == null ? "" : b.getImagePath());
             widthSpin.setValue(b.getImageWidthPercent());
+            autoLayoutBox.setSelected(b.isImageAutoLayout());
             notesArea.setText(String.join("\n", b.getNotes()));
             contentBox.setSelected(b.isPreviewContent());
             timeSpin.setValue(b.getPreviewTimeSec());

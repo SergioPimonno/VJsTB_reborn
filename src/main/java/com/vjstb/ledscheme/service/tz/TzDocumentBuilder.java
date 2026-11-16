@@ -159,12 +159,18 @@ public final class TzDocumentBuilder {
                 }
             }
             case MASK -> {
+                List<TzDocument.Picture> pics = new java.util.ArrayList<>();
                 for (Item it : data.items(b.getSource())) {
                     java.awt.image.BufferedImage img = data.mask(b.getSource(), it, IMAGE_MAX_SIDE);
                     if (img != null) {
                         String cap = (caption.isBlank() ? "" : caption + ": ") + it.name() + " — " + it.widthPx() + "x" + it.heightPx();
-                        out.add(new TzDocument.Picture(cap, img, b.getImageWidthPercent()));
+                        pics.add(new TzDocument.Picture(cap, img, b.getImageWidthPercent()));
                     }
+                }
+                if (b.isImageAutoLayout()) {
+                    out.addAll(TzPictureLayout.layout(pics)); // узкие маски в ряд, широкие на всю ширину (п. 4)
+                } else {
+                    out.addAll(pics);
                 }
             }
             case PREVIEW_3D -> {
