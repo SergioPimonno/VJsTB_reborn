@@ -61,7 +61,7 @@ jobs:
       - name: Подготовить вход для jpackage
         run: |
           mkdir -p dist-input
-          cp target/led-scheme.jar dist-input/led-scheme.jar
+          cp app/target/led-scheme.jar dist-input/led-scheme.jar
 
       - name: Собрать .deb (jpackage, со встроенным рантаймом)
         run: |

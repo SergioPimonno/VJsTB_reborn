@@ -5,17 +5,22 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.vjstb</groupId>
-    <artifactId>led-scheme</artifactId>
+    <artifactId>led-scheme-parent</artifactId>
     <version>2.0.0</version>
-    <packaging>jar</packaging>
+    <packaging>pom</packaging>
 
-    <name>led-scheme</name>
+    <name>led-scheme-parent</name>
     <description>
         Настольное приложение (Java/Swing) для проектирования схем коммутации
         LED-экранов и видеосопровождения: проекты -&gt; сцены -&gt; экраны -&gt;
         LED cabinets, библиотека кабинетов, схемы расключения питания и сигнала.
         Весь интерфейс — внутри приложения; данные хранятся локально (JSON).
     </description>
+
+    <modules>
+        <module>core</module>
+        <module>app</module>
+    </modules>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -28,167 +33,21 @@
         <main.class>com.vjstb.ledscheme.App</main.class>
     </properties>
 
-    <dependencies>
-        <!-- Экспорт схем в PDF (ui.SchemeImageWriter, формат «PDF» в параметрах экспорта) -->
-        <dependency>
-            <groupId>org.apache.pdfbox</groupId>
-            <artifactId>pdfbox</artifactId>
-            <version>3.0.8</version>
-        </dependency>
-
-        <!-- Экспорт схем в WebP (ui.SchemeImageWriter): ImageIO-плагин с нативным libwebp
-             (JNI, внутри jar — Windows/Linux/macOS). Регистрируется через META-INF/services,
-             поэтому в shade ниже нужен ServicesResourceTransformer. -->
-        <dependency>
-            <groupId>com.github.usefulness</groupId>
-            <artifactId>webp-imageio</artifactId>
-            <version>0.11.0</version>
-        </dependency>
-
-        <!-- Экспорт спецификации в .xlsx (ui.stage.OutputStagePanel / service.SpecXlsxWriter) -->
-        <dependency>
-            <groupId>org.apache.poi</groupId>
-            <artifactId>poi-ooxml</artifactId>
-            <version>${poi.version}</version>
-        </dependency>
-
-        <!-- Общие доменные POJO для видов общей библиотеки (см. ledscheme-model) —
-             нужно один раз собрать `mvn install` в этом соседнем проекте перед
-             сборкой этого. -->
-        <dependency>
-            <groupId>com.vjstb.ledscheme</groupId>
-            <artifactId>ledscheme-model</artifactId>
-            <version>0.1.0</version>
-        </dependency>
-
-        <!-- JSON-хранение проектов и библиотеки -->
-        <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
-            <version>${jackson.version}</version>
-        </dependency>
-
-        <!-- Современная тёмная тема для Swing -->
-        <dependency>
-            <groupId>com.formdev</groupId>
-            <artifactId>flatlaf</artifactId>
-            <version>${flatlaf.version}</version>
-        </dependency>
-
-        <!-- Тесты доменной логики (без UI) -->
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
-            <version>${junit.version}</version>
-            <scope>test</scope>
-        </dependency>
-
-        <!-- 3D-превью наземного конструктива (ui.Structure3DPanel, см. STRUCTURE_CALC_NOTES.md) —
-             GLJPanel встраивается в Swing-layout как обычный компонент (в отличие от LWJGL,
-             у которого своё нативное окно). Windows + macOS нативы упакованы — Linux всё ещё
-             не подключён (CI под Linux, см. CLAUDE.md секция 4, соберёт клиент, но 3D
-             откажет с дружелюбным сообщением при попытке открыть, см. Structure3DPanel:
-             инициализация GL ленивая и обёрнута в try/catch, не крашем всё приложение). При
-             необходимости Linux добавляется тем же приёмом — natives-linux-amd64. -->
-        <dependency>
-            <groupId>org.jogamp.gluegen</groupId>
-            <artifactId>gluegen-rt</artifactId>
-            <version>${jogl.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.jogamp.gluegen</groupId>
-            <artifactId>gluegen-rt</artifactId>
-            <version>${jogl.version}</version>
-            <classifier>natives-windows-amd64</classifier>
-        </dependency>
-        <dependency>
-            <groupId>org.jogamp.gluegen</groupId>
-            <artifactId>gluegen-rt</artifactId>
-            <version>${jogl.version}</version>
-            <classifier>natives-macosx-universal</classifier>
-        </dependency>
-        <dependency>
-            <groupId>org.jogamp.gluegen</groupId>
-            <artifactId>gluegen-rt</artifactId>
-            <version>${jogl.version}</version>
-            <classifier>natives-linux-amd64</classifier>
-        </dependency>
-        <dependency>
-            <groupId>org.jogamp.jogl</groupId>
-            <artifactId>jogl-all</artifactId>
-            <version>${jogl.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.jogamp.jogl</groupId>
-            <artifactId>jogl-all</artifactId>
-            <version>${jogl.version}</version>
-            <classifier>natives-windows-amd64</classifier>
-        </dependency>
-        <dependency>
-            <groupId>org.jogamp.jogl</groupId>
-            <artifactId>jogl-all</artifactId>
-            <version>${jogl.version}</version>
-            <classifier>natives-macosx-universal</classifier>
-        </dependency>
-        <dependency>
-            <groupId>org.jogamp.jogl</groupId>
-            <artifactId>jogl-all</artifactId>
-            <version>${jogl.version}</version>
-            <classifier>natives-linux-amd64</classifier>
-        </dependency>
-    </dependencies>
-
-    <build>
-        <finalName>led-scheme</finalName>
+        <build>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
             </plugin>
-
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.2.5</version>
-            </plugin>
-
-            <!-- Самодостаточный исполняемый jar со всеми зависимостями -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-shade-plugin</artifactId>
-                <version>3.6.0</version>
-                <executions>
-                    <execution>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>shade</goal>
-                        </goals>
-                        <configuration>
-                            <transformers>
-                                <transformer
-                                    implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                                    <mainClass>${main.class}</mainClass>
-                                </transformer>
-                                <!-- Сливает META-INF/services всех зависимостей (иначе SPI
-                                     ImageIO-плагина WebP затирался бы чужим файлом). -->
-                                <transformer
-                                    implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
-                            </transformers>
-                            <filters>
-                                <filter>
-                                    <artifact>*:*</artifact>
-                                    <excludes>
-                                        <exclude>module-info.class</exclude>
-                                        <exclude>META-INF/*.SF</exclude>
-                                        <exclude>META-INF/*.DSA</exclude>
-                                        <exclude>META-INF/*.RSA</exclude>
-                                    </excludes>
-                                </filter>
-                            </filters>
-                        </configuration>
-                    </execution>
-                </executions>
+                <configuration>
+                    <!-- Тесты читают файлы репозитория по относительным путям (installer/, docs/, tools/) -->
+                    <workingDirectory>${maven.multiModuleProjectDirectory}</workingDirectory>
+                </configuration>
             </plugin>
         </plugins>
     </build>

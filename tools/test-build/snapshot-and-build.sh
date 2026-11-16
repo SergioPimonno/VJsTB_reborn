@@ -67,7 +67,7 @@ fi
 
 # --- 4. сборка -------------------------------------------------------------------------
 mvn -q -DskipTests package
-cp target/led-scheme.jar "$JAR"
+cp app/target/led-scheme.jar "$JAR"
 echo "[build] $JAR обновлён ($(date +%H:%M:%S))"
 
 # --- 4b. отдельный exe «AVE_ToolBox_test.exe» (jpackage app-image) ------------------------
