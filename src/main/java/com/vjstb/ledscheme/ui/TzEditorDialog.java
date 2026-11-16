@@ -353,7 +353,8 @@ public class TzEditorDialog extends JDialog {
         p.setPreferredSize(new Dimension(260, 400));
         blockList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         blockList.setCellRenderer((list, b, index, sel, focus) -> {
-            JLabel l = new JLabel(blockLabel(b));
+            // название блока переносится по ширине списка, а не обрезается с горизонтальной прокруткой (п. 22)
+            JLabel l = new JLabel(UiKit.wrappedCellHtml(blockLabel(b), list.getWidth() - 36));
             l.setOpaque(true);
             l.setBorder(BorderFactory.createEmptyBorder(3, 6, 3, 6));
             l.setBackground(sel ? list.getSelectionBackground() : list.getBackground());
@@ -365,8 +366,16 @@ public class TzEditorDialog extends JDialog {
                 showBlock();
             }
         });
+        blockList.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                blockList.setCellRenderer(blockList.getCellRenderer()); // ширина изменилась — перенос пересчитывается
+            }
+        });
         p.add(new JLabel("Блоки документа"), BorderLayout.NORTH);
-        p.add(new JScrollPane(blockList), BorderLayout.CENTER);
+        JScrollPane blocksScroll = new JScrollPane(blockList, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        p.add(blocksScroll, BorderLayout.CENTER);
 
         JPanel btns = new JPanel(new java.awt.GridLayout(0, 2, 4, 4));
         JButton add = new JButton("Добавить");
@@ -433,8 +442,8 @@ public class TzEditorDialog extends JDialog {
 
     private JTabbedPane buildCenter() {
         JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("Блок", new JScrollPane(buildBlockForm()));
-        tabs.addTab("Шаблон", new JScrollPane(buildTemplateForm()));
+        tabs.addTab("Блок", UiKit.widthTrackingScroll(buildBlockForm()));
+        tabs.addTab("Шаблон", UiKit.widthTrackingScroll(buildTemplateForm()));
         centerTabs = tabs;
         return tabs;
     }

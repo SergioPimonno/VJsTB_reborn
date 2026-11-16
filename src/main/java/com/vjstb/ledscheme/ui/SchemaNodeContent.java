@@ -247,6 +247,10 @@ final class SchemaNodeContent {
      *  обрезаются (растянуть блок ниже — уголком, как у любого другого узла). Ничего
      *  не показывает в режиме ПИТАНИЯ — деление на main/backup имеет смысл только для
      *  сигнала. */
+    private static String clipToWidth(Graphics2D g2, String text, int maxWidth) {
+        return SchemaCanvasPanel.clipToWidth(g2, text, maxWidth);
+    }
+
     void drawPortLegendContent(Graphics2D g2, SchemaNode n, int nw, int nh) {
         int left = (int) n.getX() + 8;
         int top = (int) n.getY() + 38;
@@ -274,37 +278,131 @@ final class SchemaNodeContent {
         for (AppModel.SignalPortLegendRow row : rows) {
             col1W = Math.max(col1W, regularFm.stringWidth(row.screenName()));
         }
-        col1W += 14;
-        int gap = 6;
-        int portColsW = Math.max(60, tableW - col1W - 2 * gap);
-        col1W = tableW - portColsW - 2 * gap;
+        int cellPad = 4;
+        col1W += cellPad * 2 + 6;
+        int portColsW = Math.max(120, tableW - col1W);
+        col1W = tableW - portColsW;
         int col2W = portColsW / 2;
         int col3W = portColsW - col2W;
-        int col1 = left;
-        int col2 = col1 + col1W + gap;
-        int col3 = col2 + col2W + gap;
+        int x0 = left;
+        int x1 = x0 + col1W;
+        int x2 = x1 + col2W;
+        int x3 = x0 + tableW;
 
-        int y = top;
-        int lineH = clipped.getFontMetrics().getHeight() + 4;
+        // Таблица начинается под заголовком блока по ФАКТИЧЕСКОМУ шрифту заголовка, а не с фиксированной отметки «+38»:
+        // с крупным шрифтом заголовок налезал на шапку «Экран / Main / Backup» (To-Do v3.0, п. 17).
+        java.awt.FontMetrics titleFm = clipped.getFontMetrics(panel.nodeTitleFont(n));
+        int titleBottom = (int) n.getY() + 20 + panel.labelPaddingPx() + titleFm.getDescent();
+        int tableTop = Math.max((int) n.getY() + 30, titleBottom + 6);
+        int lineH = regularFm.getHeight();
+        int vPad = 2;
+        java.awt.Color grid = new Color(0, 0, 0, 70);
+
+        // шапка
         clipped.setFont(boldFont);
-        panel.drawClipped(clipped, "Экран", col1, y, col1W);
-        panel.drawClipped(clipped, "Main", col2, y, col2W);
-        panel.drawClipped(clipped, "Backup", col3, y, col3W);
-        clipped.setColor(new Color(0, 0, 0, 100));
-        clipped.drawLine((int) n.getX() + 6, y + 4, (int) n.getX() + nw - 6, y + 4);
-        y += lineH;
+        java.awt.FontMetrics boldFm = clipped.getFontMetrics();
+        int headH = boldFm.getHeight() + vPad * 2;
+        clipped.setColor(new Color(0, 0, 0, 200));
+        int hb = tableTop + vPad + boldFm.getAscent();
+        clipped.drawString(clipToWidth(clipped, "Экран", x1 - x0 - cellPad * 2), x0 + cellPad, hb);
+        clipped.drawString(clipToWidth(clipped, "Main", col2W - cellPad * 2), x1 + cellPad, hb);
+        clipped.drawString(clipToWidth(clipped, "Backup", col3W - cellPad * 2), x2 + cellPad, hb);
         clipped.setFont(base);
-        clipped.setColor(new Color(0, 0, 0, 170));
+
+        // строки: текст ячейки переносится по ширине колонки (по запятым, затем по словам), строка таблицы растёт по
+        // высоте — раньше длинное значение обрезалось «…» (п. 11)
+        int y = tableTop + headH;
+        java.util.List<int[]> rowBounds = new java.util.ArrayList<>();
+        int shown = 0;
         for (AppModel.SignalPortLegendRow row : rows) {
-            if (y > maxY) {
+            List<String> c1 = wrapCell(regularFm, row.screenName(), x1 - x0 - cellPad * 2);
+            List<String> c2 = wrapCell(regularFm, row.main(), col2W - cellPad * 2);
+            List<String> c3 = wrapCell(regularFm, row.backup(), col3W - cellPad * 2);
+            int lines = Math.max(c1.size(), Math.max(c2.size(), c3.size()));
+            int rowH = lines * lineH + vPad * 2;
+            if (y + rowH > maxY) {
                 break;
             }
-            panel.drawClipped(clipped, row.screenName(), col1, y, col1W);
-            panel.drawClipped(clipped, row.main(), col2, y, col2W);
-            panel.drawClipped(clipped, row.backup(), col3, y, col3W);
-            y += lineH;
+            clipped.setColor(new Color(0, 0, 0, 170));
+            drawCellLines(clipped, regularFm, c1, x0 + cellPad, y + vPad, lineH);
+            drawCellLines(clipped, regularFm, c2, x1 + cellPad, y + vPad, lineH);
+            drawCellLines(clipped, regularFm, c3, x2 + cellPad, y + vPad, lineH);
+            rowBounds.add(new int[]{y, y + rowH});
+            y += rowH;
+            shown++;
+        }
+        // границы: рамка, линия под шапкой, линии между строками и колонками
+        int tableBottom = y;
+        clipped.setColor(grid);
+        clipped.setStroke(new java.awt.BasicStroke(1f));
+        clipped.drawRect(x0, tableTop, tableW, tableBottom - tableTop);
+        clipped.drawLine(x0, tableTop + headH, x3, tableTop + headH);
+        for (int[] rb : rowBounds) {
+            clipped.drawLine(x0, rb[1], x3, rb[1]);
+        }
+        clipped.drawLine(x1, tableTop, x1, tableBottom);
+        clipped.drawLine(x2, tableTop, x2, tableBottom);
+        if (shown < rows.size()) {
+            clipped.setColor(new Color(0, 0, 0, 150));
+            clipped.drawString("… ещё строк: " + (rows.size() - shown) + " (увеличьте блок)", x0 + cellPad,
+                    Math.min((int) n.getY() + nh - 4, tableBottom + lineH));
         }
         clipped.dispose();
+    }
+
+    private static void drawCellLines(Graphics2D g2, java.awt.FontMetrics fm, List<String> lines, int x, int top, int lineH) {
+        int base = top + fm.getAscent();
+        for (int i = 0; i < lines.size(); i++) {
+            g2.drawString(lines.get(i), x, base + i * lineH);
+        }
+    }
+
+    /** Переносит текст ячейки по ширине: сначала по границам «, » (запись «Контроллер 2 P1-13» остаётся целой), затем, если
+     *  одна запись шире колонки, по словам и, в крайнем случае, по символам. */
+    static List<String> wrapCell(java.awt.FontMetrics fm, String text, int width) {
+        List<String> out = new ArrayList<>();
+        if (text == null || text.isEmpty()) {
+            out.add("");
+            return out;
+        }
+        StringBuilder line = new StringBuilder();
+        for (String part : text.split("(?<=,)\s+")) {
+            String candidate = line.length() == 0 ? part : line + " " + part;
+            if (fm.stringWidth(candidate) <= width) {
+                line = new StringBuilder(candidate);
+                continue;
+            }
+            if (line.length() > 0) {
+                out.add(line.toString());
+                line = new StringBuilder();
+            }
+            // запись длиннее колонки — по словам, затем по символам
+            for (String word : part.split(" ")) {
+                String cand = line.length() == 0 ? word : line + " " + word;
+                if (fm.stringWidth(cand) <= width) {
+                    line = new StringBuilder(cand);
+                    continue;
+                }
+                if (line.length() > 0) {
+                    out.add(line.toString());
+                    line = new StringBuilder();
+                }
+                String rest = word;
+                while (fm.stringWidth(rest) > width && rest.length() > 1) {
+                    int k = rest.length() - 1;
+                    while (k > 1 && fm.stringWidth(rest.substring(0, k)) > width) {
+                        k--;
+                    }
+                    out.add(rest.substring(0, k));
+                    rest = rest.substring(k);
+                }
+                line = new StringBuilder(rest);
+            }
+        }
+        if (line.length() > 0) {
+            out.add(line.toString());
+        }
+        return out;
     }
 
     /** Строки легенды линий: по ТИПАМ кабелей (цвет — по таблице «Цвета кабелей», иначе цвет роли/номинала первой связи

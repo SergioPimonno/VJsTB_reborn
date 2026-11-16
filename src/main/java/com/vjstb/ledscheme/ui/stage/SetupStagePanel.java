@@ -63,7 +63,14 @@ public class SetupStagePanel extends JPanel {
     // без вложенных сплитов внутри навигации, схлопывать нечего.
     private final DefaultMutableTreeNode navRoot = new DefaultMutableTreeNode();
     private final DefaultTreeModel navTreeModel = new DefaultTreeModel(navRoot);
-    private final JTree navTree = new JTree(navTreeModel);
+    /** Дерево проекта следует ширине окна прокрутки (без горизонтальной полосы): длинные подписи переносятся на следующую
+     *  строку, а не обрезаются (To-Do v3.0, п. 19). */
+    private final JTree navTree = new JTree(navTreeModel) {
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+    };
     /** Одна кнопка вместо трёх раздельных элементов добавления (текстовое поле +
      *  «+» для проекта/сцены, отдельная «+ Добавить экран» — баг-репорт 2026-09-15
      *  "пусть кнопка добавить проект/сцену/экран заменяется"): подпись и действие
@@ -402,7 +409,13 @@ public class SetupStagePanel extends JPanel {
     private JPanel buildNav() {
         navTree.setRootVisible(false);
         navTree.setShowsRootHandles(true);
-        navTree.setRowHeight(22);
+        navTree.setRowHeight(0); // высота строки по содержимому: длинные подписи переносятся
+        navTree.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                navTree.treeDidChange(); // ширина изменилась — перенос подписей пересчитывается
+            }
+        });
         navTree.getSelectionModel().setSelectionMode(TreeSelectionModel.DISCONTIGUOUS_TREE_SELECTION);
         navTree.setCellRenderer(new NavTreeCellRenderer());
         navTree.addTreeSelectionListener(e -> onNavSelectionChanged());
@@ -4167,7 +4180,7 @@ public class SetupStagePanel extends JPanel {
     }
 
     private static String navTreeText(java.awt.Color muted, String title, String meta) {
-        return "<html><b>" + escapeHtml(title) + "</b>&nbsp;&nbsp;<span style='color:" + toHex(muted)
+        return "<html><b>" + escapeHtml(title) + "</b>&nbsp; <span style='color:" + toHex(muted)
                 + ";font-size:9px;'>" + escapeHtml(meta) + "</span></html>";
     }
 
@@ -4319,6 +4332,13 @@ public class SetupStagePanel extends JPanel {
                 String meta = scr.getCols() + "×" + scr.getRows() + (ct != null ? " · " + ct.getName() : "");
                 setText(navTreeText(Palette.MUTED, scr.getName(), meta));
                 setIcon(new TagDotIcon(scr.getTagColor().color()));
+            }
+            String text = getText();
+            if (text != null && text.startsWith("<html>") && node != null) {
+                // перенос по ширине дерева: за вычетом отступа уровня и значка
+                int depth = Math.max(0, node.getLevel() - 1);
+                int avail = Math.max(120, (tree.getWidth() > 0 ? tree.getWidth() : 260) - 34 - depth * 20);
+                setText("<html><div style='width:" + avail + "px'>" + text.substring(6));
             }
             return this;
         }

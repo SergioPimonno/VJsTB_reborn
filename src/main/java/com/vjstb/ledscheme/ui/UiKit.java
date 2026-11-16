@@ -14,6 +14,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.SwingUtilities;
 
@@ -286,6 +287,57 @@ public final class UiKit {
         // считался бы по ещё пустой панели (нулевая высота), пряча содержимое.
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
         return row;
+    }
+
+    /**
+     * Окно прокрутки, чьё содержимое всегда ровно по ширине окна (без горизонтальной полосы): поля и подписи формы
+     * сжимаются вместе с окном, а не вылезают за край (To-Do v3.0, пп. 19–22: текст в редакторах не сворачивался и
+     * обрезался). Содержимое прижато к верху; вертикальная прокрутка — как обычно.
+     */
+    public static JScrollPane widthTrackingScroll(JComponent content) {
+        class TrackingPanel extends JPanel implements javax.swing.Scrollable {
+            TrackingPanel() {
+                super(new BorderLayout());
+            }
+
+            @Override
+            public Dimension getPreferredScrollableViewportSize() {
+                return getPreferredSize();
+            }
+
+            @Override
+            public int getScrollableUnitIncrement(java.awt.Rectangle r, int orientation, int direction) {
+                return 16;
+            }
+
+            @Override
+            public int getScrollableBlockIncrement(java.awt.Rectangle r, int orientation, int direction) {
+                return orientation == javax.swing.SwingConstants.VERTICAL ? r.height - 16 : r.width - 16;
+            }
+
+            @Override
+            public boolean getScrollableTracksViewportWidth() {
+                return true;
+            }
+
+            @Override
+            public boolean getScrollableTracksViewportHeight() {
+                return false;
+            }
+        }
+        TrackingPanel holder = new TrackingPanel();
+        holder.add(content, BorderLayout.NORTH);
+        JScrollPane sp = new JScrollPane(holder, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        sp.setBorder(null);
+        sp.getVerticalScrollBar().setUnitIncrement(16);
+        return sp;
+    }
+
+    /** HTML-подпись ячейки списка/дерева, переносимая по ширине {@code widthPx} (минимум 80 px); текст экранируется. */
+    public static String wrappedCellHtml(String text, int widthPx) {
+        String esc = text == null ? "" : text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        return "<html><div style='width:" + Math.max(80, widthPx) + "px'>" + esc + "</div></html>";
     }
 
     /** Ширина (px), на которую переносятся длинные HTML-подсказки в muted(...).
