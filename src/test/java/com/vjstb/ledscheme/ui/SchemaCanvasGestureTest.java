@@ -182,6 +182,44 @@ class SchemaCanvasGestureTest {
     }
 
     @Test
+    void ghostPlacementPutsTheBlockWhereYouClickAndEscCancels(@TempDir Path dir) {
+        setup(dir);
+        java.util.List<java.awt.Point> placed = new java.util.ArrayList<>();
+        canvas.beginPlacement("Новый", 200, 100, placed::add);
+        assertTrue(canvas.placementActive());
+        fire(MouseEvent.MOUSE_MOVED, 450, 400, 0, MouseEvent.NOBUTTON);
+        press(450, 400, 0);
+        release(450, 400, 0);
+        assertEquals(1, placed.size());
+        assertEquals(350, placed.get(0).x, 1, "левый верхний угол = курсор минус половина ширины");
+        assertEquals(350, placed.get(0).y, 1);
+        assertTrue(!canvas.placementActive(), "после постановки режим выключается");
+        assertEquals(100, a.getX(), 1e-9, "клик по пустому месту ничего больше не двигает");
+
+        canvas.beginPlacement("Ещё", 200, 100, placed::add);
+        canvas.getActionMap().get("schema-cancel-group-drag").actionPerformed(null); // Esc
+        assertTrue(!canvas.placementActive());
+        canvas.beginPlacement("И ещё", 200, 100, placed::add);
+        fire(MouseEvent.MOUSE_PRESSED, 300, 300, InputEvent.BUTTON3_DOWN_MASK, MouseEvent.BUTTON3);
+        assertTrue(!canvas.placementActive(), "правая кнопка отменяет");
+        assertEquals(1, placed.size());
+    }
+
+    @Test
+    void arrowKeysNudgeSelectedBlocksAndRespectLocks(@TempDir Path dir) {
+        setup(dir);
+        click(200, 150, 0); // выделить A
+        double x0 = a.getX();
+        canvas.getActionMap().get("schema-nudge-39-0").actionPerformed(null); // →
+        assertEquals(x0 + 10, a.getX(), 1e-9);
+        canvas.getActionMap().get("schema-nudge-40-1").actionPerformed(null); // Shift+↓
+        assertEquals(150, a.getY(), 1e-9);
+        a.setPositionLocked(true);
+        canvas.getActionMap().get("schema-nudge-39-0").actionPerformed(null);
+        assertEquals(x0 + 10, a.getX(), 1e-9, "закреплённый блок стрелками не двигается");
+    }
+
+    @Test
     void middleButtonAndRightButtonDoNotMoveNodes(@TempDir Path dir) {
         setup(dir);
         fire(MouseEvent.MOUSE_PRESSED, 200, 150, InputEvent.BUTTON2_DOWN_MASK, MouseEvent.BUTTON2);

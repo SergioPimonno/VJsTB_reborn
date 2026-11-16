@@ -400,6 +400,21 @@ public class SchemaCanvasPanel extends JPanel {
         javax.swing.ActionMap am = getActionMap();
         im.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_C, menuMask), "schema-copy");
         im.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_V, menuMask), "schema-paste");
+        int[][] arrows = {{java.awt.event.KeyEvent.VK_LEFT, -1, 0}, {java.awt.event.KeyEvent.VK_RIGHT, 1, 0},
+                {java.awt.event.KeyEvent.VK_UP, 0, -1}, {java.awt.event.KeyEvent.VK_DOWN, 0, 1}};
+        for (int[] ar : arrows) {
+            for (int fast = 0; fast < 2; fast++) {
+                String name = "schema-nudge-" + ar[0] + "-" + fast;
+                int step = fast == 0 ? 10 : 50;
+                im.put(javax.swing.KeyStroke.getKeyStroke(ar[0], fast == 0 ? 0 : java.awt.event.InputEvent.SHIFT_DOWN_MASK), name);
+                am.put(name, new javax.swing.AbstractAction() {
+                    @Override
+                    public void actionPerformed(java.awt.event.ActionEvent e) {
+                        nudgeSelectedNodes(ar[1] * step, ar[2] * step);
+                    }
+                });
+            }
+        }
         im.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_0, menuMask), "schema-fit");
         im.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_1, menuMask), "schema-actual");
         am.put("schema-fit", new javax.swing.AbstractAction() {
@@ -443,6 +458,7 @@ public class SchemaCanvasPanel extends JPanel {
         am.put("schema-cancel-group-drag", new javax.swing.AbstractAction() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
+                cancelPlacement();
                 if (draggingGroupNode != null) {
                     draggingGroupNode = null;
                     draggingGroupPort = null;
@@ -1653,6 +1669,106 @@ public class SchemaCanvasPanel extends JPanel {
         return view.worldScreenSize();
     }
 
+    // ---- режим «призрак»: новый блок летает за курсором, клик ставит, Esc отменяет (этап С4, п. 19 To-Do v3.0) ----
+
+    private String placementLabel;
+    private double placementW;
+    private double placementH;
+    private java.util.function.Consumer<Point> placementAction;
+    private Point placementCursor; // модельные координаты
+
+    /**
+     * Включает режим вставки: пока блок не поставлен, он «летает» призраком за курсором, левый клик ставит его (колбэк
+     * получает ЛЕВЫЙ ВЕРХНИЙ угол блока в модельных координатах), правый клик и Esc отменяют. Раньше новый блок падал в угол
+     * схемы по счётчику узлов — неудобно искать и таскать (запрос 2026-11-15: «после «Добавить узел» кликаю по точке в окне,
+     * блок вставляется туда»). Модель не меняется, пока блок не поставлен: отмены вставки в истории нет.
+     */
+    public void beginPlacement(String label, double width, double height, java.util.function.Consumer<Point> onPlace) {
+        cancelPlacement();
+        placementLabel = label;
+        placementW = width;
+        placementH = height;
+        placementAction = onPlace;
+        javax.swing.JViewport vp = viewportOrNull();
+        // призрак сразу виден: в центре видимой области (курсор подхватит при первом движении)
+        placementCursor = vp != null
+                ? toModel(new Point(vp.getViewPosition().x + vp.getWidth() / 2, vp.getViewPosition().y + vp.getHeight() / 2))
+                : new Point(120, 80);
+        setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.CROSSHAIR_CURSOR));
+        requestFocusInWindow();
+        repaint();
+    }
+
+    boolean placementActive() {
+        return placementAction != null;
+    }
+
+    void movePlacement(Point modelPoint) {
+        placementCursor = modelPoint;
+        repaint();
+    }
+
+    void commitPlacement(Point modelPoint) {
+        java.util.function.Consumer<Point> action = placementAction;
+        double w = placementW;
+        double h = placementH;
+        endPlacement();
+        if (action != null) {
+            action.accept(new Point(Math.max(0, (int) Math.round(modelPoint.x - w / 2)),
+                    Math.max(0, (int) Math.round(modelPoint.y - h / 2))));
+        }
+    }
+
+    public void cancelPlacement() {
+        if (placementAction != null) {
+            endPlacement();
+        }
+    }
+
+    private void endPlacement() {
+        placementAction = null;
+        placementLabel = null;
+        placementCursor = null;
+        setCursor(java.awt.Cursor.getDefaultCursor());
+        repaint();
+    }
+
+    private void drawPlacementGhost(Graphics2D g2) {
+        if (placementAction == null || placementCursor == null) {
+            return;
+        }
+        int x = (int) Math.round(placementCursor.x - placementW / 2);
+        int y = (int) Math.round(placementCursor.y - placementH / 2);
+        int w = (int) Math.round(placementW);
+        int h = (int) Math.round(placementH);
+        g2.setColor(new Color(style.accent.getRed(), style.accent.getGreen(), style.accent.getBlue(), 60));
+        g2.fillRect(x, y, w, h);
+        g2.setColor(style.accent);
+        g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[]{6f, 4f}, 0f));
+        g2.drawRect(x, y, w, h);
+        g2.setFont(getFont().deriveFont(Font.BOLD, 12f));
+        g2.drawString(placementLabel == null ? "" : placementLabel, x + 8, y + 18);
+        g2.setFont(getFont().deriveFont(Font.PLAIN, 11f));
+        g2.drawString("Клик — поставить, Esc — отмена", x + 8, y + h - 8);
+    }
+
+    /** Стрелки клавиатуры двигают выделенные незакреплённые блоки на {@code dx, dy} (10 px; с Shift — 50). Одна запись
+     *  отмены на нажатие; связи с ручными изломами сохраняют форму благодаря обычному перемещению группы. */
+    void nudgeSelectedNodes(double dx, double dy) {
+        java.util.Map<SchemaNode, double[]> moves = new java.util.LinkedHashMap<>();
+        for (SchemaNode n : selectedNodes) {
+            if (!n.isPositionLocked()) {
+                moves.put(n, new double[]{Math.max(0, n.getX() + dx), Math.max(0, n.getY() + dy)});
+            }
+        }
+        if (moves.isEmpty()) {
+            return;
+        }
+        model.moveSchemaNodes(moves);
+        onChanged.run();
+        repaint();
+    }
+
     javax.swing.JViewport viewportOrNull() {
         return getParent() instanceof javax.swing.JViewport vp ? vp : null;
     }
@@ -1727,6 +1843,7 @@ public class SchemaCanvasPanel extends JPanel {
         int logicalH = view.logicalSize(getHeight());
         paint(g2, logicalW, logicalH, settings.activeProfile().isSchemaScreensAsWiringDiagram());
         drawSnapGuides(g2, logicalW, logicalH);
+        drawPlacementGhost(g2);
         drawRubberBand(g2);
         drawGroupDragPreview(g2);
         g2.dispose();

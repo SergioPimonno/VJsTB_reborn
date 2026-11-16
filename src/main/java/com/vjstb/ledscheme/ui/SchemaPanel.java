@@ -449,9 +449,6 @@ public class SchemaPanel extends JPanel {
             return;
         }
         SchemaNodeType type = (SchemaNodeType) typeCombo.getSelectedItem();
-        int count = model.schemaNodesForCurrentScene(mode).size();
-        double x = 40 + (count % 6) * 170;
-        double y = 40 + (count / 6) * 100;
 
         if (type == SchemaNodeType.SCREEN) {
             Screen sel = (Screen) screenCombo.getSelectedItem();
@@ -459,7 +456,8 @@ public class SchemaPanel extends JPanel {
                 JOptionPane.showMessageDialog(this, "На сцене нет экранов", "Нет экранов", JOptionPane.WARNING_MESSAGE);
                 return;
             }
-            model.addSchemaNode(mode, type, sel.getName(), x, y, sel.getId());
+            canvas.beginPlacement(sel.getName(), 175, 56,
+                    p -> model.addSchemaNode(mode, type, sel.getName(), p.x, p.y, sel.getId()));
             return;
         }
 
@@ -477,9 +475,11 @@ public class SchemaPanel extends JPanel {
                 if (cardOrder == null) {
                     return;
                 }
-                model.addSchemaNodeFromPresetWithCardOrder(mode, preset, x, y, cardOrder);
+                canvas.beginPlacement(preset.getName(), 220, 130,
+                        p -> model.addSchemaNodeFromPresetWithCardOrder(mode, preset, p.x, p.y, cardOrder));
             } else {
-                model.addSchemaNodeFromPreset(mode, preset, x, y);
+                canvas.beginPlacement(preset.getName(), 220, 130,
+                        p -> model.addSchemaNodeFromPreset(mode, preset, p.x, p.y));
             }
             return;
         }
@@ -488,7 +488,8 @@ public class SchemaPanel extends JPanel {
         if (label.isEmpty()) {
             label = model.categoryLabel(type);
         }
-        model.addSchemaNode(mode, type, label, x, y, null);
+        String nodeLabel = label;
+        canvas.beginPlacement(nodeLabel, 175, 56, p -> model.addSchemaNode(mode, type, nodeLabel, p.x, p.y, null));
         labelField.setText("");
     }
 
@@ -507,8 +508,7 @@ public class SchemaPanel extends JPanel {
                     + " вкладке «Библиотеки»", "Библиотека пуста", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        int count = model.schemaNodesForCurrentScene(mode).size();
-        model.addSchemaNodeFromNetworkDevice(type, 40 + (count % 6) * 170, 40 + (count / 6) * 100);
+        canvas.beginPlacement(type.getName(), 220, 110, p -> model.addSchemaNodeFromNetworkDevice(type, p.x, p.y));
     }
 
     private void addPortLegendNode() {
@@ -517,8 +517,7 @@ public class SchemaPanel extends JPanel {
             JOptionPane.showMessageDialog(this, "Сначала выберите сцену", "Нет сцены", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        int count = model.schemaNodesForCurrentScene(mode).size();
-        model.addSignalPortLegendNode(40 + (count % 6) * 170, 40 + (count / 6) * 100);
+        canvas.beginPlacement("Легенда портов", 340, 160, p -> model.addSignalPortLegendNode(p.x, p.y));
     }
 
     private void addLineLegendNode() {
@@ -527,8 +526,7 @@ public class SchemaPanel extends JPanel {
             JOptionPane.showMessageDialog(this, "Сначала выберите сцену", "Нет сцены", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        int count = model.schemaNodesForCurrentScene(mode).size();
-        model.addLineLegendNode(mode, 40 + (count % 6) * 170, 40 + (count / 6) * 100);
+        canvas.beginPlacement("Легенда линий", 220, 160, p -> model.addLineLegendNode(mode, p.x, p.y));
     }
 
     /** Сохраняет ТУ ЖЕ таблицу, что рисует авто-блок «Легенда портов» на холсте (см.

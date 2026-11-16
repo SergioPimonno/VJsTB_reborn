@@ -157,6 +157,14 @@ final class SchemaInteractionController extends MouseAdapter {
             @Override
             public void mousePressed(MouseEvent e) {
                 stopAutoScroll();
+                if (panel.placementActive()) { // режим «призрак»: клик ставит блок, правая кнопка отменяет
+                    if (SwingUtilities.isLeftMouseButton(e)) {
+                        panel.commitPlacement(panel.toModel(e.getPoint()));
+                    } else {
+                        panel.cancelPlacement();
+                    }
+                    return;
+                }
                 panel.requestFocusInWindow();
                 if (SwingUtilities.isMiddleMouseButton(e)) {
                     // Зажатая СКМ — перемещение по схеме без слайдеров (по просьбе
@@ -649,6 +657,10 @@ final class SchemaInteractionController extends MouseAdapter {
             @Override
             public void mouseMoved(MouseEvent e) {
                 Point mp = panel.toModel(e.getPoint());
+                if (panel.placementActive()) {
+                    panel.movePlacement(mp);
+                    return;
+                }
                 if (panel.interaction == Interaction.CONNECT) {
                     if (panel.connectPendingId != null) {
                         panel.lastMouse = mp;
