@@ -15,7 +15,7 @@ import java.util.Properties;
  */
 public final class Modules {
 
-    /** 3D-сцена, таймлайн контента и маппинги. */
+    /** 3D-сцена: экраны и маски в 3D, камеры, рендер превью (контент — в {@link #CONTENT_PREVIEW}). */
     public static final String SCENE_3D = "scene3d";
     /** Наземный конструктив, изогнутые/напольные экраны, 3D-вид конструктива. */
     public static final String STRUCTURE = "structure";
@@ -25,7 +25,7 @@ public final class Modules {
     public static final String PLANNER = "planner";
     /** Калькулятор транспорта. */
     public static final String VEHICLE = "vehicle";
-    /** Контент превью: видео в слоях (ffmpeg ставится вместе с модулем). */
+    /** Контент превью: таймлайн, слои контента, маппинги и видео (ffmpeg ставится вместе с модулем). */
     public static final String CONTENT_PREVIEW = "content_preview";
 
     /** Генератор технических заданий на контент (.docx/.pdf, конструктор шаблона). */
@@ -38,12 +38,12 @@ public final class Modules {
     /** Необязательные модули в порядке показа (импорт и облако — в базовом комплекте, не выносятся). */
     public static java.util.List<Info> optional() {
         return java.util.List.of(
-                new Info(SCENE_3D, "3D-сцена и маппинг", "Этап «3D-сцена», таймлайн контента, слои и маппинги"),
+                new Info(SCENE_3D, "3D-сцена", "Этап «3D-сцена»: экраны и маски в 3D, камеры, рендер превью"),
                 new Info(STRUCTURE, "Конструктив", "Наземный конструктив, изогнутые и напольные экраны"),
                 new Info(RECEIVERS, "Приёмные карты и блоки питания", "Виды и библиотеки модульных экранов"),
                 new Info(PLANNER, "Планер пультовой", "Окно планирования пультовой на FOH"),
                 new Info(VEHICLE, "Калькулятор транспорта", "Подбор машины и числа кофров"),
-                new Info(CONTENT_PREVIEW, "Контент превью", "Видео в слоях контента (нужен ffmpeg)"),
+                new Info(CONTENT_PREVIEW, "Контент превью", "Таймлайн, слои контента, маппинги и видео (видео — через ffmpeg)"),
                 new Info(CONTENT_TZ, "ТЗ на контент", "Конструктор технических заданий для контентщиков (Word и PDF)"));
     }
 
@@ -86,6 +86,21 @@ public final class Modules {
             writeProps(p, data);
         }
         reload();
+        fireChanged();
+    }
+
+    private static final java.util.List<Runnable> LISTENERS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** Подписка на смену набора модулей (после «Сохранить» в окне «Модули»): окно пересобирает меню и переключатель этапов,
+     *  чтобы выключенный модуль пропадал сразу, а не после перезапуска. */
+    public static void addChangeListener(Runnable r) {
+        LISTENERS.add(r);
+    }
+
+    private static void fireChanged() {
+        for (Runnable r : LISTENERS) {
+            r.run();
+        }
     }
 
     private static void writeProps(Properties p, File f) throws IOException {

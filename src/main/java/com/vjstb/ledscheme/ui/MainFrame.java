@@ -94,6 +94,18 @@ public class MainFrame extends JFrame {
         setIconImages(AppIcons.loadAppIconImages());
 
         setJMenuBar(new MainMenuBar(this, model, settings, this::showShortcuts));
+        // выключили/включили модуль в окне «Модули» — меню и этапы обновляются сразу, без перезапуска
+        com.vjstb.ledscheme.service.Modules.addChangeListener(() -> SwingUtilities.invokeLater(() -> {
+            setJMenuBar(new MainMenuBar(this, model, settings, this::showShortcuts));
+            if (stageSwitcher != null) {
+                String stage = stageSwitcher.refreshModules();
+                if (!stage.equals(currentStage)) {
+                    switchStage(stage);
+                }
+            }
+            revalidate();
+            repaint();
+        }));
 
         JPanel top = new JPanel(new BorderLayout());
         StageSwitcher switcher = new StageSwitcher(this::switchStage);

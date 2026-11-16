@@ -91,7 +91,7 @@ public final class ContentLibrary implements ContentCompositor.SourceProvider {
         }
         if (f.isFile() && VideoContentSource.isVideo(extension(f.getName()))) {
             if (!com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.CONTENT_PREVIEW)) {
-                Entry off = new Entry(mod, len, null, "Видео требует модуля «Контент превью» (он не установлен)");
+                Entry off = new Entry(mod, len, null, "Видео требует модуля «Контент превью» (он выключен в окне «Модули»)");
                 cache.put(path, off);
                 return off;
             }

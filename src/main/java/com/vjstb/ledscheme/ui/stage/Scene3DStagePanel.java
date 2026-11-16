@@ -93,6 +93,7 @@ public class Scene3DStagePanel extends JPanel {
     private final StageVizWarningsBar warningsBar;
     private final com.vjstb.ledscheme.ui.TimelinePanel timeline;
     private com.vjstb.ledscheme.ui.MappingEditorDialog mappingDialog;
+    private javax.swing.JComponent mappingsSection;
     /** Потолок размера текстуры контента: во время воспроизведения она пересобирается каждый кадр, 4096 было бы тяжело. */
     private static final int CONTENT_TEXTURE_MAX_PX = 1024;
 
@@ -177,6 +178,8 @@ public class Scene3DStagePanel extends JPanel {
                 return renderShot(cameraName, content, timeSec, w, h);
             }
         });
+        applyContentModule();
+        com.vjstb.ledscheme.service.Modules.addChangeListener(() -> SwingUtilities.invokeLater(this::applyContentModule));
         model.addListener(() -> SwingUtilities.invokeLater(this::refresh));
         // раскладка создаётся и расстановка подтягивается, когда этап реально показан (а не при старте окна)
         addHierarchyListener(e -> {
@@ -289,7 +292,8 @@ public class Scene3DStagePanel extends JPanel {
             }
             mappingDialog.open(null);
         });
-        side.add(UiKit.section("Маппинги контента", mappingsBtn));
+        mappingsSection = UiKit.section("Маппинги контента", mappingsBtn);
+        side.add(mappingsSection);
 
         JPanel cams = UiKit.vbox();
         cams.add(cameraCombo);
@@ -539,7 +543,8 @@ public class Scene3DStagePanel extends JPanel {
                     model.stageVizLayoutEdited();
                 }
                 maskCheck.setSelected(layout.isMaskOverlay());
-                contentCheck.setSelected(layout.isContentMode());
+                contentCheck.setSelected(layout.isContentMode()
+                        && com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.CONTENT_PREVIEW));
                 labelsCheck.setSelected(layout.isShowLabels());
                 cameraCombo.setModel(new DefaultComboBoxModel<>(layout.getCameras().toArray(new StageVizCamera[0])));
                 cameraCombo.setSelectedItem(null);
@@ -655,6 +660,29 @@ public class Scene3DStagePanel extends JPanel {
         screenList.repaint();
         updateWarnings();
         model.stageVizLayoutEdited();
+    }
+
+    /** Всё, что относится к КОНТЕНТУ (таймлайн, слои, маппинги, показ контента на экранах), принадлежит модулю «Контент
+     *  превью»; в «3D-сцене» без него остаются экраны, маски и камера (запрос 2026-11-16: «в превью мы наблюдаем экраны и
+     *  маски на них, всё остальное относится к контенту»). */
+    private void applyContentModule() {
+        boolean on = com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.CONTENT_PREVIEW);
+        timeline.setVisible(on);
+        contentCheck.setVisible(on);
+        if (mappingsSection != null) {
+            mappingsSection.setVisible(on);
+        }
+        if (!on) {
+            StageVizLayout l = currentLayout();
+            if (l != null && l.isContentMode()) {
+                l.setContentMode(false);
+                contentCheck.setSelected(false);
+                viewer.invalidateTextures();
+                viewer.reload();
+            }
+        }
+        revalidate();
+        repaint();
     }
 
     private void onViewFlags() {

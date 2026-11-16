@@ -24,30 +24,57 @@ public class StageSwitcher extends JPanel {
     public static final String[] STAGES = {SETUP, POWER, SIGNAL, VISUALIZATION, SCENE_3D, OUTPUT, LIBRARIES};
 
     private final Map<String, JToggleButton> buttons = new LinkedHashMap<>();
+    private final Consumer<String> onSelect;
+    private String selected = SETUP;
 
     public StageSwitcher(Consumer<String> onSelect) {
+        this.onSelect = onSelect;
+        build();
+    }
+
+    private void build() {
+        removeAll();
+        buttons.clear();
         boolean with3d = com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.SCENE_3D);
         setLayout(new GridLayout(1, with3d ? STAGES.length : STAGES.length - 1));
         setBorder(BorderFactory.createEmptyBorder());
         ButtonGroup group = new ButtonGroup();
         for (String stage : STAGES) {
             if (!with3d && SCENE_3D.equals(stage)) {
-                continue; // модуль «3D-сцена и маппинг» не установлен — этапа нет
+                continue; // модуль «3D-сцена» выключен — этапа нет
             }
             JToggleButton b = new JToggleButton(stage);
             b.setFocusPainted(false);
             b.setPreferredSize(new Dimension(120, 34));
-            b.addActionListener(e -> onSelect.accept(stage));
+            b.addActionListener(e -> {
+                selected = stage;
+                onSelect.accept(stage);
+            });
             group.add(b);
             buttons.put(stage, b);
             add(b);
         }
-        buttons.get(SETUP).setSelected(true);
+        JToggleButton cur = buttons.get(selected);
+        (cur != null ? cur : buttons.get(SETUP)).setSelected(true);
+    }
+
+    /** Пересобирает кнопки после смены набора модулей; возвращает этап, на котором теперь стоит переключатель (если
+     *  выбранный этап исчез вместе с модулем — «Сетап»). */
+    public String refreshModules() {
+        build();
+        if (!buttons.containsKey(selected)) {
+            selected = SETUP;
+            buttons.get(SETUP).setSelected(true);
+        }
+        revalidate();
+        repaint();
+        return selected;
     }
 
     public void select(String stage) {
         JToggleButton b = buttons.get(stage);
         if (b != null) {
+            selected = stage;
             b.setSelected(true);
         }
     }

@@ -137,7 +137,7 @@ public final class SceneTzDataSource implements TzDataSource {
     public BufferedImage preview3d(String cameraName, boolean content, double timeSec, int widthPx) {
         TzShotProvider p = TzShotProvider.Registry.current();
         if (p == null) {
-            addWarning("Превью 3D-сцены недоступно: модуль «3D-сцена и маппинг» выключен.");
+            addWarning("Превью 3D-сцены недоступно: модуль «3D-сцена» выключен.");
             return null;
         }
         try {
