@@ -16,6 +16,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JColorChooser;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -60,9 +61,20 @@ public class PersonalizationDialog extends javax.swing.JDialog {
     private JButton accentSwatch;
     private JButton receiverCardSwatch;
 
+    /** Режим «встроенных элементов»: окно не показывается, его содержимое ({@link #appearanceContent()}) забирает
+     *  раздел «Внешний вид» единого окна {@link SettingsDialog} (ветка dev_settings). Выбор раскладки старых
+     *  «Предпочтений» (список/матрица) в этом режиме не нужен. */
+    private final boolean embedded;
+    private JPanel contentPanel;
+
     public PersonalizationDialog(Window owner, SettingsManager settings) {
+        this(owner, settings, false);
+    }
+
+    PersonalizationDialog(Window owner, SettingsManager settings, boolean embedded) {
         super(owner, "Персонализация — цвета и профили", ModalityType.MODELESS);
         this.settings = settings;
+        this.embedded = embedded;
 
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
@@ -70,7 +82,7 @@ public class PersonalizationDialog extends javax.swing.JDialog {
 
         content.add(buildProfileRow());
         content.add(Box.createVerticalStrut(10));
-        content.add(buildPreferencesViewRow());
+        content.add(buildPreferencesViewRow(!embedded));
         content.add(Box.createVerticalStrut(10));
         content.add(buildStylePanel());
         content.add(Box.createVerticalStrut(10));
@@ -93,18 +105,27 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         content.add(reset);
 
         content.add(Box.createVerticalStrut(10));
-        JPanel closeRow = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton close = new JButton("Закрыть");
-        close.addActionListener(e -> dispose());
-        closeRow.add(close);
-        content.add(closeRow);
-
-        setContentPane(content);
+        contentPanel = content;
+        if (!embedded) {
+            JPanel closeRow = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+            JButton close = new JButton("Закрыть");
+            close.addActionListener(e -> dispose());
+            closeRow.add(close);
+            content.add(closeRow);
+            setContentPane(content);
+        }
         refreshProfileCombo();
         refreshSwatches();
         refreshSchemaCombos();
-        pack();
-        setLocationRelativeTo(owner);
+        if (!embedded) {
+            pack();
+            setLocationRelativeTo(owner);
+        }
+    }
+
+    /** Содержимое окна без кнопки «Закрыть» — для раздела «Внешний вид» единого окна настроек. */
+    JComponent appearanceContent() {
+        return contentPanel;
     }
 
     private JPanel buildProfileRow() {
@@ -182,7 +203,7 @@ public class PersonalizationDialog extends javax.swing.JDialog {
      *  самом окне предпочтений, чтобы вид выбирался рядом с профилем и стилем;
      *  флаг профильный ({@code UserProfile.preferencesMatrixView}), окно
      *  предпочтений подхватывает смену через свой слушатель настроек. */
-    private JPanel buildPreferencesViewRow() {
+    private JPanel buildPreferencesViewRow(boolean withMatrixRow) {
         preferencesViewCombo.setSelectedIndex(settings.activeProfile().isPreferencesMatrixView() ? 1 : 0);
         preferencesViewCombo.addActionListener(e -> {
             boolean matrix = preferencesViewCombo.getSelectedIndex() == 1;
@@ -219,8 +240,10 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         JPanel body = new JPanel();
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
         body.setAlignmentX(Component.LEFT_ALIGNMENT);
-        body.add(row);
-        body.add(Box.createVerticalStrut(6));
+        if (withMatrixRow) {
+            body.add(row);
+            body.add(Box.createVerticalStrut(6));
+        }
         body.add(paletteRow);
         return (JPanel) UiKit.section("Вид", body);
     }

@@ -22,7 +22,6 @@ import com.vjstb.ledscheme.ui.MaskPreviewViewer;
 import com.vjstb.ledscheme.ui.OutputPaths;
 import com.vjstb.ledscheme.ui.Palette;
 import com.vjstb.ledscheme.ui.PixelGridRenderer;
-import com.vjstb.ledscheme.ui.PreferencesDialog;
 import com.vjstb.ledscheme.ui.ResolumePresetExporter;
 import com.vjstb.ledscheme.ui.UiKit;
 import java.awt.BorderLayout;
@@ -364,9 +363,9 @@ public class VisualizationStagePanel extends JPanel {
         });
         largeGridNamesCheck.addActionListener(e -> pushCanvasMaskSettings());
         dropShadowCheck.addActionListener(e -> pushCanvasMaskSettings());
-        JButton logoPrefsBtn = new JButton("Логотип маски (в «Предпочтениях»)");
-        logoPrefsBtn.addActionListener(e -> new PreferencesDialog(
-                SwingUtilities.getWindowAncestor(this), settings).setVisible(true));
+        JButton logoPrefsBtn = new JButton("Логотип маски (в «Настройках»)");
+        logoPrefsBtn.addActionListener(e -> com.vjstb.ledscheme.ui.SettingsDialog.open(
+                SwingUtilities.getWindowAncestor(this), settings, com.vjstb.ledscheme.ui.SettingsDialog.EXPORT));
         JPanel maskGlobalsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         maskGlobalsRow.add(largeGridNamesCheck);
         maskGlobalsRow.add(dropShadowCheck);

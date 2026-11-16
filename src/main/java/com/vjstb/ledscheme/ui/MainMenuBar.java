@@ -11,11 +11,9 @@ import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JRadioButtonMenuItem;
 
-/** Верхнее меню: настройки, база данных, инструменты, персонализация, справка. */
+/** Верхнее меню: настройки, база данных, инструменты, персонализация, о программе. */
 public class MainMenuBar extends JMenuBar {
 
-    private PersonalizationDialog colorsDialog;
-    private PreferencesDialog preferencesDialog;
     private HotkeysDialog hotkeysDialog;
 
     public MainMenuBar(JFrame owner, AppModel model, SettingsManager settings, Runnable onShowShortcuts) {
@@ -23,45 +21,34 @@ public class MainMenuBar extends JMenuBar {
         add(buildDatabaseMenu(owner, model, settings));
         add(buildToolsMenu(owner, model, settings));
         add(buildPersonalizationMenu(owner, settings));
-        add(buildHelpMenu(onShowShortcuts));
+        add(buildAboutMenu(owner, model, settings, onShowShortcuts));
     }
 
+    /** «Настройки» — только то, что настраивает само приложение: единое окно настроек, горячие клавиши, состав модулей.
+     *  Внешний вид — в «Персонализации», справочные пункты, обновление и обратная связь — в «О программе». */
     private JMenu buildSettingsMenu(JFrame owner, AppModel model, SettingsManager settings) {
         JMenu menu = new JMenu("Настройки");
 
-        JMenuItem reportBug = new JMenuItem("Сообщить о баге");
-        reportBug.addActionListener(e -> UiKit.openUrl(owner, AppInfo.NEW_ISSUE_URL));
-        menu.add(reportBug);
+        JMenuItem all = new JMenuItem("Настройки");
+        all.setToolTipText("Единое окно: разделы слева, поиск сверху");
+        all.addActionListener(e -> SettingsDialog.open(owner, settings, null));
+        menu.add(all);
 
-        JMenuItem supportChat = new JMenuItem("Чат поддержки (Telegram)");
-        supportChat.addActionListener(e -> UiKit.openUrl(owner, AppInfo.SUPPORT_CHAT_URL));
-        menu.add(supportChat);
+        JMenuItem hotkeys = new JMenuItem("Горячие клавиши");
+        hotkeys.setToolTipText("Назначить свои сочетания клавиш");
+        hotkeys.addActionListener(e -> {
+            if (hotkeysDialog == null) {
+                hotkeysDialog = new HotkeysDialog(owner, settings);
+            }
+            hotkeysDialog.setVisible(true);
+            hotkeysDialog.toFront();
+        });
+        menu.add(hotkeys);
 
         JMenuItem modulesItem = new JMenuItem("Модули");
         modulesItem.setToolTipText("Какие необязательные модули включены; докачка ffmpeg для «Контента превью»");
         modulesItem.addActionListener(e -> new ModulesDialog(owner).setVisible(true));
         menu.add(modulesItem);
-
-        JMenuItem onboarding = new JMenuItem("Показать приветствие снова");
-        onboarding.addActionListener(e -> new OnboardingDialog(owner, model, settings).setVisible(true));
-        menu.add(onboarding);
-
-        JMenuItem scenarios = new JMenuItem("Интерактивные примеры");
-        scenarios.addActionListener(e ->
-                ScenarioListDialog.show(owner, model.getWorkspace().getLibrary().getInteractiveScenarios()));
-        menu.add(scenarios);
-
-        JMenuItem update = new JMenuItem("Обновить версию");
-        update.addActionListener(e -> com.vjstb.ledscheme.ui.UpdateDialog.show(owner, settings));
-        menu.add(update);
-
-        menu.addSeparator();
-        JMenuItem version = new JMenuItem("Версия:" + AppInfo.VERSION);
-        version.setEnabled(false);
-        menu.add(version);
-        JMenuItem author = new JMenuItem("Автор:" + AppInfo.AUTHOR);
-        author.setEnabled(false);
-        menu.add(author);
 
         return menu;
     }
@@ -183,10 +170,8 @@ public class MainMenuBar extends JMenuBar {
         return menu;
     }
 
-    /** Три раздела персонализации — каждый в своём независимом окошке (цвета/профили,
-     *  предпочтения, горячие клавиши), а не в одном большом диалоге со всеми
-     *  разделами сразу — можно держать открытыми одновременно, каждое запоминает
-     *  и переиспользует свой экземпляр окна (как раньше был единственный диалог). */
+    /** «Персонализация» — только внешний вид: тема и раздел «Внешний вид» единого окна настроек (стиль, шрифт,
+     *  цвета, профили). Поведенческие настройки и горячие клавиши — в меню «Настройки». */
     private JMenu buildPersonalizationMenu(JFrame owner, SettingsManager settings) {
         JMenu menu = new JMenu("Персонализация");
         ButtonGroup group = new ButtonGroup();
@@ -211,35 +196,10 @@ public class MainMenuBar extends JMenuBar {
         menu.add(light);
 
         menu.addSeparator();
-        JMenuItem colors = new JMenuItem("Цвета и профили");
-        colors.addActionListener(e -> {
-            if (colorsDialog == null) {
-                colorsDialog = new PersonalizationDialog(owner, settings);
-            }
-            colorsDialog.setVisible(true);
-            colorsDialog.toFront();
-        });
-        menu.add(colors);
-
-        JMenuItem preferences = new JMenuItem("Предпочтения");
-        preferences.addActionListener(e -> {
-            if (preferencesDialog == null) {
-                preferencesDialog = new PreferencesDialog(owner, settings);
-            }
-            preferencesDialog.setVisible(true);
-            preferencesDialog.toFront();
-        });
-        menu.add(preferences);
-
-        JMenuItem hotkeys = new JMenuItem("Горячие клавиши");
-        hotkeys.addActionListener(e -> {
-            if (hotkeysDialog == null) {
-                hotkeysDialog = new HotkeysDialog(owner, settings);
-            }
-            hotkeysDialog.setVisible(true);
-            hotkeysDialog.toFront();
-        });
-        menu.add(hotkeys);
+        JMenuItem look = new JMenuItem("Цвета, шрифт и профили");
+        look.setToolTipText("Стиль оформления, шрифт, масштаб, цвета фаз и связей, оформление схемы, профили");
+        look.addActionListener(e -> SettingsDialog.open(owner, settings, SettingsDialog.LOOK));
+        menu.add(look);
 
         return menu;
     }
@@ -278,20 +238,51 @@ public class MainMenuBar extends JMenuBar {
                 + " генерация масок) остаются цветов старой темы.");
     }
 
-    private JMenu buildHelpMenu(Runnable onShowShortcuts) {
-        JMenu menu = new JMenu("Справка");
-        JMenuItem shortcuts = new JMenuItem("Горячие клавиши");
+    /** «О программе» (бывшая «Справка», в неё переехали пункты из «Настроек»): как пользоваться, обратная связь, обновление
+     *  и сведения о версии. */
+    private JMenu buildAboutMenu(JFrame owner, AppModel model, SettingsManager settings, Runnable onShowShortcuts) {
+        JMenu menu = new JMenu("О программе");
+
+        JMenuItem guide = new JMenuItem("Руководство");
+        guide.addActionListener(e -> new GuideDialog(owner, model).setVisible(true));
+        menu.add(guide);
+
+        JMenuItem scenarios = new JMenuItem("Интерактивные примеры");
+        scenarios.addActionListener(e ->
+                ScenarioListDialog.show(owner, model.getWorkspace().getLibrary().getInteractiveScenarios()));
+        menu.add(scenarios);
+
+        JMenuItem onboarding = new JMenuItem("Показать приветствие снова");
+        onboarding.addActionListener(e -> new OnboardingDialog(owner, model, settings).setVisible(true));
+        menu.add(onboarding);
+
+        JMenuItem shortcuts = new JMenuItem("Список горячих клавиш");
         shortcuts.addActionListener(e -> onShowShortcuts.run());
-        JMenuItem about = new JMenuItem("О программе");
-        about.addActionListener(e -> JOptionPane.showMessageDialog(null,
+        menu.add(shortcuts);
+
+        menu.addSeparator();
+        JMenuItem reportBug = new JMenuItem("Сообщить о баге");
+        reportBug.addActionListener(e -> UiKit.openUrl(owner, AppInfo.NEW_ISSUE_URL));
+        menu.add(reportBug);
+
+        JMenuItem supportChat = new JMenuItem("Чат поддержки (Telegram)");
+        supportChat.addActionListener(e -> UiKit.openUrl(owner, AppInfo.SUPPORT_CHAT_URL));
+        menu.add(supportChat);
+
+        menu.addSeparator();
+        JMenuItem update = new JMenuItem("Обновить версию");
+        update.addActionListener(e -> com.vjstb.ledscheme.ui.UpdateDialog.show(owner, settings));
+        menu.add(update);
+
+        JMenuItem about = new JMenuItem("Сведения о версии");
+        about.addActionListener(e -> JOptionPane.showMessageDialog(owner,
                 "AVE_ToolBox\nv" + AppInfo.VERSION + "\nАвтор: " + AppInfo.AUTHOR
                         + "\n\nПроектирование схем коммутации LED-экранов и видеосопровождения.",
                 "О программе", JOptionPane.INFORMATION_MESSAGE));
-        JMenuItem support = new JMenuItem("Чат поддержки (Telegram)");
-        support.addActionListener(e -> UiKit.openUrl(null, AppInfo.SUPPORT_CHAT_URL));
-        menu.add(shortcuts);
-        menu.add(support);
         menu.add(about);
+        JMenuItem version = new JMenuItem("Версия:" + AppInfo.VERSION);
+        version.setEnabled(false);
+        menu.add(version);
         return menu;
     }
 }

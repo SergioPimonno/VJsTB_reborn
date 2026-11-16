@@ -71,61 +71,61 @@ public class PreferencesDialog extends JDialog {
     private final SettingsManager settings;
 
     // Переключатели создаются один раз в createControls() и живут в обеих раскладках.
-    private JCheckBox previewWidgetCheck;
-    private JCheckBox canvasSnapToCenterCheck;
-    private JCheckBox stageVizGizmoCheck;
-    private JSpinner snapThresholdSpinner;
-    private JSpinner snapStrengthSpinner;
-    private JCheckBox foolProofWiringCheck;
-    private JCheckBox schemaScreensAsWiringCheck;
-    private JComboBox<com.vjstb.ledscheme.settings.ScreenEntrySide> signalScreenEntryCombo;
-    private JComboBox<com.vjstb.ledscheme.settings.ScreenEntrySide> powerScreenEntryCombo;
-    private JComboBox<WireHopStyle> wireHopStyleCombo;
+    JCheckBox previewWidgetCheck;
+    JCheckBox canvasSnapToCenterCheck;
+    JCheckBox stageVizGizmoCheck;
+    JSpinner snapThresholdSpinner;
+    JSpinner snapStrengthSpinner;
+    JCheckBox foolProofWiringCheck;
+    JCheckBox schemaScreensAsWiringCheck;
+    JComboBox<com.vjstb.ledscheme.settings.ScreenEntrySide> signalScreenEntryCombo;
+    JComboBox<com.vjstb.ledscheme.settings.ScreenEntrySide> powerScreenEntryCombo;
+    JComboBox<WireHopStyle> wireHopStyleCombo;
     /** Гасит слушатель комбобокса на время программной установки значения в
      *  {@link #refresh()} — иначе {@code setSelectedItem} сам дёрнул бы сеттер
      *  настроек (у {@code JComboBox}, в отличие от {@code JCheckBox.setSelected},
      *  это событие летит). */
     private boolean refreshingWireHop;
-    private JSpinner schemaRouteStubSpinner;
-    private JSpinner schemaLabelPaddingSpinner;
-    private JLabel exportRootFolderLabel;
-    private JCheckBox signalSocketWiringCheck;
-    private JCheckBox signalChainEndpointSocketsCheck;
-    private JCheckBox signalSchemaAutoPopulateCheck;
-    private JCheckBox signalSceneStatsCheck;
-    private JCheckBox powerSocketWiringCheck;
-    private JCheckBox powerChainEndpointSocketsCheck;
-    private JCheckBox powerSchemaAutoPopulateCheck;
-    private JCheckBox powerSceneStatsCheck;
-    private JCheckBox loadTrackingCheck;
-    private JCheckBox powerUnitKwCheck;
-    private JCheckBox exportLoadRingsCheck;
-    private JLabel maskLogoPathLabel;
-    private JTextField syncServerUrlField;
+    JSpinner schemaRouteStubSpinner;
+    JSpinner schemaLabelPaddingSpinner;
+    JLabel exportRootFolderLabel;
+    JCheckBox signalSocketWiringCheck;
+    JCheckBox signalChainEndpointSocketsCheck;
+    JCheckBox signalSchemaAutoPopulateCheck;
+    JCheckBox signalSceneStatsCheck;
+    JCheckBox powerSocketWiringCheck;
+    JCheckBox powerChainEndpointSocketsCheck;
+    JCheckBox powerSchemaAutoPopulateCheck;
+    JCheckBox powerSceneStatsCheck;
+    JCheckBox loadTrackingCheck;
+    JCheckBox powerUnitKwCheck;
+    JCheckBox exportLoadRingsCheck;
+    JLabel maskLogoPathLabel;
+    JTextField syncServerUrlField;
 
     // Ориентация узла по умолчанию/раскрытие незанятых групп (docs/schema-ports-
     // rework/PLAN.md, задача T3.3) — заменяют собой прежние signalConnectorsVertical
     // Check/signalConnectorDisplayModeCheck (см. UserProfile — те теперь только
     // СОВМЕСТИМЫЙ фасад поверх этих настоящих полей, читать/писать напрямую).
-    private JComboBox<com.vjstb.ledscheme.model.NodeOrientation> signalOrientationCombo;
-    private JComboBox<com.vjstb.ledscheme.model.NodeOrientation> powerOrientationCombo;
-    private JComboBox<com.vjstb.ledscheme.settings.GroupDisplayMode> signalGroupDisplayCombo;
-    private JComboBox<com.vjstb.ledscheme.settings.GroupDisplayMode> powerGroupDisplayCombo;
+    JComboBox<com.vjstb.ledscheme.model.NodeOrientation> signalOrientationCombo;
+    JComboBox<com.vjstb.ledscheme.model.NodeOrientation> powerOrientationCombo;
+    JComboBox<com.vjstb.ledscheme.settings.GroupDisplayMode> signalGroupDisplayCombo;
+    JComboBox<com.vjstb.ledscheme.settings.GroupDisplayMode> powerGroupDisplayCombo;
 
     // Модульные экраны (docs/receiver-cards/PLAN.md, 6.4, D14/D15): шаблон обозначения номера модуля и порядок
     // нумерации приёмных карт (им же нумеруются блоки питания). Только «Сигнал»: вид «Приёмные карты» живёт там.
-    private JComboBox<String> moduleNumberFormatCombo;
-    private JComboBox<com.vjstb.ledscheme.model.ReceiverCardNumbering> receiverCardNumberingCombo;
+    JComboBox<String> moduleNumberFormatCombo;
+    JComboBox<com.vjstb.ledscheme.model.ReceiverCardNumbering> receiverCardNumberingCombo;
     private boolean refreshingReceiverPrefs;
 
     // Строки-панели (кнопки/спиннеры/поле/дропдаун) — тоже общие для обеих раскладок.
-    private JPanel snapRow;
-    private JPanel wireHopRow;
-    private JPanel schemaRouteStubRow;
-    private JPanel schemaLabelPaddingRow;
-    private JPanel exportRow;
-    private JPanel logoRow;
-    private JPanel syncRow;
+    JPanel snapRow;
+    JPanel wireHopRow;
+    JPanel schemaRouteStubRow;
+    JPanel schemaLabelPaddingRow;
+    JPanel exportRow;
+    JPanel logoRow;
+    JPanel syncRow;
 
     /** Все чекбоксы разом — для {@link #restoreLabels()} / {@link #stripLabels()}. */
     private JCheckBox[] allChecks;
@@ -134,15 +134,30 @@ public class PreferencesDialog extends JDialog {
     /** Раскладка, под которую сейчас собрано тело окна — чтобы пересобирать только при смене. */
     private boolean lastMatrixView;
 
+    /** Режим «встроенных элементов»: окно не показывается и не собирает своё тело, его элементы управления забирает
+     *  единое окно {@link SettingsDialog} (ветка dev_settings, docs/dev-settings/PLAN.md). */
+    private final boolean embedded;
+
     public PreferencesDialog(Window owner, SettingsManager settings) {
+        this(owner, settings, false);
+    }
+
+    PreferencesDialog(Window owner, SettingsManager settings, boolean embedded) {
         super(owner, "Персонализация — предпочтения", ModalityType.MODELESS);
         this.settings = settings;
+        this.embedded = embedded;
         // Реагируем на внешние изменения настроек: смену активного профиля, правку
         // тех же чекбоксов из другого окна персонализации И смену раскладки
         // список/матрица дропдауном в окне «цвета и профили».
         settings.addListener(this::onSettingsChanged);
 
         createControls();
+        if (embedded) {
+            stripLabels();
+            applySocketDependentEnablement();
+            refresh();
+            return;
+        }
 
         bodyHost = new JPanel(new BorderLayout());
         bodyHost.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
@@ -649,7 +664,7 @@ public class PreferencesDialog extends JDialog {
         }
     }
 
-    private void stripLabels() {
+    void stripLabels() {
         for (JCheckBox c : allChecks) {
             c.setText("");
         }
@@ -660,6 +675,10 @@ public class PreferencesDialog extends JDialog {
     // ==================================================================
 
     private void onSettingsChanged() {
+        if (embedded) {
+            refresh();
+            return;
+        }
         if (settings.activeProfile().isPreferencesMatrixView() != lastMatrixView) {
             rebuildBody();
         } else {
@@ -946,7 +965,7 @@ public class PreferencesDialog extends JDialog {
         powerSchemaAutoPopulateCheck.setEnabled(powerEnabled);
     }
 
-    private void refresh() {
+    void refresh() {
         previewWidgetCheck.setSelected(settings.activeProfile().isPreviewWidgetEnabled());
         canvasSnapToCenterCheck.setSelected(settings.activeProfile().isCanvasSnapToCenter());
         snapThresholdSpinner.setValue(settings.activeProfile().getSnapThresholdPx());
