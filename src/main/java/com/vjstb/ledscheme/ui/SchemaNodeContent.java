@@ -1,0 +1,509 @@
+package com.vjstb.ledscheme.ui;
+
+import com.vjstb.ledscheme.model.CabinetInstance;
+import com.vjstb.ledscheme.model.CabinetType;
+import com.vjstb.ledscheme.model.CardPort;
+import com.vjstb.ledscheme.model.EdgeRouteMode;
+import com.vjstb.ledscheme.model.EdgeWaypoint;
+import com.vjstb.ledscheme.model.InterfaceRole;
+import com.vjstb.ledscheme.model.NodeOrientation;
+import com.vjstb.ledscheme.model.NodeSide;
+import com.vjstb.ledscheme.model.PortDirection;
+import com.vjstb.ledscheme.model.PortPlacement;
+import com.vjstb.ledscheme.model.PowerChain;
+import com.vjstb.ledscheme.model.PowerConnectorType;
+import com.vjstb.ledscheme.model.Scene;
+import com.vjstb.ledscheme.model.SchemaCard;
+import com.vjstb.ledscheme.model.SchemaEdge;
+import com.vjstb.ledscheme.ui.SchemaHitTester.SegmentHit;
+import com.vjstb.ledscheme.ui.SchemaHitTester.WaypointHit;
+import com.vjstb.ledscheme.model.SchemaMode;
+import com.vjstb.ledscheme.model.SchemaNode;
+import com.vjstb.ledscheme.model.SchemaNodeType;
+import com.vjstb.ledscheme.model.Screen;
+import com.vjstb.ledscheme.model.SignalChain;
+import com.vjstb.ledscheme.service.AppModel;
+import com.vjstb.ledscheme.service.ScreenLogic;
+import com.vjstb.ledscheme.settings.ArrowPlacement;
+import com.vjstb.ledscheme.settings.ConnectorDisplayMode;
+import com.vjstb.ledscheme.settings.SchemaRenderMode;
+import com.vjstb.ledscheme.settings.SchemaStylePreset;
+import com.vjstb.ledscheme.settings.WireHopStyle;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Consumer;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.SwingUtilities;
+
+/**
+ * Содержимое блоков особых видов на общей схеме (этап Р5 плана docs/next-version/CANVAS_VIEWPORT.md, вынесено из
+ * {@code SchemaCanvasPanel}): подписи блоков контроллера и конвертера, блок экрана с миниатюрой расключения, таблицы
+ * «Легенда портов» и «Легенда линий» и окно «Цвета кабелей».
+ */
+final class SchemaNodeContent {
+
+    private final SchemaCanvasPanel panel;
+
+    SchemaNodeContent(SchemaCanvasPanel panel) {
+        this.panel = panel;
+    }
+
+    /** Дописывает к подписи узла-контроллера, автозаполненного из реального
+     *  экземпляра (см. {@link SchemaNode#getControllerInstanceRefId()}), в скобках то
+     *  же обозначение ("Контроллер N"), которым его называет легенда портов (см. {@link
+     *  AppModel#signalPortLegendRows(Scene)}) — подпись узла ("MCTRL4k" и т.п.) редактируется
+     *  свободно и от метки контроллера не зависит, без этого сопоставить блок на холсте
+     *  со строкой легенды было нечем. Ничего не делает для узлов без связи с реальным
+     *  контроллером или если метка уже совпадает с подписью (не дублировать "N (N)"). */
+    String withControllerLegendTag(SchemaNode n, String title) {
+        if (n.getType() != SchemaNodeType.CONTROLLER || n.getControllerInstanceRefId() == null) {
+            return title;
+        }
+        Scene scene = panel.model.getCurrentScene();
+        String legendLabel = scene != null
+                ? panel.model.controllerInstanceLabel(scene, n.getControllerInstanceRefId()) : null;
+        if (legendLabel == null || legendLabel.isEmpty() || legendLabel.equals(title)) {
+            return title;
+        }
+        return title + " (" + legendLabel + ")";
+    }
+
+    /** Конвертеру (CVT) дописывает в скобках режим подключённого контроллера — «Main» или «Backup»; смешанный контроллер
+     *  или нет связи — подпись без изменений. Только надпись при отрисовке, имя блока остаётся как есть. */
+    String withConverterModeTag(SchemaNode n, String title) {
+        if (n.getType() != SchemaNodeType.CONVERTER) {
+            return title;
+        }
+        String converterMode = panel.model.converterModeLabel(panel.model.getCurrentScene(), n);
+        if (converterMode == null || title.endsWith("(" + converterMode + ")")) {
+            return title;
+        }
+        return title + " (" + converterMode + ")";
+    }
+
+    String screenMeta(SchemaNode n) {
+        Screen scr = panel.screenById(n.getScreenRefId());
+        if (scr == null) {
+            return "ссылка недействительна";
+        }
+        if (panel.mode == SchemaMode.POWER) {
+            String sockets = inSocketsSummary(n.getPowerConnectors());
+            return scr.getCols() + "×" + scr.getRows() + " каб. · " + panel.model.powerChainsTouchingScreen(scr).size()
+                    + " вводных" + (sockets.isEmpty() ? "" : " (" + sockets + ")");
+        }
+        // Резерв порта (витая пара) подразумевается по умолчанию на используемом
+        // контроллере — в блок-схеме площадки это лишняя детализация, не нужно
+        // отдельно выводить её здесь (в отличие от самой прописи сигнала экрана).
+        // Резерв целого контроллера — структурный факт про оборудование площадки,
+        // его в общей схеме показать стоит.
+        int controllerBackups = 0;
+        for (com.vjstb.ledscheme.model.ControllerInstance ci : panel.model.controllersInScene(panel.model.getCurrentScene())) {
+            if (ci.getBackupControllerId() != null) {
+                controllerBackups++;
+            }
+        }
+        String signalSockets = "";
+        for (SchemaCard c : n.getCards()) {
+            if ("Вводы сигнала".equals(c.getName())) {
+                signalSockets = inSocketsSummary(c.getPorts());
+                break;
+            }
+        }
+        return "портов: " + panel.model.effectiveSignalPortCount(scr) + " · " + panel.model.signalChainsTouchingScreen(scr).size()
+                + " вводных" + (signalSockets.isEmpty() ? "" : " (" + signalSockets + ")")
+                + (controllerBackups > 0 ? " · резерв контроллера: " + controllerBackups : "");
+    }
+
+    /** Краткая сводка ВХОДНЫХ гнёзд узла-экрана вида «2×PowerCon, 1×Ethernet» —
+     *  показывает автоматически отслеженные гнёзда (см. AppModel.addPowerChain/
+     *  addSignalChain) прямо в блоке экрана, без переключения на подробную схему
+     *  расключения. */
+    static String inSocketsSummary(List<CardPort> ports) {
+        StringBuilder sb = new StringBuilder();
+        for (CardPort p : ports) {
+            if (p.getDirection() != PortDirection.IN) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append(", ");
+            }
+            sb.append(p.getCount()).append('×').append(p.getConnectorType());
+        }
+        return sb.toString();
+    }
+
+    /** "Тестовая" замена обычного текста статистики узла-экрана (см. renderScreenWiring
+     *  в {@link #paint}) — рисует уменьшенную схему расключения ЭТОГО экрана (сетка
+     *  кабинетов + цепочки текущего режима) внутри того же прямоугольника узла, где
+     *  обычно был бы текст "20×10 каб. · N вводных". Масштаб подбирается так, чтобы
+     *  вся сетка кабинетов экрана поместилась в доступную область узла (под заголовком
+     *  с именем экрана) — если узел маленький, сетка мелкая (как и было бы у любой
+     *  миниатюры); чтобы получить более подробную картинку, нужно заранее увеличить
+     *  узел в редакторе (см. уголок изменения размера). Не выходит за границы узла —
+     *  область рисования обрезается по прямоугольнику узла. */
+    /** Геометрия миниатюры расключения узла-экрана — вынесена из
+     *  {@link #drawScreenWiringThumbnail} отдельным методом, чтобы гнёзда-кабинеты
+     *  (см. {@link #cabinetSocketRect}) могли получить ТУ ЖЕ позицию/масштаб ячейки
+     *  без дублирования математики (иначе рисунок и хит-тест/привязка линии могли бы
+     *  незаметно разойтись при будущей правке одного из двух мест). null — миниатюру
+     *  показать нечем (нет экрана/типа кабинета/сетки, либо узел слишком мал). */
+    record ThumbGeometry(Screen screen, CabinetType type, int left, int top, int cellW, int cellH) {
+    }
+
+    ThumbGeometry wiringThumbGeometry(SchemaNode n) {
+        Screen scr = panel.screenById(n.getScreenRefId());
+        if (scr == null) {
+            return null;
+        }
+        CabinetType t = panel.model.typeOf(scr);
+        if (t == null || t.getWidthMm() <= 0 || t.getHeightMm() <= 0 || scr.getCols() <= 0 || scr.getRows() <= 0) {
+            return null;
+        }
+        int nw = (int) n.getWidth(), nh = (int) n.getHeight();
+        int pad = 4;
+        int top = (int) n.getY() + 34;
+        int left = (int) n.getX() + pad;
+        int availW = nw - pad * 2;
+        int gridBottom = (int) (n.getY() + nh) - pad;
+        int availH = gridBottom - top;
+        if (availW < 10 || availH < 10) {
+            return null;
+        }
+        // Границы могут выходить за номинальную сетку (кабинет вытащен свободным
+        // смещением, Task #7/v1.6) — считаем масштаб/якорь по ФАКТИЧЕСКОМУ охвату,
+        // иначе такой кабинет обрезается клипом узла или рисуется поверх соседей
+        // не вписавшись в миниатюру (баг-репорт: "блок схема не включает в себя
+        // смещённый кабинет").
+        double[] ext = ScreenLogic.cabinetExtentMm(scr, t, panel.model.getWorkspace());
+        double extW = ext[2] - ext[0], extH = ext[3] - ext[1];
+        double scale = Math.min(availW / extW, availH / extH);
+        if (scale <= 0) {
+            return null;
+        }
+        int cellW = Math.max(1, (int) Math.round(t.getWidthMm() * scale));
+        int cellH = Math.max(1, (int) Math.round(t.getHeightMm() * scale));
+        // left/top должны оставаться якорем ИМЕННО ячейки (col=0,row=0) — как и
+        // ожидает paintWiringDiagram/cabX/cabY (та же развязка "номинальный якорь
+        // сетки" vs "расширенная рамка охвата", что и в SceneCanvasPanel.screenGridX/
+        // screenGridY) — поэтому сдвигаем left/top НАЗАД на -ext[0]/-ext[1], давая
+        // место кабинетам, ушедшим в отрицательные локальные координаты (выше/левее
+        // номинального угла), вместо того чтобы сдвигать саму точку (0,0).
+        left -= (int) Math.round(ext[0] * scale);
+        top -= (int) Math.round(ext[1] * scale);
+        return new ThumbGeometry(scr, t, left, top, cellW, cellH);
+    }
+
+    void drawScreenWiringThumbnail(Graphics2D g2, SchemaNode n, int nw, int nh) {
+        ThumbGeometry g = wiringThumbGeometry(n);
+        if (g == null) {
+            return;
+        }
+        Scene scene = panel.model.getCurrentScene();
+        List<PowerChain> powerChains = scene != null ? scene.getPowerChains() : List.of();
+        List<SignalChain> signalChains = scene != null ? scene.getSignalChains() : List.of();
+        Graphics2D clipped = (Graphics2D) g2.create();
+        clipped.clipRect((int) n.getX(), (int) n.getY(), nw, nh);
+        // Пока подписи на модулях не помещаются — рисуем карты/блоки, а не тысячи мелких модулей; когда блок
+        // увеличили настолько, что подписи помещаются, — отдельные модули (отключается в меню блока).
+        boolean unitsOnly = n.isUnitsWhenSmall() && !SchemeRenderer.cellLabelsFit(g.cellW(), g.cellH())
+                && com.vjstb.ledscheme.service.ScreenModules.of(g.screen(), panel.model.getWorkspace()).isModular();
+        try (com.vjstb.ledscheme.service.ChainLinks.Scope ignored =
+                     com.vjstb.ledscheme.service.ChainLinks.scope(g.screen())) {
+            SchemeRenderer.paintWiringDiagram(clipped, g.screen(), g.type(), panel.mode == SchemaMode.POWER,
+                    g.cellW(), g.cellH(), g.left(), g.top(), panel.model.getWorkspace(), powerChains, signalChains,
+                    panel.model.controllersInScene(scene), panel.settings.activeProfile().isPowerUnitKw(), unitsOnly);
+            drawChainEndpointSockets(clipped, n, g);
+        }
+        clipped.dispose();
+    }
+
+    /** Содержимое авто-блока «Легенда портов» (см. {@link SchemaNode#isAutoPortLegend()},
+     *  {@link AppModel#signalPortLegendRows(Scene)}) — таблица "Экран/Main/Backup".
+     *  Колонка "Экран" — по ширине самого длинного имени экрана (+ отступ), чтобы не
+     *  тратить на неё больше места, чем реально нужно; оставшаяся ширина делится
+     *  ПОРОВНУ между Main и Backup. Строки, не поместившиеся по высоте узла, просто
+     *  обрезаются (растянуть блок ниже — уголком, как у любого другого узла). Ничего
+     *  не показывает в режиме ПИТАНИЯ — деление на main/backup имеет смысл только для
+     *  сигнала. */
+    void drawPortLegendContent(Graphics2D g2, SchemaNode n, int nw, int nh) {
+        int left = (int) n.getX() + 8;
+        int top = (int) n.getY() + 38;
+        int maxY = (int) n.getY() + nh - 4;
+        int tableW = nw - 16;
+        if (panel.mode == SchemaMode.POWER) {
+            panel.drawClipped(g2, "легенда портов доступна в режиме «Сигнал»", left, top, tableW);
+            return;
+        }
+        Scene scene = panel.model.getCurrentScene();
+        List<AppModel.SignalPortLegendRow> rows = scene != null ? panel.model.signalPortLegendRows(scene) : List.of();
+        if (rows.isEmpty()) {
+            panel.drawClipped(g2, "нет расключённых экранов", left, top, tableW);
+            return;
+        }
+        Graphics2D clipped = (Graphics2D) g2.create();
+        clipped.clipRect((int) n.getX(), (int) n.getY(), nw, nh);
+        Font base = clipped.getFont();
+        Font boldFont = base.deriveFont(Font.BOLD);
+
+        clipped.setFont(boldFont);
+        int col1W = clipped.getFontMetrics().stringWidth("Экран");
+        clipped.setFont(base);
+        java.awt.FontMetrics regularFm = clipped.getFontMetrics();
+        for (AppModel.SignalPortLegendRow row : rows) {
+            col1W = Math.max(col1W, regularFm.stringWidth(row.screenName()));
+        }
+        col1W += 14;
+        int gap = 6;
+        int portColsW = Math.max(60, tableW - col1W - 2 * gap);
+        col1W = tableW - portColsW - 2 * gap;
+        int col2W = portColsW / 2;
+        int col3W = portColsW - col2W;
+        int col1 = left;
+        int col2 = col1 + col1W + gap;
+        int col3 = col2 + col2W + gap;
+
+        int y = top;
+        int lineH = clipped.getFontMetrics().getHeight() + 4;
+        clipped.setFont(boldFont);
+        panel.drawClipped(clipped, "Экран", col1, y, col1W);
+        panel.drawClipped(clipped, "Main", col2, y, col2W);
+        panel.drawClipped(clipped, "Backup", col3, y, col3W);
+        clipped.setColor(new Color(0, 0, 0, 100));
+        clipped.drawLine((int) n.getX() + 6, y + 4, (int) n.getX() + nw - 6, y + 4);
+        y += lineH;
+        clipped.setFont(base);
+        clipped.setColor(new Color(0, 0, 0, 170));
+        for (AppModel.SignalPortLegendRow row : rows) {
+            if (y > maxY) {
+                break;
+            }
+            panel.drawClipped(clipped, row.screenName(), col1, y, col1W);
+            panel.drawClipped(clipped, row.main(), col2, y, col2W);
+            panel.drawClipped(clipped, row.backup(), col3, y, col3W);
+            y += lineH;
+        }
+        clipped.dispose();
+    }
+
+    /** Строки легенды линий: по ТИПАМ кабелей (цвет — по таблице «Цвета кабелей», иначе цвет роли/номинала первой связи
+     *  этого типа), затем по ролям (сигнал) или номиналам разъёмов (питание) связей БЕЗ типа кабеля. Связи с собственным
+     *  цветом ({@code SchemaEdge#getColor()}) в легенду не попадают — их цвет назначен вручную. Раньше легенда была только по
+     *  ролям (запрос 2026-11-16: «легенда должна работать по цветам кабелей, а не их ролям»). */
+    void legendRows(Scene scene, String sheetId, List<String> labels, List<Color> colors) {
+        java.util.LinkedHashMap<String, Color> typed = new java.util.LinkedHashMap<>();
+        java.util.LinkedHashMap<String, Color> untyped = new java.util.LinkedHashMap<>();
+        for (SchemaEdge e : panel.model.schemaEdgesOfSheet(scene, sheetId)) {
+            if (e.getMode() != panel.mode || e.getColor() != null) {
+                continue;
+            }
+            String wire = e.getWireType();
+            if (wire != null && !wire.isBlank()) {
+                typed.putIfAbsent(wire.trim(), panel.edgeDefaultColor(e));
+                continue;
+            }
+            CardPort fromPort = panel.findPort(e.getFromNodeId(), e.getFromPortId());
+            String label;
+            if (panel.mode == SchemaMode.POWER) {
+                label = fromPort != null ? fromPort.getConnectorType() : null;
+            } else {
+                InterfaceRole role = panel.roleOf(panel.nodeById(e.getFromNodeId()), fromPort);
+                label = role != null ? role.getLabel() : null;
+            }
+            if (label != null && !label.isBlank()) {
+                untyped.putIfAbsent(label, panel.edgeDefaultColor(e));
+            }
+        }
+        for (var en : typed.entrySet()) {
+            labels.add(en.getKey());
+            colors.add(en.getValue());
+        }
+        for (var en : untyped.entrySet()) {
+            if (!typed.containsKey(en.getKey())) {
+                labels.add(en.getKey());
+                colors.add(en.getValue());
+            }
+        }
+    }
+
+    /** Таблица «Цвета кабелей» (ПКМ по легенде линий): тип кабеля → цвет. Меняет цвет всех связей типа, кроме тех, у кого
+     *  цвет назначен вручную. */
+    void showCableColorsDialog() {
+        java.awt.Window owner = javax.swing.SwingUtilities.getWindowAncestor(panel);
+        javax.swing.JDialog dlg = new javax.swing.JDialog(owner, "Цвета кабелей", java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        java.util.LinkedHashSet<String> types = new java.util.LinkedHashSet<>();
+        for (com.vjstb.ledscheme.model.CableType ct : panel.model.cableTypesForMode(panel.mode)) {
+            if (ct.getLabel() != null && !ct.getLabel().isBlank()) {
+                types.add(ct.getLabel().trim());
+            }
+        }
+        Scene scene = panel.model.getCurrentScene();
+        if (scene != null) {
+            for (SchemaEdge e : scene.getSchemaEdges()) {
+                if (e.getMode() == panel.mode && e.getWireType() != null && !e.getWireType().isBlank()) {
+                    types.add(e.getWireType().trim());
+                }
+            }
+        }
+        javax.swing.JPanel rows = new javax.swing.JPanel(new java.awt.GridBagLayout());
+        rows.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 12, 10, 12));
+        java.awt.GridBagConstraints gc = new java.awt.GridBagConstraints();
+        gc.insets = new java.awt.Insets(3, 4, 3, 4);
+        gc.gridy = 0;
+        if (types.isEmpty()) {
+            rows.add(new javax.swing.JLabel("В библиотеке нет типов кабеля для этой схемы."), gc);
+        }
+        for (String type : types) {
+            javax.swing.JLabel name = new javax.swing.JLabel(type);
+            javax.swing.JButton swatch = new javax.swing.JButton();
+            swatch.setPreferredSize(new java.awt.Dimension(56, 24));
+            javax.swing.JButton reset = new javax.swing.JButton("По роли");
+            reset.setToolTipText("Вернуть цвет по роли или номиналу разъёма");
+            Runnable refresh = () -> {
+                Integer rgb = panel.settings.activeProfile().getSchemaCableLineColor(type);
+                swatch.setBackground(rgb != null ? new Color(rgb) : null);
+                swatch.setText(rgb != null ? "" : "авто");
+                reset.setEnabled(rgb != null);
+            };
+            refresh.run();
+            swatch.addActionListener(ev -> {
+                Integer cur = panel.settings.activeProfile().getSchemaCableLineColor(type);
+                Color picked = javax.swing.JColorChooser.showDialog(dlg, "Цвет: " + type,
+                        cur != null ? new Color(cur) : panel.style.defaultEdgeColor);
+                if (picked != null) {
+                    panel.settings.setSchemaCableLineColor(type, picked.getRGB());
+                    refresh.run();
+                    panel.onChanged.run();
+                    panel.repaint();
+                }
+            });
+            reset.addActionListener(ev -> {
+                panel.settings.setSchemaCableLineColor(type, null);
+                refresh.run();
+                panel.onChanged.run();
+                panel.repaint();
+            });
+            gc.gridx = 0;
+            gc.anchor = java.awt.GridBagConstraints.WEST;
+            gc.weightx = 1;
+            rows.add(name, gc);
+            gc.gridx = 1;
+            gc.weightx = 0;
+            rows.add(swatch, gc);
+            gc.gridx = 2;
+            rows.add(reset, gc);
+            gc.gridy++;
+        }
+        javax.swing.JLabel hint = new javax.swing.JLabel("<html><div panel.style='width:320px'>Цвет типа применяется ко всем связям"
+                + " этого типа, кроме тех, у которых цвет задан вручную.</div></html>");
+        hint.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 12, 8, 12));
+        dlg.getContentPane().add(new javax.swing.JScrollPane(rows), java.awt.BorderLayout.CENTER);
+        dlg.getContentPane().add(hint, java.awt.BorderLayout.SOUTH);
+        dlg.pack();
+        dlg.setSize(Math.max(dlg.getWidth(), 420), Math.min(Math.max(dlg.getHeight(), 200), 520));
+        dlg.setLocationRelativeTo(owner);
+        dlg.setVisible(true);
+    }
+
+    /** Содержимое авто-блока «Легенда линий» (docs/schema-ports-rework/PLAN.md, задача
+     *  T5.4, см. {@link SchemaNode#isAutoLineLegend()}) — список "цветной штрих —
+     *  подпись": роли (режим сигнала, {@link AppModel#lineLegendRoles}) или номиналы
+     *  разъёмов (режим питания, {@link AppModel#lineLegendPowerNominals}) — только те,
+     *  что РЕАЛЬНО используются связями текущей сцены (не весь набор ролей/номиналов),
+     *  чтобы легенда не разрасталась строками про то, чего на схеме и так нет. Цвет
+     *  каждой строки — тот же {@link SchemaStyle#roleLineColor}/{@link
+     *  SchemaStyle#powerNominalLineColor}, что реально красит линию (см. {@link
+     *  #edgeDefaultColor}), с тем же откатом на {@link SchemaStyle#defaultEdgeColor}. */
+    void drawLineLegendContent(Graphics2D g2, SchemaNode n, int nw, int nh) {
+        int left = (int) n.getX() + 8;
+        int top = (int) n.getY() + 38;
+        int maxY = (int) n.getY() + nh - 4;
+        int tableW = nw - 16;
+        Scene scene = panel.model.getCurrentScene();
+        List<String> labels = new ArrayList<>();
+        List<Color> colors = new ArrayList<>();
+        if (scene != null) {
+            legendRows(scene, n.getSheetId(), labels, colors);
+        }
+        if (labels.isEmpty()) {
+            panel.drawClipped(g2, "нет связей с определённым цветом", left, top, tableW);
+            return;
+        }
+        Graphics2D clipped = (Graphics2D) g2.create();
+        clipped.clipRect((int) n.getX(), (int) n.getY(), nw, nh);
+        int swatch = 12;
+        int y = top;
+        int lineH = Math.max(swatch + 4, clipped.getFontMetrics().getHeight() + 4);
+        for (int i = 0; i < labels.size(); i++) {
+            if (y - swatch > maxY) {
+                break;
+            }
+            clipped.setColor(colors.get(i));
+            clipped.fillRect(left, y - swatch + 2, swatch, swatch);
+            clipped.setColor(panel.style.nodeBorder);
+            clipped.drawRect(left, y - swatch + 2, swatch, swatch);
+            clipped.setColor(new Color(0, 0, 0, 170));
+            panel.drawClipped(clipped, labels.get(i), left + swatch + 6, y, tableW - swatch - 6);
+            y += lineH;
+        }
+        clipped.dispose();
+    }
+
+    /** Кабинеты-«гнёзда» (см. AppModel.chainEndpointSocketCabinetIds) поверх миниатюры
+     *  расключения — видны, только когда включены ОБА тумблера: «коммутация через
+     *  гнёзда разъёмов» и «вводные кабинеты цепочек — тоже гнёзда подключения» (см.
+     *  Preferences). Чисто наложение поверх уже нарисованной миниатюры — сама миниатюра
+     *  не меняется, никакой новой геометрии кроме уже вычисленной {@code g}. */
+    void drawChainEndpointSockets(Graphics2D g2, SchemaNode n, ThumbGeometry g) {
+        if (!panel.settings.activeProfile().isSocketWiringEnabled(panel.mode)
+                || !panel.settings.activeProfile().isChainEndpointSocketsEnabled(panel.mode)) {
+            return;
+        }
+        Set<String> socketIds = panel.model.chainEndpointSocketCabinetIds(panel.mode, g.screen());
+        if (socketIds.isEmpty()) {
+            return;
+        }
+        Graphics2D g3 = (Graphics2D) g2.create();
+        g3.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        for (String cabId : socketIds) {
+            CabinetInstance cab = com.vjstb.ledscheme.service.ChainLinks.place(g.screen(), cabId);
+            if (cab == null) {
+                continue;
+            }
+            java.awt.Rectangle r = SchemeRenderer.cabinetScreenRect(cab, g.type(), g.cellW(), g.cellH(),
+                    g.left(), g.top(), panel.model.getWorkspace());
+            boolean pending = cabId.equals(panel.connectPendingCabinetInstanceId) && n.getId().equals(panel.connectPendingId);
+            boolean hovered = panel.hoveredCabinetSocket != null && panel.hoveredCabinetSocket.node() == n
+                    && cabId.equals(panel.hoveredCabinetSocket.cabinetInstanceId());
+            int d = Math.max(6, Math.min(r.width, r.height) / 2);
+            int cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+            g3.setColor(pending ? panel.style.cabinetSocketPending : (hovered ? panel.style.cabinetSocketHovered : panel.style.cabinetSocketFill));
+            g3.fillOval(cx - d / 2, cy - d / 2, d, d);
+            g3.setColor(panel.style.cabinetSocketBorder);
+            g3.setStroke(new BasicStroke(1.2f));
+            g3.drawOval(cx - d / 2, cy - d / 2, d, d);
+        }
+        g3.dispose();
+    }
+}
