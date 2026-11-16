@@ -12,7 +12,7 @@ New-Item -ItemType Directory -Force $dist | Out-Null
 $pkgInput = Join-Path $dist "pkg-input"
 Remove-Item -Recurse -Force $pkgInput -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $pkgInput | Out-Null
-Copy-Item (Join-Path $root "target\led-scheme.jar") $pkgInput
+Copy-Item (Join-Path $root "app\target\led-scheme.jar") $pkgInput
 
 # 1) app-image with the bundled JRE
 $img = Join-Path $dist "AVE_ToolBox"

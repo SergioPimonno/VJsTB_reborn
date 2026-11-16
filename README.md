@@ -63,7 +63,7 @@ java -jar led-scheme.jar
 ```bash
 mvn test
 mvn -DskipTests package
-java -jar target/led-scheme.jar
+java -jar app/target/led-scheme.jar
 ```
 
 Команда `package` собирает единый (shaded) jar со всеми зависимостями.
