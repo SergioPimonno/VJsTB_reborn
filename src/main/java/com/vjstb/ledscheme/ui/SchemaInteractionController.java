@@ -76,8 +76,87 @@ final class SchemaInteractionController extends MouseAdapter {
         this.panel = panel;
     }
 
+    // ---- автопрокрутка при перетаскивании (этап С3 плана docs/next-version/CANVAS_VIEWPORT.md) ----
+
+    /** Полоса у края окна, где начинается автопрокрутка, px. */
+    private static final int AUTOSCROLL_EDGE = 28;
+    /** Предельная скорость автопрокрутки, px за шаг таймера (30 мс). */
+    private static final int AUTOSCROLL_MAX_STEP = 36;
+    private javax.swing.Timer autoScrollTimer;
+    private int lastModifiersEx;
+
+    /** Шаг прокрутки по одной оси: 0 внутри окна, к краю растёт пропорционально тому, насколько курсор вошёл в полосу
+     *  (или вышел за окно). */
+    static int stepFor(int pos, int size) {
+        if (pos < AUTOSCROLL_EDGE) {
+            return -Math.min(AUTOSCROLL_MAX_STEP, 4 + (AUTOSCROLL_EDGE - pos) / 2);
+        }
+        if (pos > size - AUTOSCROLL_EDGE) {
+            return Math.min(AUTOSCROLL_MAX_STEP, 4 + (pos - (size - AUTOSCROLL_EDGE)) / 2);
+        }
+        return 0;
+    }
+
+    /** Если курсор у края окна (или за ним) во время перетаскивания — запускает прокрутку, которая идёт, пока кнопка
+     *  зажата, даже без движения мыши, и каждый шаг повторяет перетаскивание в новой точке (блок едет за курсором). Холст
+     *  при этом растёт сам: {@code revalidate()} заново считает границы мира (они только растут). */
+    private void autoScroll(MouseEvent e) {
+        javax.swing.JViewport vp = panel.viewportOrNull();
+        if (vp == null) {
+            return;
+        }
+        lastModifiersEx = e.getModifiersEx();
+        Point inView = SwingUtilities.convertPoint(panel, e.getPoint(), vp);
+        if (stepFor(inView.x, vp.getWidth()) == 0 && stepFor(inView.y, vp.getHeight()) == 0) {
+            stopAutoScroll();
+            return;
+        }
+        if (autoScrollTimer == null) {
+            autoScrollTimer = new javax.swing.Timer(30, ev -> autoScrollTick(vp));
+            autoScrollTimer.start();
+        }
+    }
+
+    private void autoScrollTick(javax.swing.JViewport vp) {
+        java.awt.PointerInfo info = java.awt.MouseInfo.getPointerInfo();
+        if (info == null) {
+            stopAutoScroll();
+            return;
+        }
+        Point screen = info.getLocation();
+        Point inView = new Point(screen);
+        SwingUtilities.convertPointFromScreen(inView, vp);
+        int dx = stepFor(inView.x, vp.getWidth());
+        int dy = stepFor(inView.y, vp.getHeight());
+        if (dx == 0 && dy == 0) {
+            stopAutoScroll();
+            return;
+        }
+        panel.revalidate();
+        Point pos = vp.getViewPosition();
+        int maxX = Math.max(0, panel.getPreferredSize().width - vp.getWidth());
+        int maxY = Math.max(0, panel.getPreferredSize().height - vp.getHeight());
+        Point next = new Point(Math.max(0, Math.min(maxX, pos.x + dx)), Math.max(0, Math.min(maxY, pos.y + dy)));
+        if (!next.equals(pos)) {
+            vp.setViewPosition(next);
+        }
+        Point inPanel = new Point(screen);
+        SwingUtilities.convertPointFromScreen(inPanel, panel);
+        // повторяем перетаскивание в новой точке: блок (или рамка) едет за курсором
+        mouseDragged(new MouseEvent(panel, MouseEvent.MOUSE_DRAGGED, System.currentTimeMillis(), lastModifiersEx,
+                inPanel.x, inPanel.y, 1, false, MouseEvent.BUTTON1));
+    }
+
+    private void stopAutoScroll() {
+        if (autoScrollTimer != null) {
+            autoScrollTimer.stop();
+            autoScrollTimer = null;
+        }
+    }
+
             @Override
             public void mousePressed(MouseEvent e) {
+                stopAutoScroll();
                 panel.requestFocusInWindow();
                 if (SwingUtilities.isMiddleMouseButton(e)) {
                     // Зажатая СКМ — перемещение по схеме без слайдеров (по просьбе
@@ -378,6 +457,9 @@ final class SchemaInteractionController extends MouseAdapter {
 
             @Override
             public void mouseDragged(MouseEvent e) {
+                if (panel.panStartScreen == null && SwingUtilities.isLeftMouseButton(e)) {
+                    autoScroll(e);
+                }
                 if (panel.panStartScreen != null) {
                     javax.swing.JScrollPane sp = (javax.swing.JScrollPane)
                             SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, panel);
@@ -600,6 +682,7 @@ final class SchemaInteractionController extends MouseAdapter {
 
             @Override
             public void mouseReleased(MouseEvent e) {
+                stopAutoScroll();
                 if (panel.panStartScreen != null) {
                     panel.panStartScreen = null;
                     panel.panStartViewPosition = null;
@@ -742,11 +825,9 @@ final class SchemaInteractionController extends MouseAdapter {
             @Override
             public void mouseWheelMoved(java.awt.event.MouseWheelEvent e) {
                 if (e.isControlDown()) {
-                    double delta = -e.getPreciseWheelRotation() * 0.1;
-                    if (panel.view.zoomBy(delta)) {
-                        panel.revalidate();
-                        panel.repaint();
-                    }
+                    // зум ВОКРУГ курсора (этап С2): шаг 10 % за щелчок, точка под мышью остаётся на месте
+                    double factor = Math.pow(1.1, -e.getPreciseWheelRotation());
+                    panel.zoomAround(sc -> sc * factor, e.getPoint());
                 } else {
                     javax.swing.JScrollPane sp = (javax.swing.JScrollPane)
                             SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, panel);

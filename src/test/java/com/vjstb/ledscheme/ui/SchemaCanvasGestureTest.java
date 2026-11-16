@@ -155,6 +155,33 @@ class SchemaCanvasGestureTest {
     }
 
     @Test
+    void canvasGrowsAheadOfContentAndDoesNotShrinkWhenBlocksComeBack(@TempDir Path dir) {
+        setup(dir);
+        java.awt.Dimension start = canvas.getPreferredSize();
+        a.setX(3000);
+        java.awt.Dimension grown = canvas.getPreferredSize();
+        assertTrue(grown.width >= 3000 + a.getWidth(), "мир вырос до содержимого");
+        a.setX(100);
+        assertEquals(grown, canvas.getPreferredSize(), "блок вернули — холст не сжимается, вид не прыгает");
+        canvas.fitToWindow();
+        assertTrue(canvas.getPreferredSize().width < grown.width, "«Вписать» — единственное, что сжимает холст");
+        assertTrue(start.width <= grown.width);
+    }
+
+    @Test
+    void wheelZoomIsAMultiplicativeStepAndKeepsTheOtherScaleLimits(@TempDir Path dir) {
+        setup(dir);
+        java.awt.Dimension before = canvas.getPreferredSize();
+        for (int i = 0; i < 40; i++) {
+            canvas.dispatchEvent(new MouseWheelEvent(canvas, MouseEvent.MOUSE_WHEEL, System.nanoTime(),
+                    InputEvent.CTRL_DOWN_MASK, 300, 200, 0, false, MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, -1));
+        }
+        assertEquals(before.width * 2.5, canvas.getPreferredSize().width, 2, "упёрлись в верхний предел 250 %");
+        canvas.zoomToActualSize();
+        assertEquals(before.width, canvas.getPreferredSize().width, 2, "«100 %» вернул масштаб 1:1");
+    }
+
+    @Test
     void middleButtonAndRightButtonDoNotMoveNodes(@TempDir Path dir) {
         setup(dir);
         fire(MouseEvent.MOUSE_PRESSED, 200, 150, InputEvent.BUTTON2_DOWN_MASK, MouseEvent.BUTTON2);

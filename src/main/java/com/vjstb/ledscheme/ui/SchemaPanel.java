@@ -192,7 +192,16 @@ public class SchemaPanel extends JPanel {
                 + " оборудования по названию, экраны вы сопоставляете с экранами проекта, связи подключаются к гнёздам"
                 + " по типу разъёма. Текущие схемы не меняются; весь импорт отменяется одним Ctrl+Z.");
         importBtn.addActionListener(e -> SchemaGraphImportDialog.run(this, model, mode, settings));
+        JButton viewFitBtn = new JButton("Вписать");
+        viewFitBtn.setToolTipText("Показать всю схему в окне (Ctrl+0). Единственная команда, которая сжимает холст;"
+                + " при перетаскивании блоков и обычной работе вид не пересчитывается.");
+        viewFitBtn.addActionListener(e -> canvas.fitToWindow());
+        JButton viewActualBtn = new JButton("100 %");
+        viewActualBtn.setToolTipText("Масштаб 1:1 вокруг центра видимой области (Ctrl+1). Колесо с Ctrl — масштаб вокруг курсора.");
+        viewActualBtn.addActionListener(e -> canvas.zoomToActualSize());
         JPanel bar = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 4, 2));
+        bar.add(viewFitBtn);
+        bar.add(viewActualBtn);
         bar.add(importBtn);
         bar.add(arrangeBtn);
         bar.add(fitBtn);

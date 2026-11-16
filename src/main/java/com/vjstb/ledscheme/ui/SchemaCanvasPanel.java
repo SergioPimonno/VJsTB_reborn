@@ -400,6 +400,20 @@ public class SchemaCanvasPanel extends JPanel {
         javax.swing.ActionMap am = getActionMap();
         im.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_C, menuMask), "schema-copy");
         im.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_V, menuMask), "schema-paste");
+        im.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_0, menuMask), "schema-fit");
+        im.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_1, menuMask), "schema-actual");
+        am.put("schema-fit", new javax.swing.AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                fitToWindow();
+            }
+        });
+        am.put("schema-actual", new javax.swing.AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                zoomToActualSize();
+            }
+        });
         am.put("schema-copy", new javax.swing.AbstractAction() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
@@ -516,6 +530,8 @@ public class SchemaCanvasPanel extends JPanel {
             return;
         }
         shownSheetId = id;
+        view.resetWorld(); // другой лист — границы мира заново по его содержимому
+        revalidate();
         selectedNodes.clear();
         selectSingleEdge(null);
         connectPendingId = null;
@@ -1625,12 +1641,77 @@ public class SchemaCanvasPanel extends JPanel {
 
     @Override
     public Dimension getPreferredSize() {
-        double maxX = 800, maxY = 500;
+        // Этап С2 плана docs/next-version/CANVAS_VIEWPORT.md: размер холста — РАСТУЩИЕ границы мира, а не габарит блоков
+        // «как сейчас»: подвинули крайний блок назад — холст не сжимается и вид не прыгает. Сжимается только по команде
+        // «Вписать» и при смене листа.
+        double maxX = 0, maxY = 0;
         for (SchemaNode n : nodes()) {
             maxX = Math.max(maxX, n.getX() + n.getWidth() + MARGIN);
             maxY = Math.max(maxY, n.getY() + n.getHeight() + MARGIN);
         }
-        return view.screenSize(maxX, maxY);
+        view.growToContain(maxX, maxY);
+        return view.worldScreenSize();
+    }
+
+    javax.swing.JViewport viewportOrNull() {
+        return getParent() instanceof javax.swing.JViewport vp ? vp : null;
+    }
+
+    /**
+     * Меняет масштаб ВОКРУГ точки {@code panelPoint} (координаты компонента): то, что под курсором, остаётся на месте
+     * (этап С2). Без охватывающего вьюпорта (экспорт, тесты) просто меняет масштаб.
+     *
+     * @return {@code true}, если масштаб изменился
+     */
+    boolean zoomAround(java.util.function.DoubleUnaryOperator newScale, Point panelPoint) {
+        double mx = panelPoint.x / view.scale();
+        double my = panelPoint.y / view.scale();
+        javax.swing.JViewport vp = viewportOrNull();
+        Point viewPos = vp != null ? vp.getViewPosition() : new Point();
+        Point cursorInView = new Point(panelPoint.x - viewPos.x, panelPoint.y - viewPos.y);
+        if (!view.setScale(newScale.applyAsDouble(view.scale()))) {
+            return false;
+        }
+        revalidate();
+        repaint();
+        if (vp != null) {
+            // revalidate исполняется в очереди событий раньше нашего invokeLater: к моменту установки новый размер уже есть
+            SwingUtilities.invokeLater(() -> vp.setViewPosition(view.viewPositionKeeping(mx, my, cursorInView)));
+        }
+        return true;
+    }
+
+    /** «Вписать»: масштаб, при котором вся схема видна в окне (не крупнее 100 %), границы мира подгоняются под
+     *  содержимое (единственное место, где холст сжимается), вид — в левый верхний угол содержимого. */
+    public void fitToWindow() {
+        double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, maxX = 0, maxY = 0;
+        for (SchemaNode n : nodes()) {
+            minX = Math.min(minX, n.getX());
+            minY = Math.min(minY, n.getY());
+            maxX = Math.max(maxX, n.getX() + n.getWidth());
+            maxY = Math.max(maxY, n.getY() + n.getHeight());
+        }
+        view.resetWorld();
+        javax.swing.JViewport vp = viewportOrNull();
+        if (minX != Double.MAX_VALUE && vp != null) {
+            view.setScale(view.fitScale(maxX - minX + 2 * MARGIN, maxY - minY + 2 * MARGIN, vp.getWidth(), vp.getHeight(), 1.0));
+        }
+        revalidate();
+        repaint();
+        if (vp != null && minX != Double.MAX_VALUE) {
+            double fx = Math.max(0, minX - MARGIN), fy = Math.max(0, minY - MARGIN);
+            SwingUtilities.invokeLater(() -> vp.setViewPosition(new Point((int) Math.round(fx * view.scale()),
+                    (int) Math.round(fy * view.scale()))));
+        }
+    }
+
+    /** «100 %»: масштаб 1:1 вокруг центра видимой области. */
+    public void zoomToActualSize() {
+        javax.swing.JViewport vp = viewportOrNull();
+        Point center = vp != null
+                ? new Point(vp.getViewPosition().x + vp.getWidth() / 2, vp.getViewPosition().y + vp.getHeight() / 2)
+                : new Point(0, 0);
+        zoomAround(sc -> 1.0, center);
     }
 
     @Override

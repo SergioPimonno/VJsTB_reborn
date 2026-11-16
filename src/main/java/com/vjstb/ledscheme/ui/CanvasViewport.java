@@ -9,12 +9,21 @@ import java.awt.Point;
  * {@link #toModel}/{@link #toScreen}, а не делить на масштаб самостоятельно: так смена модели вида (зум вокруг курсора,
  * растущие границы, панорама) затрагивает один класс, а не десятки мест в панели.
  *
- * <p>Пока это ровно прежнее поведение: масштаб без смещения. Смещение, границы и зум вокруг точки добавляются здесь же
- * на следующих этапах плана; код панели при этом не меняется.
+ * <p>Этап С1: к масштабу добавлены РАСТУЩИЕ границы мира и математика зума вокруг точки. Границы только растут (кратно,
+ * как arraylist) и сжимаются лишь по явной команде {@link #resetWorld()} («Вписать», смена листа): размер холста больше не
+ * зависит от того, куда сейчас подвинули крайний блок, поэтому вид не «летает».
  */
 final class CanvasViewport {
 
+    /** Стартовый (и минимальный) размер мира, модельные единицы. */
+    static final double MIN_WORLD_W = 800;
+    static final double MIN_WORLD_H = 500;
+    /** Во сколько раз растёт мир, когда содержимое подошло к границе. */
+    static final double GROWTH = 1.5;
+
     private double scale = 1.0;
+    private double worldW = MIN_WORLD_W;
+    private double worldH = MIN_WORLD_H;
     private final double minScale;
     private final double maxScale;
 
@@ -60,5 +69,58 @@ final class CanvasViewport {
     /** Ширина/высота компонента в модельных единицах (для {@code paint(...)} в масштабированной графике). */
     int logicalSize(int screenSize) {
         return (int) Math.ceil(screenSize / scale);
+    }
+
+    /** Растит границы мира (кратно {@link #GROWTH}), пока они не вмещают {@code needW × needH}; никогда не сжимает. */
+    void growToContain(double needW, double needH) {
+        while (worldW < needW) {
+            worldW *= GROWTH;
+        }
+        while (worldH < needH) {
+            worldH *= GROWTH;
+        }
+    }
+
+    /** Возвращает границы мира к минимуму — следующий {@link #growToContain} подгонит их под содержимое. Только по
+     *  явной команде («Вписать», другой лист), не по каждому движению блока. */
+    void resetWorld() {
+        worldW = MIN_WORLD_W;
+        worldH = MIN_WORLD_H;
+    }
+
+    double worldWidth() {
+        return worldW;
+    }
+
+    double worldHeight() {
+        return worldH;
+    }
+
+    /** Размер компонента в экранных px: весь мир при текущем масштабе. */
+    Dimension worldScreenSize() {
+        return screenSize(worldW, worldH);
+    }
+
+    /** Умножает масштаб на {@code factor} (шаг колеса); {@code true} — масштаб изменился. */
+    boolean zoomByFactor(double factor) {
+        return setScale(scale * factor);
+    }
+
+    /**
+     * Положение вьюпорта (левый верхний угол видимой области в px компонента) после смены масштаба так, чтобы модельная
+     * точка {@code (modelX, modelY)} осталась под тем же местом окна ({@code cursorInView} — курсор относительно окна).
+     * Зажимается в неотрицательные значения; верхний предел — забота прокрутки.
+     */
+    Point viewPositionKeeping(double modelX, double modelY, Point cursorInView) {
+        int x = (int) Math.round(modelX * scale - cursorInView.x);
+        int y = (int) Math.round(modelY * scale - cursorInView.y);
+        return new Point(Math.max(0, x), Math.max(0, y));
+    }
+
+    /** Масштаб, при котором содержимое {@code contentW × contentH} целиком влезает в окно {@code viewW × viewH};
+     *  не больше {@code maxScale} (мелкую схему не раздуваем) и в допустимых пределах. */
+    double fitScale(double contentW, double contentH, double viewW, double viewH, double maxScale) {
+        double s = Math.min(viewW / Math.max(1, contentW), viewH / Math.max(1, contentH));
+        return Math.max(minScale, Math.min(maxScale, s));
     }
 }
