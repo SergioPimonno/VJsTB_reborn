@@ -15,6 +15,8 @@ import com.vjstb.ledscheme.model.PowerConnectorType;
 import com.vjstb.ledscheme.model.Scene;
 import com.vjstb.ledscheme.model.SchemaCard;
 import com.vjstb.ledscheme.model.SchemaEdge;
+import com.vjstb.ledscheme.ui.SchemaHitTester.SegmentHit;
+import com.vjstb.ledscheme.ui.SchemaHitTester.WaypointHit;
 import com.vjstb.ledscheme.model.SchemaMode;
 import com.vjstb.ledscheme.model.SchemaNode;
 import com.vjstb.ledscheme.model.SchemaNodeType;
@@ -176,11 +178,67 @@ public class SchemaCanvasPanel extends JPanel {
      *  1.0 = как раньше; Ctrl+колесо меняет масштаб (см. mouseWheelMoved), применяется как Graphics2D.scale в paint().
      *  Только через него переводятся координаты мыши — не делить на масштаб самостоятельно. */
     private final CanvasViewport view = new CanvasViewport(MIN_SCALE, MAX_SCALE);
-    /** Активные направляющие линии привязки (Shift-перетаскивание, см.
-     *  snapPosition) — модельные координаты; null — сейчас не привязано ни к чему
-     *  по этой оси. Рисуются в paint() и сбрасываются при отпускании/без Shift. */
-    private Double snapGuideX;
-    private Double snapGuideY;
+    /** Прилипание при Shift-перетаскивании (блоки, размеры, изломы) и его направляющие — этап Р2 плана
+     *  docs/next-version/CANVAS_VIEWPORT.md; сама логика в {@link SchemaSnapper}. */
+    private final SchemaSnapper snapper = new SchemaSnapper(new SchemaSnapper.Context() {
+        @Override
+        public List<SchemaNode> nodes() {
+            return SchemaCanvasPanel.this.nodes();
+        }
+
+        @Override
+        public List<SchemaEdge> edges() {
+            return SchemaCanvasPanel.this.edges();
+        }
+
+        @Override
+        public List<double[]> routePoints(SchemaEdge edge) {
+            return SchemaCanvasPanel.this.routePoints(edge);
+        }
+
+        @Override
+        public double thresholdPx() {
+            return settings.activeProfile().getSnapThresholdPx();
+        }
+
+        @Override
+        public int strengthPercent() {
+            return settings.activeProfile().getSnapStrengthPercent();
+        }
+
+        @Override
+        public boolean isGroupDragged(SchemaNode node) {
+            return dragStartPositions.containsKey(node);
+        }
+    }, MIN_NODE_W, MIN_NODE_H);
+
+    /** Что под точкой (модельные координаты) — {@link SchemaHitTester}, этап Р2. */
+    private final SchemaHitTester hits = new SchemaHitTester(new SchemaHitTester.Context() {
+        @Override
+        public List<SchemaNode> nodes() {
+            return SchemaCanvasPanel.this.nodes();
+        }
+
+        @Override
+        public List<SchemaEdge> edges() {
+            return SchemaCanvasPanel.this.edges();
+        }
+
+        @Override
+        public List<double[]> routePoints(SchemaEdge edge) {
+            return SchemaCanvasPanel.this.routePoints(edge);
+        }
+
+        @Override
+        public SchemaEdge selectedEdge() {
+            return selectedEdge;
+        }
+
+        @Override
+        public java.awt.Rectangle labelChipBounds(SchemaEdge edge) {
+            return SchemaCanvasPanel.this.labelChipBounds(edge);
+        }
+    }, RESIZE_HANDLE);
 
     /** Зажатая СКМ — перемещение вьюпорта охватывающего JScrollPane (см.
      *  mousePressed/mouseDragged/mouseReleased ниже); null — сейчас не тащим. */
@@ -643,8 +701,7 @@ public class SchemaCanvasPanel extends JPanel {
                         newW = snapped[0];
                         newH = snapped[1];
                     } else {
-                        snapGuideX = null;
-                        snapGuideY = null;
+                        snapper.clearGuides();
                     }
                     // Узел-экран в режиме "схема расключения" — тянуть можно за любую
                     // ось, но обводка блока всегда пересчитывается так, чтобы миниатюра
@@ -687,8 +744,7 @@ public class SchemaCanvasPanel extends JPanel {
                         candidateX = snapped[0];
                         candidateY = snapped[1];
                     } else {
-                        snapGuideX = null;
-                        snapGuideY = null;
+                        snapper.clearGuides();
                     }
                     w.setX(candidateX);
                     w.setY(candidateY);
@@ -710,8 +766,7 @@ public class SchemaCanvasPanel extends JPanel {
                         dx = snapped[0] - draggingSegmentStartA[0];
                         dy = snapped[1] - draggingSegmentStartA[1];
                     } else {
-                        snapGuideX = null;
-                        snapGuideY = null;
+                        snapper.clearGuides();
                     }
                     var wa = draggingSegmentEdge.getWaypoints().get(draggingSegmentWpA);
                     var wb = draggingSegmentEdge.getWaypoints().get(draggingSegmentWpB);
@@ -776,8 +831,7 @@ public class SchemaCanvasPanel extends JPanel {
                         candidateX = snapped[0];
                         candidateY = snapped[1];
                     } else {
-                        snapGuideX = null;
-                        snapGuideY = null;
+                        snapper.clearGuides();
                     }
                     // Двигаем ВСЕ выделенные узлы разом, от дельты anchor'а (dragNode) —
                     // сохраняет их взаимное расположение (баг-репорт про множественное
@@ -872,8 +926,7 @@ public class SchemaCanvasPanel extends JPanel {
                     draggingSegmentStartA = null;
                     draggingSegmentStartB = null;
                     draggingSegmentMoved = false;
-                    snapGuideX = null;
-                    snapGuideY = null;
+                    snapper.clearGuides();
                 } else if (draggingBusHit != null) {
                     BundleChipHit hit = draggingBusHit;
                     double[] now = hit.node().getBusLabelOffsets().get(hit.portId());
@@ -946,8 +999,7 @@ public class SchemaCanvasPanel extends JPanel {
                     rubberBandCurrent = null;
                     repaint();
                 }
-                snapGuideX = null;
-                snapGuideY = null;
+                snapper.clearGuides();
                 repaint();
             }
 
@@ -1307,210 +1359,16 @@ public class SchemaCanvasPanel extends JPanel {
         return view.toModel(screenPt);
     }
 
-    /** Привязка перетаскиваемого узла к краю/центру другого узла сцены (Shift во
-     *  время перетаскивания — см. mouseDragged), как в yEd Graph Editor: кандидатные
-     *  координаты (левый край/центр/правый край по X, верх/центр/низ по Y)
-     *  сравниваются с такими же координатами остальных узлов, и если расстояние
-     *  меньше порога (настройка профиля, единая для всех канвасов с прилипанием) —
-     *  позиция подтягивается к линии другого узла — на всю силу («сила
-     *  прилипания» = 100%) или частично (см. SnapMath.blend). Побочный эффект —
-     *  выставляет snapGuideX/snapGuideY (ТОЧНУЮ, не смешанную координату цели) для
-     *  отрисовки направляющей. */
     private double[] snapPosition(SchemaNode moving, double candidateX, double candidateY) {
-        snapGuideX = null;
-        snapGuideY = null;
-        double threshold = settings.activeProfile().getSnapThresholdPx();
-        int strength = settings.activeProfile().getSnapStrengthPercent();
-        double w = moving.getWidth(), h = moving.getHeight();
-        double[] xCandidates = {candidateX, candidateX + w / 2, candidateX + w};
-        double[] yCandidates = {candidateY, candidateY + h / 2, candidateY + h};
-        double bestDx = threshold, bestDy = threshold;
-        double snappedX = candidateX, snappedY = candidateY;
-        for (SchemaNode other : nodes()) {
-            // Пропускаем сам перетаскиваемый узел И остальные узлы текущего
-            // группового перетаскивания — они двигаются вместе с якорем, липнуть
-            // к ним (к их ещё не обновлённым позициям) нельзя.
-            if (other == moving || dragStartPositions.containsKey(other)) {
-                continue;
-            }
-            double ow = other.getWidth(), oh = other.getHeight();
-            double[] oxs = {other.getX(), other.getX() + ow / 2, other.getX() + ow};
-            double[] oys = {other.getY(), other.getY() + oh / 2, other.getY() + oh};
-            for (double ox : oxs) {
-                for (double xc : xCandidates) {
-                    double d = Math.abs(xc - ox);
-                    if (d < bestDx) {
-                        bestDx = d;
-                        snappedX = SnapMath.blend(candidateX, candidateX + (ox - xc), strength);
-                        snapGuideX = ox;
-                    }
-                }
-            }
-            for (double oy : oys) {
-                for (double yc : yCandidates) {
-                    double d = Math.abs(yc - oy);
-                    if (d < bestDy) {
-                        bestDy = d;
-                        snappedY = SnapMath.blend(candidateY, candidateY + (oy - yc), strength);
-                        snapGuideY = oy;
-                    }
-                }
-            }
-        }
-        return new double[]{snappedX, snappedY};
+        return snapper.position(moving, candidateX, candidateY);
     }
 
-    /** Привязка размеров растягиваемого узла (Shift во время resize за юго-восточный
-     *  уголок — см. mouseDragged). Двигаются ПРАВАЯ грань (x = moving.getX()+w) и
-     *  НИЖНЯЯ (y = moving.getY()+h); они сравниваются с левым/центром/правым краем и
-     *  верхом/центром/низом остальных узлов — как в snapPosition, но кандидат по
-     *  каждой оси один (сам уголок), а не три. Побочный эффект — snapGuideX/snapGuideY
-     *  для отрисовки направляющей. Возвращает {snappedW, snappedH}. */
     private double[] snapResize(SchemaNode moving, double candidateW, double candidateH) {
-        snapGuideX = null;
-        snapGuideY = null;
-        double threshold = settings.activeProfile().getSnapThresholdPx();
-        int strength = settings.activeProfile().getSnapStrengthPercent();
-        double rightEdge = moving.getX() + candidateW;
-        double bottomEdge = moving.getY() + candidateH;
-        double bestDx = threshold, bestDy = threshold;
-        double snappedW = candidateW, snappedH = candidateH;
-        for (SchemaNode other : nodes()) {
-            if (other == moving) {
-                continue;
-            }
-            double ow = other.getWidth(), oh = other.getHeight();
-            double[] oxs = {other.getX(), other.getX() + ow / 2, other.getX() + ow};
-            double[] oys = {other.getY(), other.getY() + oh / 2, other.getY() + oh};
-            for (double ox : oxs) {
-                double d = Math.abs(rightEdge - ox);
-                if (d < bestDx) {
-                    bestDx = d;
-                    snappedW = Math.max(MIN_NODE_W,
-                            SnapMath.blend(candidateW, ox - moving.getX(), strength));
-                    snapGuideX = ox;
-                }
-            }
-            for (double oy : oys) {
-                double d = Math.abs(bottomEdge - oy);
-                if (d < bestDy) {
-                    bestDy = d;
-                    snappedH = Math.max(MIN_NODE_H,
-                            SnapMath.blend(candidateH, oy - moving.getY(), strength));
-                    snapGuideY = oy;
-                }
-            }
-        }
-        return new double[]{snappedW, snappedH};
+        return snapper.resize(moving, candidateW, candidateH);
     }
 
-    /** Привязка перетаскиваемой точки излома провода (Shift во время перетаскивания —
-     *  см. mouseDragged). Тянет точку так, чтобы прилегающие к ней сегменты линии
-     *  вставали строго по декартовым осям:
-     *  <ul>
-     *    <li>к X/Y СОСЕДНИХ точек маршрута этой же линии (предыдущей и следующей) —
-     *        тогда сегмент до соседа становится ровно вертикальным / горизонтальным;</li>
-     *    <li>к X/Y точек ДРУГИХ линий (начал, концов, изломов) — чтобы соседние
-     *        провода выравнивались в одну прямую, как в yEd;</li>
-     *    <li>к X/Y РАМОК блоков оборудования (все 4 стороны каждого узла) — чтобы
-     *        провод можно было провести строго вдоль края соседнего блока.</li>
-     *  </ul>
-     *  ЦЕНТРЫ блоков в кандидаты сознательно не входят (как и раньше) — центр
-     *  блока почти никогда не совпадает с гнездом разъёма, куда реально приходит
-     *  линия, и притяжка к нему уводила сегмент в наклон на пару градусов
-     *  (баг-репорт). Рамки без центра эту проблему не имеют — блок либо ровно
-     *  задевает нужную сторону, либо нет, наклона не возникает.
-     *  <p>До задачи T3.2 (docs/schema-ports-rework/PLAN.md) рамки блоков тоже были
-     *  кандидатами, но их убрали вместе с центром одним махом. После переноса
-     *  гнёзд на рамку (D1) число реальных точек-гнёзд на схеме резко выросло и
-     *  разбросалось по краям блоков — без рамок как отдельного, крупного и
-     *  предсказуемого ориентира кандидатами остаются только другие провода, и
-     *  привязка стала выглядеть так, будто тянет "куда-то не туда" (отзыв
-     *  пользователя 2026-09-16: "привязки срабатывали очень криво, непонятно
-     *  куда"). Рамки возвращены, центр — нет.
-     *  <p>В отличие от snapPosition (для блоков) сравнивается ОДНА точка, а не три
-     *  кандидата на измерение — у точки излома нет ширины/высоты. */
-    private double[] snapWaypointPosition(SchemaEdge movingEdge, int movingIndex,
-                                           double candidateX, double candidateY) {
-        snapGuideX = null;
-        snapGuideY = null;
-        double threshold = settings.activeProfile().getSnapThresholdPx();
-        int strength = settings.activeProfile().getSnapStrengthPercent();
-        double bestDx = threshold, bestDy = threshold;
-        double snappedX = candidateX, snappedY = candidateY;
-
-        // 1. Соседние точки маршрута этой же линии — выравнивание прилегающих
-        //    сегментов по осям. movingIndex — индекс в списке waypoints, в
-        //    routePoints он сдвинут на 1 (нулевой элемент — начало линии), так что
-        //    соседи это routePoints[movingIndex] и routePoints[movingIndex + 2].
-        List<double[]> route = routePoints(movingEdge);
-        if (route != null && route.size() >= 3 && movingIndex + 2 < route.size()) {
-            for (double[] nb : new double[][]{route.get(movingIndex), route.get(movingIndex + 2)}) {
-                double dx = Math.abs(candidateX - nb[0]);
-                if (dx < bestDx) {
-                    bestDx = dx;
-                    snappedX = SnapMath.blend(candidateX, nb[0], strength);
-                    snapGuideX = nb[0];
-                }
-                double dy = Math.abs(candidateY - nb[1]);
-                if (dy < bestDy) {
-                    bestDy = dy;
-                    snappedY = SnapMath.blend(candidateY, nb[1], strength);
-                    snapGuideY = nb[1];
-                }
-            }
-        }
-
-        // 2. Точки других линий (начала/концы/изломы) — чтобы соседние провода
-        //    вставали в одну прямую.
-        for (SchemaEdge edge : edges()) {
-            if (edge == movingEdge) {
-                continue;
-            }
-            List<double[]> other = routePoints(edge);
-            if (other == null) {
-                continue;
-            }
-            for (double[] p : other) {
-                double dx = Math.abs(candidateX - p[0]);
-                if (dx < bestDx) {
-                    bestDx = dx;
-                    snappedX = SnapMath.blend(candidateX, p[0], strength);
-                    snapGuideX = p[0];
-                }
-                double dy = Math.abs(candidateY - p[1]);
-                if (dy < bestDy) {
-                    bestDy = dy;
-                    snappedY = SnapMath.blend(candidateY, p[1], strength);
-                    snapGuideY = p[1];
-                }
-            }
-        }
-
-        // 3. Рамки блоков (все 4 стороны каждого узла) — крупный, предсказуемый
-        //    ориентир в дополнение к точкам других линий (см. javadoc метода).
-        //    ЦЕНТР намеренно не добавляется.
-        for (SchemaNode node : nodes()) {
-            double left = node.getX(), right = node.getX() + node.getWidth();
-            double top = node.getY(), bottom = node.getY() + node.getHeight();
-            for (double x : new double[]{left, right}) {
-                double dx = Math.abs(candidateX - x);
-                if (dx < bestDx) {
-                    bestDx = dx;
-                    snappedX = SnapMath.blend(candidateX, x, strength);
-                    snapGuideX = x;
-                }
-            }
-            for (double y : new double[]{top, bottom}) {
-                double dy = Math.abs(candidateY - y);
-                if (dy < bestDy) {
-                    bestDy = dy;
-                    snappedY = SnapMath.blend(candidateY, y, strength);
-                    snapGuideY = y;
-                }
-            }
-        }
-        return new double[]{snappedX, snappedY};
+    private double[] snapWaypointPosition(SchemaEdge movingEdge, int movingIndex, double candidateX, double candidateY) {
+        return snapper.waypoint(movingEdge, movingIndex, candidateX, candidateY);
     }
 
     /** Открывает {@link #snapWaypointPosition} тесту (аналогично {@code
@@ -1522,28 +1380,11 @@ public class SchemaCanvasPanel extends JPanel {
     }
 
     private SchemaNode nodeAt(Point p) {
-        List<SchemaNode> ns = nodes();
-        for (int i = ns.size() - 1; i >= 0; i--) {
-            SchemaNode n = ns.get(i);
-            if (p.x >= n.getX() && p.x <= n.getX() + n.getWidth() && p.y >= n.getY() && p.y <= n.getY() + n.getHeight()) {
-                return n;
-            }
-        }
-        return null;
+        return hits.nodeAt(p);
     }
 
-    /** Узел, чей уголок изменения размера (правый нижний) попадает под точку клика. */
     private SchemaNode resizeHandleAt(Point p) {
-        List<SchemaNode> ns = nodes();
-        for (int i = ns.size() - 1; i >= 0; i--) {
-            SchemaNode n = ns.get(i);
-            double hx = n.getX() + n.getWidth() - RESIZE_HANDLE;
-            double hy = n.getY() + n.getHeight() - RESIZE_HANDLE;
-            if (p.x >= hx && p.x <= n.getX() + n.getWidth() && p.y >= hy && p.y <= n.getY() + n.getHeight()) {
-                return n;
-            }
-        }
-        return null;
+        return hits.resizeHandleAt(p);
     }
 
     private SchemaNode nodeById(String id) {
@@ -2026,50 +1867,11 @@ public class SchemaCanvasPanel extends JPanel {
     }
 
     private SchemaEdge edgeAt(Point p) {
-        for (SchemaEdge edge : edges()) {
-            List<double[]> pts = routePoints(edge);
-            if (pts == null) {
-                continue;
-            }
-            for (int i = 0; i < pts.size() - 1; i++) {
-                if (distanceToSegment(p.x, p.y, pts.get(i)[0], pts.get(i)[1],
-                        pts.get(i + 1)[0], pts.get(i + 1)[1]) < 8) {
-                    return edge;
-                }
-            }
-        }
-        return null;
+        return hits.edgeAt(p);
     }
 
-    /** Точка излома под курсором (для перетаскивания) — попадание только у
-     *  ВЫДЕЛЕННОЙ связи, т.к. только её точки излома вообще видны и кликабельны
-     *  (см. отрисовку выше). */
-    private record WaypointHit(SchemaEdge edge, int index) { }
-
-    /** Ищет по ТЕКУЩЕМУ РАСЧЁТНОМУ маршруту ({@link #routePoints}), а не напрямую по
-     *  {@code selectedEdge.getWaypoints()} — для {@link EdgeRouteMode#MANUAL}-связи
-     *  это те же точки в том же порядке (без изменений в поведении), а для {@link
-     *  EdgeRouteMode#AUTO} даёт возможность вообще НАЙТИ излом, раз уж он есть на
-     *  картинке, хотя в модели для него пока нет {@link com.vjstb.ledscheme.model.EdgeWaypoint}
-     *  (см. {@link #materializeAutoRouteIfNeeded}, PLAN.md T4.4/§2.6). {@code index} —
-     *  индекс, который получит эта точка В СПИСКЕ ИЗЛОМОВ ПОСЛЕ материализации (для
-     *  MANUAL — просто её текущий индекс). ЧИСТАЯ функция — не мутирует модель, можно
-     *  дёргать хоть на каждое движение мыши (см. вызов из mouseMoved). */
     private WaypointHit waypointAt(Point p) {
-        if (selectedEdge == null) {
-            return null;
-        }
-        List<double[]> pts = routePoints(selectedEdge);
-        if (pts == null) {
-            return null;
-        }
-        for (int i = 1; i < pts.size() - 1; i++) {
-            double[] w = pts.get(i);
-            if (Math.hypot(p.x - w[0], p.y - w[1]) < 8) {
-                return new WaypointHit(selectedEdge, i - 1);
-            }
-        }
-        return null;
+        return hits.waypointAt(p);
     }
 
     /** Если {@code edge} сейчас {@link EdgeRouteMode#AUTO} — фиксирует ТЕКУЩИЙ
@@ -2200,42 +2002,8 @@ public class SchemaCanvasPanel extends JPanel {
         }
     }
 
-    /** Отрезок маршрута ВЫДЕЛЕННОЙ связи под курсором, оба конца которого — точки
-     *  излома (значит, его можно тащить целиком). Крайние отрезки, упирающиеся в
-     *  гнездо/узел, сюда не попадают. Поля {@code wpA}/{@code wpB} — индексы этих
-     *  двух точек в {@code edge.getWaypoints()}. */
-    private record SegmentHit(SchemaEdge edge, int wpA, int wpB) { }
-
     private SegmentHit segmentAt(Point p) {
-        if (selectedEdge == null) {
-            return null;
-        }
-        List<double[]> pts = routePoints(selectedEdge);
-        if (pts == null || pts.size() < 4) { // нужно минимум две точки излома
-            return null;
-        }
-        // Зона чипа подписи (с запасом) зарезервирована под клик по подписи — иначе
-        // промах мимо чипа по лежащему под ним среднему отрезку хватал бы отрезок
-        // вместо открытия редактора подписи.
-        java.awt.Rectangle chip = labelChipBounds(selectedEdge);
-        if (chip != null) {
-            java.awt.Rectangle grown = new java.awt.Rectangle(chip);
-            grown.grow(8, 8);
-            if (grown.contains(p)) {
-                return null;
-            }
-        }
-        // Индекс сегмента i соединяет точку маршрута i с i+1; точка 0 — гнездо/узел
-        // начала, последняя — конца. «Средний» сегмент (обе стороны — изломы) —
-        // i от 1 до pts.size()-3; точка маршрута i отвечает точке излома i-1.
-        for (int i = 1; i <= pts.size() - 3; i++) {
-            double d = distanceToSegment(p.x, p.y,
-                    pts.get(i)[0], pts.get(i)[1], pts.get(i + 1)[0], pts.get(i + 1)[1]);
-            if (d < 6) {
-                return new SegmentHit(selectedEdge, i - 1, i);
-            }
-        }
-        return null;
+        return hits.segmentAt(p);
     }
 
     /** Добавляет новую точку излома в связь на месте клика — вставляется в список
@@ -2872,11 +2640,7 @@ public class SchemaCanvasPanel extends JPanel {
     }
 
     private static double distanceToSegment(double px, double py, double ax, double ay, double bx, double by) {
-        double dx = bx - ax, dy = by - ay;
-        double len2 = dx * dx + dy * dy;
-        double t = len2 == 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
-        double cx = ax + t * dx, cy = ay + t * dy;
-        return Math.hypot(px - cx, py - cy);
+        return SchemaHitTester.distanceToSegment(px, py, ax, ay, bx, by);
     }
 
     /** Небольшой значок в углу — положение, а не содержимое блока, закреплено. */
@@ -3812,17 +3576,17 @@ public class SchemaCanvasPanel extends JPanel {
      *  пунктирная линия через всю видимую область, как в yEd Graph Editor, показывает
      *  С ЧЕМ ИМЕННО сейчас выровнен перетаскиваемый узел. */
     private void drawSnapGuides(Graphics2D g2, int width, int height) {
-        if (snapGuideX == null && snapGuideY == null) {
+        if (snapper.guideX() == null && snapper.guideY() == null) {
             return;
         }
         g2.setColor(Color.MAGENTA);
         g2.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 0, new float[]{4, 4}, 0));
-        if (snapGuideX != null) {
-            int x = (int) Math.round(snapGuideX);
+        if (snapper.guideX() != null) {
+            int x = (int) Math.round(snapper.guideX());
             g2.drawLine(x, 0, x, height);
         }
-        if (snapGuideY != null) {
-            int y = (int) Math.round(snapGuideY);
+        if (snapper.guideY() != null) {
+            int y = (int) Math.round(snapper.guideY());
             g2.drawLine(0, y, width, y);
         }
     }
