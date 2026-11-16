@@ -80,6 +80,8 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     private static final int CORNER_W = 260;
     private static final int CORNER_H = 170;
 
+    private JPanel phaseRowPanel;
+    private com.vjstb.ledscheme.ui.SegmentedControl phaseSeg;
     private final JToggleButton phase1 = new JToggleButton("L1");
     private final JToggleButton phase2 = new JToggleButton("L2");
     private final JToggleButton phase3 = new JToggleButton("L3");
@@ -420,6 +422,7 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         body.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
 
         JPanel phaseRow = new JPanel(new GridLayout(1, 3, 4, 0));
+        phaseRowPanel = phaseRow;
         ButtonGroup g = new ButtonGroup();
         for (JToggleButton b : new JToggleButton[]{phase1, phase2, phase3}) {
             g.add(b);
@@ -519,6 +522,9 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             case 2 -> phase2.setSelected(true);
             case 3 -> phase3.setSelected(true);
             default -> phase1.setSelected(true);
+        }
+        if (phaseSeg != null) {
+            phaseSeg.select(Math.max(1, Math.min(3, model.getActivePhase())) - 1);
         }
 
         chainListPanel.removeAll();
@@ -765,6 +771,25 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             return true;
         }
         return false;
+    }
+
+    @Override
+    public void adaptForShell(com.vjstb.ledscheme.ui.UiShellKind kind) {
+        if (kind != com.vjstb.ledscheme.ui.UiShellKind.CLASSIC) {
+            contextBar.hideProjectAndScene();
+            // фазы одним сегментом вместо трёх кнопок; сами кнопки остаются как хранилище выбора и для горячих клавиш
+            phaseSeg = new com.vjstb.ledscheme.ui.SegmentedControl(java.util.List.of("L1", "L2", "L3"),
+                    Math.max(1, Math.min(3, model.getActivePhase())) - 1, kind == com.vjstb.ledscheme.ui.UiShellKind.GUIDE)
+                    .onChange(i -> {
+                        (switch (i) { case 0 -> phase1; case 1 -> phase2; default -> phase3; }).setSelected(true);
+                        selectPhase(i + 1);
+                    });
+            phaseRowPanel.removeAll();
+            phaseRowPanel.setLayout(new FlowLayout(FlowLayout.LEFT, 0, 0));
+            phaseRowPanel.add(phaseSeg);
+            com.vjstb.ledscheme.ui.CardBorder.restyleSections(this, kind);
+            revalidate();
+        }
     }
 
     @Override

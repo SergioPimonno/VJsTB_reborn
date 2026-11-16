@@ -31,6 +31,15 @@ public interface UiShell {
         /** Модель проекта: оболочка может по ней показывать готовность этапов. */
         com.vjstb.ledscheme.service.AppModel model();
 
+        /** Общие команды приложения (те же, что в палитре Ctrl+K): оболочка может вывести их кнопками. */
+        List<AppCommands.Command> commands();
+
+        /** Открывает палитру команд Ctrl+K. */
+        void openPalette();
+
+        /** Прячет верхнюю полосу окна, если оболочка рисует свою шапку. */
+        void hideTopBar();
+
         /** Оболочка сообщает, что текущим этапом стал {@code stage}: окно завершит построение цепочек на других этапах. */
         void activate(String stage);
 

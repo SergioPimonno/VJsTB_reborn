@@ -42,6 +42,7 @@ final class UiShells {
         private final boolean hideSwitcher;
         private final Cards cards = new Cards();
         private UiShell.Context ctx;
+        private StageSwitcher switcher;
 
         Classic(boolean hideSwitcher) {
             this.hideSwitcher = hideSwitcher;
@@ -50,7 +51,7 @@ final class UiShells {
         @Override
         public void install(UiShell.Context ctx) {
             this.ctx = ctx;
-            StageSwitcher switcher = new StageSwitcher(this::showStage);
+            switcher = new StageSwitcher(this::showStage);
             switcher.setVisible(!hideSwitcher);
             ctx.topBar().add(switcher, BorderLayout.CENTER);
             cards.install(ctx);
@@ -60,6 +61,7 @@ final class UiShells {
         public void showStage(String stage) {
             ctx.activate(stage);
             cards.show(stage);
+            switcher.select(stage);
         }
     }
 
@@ -73,7 +75,12 @@ final class UiShells {
             this.ctx = ctx;
             List<String> ids = new ArrayList<>();
             for (StagePanel p : ctx.panels()) {
-                ids.add(p.stageId());
+                if (!StageSwitcher.LIBRARIES.equals(p.stageId())) { // «Библиотеки» — отдельная кнопка, не шаг маршрута
+                    ids.add(p.stageId());
+                }
+            }
+            for (StagePanel p : ctx.panels()) {
+                p.adaptForShell(UiShellKind.GUIDE);
             }
             cards.install(ctx);
             guide = new GuideShell(ids, this::showStage, ctx.settings().activeProfile().isGuideSimple(),
@@ -102,8 +109,8 @@ final class UiShells {
                     guide.setCurrent(guide.current());
                 }
             }));
-            ctx.frame().add(guide.stepper(), BorderLayout.WEST);
-            ctx.southBar().add(guide.navBar(), BorderLayout.NORTH);
+            ctx.hideTopBar(); // шапку рисует сама оболочка
+            ctx.frame().add(guide.build(cards.content, ctx), BorderLayout.CENTER);
             guide.setCurrent(StageSwitcher.SETUP);
         }
 
@@ -124,11 +131,18 @@ final class UiShells {
             for (StagePanel p : ctx.panels()) {
                 ids.add(p.stageId());
             }
+            for (StagePanel p : ctx.panels()) {
+                p.adaptForShell(UiShellKind.WORKSPACES);
+            }
             // панели этапов переезжают в панели столов; текущая панель — сфокусированная
             shell = new WorkspaceShell(ctx.panels(), ids, WorkspaceDesks.parse(ctx.settings().activeProfile().getWorkspaceDesks()),
                     desks -> ctx.settings().setWorkspaceDesks(WorkspaceDesks.serialize(desks)), ctx::activatePanel,
                     ctx::createExtra, ctx.model());
-            ctx.frame().add(shell.view(), BorderLayout.CENTER);
+            ctx.hideTopBar(); // свою верхнюю строку рисует оболочка
+            JPanel root = new JPanel(new BorderLayout());
+            root.add(new DesksTopBar(ctx, shell::showStage), BorderLayout.NORTH);
+            root.add(shell.view(), BorderLayout.CENTER);
+            ctx.frame().add(root, BorderLayout.CENTER);
         }
 
         @Override

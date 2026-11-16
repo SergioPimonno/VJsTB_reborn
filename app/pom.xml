@@ -50,6 +50,23 @@
             <version>${flatlaf.version}</version>
         </dependency>
 
+        <!-- Облики интерфейса (docs/avetb-visuals): SVG-иконки (FlatSVGIcon) и шрифты внутри jar -->
+        <dependency>
+            <groupId>com.formdev</groupId>
+            <artifactId>flatlaf-extras</artifactId>
+            <version>${flatlaf.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.formdev</groupId>
+            <artifactId>flatlaf-fonts-inter</artifactId>
+            <version>4.1</version>
+        </dependency>
+        <dependency>
+            <groupId>com.formdev</groupId>
+            <artifactId>flatlaf-fonts-jetbrains-mono</artifactId>
+            <version>2.304</version>
+        </dependency>
+
         <!-- Тесты доменной логики (без UI) -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>

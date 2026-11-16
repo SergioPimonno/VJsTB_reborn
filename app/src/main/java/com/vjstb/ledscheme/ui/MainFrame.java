@@ -129,6 +129,12 @@ public class MainFrame extends JFrame {
                 this::switchStage, stagePanels.stream().map(StagePanel::stageId).toList());
         palette = new CommandPalette(this, settings, commandList);
         toolRow.add(new QuickPanel(settings, commandList));
+        // «Библиотеки» — вспомогательный раздел, а не этап работы: отдельная кнопка рядом с «Отменить» и «Руководство»
+        javax.swing.JButton librariesBtn = new javax.swing.JButton("Библиотеки", ShellIcons.of("layers", 16));
+        librariesBtn.setToolTipText("Оборудование, кабели, контроллеры и другие библиотеки");
+        librariesBtn.setFocusable(false);
+        librariesBtn.addActionListener(e -> switchStage(StageSwitcher.LIBRARIES));
+        toolRow.add(librariesBtn);
         toolRow.add(undoButton);
         toolRow.add(guideBtn);
         toolRow.add(shortcutsBtn);
@@ -181,6 +187,21 @@ public class MainFrame extends JFrame {
             @Override
             public AppModel model() {
                 return model;
+            }
+
+            @Override
+            public List<AppCommands.Command> commands() {
+                return commandList.get();
+            }
+
+            @Override
+            public void openPalette() {
+                palette.open();
+            }
+
+            @Override
+            public void hideTopBar() {
+                top.setVisible(false);
             }
 
             @Override
@@ -243,6 +264,11 @@ public class MainFrame extends JFrame {
 
     private void switchStage(String stage) {
         uiShell.showStage(stage);
+    }
+
+    /** Переход на этап для тестов и скриншотов (то же, что переход из меню). */
+    void gotoStage(String stage) {
+        switchStage(stage);
     }
 
     /** Делает этап текущим (классическая оболочка и «Маршрут»: у этапа один экземпляр). */

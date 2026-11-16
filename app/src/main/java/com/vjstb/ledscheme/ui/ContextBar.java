@@ -56,6 +56,13 @@ public class ContextBar extends JPanel {
     /** {@code null} — обычный режим («Экран:»); иначе режим показанной общей схемы. */
     private SchemaMode schemaMode;
 
+    /** Облики («Маршрут», «Столы»): проект и сцена показаны в шапке окна, здесь остаётся выбор экрана и схемы. */
+    public void hideProjectAndScene() {
+        for (int i = 0; i < 4 && i < getComponentCount(); i++) {
+            getComponent(i).setVisible(false);
+        }
+    }
+
     public void setScreenSource(ScreenSource source) {
         this.screens = source;
     }

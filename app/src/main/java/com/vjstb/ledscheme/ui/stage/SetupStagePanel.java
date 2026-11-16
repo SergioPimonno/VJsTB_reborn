@@ -320,6 +320,18 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     private java.awt.Rectangle floatingCardBounds;
     private JPanel resizeGrip;
 
+    // ---- облики «Маршрут»/«Столы»: вместо дерева — чипы экранов, инспектор закреплён справа ----
+    private JSplitPane outerSplit;
+    private JPanel navPanel;
+    private JScrollPane mainScroll;
+    private JPanel chipsBar;
+    private JPanel navDrawer;
+    private boolean routeLayout;
+    private JPanel prerigStats;
+    private javax.swing.JCheckBox cabinetsCheck;
+    /** Ширина закреплённого инспектора: в обликах шире, чтобы подписи полей помещались. */
+    private int dockWidth = 280;
+
     public SetupStagePanel(AppModel model, com.vjstb.ledscheme.settings.SettingsManager settings) {
         this.model = model;
         this.settings = settings;
@@ -340,6 +352,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         surfacePanel = new SurfaceInspectorPanel(model, settings);
         surfaceCard = wrapAsInspectorCard("Параметры поверхности", surfacePanel);
         JPanel left = buildNav();
+        navPanel = left;
 
         // v3.0: правая колонка — теперь только "Прериг сцены" целиком, без соседней
         // «Формы экрана» (та функция переехала в сам холст — ПКМ по кабинету в
@@ -373,7 +386,9 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         rightScroll.setBorder(null);
         rightScroll.getVerticalScrollBar().setUnitIncrement(16);
 
+        mainScroll = rightScroll;
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, rightScroll);
+        outerSplit = split;
         split.setContinuousLayout(true);
         UiKit.persistentDivider(settings, "setup.outer", split, 0.28);
         add(split, BorderLayout.CENTER);
@@ -1569,6 +1584,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
 
     private JPanel buildPrerig() {
         JPanel stats = UiKit.vbox();
+        prerigStats = stats;
         stats.add(statRow("Экранов", prerigScreens));
         stats.add(statRow("Кабинетов", prerigCabinets));
         stats.add(statRow("Мощность сцены", prerigPower));
@@ -1664,6 +1680,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                 "Кабинеты по отдельности (можно двигать каждый, Shift — прилипание к соседям,"
                         + " Ctrl+колесо — масштаб)");
         showCabinetsCheck.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+        cabinetsCheck = showCabinetsCheck;
 
         // Баг-репорт: сдвинутый вручную (в режиме выше) кабинет уводит NovaLCT-экспорт
         // в Complex-раскладку (см. NovaLctScrWriter.isComplexExport), а руками попасть
@@ -2321,7 +2338,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             // (см. его javadoc) — переприкрепляем, если нужно, вместо того чтобы полагаться
             // на то, что он всё ещё в дереве компонентов с прошлого раза.
             if (dockPanel.getParent() != prerigCanvasHost) {
-                dockPanel.setPreferredSize(new Dimension(280, 10));
+                dockPanel.setPreferredSize(new Dimension(dockWidth, 10));
                 prerigCanvasHost.add(dockPanel, BorderLayout.EAST);
                 prerigCanvasHost.revalidate();
                 prerigCanvasHost.repaint();
@@ -2415,7 +2432,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         setUndockButtonVisible(card, true);
         dockPanel.removeAll();
         dockPanel.add(card, BorderLayout.CENTER);
-        dockPanel.setPreferredSize(new Dimension(280, 10));
+        dockPanel.setPreferredSize(new Dimension(dockWidth, 10));
         prerigCanvasHost.add(dockPanel, BorderLayout.EAST);
         prerigCanvasHost.revalidate();
         prerigCanvasHost.repaint();
@@ -3771,7 +3788,93 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
      *  перерисовывалась сразу — только при следующем взаимодействии с
      *  интерфейсом (свайп/ресайз/клик где-то ещё). */
     public void rebuild() {
-        SwingUtilities.invokeLater(this::doRebuild);
+        SwingUtilities.invokeLater(() -> {
+            doRebuild();
+            if (routeLayout) {
+                refreshRoute();
+            }
+        });
+    }
+
+    /**
+     * Облик с чипами экранов (запрос пользователя: в «Маршруте» и «Столах» дерево проекта не стоит в основной области).
+     * Дерево уезжает в выдвижную панель слева (кнопка «Проекты и сцены»), сверху появляется полоса чипов экранов текущей
+     * сцены, а инспектор «Параметры экрана» закрепляется справа и открыт всегда, пока выбран экран. Вся логика прежняя:
+     * дерево, холст и карточки инспектора те же самые объекты, меняется только их расположение.
+     */
+    @Override
+    public void adaptForShell(com.vjstb.ledscheme.ui.UiShellKind kind) {
+        if (routeLayout || kind == com.vjstb.ledscheme.ui.UiShellKind.CLASSIC) {
+            return;
+        }
+        routeLayout = true;
+        dockWidth = 340;
+        // сводка по сцене в шапке не нужна: числа видны в инспекторе, а кабинеты показываются сразу по отдельности
+        for (int i = 0; i < 4 && i < prerigStats.getComponentCount(); i++) {
+            prerigStats.getComponent(i).setVisible(false);
+        }
+        prerigSection.setBorder(null);
+        SwingUtilities.invokeLater(() -> {
+            if (!cabinetsCheck.isSelected()) {
+                cabinetsCheck.doClick();
+            }
+            // сразу вписываем экран в окно; для точной правки масштаб включается повторным кликом по галочке
+            prerigPreview.setDetailMode(true, true, true);
+        });
+        inspectorDocked = true; // не сохраняется в профиль: классический облик остаётся как у пользователя
+        remove(outerSplit);
+        outerSplit.removeAll();
+        navDrawer = new JPanel(new BorderLayout());
+        navDrawer.add(navPanel, BorderLayout.CENTER);
+        navDrawer.setPreferredSize(new Dimension(300, 10));
+        navDrawer.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, Palette.BORDER));
+        navDrawer.setVisible(false);
+        chipsBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
+        chipsBar.setOpaque(false);
+        add(chipsBar, BorderLayout.NORTH);
+        add(navDrawer, BorderLayout.WEST);
+        add(mainScroll, BorderLayout.CENTER);
+        revalidate();
+        repaint();
+        refreshRoute();
+    }
+
+    /** Пересобирает чипы экранов и держит инспектор открытым, пока выбран экран. */
+    private void refreshRoute() {
+        chipsBar.removeAll();
+        com.vjstb.ledscheme.model.Scene scene = model.getCurrentScene();
+        Screen cur = model.getCurrentScreen();
+        if (scene != null) {
+            for (Screen s : scene.getScreens()) {
+                chipsBar.add(chip(s.getName(), s == cur, () -> model.selectScreen(s), "grid"));
+            }
+            chipsBar.add(chip("Экран", false, this::addScreen, "plus"));
+        }
+        JButton tree = chip("Проекты и сцены", navDrawer.isVisible(), () -> {
+            navDrawer.setVisible(!navDrawer.isVisible());
+            refreshRoute();
+            revalidate();
+        }, "layers");
+        chipsBar.add(tree);
+        chipsBar.revalidate();
+        chipsBar.repaint();
+        if (cur != null && openInspectorLevel == null) {
+            showInspector("screen");
+        }
+    }
+
+    private static JButton chip(String text, boolean selected, Runnable action, String icon) {
+        JButton b = new JButton(text, com.vjstb.ledscheme.ui.ShellIcons.of(icon, 16));
+        b.setFocusable(false);
+        b.setIconTextGap(8);
+        if (selected) {
+            java.awt.Color a = Palette.ACCENT;
+            java.awt.Color on = com.vjstb.ledscheme.ui.SegmentedControl.onAccent();
+            b.putClientProperty("FlatLaf.style", String.format("background:#%06x; foreground:#%06x; borderColor:#%06x;"
+                    + " font:bold", a.getRGB() & 0xFFFFFF, on.getRGB() & 0xFFFFFF, a.getRGB() & 0xFFFFFF));
+        }
+        b.addActionListener(e -> action.run());
+        return b;
     }
 
     private void doRebuild() {

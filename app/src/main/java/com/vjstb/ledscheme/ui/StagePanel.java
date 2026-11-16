@@ -45,6 +45,14 @@ public interface StagePanel {
     default void setScreenOverride(java.util.function.Supplier<com.vjstb.ledscheme.model.Screen> screen) {
     }
 
+    /**
+     * Оболочка (облик) сообщает панели, в каком облике она показана. Панель может перестроить своё расположение под него
+     * (например, «Сетап» убирает дерево проекта в выдвижную панель). Классический облик ничего не меняет; по умолчанию
+     * панель не делает ничего.
+     */
+    default void adaptForShell(UiShellKind kind) {
+    }
+
     /** Цифровая горячая клавиша этапа (фаза питания, порт сигнала); {@code true}, если клавиша обработана. */
     default boolean handleDigitHotkey(int digit) {
         return false;

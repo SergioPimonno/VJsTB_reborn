@@ -358,13 +358,15 @@ final class WorkspaceShell {
         for (int i = 0; i < desks.size(); i++) {
             int idx = i;
             JToggleButton b = new JToggleButton(desks.get(i).name(), i == deskIndex);
+            b.putClientProperty("JButton.buttonType", "tab"); // вкладка с подчёркиванием акцентом (FlatLaf)
             b.setFocusable(false);
             b.addActionListener(e -> selectDesk(idx));
             b.setComponentPopupMenu(deskMenu(idx));
             group.add(b);
             tabBar.add(b);
         }
-        JButton addDesk = new JButton("＋ Стол");
+        JButton addDesk = new JButton("Стол", ShellIcons.of("plus", 14));
+        addDesk.putClientProperty("JButton.buttonType", "toolBarButton");
         addDesk.setToolTipText("Новый стол из текущей раскладки");
         addDesk.setFocusable(false);
         addDesk.addActionListener(e -> {
@@ -373,7 +375,8 @@ final class WorkspaceShell {
             selectDesk(desks.size() - 1);
         });
         tabBar.add(addDesk);
-        JButton addPane = new JButton("＋ Панель");
+        JButton addPane = new JButton("Панель", ShellIcons.of("plus", 14));
+        addPane.putClientProperty("JButton.buttonType", "toolBarButton");
         addPane.setToolTipText("Добавить на стол ещё один этап рядом (для «Питания» и «Сигнала» можно второй раз, с другим экраном)");
         addPane.setFocusable(false);
         addPane.addActionListener(e -> addPane());
@@ -555,11 +558,13 @@ final class WorkspaceShell {
                     changeStage(idx, (String) combo.getSelectedItem());
                 }
             });
-            JButton close = new JButton("✕");
+            combo.putClientProperty("JComponent.roundRect", false);
+            combo.putClientProperty("FlatLaf.style", "borderWidth:0; focusWidth:0; background:#"
+                    + String.format("%06x", Palette.PANEL.getRGB() & 0xFFFFFF) + "; font:bold");
+            JButton close = new JButton(ShellIcons.of("x", 14));
+            close.putClientProperty("JButton.buttonType", "toolBarButton");
             close.setToolTipText("Закрыть панель");
             close.setFocusable(false);
-            close.setBorderPainted(false);
-            close.setContentAreaFilled(false);
             close.setEnabled(desk().stages().size() > 1);
             close.addActionListener(e -> closePane(panes.indexOf(this)));
             screenCombo.setFocusable(false);
@@ -583,7 +588,8 @@ final class WorkspaceShell {
             left.add(combo);
             left.add(screenCombo);
             JPanel header = new JPanel(new BorderLayout(6, 0));
-            header.setBorder(BorderFactory.createEmptyBorder(3, 4, 3, 4));
+            header.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, borderColor()),
+                    BorderFactory.createEmptyBorder(3, 6, 3, 4)));
             header.add(left, BorderLayout.CENTER);
             header.add(close, BorderLayout.EAST);
             add(header, BorderLayout.NORTH);
@@ -622,7 +628,32 @@ final class WorkspaceShell {
         }
 
         void setFocused(boolean f) {
-            setBorder(BorderFactory.createLineBorder(f ? accent() : borderColor(), f ? 2 : 1));
+            setBorder(new RoundedLineBorder(f ? accent() : borderColor(), 8));
+        }
+    }
+
+    /** Рамка в 1 пиксель со скруглёнными углами: у сфокусированной панели цвет акцента. */
+    private static final class RoundedLineBorder extends javax.swing.border.AbstractBorder {
+        private final Color color;
+        private final int arc;
+
+        RoundedLineBorder(Color color, int arc) {
+            this.color = color;
+            this.arc = arc;
+        }
+
+        @Override
+        public void paintBorder(Component c, java.awt.Graphics g, int x, int y, int w, int h) {
+            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.drawRoundRect(x, y, w - 1, h - 1, arc, arc);
+            g2.dispose();
+        }
+
+        @Override
+        public java.awt.Insets getBorderInsets(Component c) {
+            return new java.awt.Insets(1, 1, 1, 1);
         }
     }
 }

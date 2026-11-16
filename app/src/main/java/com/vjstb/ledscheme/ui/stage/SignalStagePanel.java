@@ -1527,6 +1527,15 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
     }
 
     @Override
+    public void adaptForShell(com.vjstb.ledscheme.ui.UiShellKind kind) {
+        if (kind != com.vjstb.ledscheme.ui.UiShellKind.CLASSIC) {
+            contextBar.hideProjectAndScene();
+            com.vjstb.ledscheme.ui.CardBorder.restyleSections(this, kind);
+            revalidate();
+        }
+    }
+
+    @Override
     public boolean supportsScreenPin() {
         return true;
     }

@@ -1,6 +1,8 @@
 package com.vjstb.ledscheme;
 
 import com.formdev.flatlaf.FlatLaf;
+import com.vjstb.ledscheme.ui.ShellTheme;
+import com.vjstb.ledscheme.ui.UiShellKind;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.settings.SettingsManager;
 import com.vjstb.ledscheme.settings.SettingsStore;
@@ -69,6 +71,10 @@ public class App {
         if (activeProfile.getUiScalePercent() != 100) {
             System.setProperty("flatlaf.uiScale", activeProfile.getUiScalePercent() + "%");
         }
+        // Облик со своей палитрой и шрифтами — только на тёмных стилях; Классический облик и светлые стили не меняются.
+        UiShellKind shellKind = UiShellKind.byId(activeProfile.getUiShell());
+        boolean themed = shellKind != UiShellKind.CLASSIC && style.isDark();
+        ShellTheme.prepare(themed ? shellKind : UiShellKind.CLASSIC, activeProfile.getFontFamily() != null);
         try {
             UIManager.setLookAndFeel(style.createLaf());
         } catch (Exception e) {
@@ -78,6 +84,9 @@ public class App {
         WorkspaceStore store = new WorkspaceStore();
         AppModel model = new AppModel(store);
         Palette.applyProfile(settings.activeProfile());
+        if (themed) {
+            ShellTheme.applyPalette(shellKind, activeProfile.getAccentColor() != null);
+        }
         MainFrame frame = new MainFrame(model, settings);
         frame.setVisible(true);
         // Отметка «окно показано» — если в логе есть заголовок запуска, но нет этой

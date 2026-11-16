@@ -22,15 +22,17 @@ public class StageSwitcher extends JPanel {
     public static final String OUTPUT = "Вывод";
     public static final String LIBRARIES = "Библиотеки";
     public static final String[] STAGES = {SETUP, POWER, SIGNAL, VISUALIZATION, SCENE_3D, OUTPUT, LIBRARIES};
+    /** Этапы работы над проектом: «Библиотеки» сюда не входят, это вспомогательный раздел с отдельной кнопкой в верхней строке окна. */
+    public static final String[] PIPELINE = {SETUP, POWER, SIGNAL, VISUALIZATION, SCENE_3D, OUTPUT};
 
     private final Map<String, JToggleButton> buttons = new LinkedHashMap<>();
+    private final ButtonGroup group = new ButtonGroup();
 
     public StageSwitcher(Consumer<String> onSelect) {
         boolean with3d = com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.SCENE_3D);
-        setLayout(new GridLayout(1, with3d ? STAGES.length : STAGES.length - 1));
+        setLayout(new GridLayout(1, with3d ? PIPELINE.length : PIPELINE.length - 1));
         setBorder(BorderFactory.createEmptyBorder());
-        ButtonGroup group = new ButtonGroup();
-        for (String stage : STAGES) {
+        for (String stage : PIPELINE) {
             if (!with3d && SCENE_3D.equals(stage)) {
                 continue; // модуль «3D-сцена и маппинг» не установлен — этапа нет
             }
@@ -49,6 +51,8 @@ public class StageSwitcher extends JPanel {
         JToggleButton b = buttons.get(stage);
         if (b != null) {
             b.setSelected(true);
+        } else {
+            group.clearSelection(); // открыт вспомогательный раздел («Библиотеки»): ни один этап в полосе не выделен
         }
     }
 }
