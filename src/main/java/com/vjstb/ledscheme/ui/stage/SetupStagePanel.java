@@ -1762,6 +1762,12 @@ public class SetupStagePanel extends JPanel {
         canvasFooter.add(showCabinetsCheck);
         canvasFooter.add(UiKit.vgap(4));
         canvasFooter.add(alignCabinetsBtn);
+        JButton fitViewBtn = new JButton("Вписать");
+        fitViewBtn.setToolTipText("Показать всю сцену в окне. Масштаб обзора не пересчитывается сам при переносе и добавлении"
+                + " экранов — только по этой кнопке, при смене сцены и когда что-то удалено.");
+        fitViewBtn.addActionListener(e -> prerigPreview.fitView());
+        canvasFooter.add(UiKit.vgap(4));
+        canvasFooter.add(fitViewBtn);
         boolean editEnabled = com.vjstb.ledscheme.ui.SetupVariant.enabled();
         if (editEnabled) {
             selectionEditor = new com.vjstb.ledscheme.ui.CabinetSelectionEditor(model, prerigPreview);

@@ -1213,7 +1213,89 @@ public class SceneCanvasPanel extends JPanel {
         return getSize();
     }
 
+    // ---- устойчивый вид обзора (этап С5 плана docs/next-version/CANVAS_VIEWPORT.md) ----
+
+    /** «Мир» обзора в мм: рамка, по которой считается масштаб «вписать» и начало координат экрана. Раньше они брались по
+     *  ТЕКУЩЕМУ габариту экранов, поэтому перенос любого крайнего экрана менял масштаб и сдвигал всё остальное, а поверхность,
+     *  поставленная далеко, сжимала сцену в угол. Теперь мир только растёт (кратно {@value #WORLD_GROWTH}, как у схемы) и
+     *  пересчитывается заново по команде «Вписать», при смене сцены и когда содержимое УМЕНЬШИЛОСЬ (экран или поверхность
+     *  удалены/скрыты). Только для обычного обзора: детальный режим с прокруткой и корнер-виджет считаются как раньше. */
+    private double[] worldMm;
+    private String worldSceneId;
+    private int worldItemCount;
+    private static final double WORLD_GROWTH = 1.5;
+
+    private boolean frozenWorldInUse() {
+        return !detailMode && !viewOnly && !detailFit && screenFilter == null;
+    }
+
+    /** Команда «Вписать»: мир обзора заново по текущему содержимому; в детальном режиме — масштаб, при котором видна вся
+     *  сцена, и вид в левый верхний угол. */
+    public void fitView() {
+        worldMm = null;
+        if (detailMode && !detailFit) {
+            double[] b = liveBoundsMm();
+            javax.swing.JViewport vp = getParent() instanceof javax.swing.JViewport v ? v : null;
+            if (b != null && vp != null) {
+                double needW = (b[2] - b[0]) * DETAIL_PX_PER_MM + PADDING * 2;
+                double needH = (b[3] - b[1]) * DETAIL_PX_PER_MM + PADDING * 2;
+                detailZoom = Math.max(0.2, Math.min(1.0, Math.min(vp.getWidth() / needW, vp.getHeight() / needH)));
+            }
+            revalidate();
+            repaint();
+            if (vp != null) {
+                javax.swing.SwingUtilities.invokeLater(() -> vp.setViewPosition(new java.awt.Point(0, 0)));
+            }
+            return;
+        }
+        revalidate();
+        repaint();
+    }
+
     private double[] boundsMm() {
+        double[] live = liveBoundsMm();
+        if (!frozenWorldInUse() || live == null) {
+            return live;
+        }
+        Scene scene = model.getCurrentScene();
+        String sceneId = scene == null ? null : scene.getId();
+        int items = 0;
+        if (scene != null) {
+            items += shownScreens(scene).size();
+            for (com.vjstb.ledscheme.model.ProjectionSurface ps : scene.getProjectionSurfaces()) {
+                items += showSurfaces && !ps.isHiddenInSetup() ? 1 : 0;
+            }
+        }
+        if (worldMm == null || !java.util.Objects.equals(sceneId, worldSceneId) || items < worldItemCount) {
+            worldMm = live.clone(); // другая сцена или содержимое уменьшилось — «вписать» заново
+        } else if (draggingSurface == null && draggingScreen == null && draggingCabinet == null) {
+            // во время перетаскивания мир не растёт: иначе масштаб менялся бы под рукой и предмет «убегал» от курсора;
+            // после отпускания мир догоняет содержимое одним шагом
+            double spanX = worldMm[2] - worldMm[0];
+            double spanY = worldMm[3] - worldMm[1];
+            while (live[2] > worldMm[2]) {
+                worldMm[2] = worldMm[0] + spanX * WORLD_GROWTH;
+                spanX *= WORLD_GROWTH;
+            }
+            while (live[0] < worldMm[0]) {
+                worldMm[0] = worldMm[2] - spanX * WORLD_GROWTH;
+                spanX *= WORLD_GROWTH;
+            }
+            while (live[3] > worldMm[3]) {
+                worldMm[3] = worldMm[1] + spanY * WORLD_GROWTH;
+                spanY *= WORLD_GROWTH;
+            }
+            while (live[1] < worldMm[1]) {
+                worldMm[1] = worldMm[3] - spanY * WORLD_GROWTH;
+                spanY *= WORLD_GROWTH;
+            }
+        }
+        worldSceneId = sceneId;
+        worldItemCount = items;
+        return worldMm.clone();
+    }
+
+    private double[] liveBoundsMm() {
         Scene scene = model.getCurrentScene();
         if (scene == null) {
             return null;
