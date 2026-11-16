@@ -2648,7 +2648,10 @@ public class SchemaCanvasPanel extends JPanel {
         }
         boolean topOrBottom = bay.side() == com.vjstb.ledscheme.model.NodeSide.TOP
                 || bay.side() == com.vjstb.ledscheme.model.NodeSide.BOTTOM;
-        if (topOrBottom && baySpanIsSingleGroup(pins, bay)) {
+        // Название карты не рисуем, только если на её месте уже стоит скобка развёрнутой группы (то же место, наложение).
+        // У свёрнутой или одногнёздной группы скобки нет — вторая строка свободна, и название карты ДОЛЖНО быть видно
+        // (баг-репорт 2026-11-15: «перетащил MVR-карту вниз — пропало название»).
+        if (topOrBottom && baySpanIsSingleGroup(pins, bay) && singleGroupHasBracket(pins, bay)) {
             return;
         }
         int pad = labelPaddingPx();
@@ -2713,6 +2716,19 @@ public class SchemaCanvasPanel extends JPanel {
             }
         }
         return sole != null;
+    }
+
+    /** У единственной группы отсека есть скобка с названием типа разъёма ({@link #drawGroupBrackets} рисует её при
+     *  {@code slotCount > 1}) — тогда вторая строка занята и шапку карты рисовать нельзя. */
+    private static boolean singleGroupHasBracket(
+            List<com.vjstb.ledscheme.service.schemalayout.NodePortLayout.Pin> pins,
+            com.vjstb.ledscheme.service.schemalayout.NodePortLayout.Bay bay) {
+        for (var p : pins) {
+            if (p.side() == bay.side() && Objects.equals(p.cardId(), bay.cardId()) && p.slotCount() > 1) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** {@code nodeFontSize} -- см. class-javadoc {@link #drawBay}: тот же принцип,
