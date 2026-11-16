@@ -2768,6 +2768,66 @@ public class SchemaCanvasPanel extends JPanel {
         return null;
     }
 
+    /** Оптическая ли связь: разъём гнезда-источника или приёмника — Fiber/оптика/Optical, либо в названии типа кабеля есть
+     *  «оптик»/«fiber»/«optic». */
+    private boolean isOpticalEdge(SchemaEdge edge) {
+        String wire = edge.getWireType();
+        if (wire != null && wire.toLowerCase(java.util.Locale.ROOT).matches(".*(оптик|fiber|optic).*")) {
+            return true;
+        }
+        for (CardPort port : new CardPort[]{findPort(edge.getFromNodeId(), edge.getFromPortId()),
+                findPort(edge.getToNodeId(), edge.getToPortId())}) {
+            String ct = port != null ? port.getConnectorType() : null;
+            if (ct != null && ct.toLowerCase(java.util.Locale.ROOT).matches(".*(fiber|optical|оптик|opticalcon).*")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Color mixColors(Color a, Color b, double t) {
+        return new Color((int) Math.round(a.getRed() * (1 - t) + b.getRed() * t),
+                (int) Math.round(a.getGreen() * (1 - t) + b.getGreen() * t),
+                (int) Math.round(a.getBlue() * (1 - t) + b.getBlue() * t));
+    }
+
+    /** Стеклянный штрих оптической линии (запрос 2026-11-16): слои поверх друг друга по одному и тому же пути. Тёмный
+     *  контур обязателен — на светлом фоне и в ч/б печати светлая сердцевина без него теряется. */
+    private void drawOpticalLine(Graphics2D g2, java.awt.Shape path, Color c,
+                                 com.vjstb.ledscheme.settings.OpticalLineStyle os, boolean dashed) {
+        java.awt.Stroke old = g2.getStroke();
+        Color bg = style.background;
+        boolean darkBg = (bg.getRed() * 299 + bg.getGreen() * 587 + bg.getBlue() * 114) / 1000 < 128;
+        float[] dash = dashed ? new float[]{7, 5} : null;
+        if (os == com.vjstb.ledscheme.settings.OpticalLineStyle.TUBE) {
+            g2.setColor(darkBg ? mixColors(c, Color.WHITE, 0.55) : mixColors(c, Color.BLACK, 0.45));
+            g2.setStroke(opticalStroke(7f, dash));
+            g2.draw(path);
+            g2.setColor(darkBg ? mixColors(c, Color.BLACK, 0.8) : mixColors(c, Color.WHITE, 0.88));
+            g2.setStroke(opticalStroke(4.6f, dash));
+            g2.draw(path);
+            g2.setColor(darkBg ? mixColors(c, Color.WHITE, 0.3) : c);
+            g2.setStroke(opticalStroke(1.8f, dash));
+            g2.draw(path);
+        } else {
+            g2.setColor(mixColors(c, Color.BLACK, 0.6));
+            g2.setStroke(opticalStroke(6f, dash));
+            g2.draw(path);
+            g2.setColor(mixColors(c, Color.WHITE, 0.45));
+            g2.setStroke(opticalStroke(3.4f, dash));
+            g2.draw(path);
+            g2.setColor(new Color(255, 255, 255, 230));
+            g2.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 0, new float[]{12, 16}, 0));
+            g2.draw(path);
+        }
+        g2.setStroke(old);
+    }
+
+    private static BasicStroke opticalStroke(float w, float[] dash) {
+        return dash == null ? new BasicStroke(w, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+                : new BasicStroke(w, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 0, dash, 0);
+    }
+
     /** Цвет связи БЕЗ пользовательского {@code edge.getColor()} (docs/schema-ports-
      *  rework/PLAN.md, D9/§2.6, задача T4.4): для сигнала — цвет РОЛИ гнезда-
      *  источника ({@link SchemaStyle#roleLineColor}), для питания — цвет НОМИНАЛА
@@ -2778,6 +2838,11 @@ public class SchemaCanvasPanel extends JPanel {
      *  цвета. Источник (не приёмник) — связь визуально "начинается" от него, поэтому
      *  его роль интуитивно и определяет цвет линии, как её тип сигнала/питания. */
     private Color edgeDefaultColor(SchemaEdge edge) {
+        // цвет по ТИПУ кабеля (таблица «Цвета кабелей») — выше цвета роли/номинала, ниже собственного цвета связи
+        Integer cableRgb = edge.getWireType() != null ? settings.activeProfile().getSchemaCableLineColor(edge.getWireType()) : null;
+        if (cableRgb != null) {
+            return new Color(cableRgb);
+        }
         CardPort fromPort = findPort(edge.getFromNodeId(), edge.getFromPortId());
         if (mode == SchemaMode.POWER) {
             Color nominal = fromPort != null ? style.powerNominalLineColor(fromPort.getConnectorType()) : null;
@@ -3165,6 +3230,12 @@ public class SchemaCanvasPanel extends JPanel {
 
     private void showNodeMenu(SchemaNode node, int x, int y) {
         JPopupMenu menu = new JPopupMenu();
+        if (node.isAutoLineLegend()) {
+            javax.swing.JMenuItem cableColors = new javax.swing.JMenuItem("Цвета кабелей");
+            cableColors.addActionListener(ev -> showCableColorsDialog());
+            menu.add(cableColors);
+            menu.addSeparator();
+        }
         if (node.getType() != SchemaNodeType.SCREEN) {
             addRenameMenuItem(menu, node);
             javax.swing.JMenu typeMenu = new javax.swing.JMenu("Изменить тип (внешний вид)");
@@ -3930,8 +4001,11 @@ public class SchemaCanvasPanel extends JPanel {
             // {@link #selectedEdge}, тащить сразу несколько смысла не имеет.
             boolean selected = selectedEdges.contains(edge);
             Color customColor = edge.getColor() != null ? new Color(edge.getColor()) : null;
-            g2.setColor(selected ? style.accent : customColor != null ? customColor : edgeDefaultColor(edge));
+            Color lineColor = customColor != null ? customColor : edgeDefaultColor(edge);
+            g2.setColor(selected ? style.accent : lineColor);
             float strokeWidth = selected ? 3f : 2f;
+            com.vjstb.ledscheme.settings.OpticalLineStyle opticalStyle = !selected && isOpticalEdge(edge)
+                    ? settings.activeProfile().getOpticalLineStyle() : com.vjstb.ledscheme.settings.OpticalLineStyle.STANDARD;
             // Пунктир — переключатель "Пунктиром" в контекстном меню связи (Task #85/v1.4),
             // например для обходного/резервного/мониторингового пути, как в референсном PDF;
             // ИЛИ автоматически для роли "Синхро" на печатном пресете (T6.1, см.
@@ -3949,13 +4023,26 @@ public class SchemaCanvasPanel extends JPanel {
             List<WireHopGeometry.HopSpan> hopSpans = hops == null || hops.isEmpty()
                     ? List.of()
                     : WireHopGeometry.hopSpans(pts, hops, HOP_RADIUS);
+            java.awt.Shape edgePath;
             if (!hopSpans.isEmpty()) {
-                g2.draw(WireHopGeometry.hoppedPathFromSpans(pts, hopSpans, HOP_RADIUS, arcShape));
+                edgePath = WireHopGeometry.hoppedPathFromSpans(pts, hopSpans, HOP_RADIUS, arcShape);
             } else {
-                for (int i = 0; i < pts.size() - 1; i++) {
-                    g2.drawLine((int) Math.round(pts.get(i)[0]), (int) Math.round(pts.get(i)[1]),
-                            (int) Math.round(pts.get(i + 1)[0]), (int) Math.round(pts.get(i + 1)[1]));
+                java.awt.geom.Path2D.Double poly = new java.awt.geom.Path2D.Double();
+                for (int i = 0; i < pts.size(); i++) {
+                    double px = Math.round(pts.get(i)[0]);
+                    double py = Math.round(pts.get(i)[1]);
+                    if (i == 0) {
+                        poly.moveTo(px, py);
+                    } else {
+                        poly.lineTo(px, py);
+                    }
                 }
+                edgePath = poly;
+            }
+            if (opticalStyle == com.vjstb.ledscheme.settings.OpticalLineStyle.STANDARD) {
+                g2.draw(edgePath);
+            } else {
+                drawOpticalLine(g2, edgePath, lineColor, opticalStyle, edge.isDashed() || autoDashedForPrintSync(edge));
             }
             // Стрелка направления (docs/schema-ports-rework/PLAN.md, задача T4.5, D15):
             // по умолчанию — ОДНА, на последнем (ближайшем к приёмнику) отрезке
@@ -4076,7 +4163,7 @@ public class SchemaCanvasPanel extends JPanel {
             if (title == null || title.isEmpty()) {
                 title = model.categoryLabel(n.getType());
             }
-            title = withControllerLegendTag(n, title);
+            title = withConverterModeTag(n, withControllerLegendTag(n, title));
             g2.setColor(style.titleText);
             g2.setFont(titleFont);
             // Гнёзда теперь на РАМКЕ блока (docs/schema-ports-rework/PLAN.md, задача
@@ -4166,6 +4253,19 @@ public class SchemaCanvasPanel extends JPanel {
             return title;
         }
         return title + " (" + legendLabel + ")";
+    }
+
+    /** Конвертеру (CVT) дописывает в скобках режим подключённого контроллера — «Main» или «Backup»; смешанный контроллер
+     *  или нет связи — подпись без изменений. Только надпись при отрисовке, имя блока остаётся как есть. */
+    private String withConverterModeTag(SchemaNode n, String title) {
+        if (n.getType() != SchemaNodeType.CONVERTER) {
+            return title;
+        }
+        String mode = model.converterModeLabel(model.getCurrentScene(), n);
+        if (mode == null || title.endsWith("(" + mode + ")")) {
+            return title;
+        }
+        return title + " (" + mode + ")";
     }
 
     private String screenMeta(SchemaNode n) {
@@ -4372,6 +4472,125 @@ public class SchemaCanvasPanel extends JPanel {
         clipped.dispose();
     }
 
+    /** Строки легенды линий: по ТИПАМ кабелей (цвет — по таблице «Цвета кабелей», иначе цвет роли/номинала первой связи
+     *  этого типа), затем по ролям (сигнал) или номиналам разъёмов (питание) связей БЕЗ типа кабеля. Связи с собственным
+     *  цветом ({@code SchemaEdge#getColor()}) в легенду не попадают — их цвет назначен вручную. Раньше легенда была только по
+     *  ролям (запрос 2026-11-16: «легенда должна работать по цветам кабелей, а не их ролям»). */
+    private void legendRows(Scene scene, String sheetId, List<String> labels, List<Color> colors) {
+        java.util.LinkedHashMap<String, Color> typed = new java.util.LinkedHashMap<>();
+        java.util.LinkedHashMap<String, Color> untyped = new java.util.LinkedHashMap<>();
+        for (SchemaEdge e : model.schemaEdgesOfSheet(scene, sheetId)) {
+            if (e.getMode() != mode || e.getColor() != null) {
+                continue;
+            }
+            String wire = e.getWireType();
+            if (wire != null && !wire.isBlank()) {
+                typed.putIfAbsent(wire.trim(), edgeDefaultColor(e));
+                continue;
+            }
+            CardPort fromPort = findPort(e.getFromNodeId(), e.getFromPortId());
+            String label;
+            if (mode == SchemaMode.POWER) {
+                label = fromPort != null ? fromPort.getConnectorType() : null;
+            } else {
+                InterfaceRole role = roleOf(nodeById(e.getFromNodeId()), fromPort);
+                label = role != null ? role.getLabel() : null;
+            }
+            if (label != null && !label.isBlank()) {
+                untyped.putIfAbsent(label, edgeDefaultColor(e));
+            }
+        }
+        for (var en : typed.entrySet()) {
+            labels.add(en.getKey());
+            colors.add(en.getValue());
+        }
+        for (var en : untyped.entrySet()) {
+            if (!typed.containsKey(en.getKey())) {
+                labels.add(en.getKey());
+                colors.add(en.getValue());
+            }
+        }
+    }
+
+    /** Таблица «Цвета кабелей» (ПКМ по легенде линий): тип кабеля → цвет. Меняет цвет всех связей типа, кроме тех, у кого
+     *  цвет назначен вручную. */
+    private void showCableColorsDialog() {
+        java.awt.Window owner = javax.swing.SwingUtilities.getWindowAncestor(this);
+        javax.swing.JDialog dlg = new javax.swing.JDialog(owner, "Цвета кабелей", java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        java.util.LinkedHashSet<String> types = new java.util.LinkedHashSet<>();
+        for (com.vjstb.ledscheme.model.CableType ct : model.cableTypesForMode(mode)) {
+            if (ct.getLabel() != null && !ct.getLabel().isBlank()) {
+                types.add(ct.getLabel().trim());
+            }
+        }
+        Scene scene = model.getCurrentScene();
+        if (scene != null) {
+            for (SchemaEdge e : scene.getSchemaEdges()) {
+                if (e.getMode() == mode && e.getWireType() != null && !e.getWireType().isBlank()) {
+                    types.add(e.getWireType().trim());
+                }
+            }
+        }
+        javax.swing.JPanel rows = new javax.swing.JPanel(new java.awt.GridBagLayout());
+        rows.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 12, 10, 12));
+        java.awt.GridBagConstraints gc = new java.awt.GridBagConstraints();
+        gc.insets = new java.awt.Insets(3, 4, 3, 4);
+        gc.gridy = 0;
+        if (types.isEmpty()) {
+            rows.add(new javax.swing.JLabel("В библиотеке нет типов кабеля для этой схемы."), gc);
+        }
+        for (String type : types) {
+            javax.swing.JLabel name = new javax.swing.JLabel(type);
+            javax.swing.JButton swatch = new javax.swing.JButton();
+            swatch.setPreferredSize(new java.awt.Dimension(56, 24));
+            javax.swing.JButton reset = new javax.swing.JButton("По роли");
+            reset.setToolTipText("Вернуть цвет по роли или номиналу разъёма");
+            Runnable refresh = () -> {
+                Integer rgb = settings.activeProfile().getSchemaCableLineColor(type);
+                swatch.setBackground(rgb != null ? new Color(rgb) : null);
+                swatch.setText(rgb != null ? "" : "авто");
+                reset.setEnabled(rgb != null);
+            };
+            refresh.run();
+            swatch.addActionListener(ev -> {
+                Integer cur = settings.activeProfile().getSchemaCableLineColor(type);
+                Color picked = javax.swing.JColorChooser.showDialog(dlg, "Цвет: " + type,
+                        cur != null ? new Color(cur) : style.defaultEdgeColor);
+                if (picked != null) {
+                    settings.setSchemaCableLineColor(type, picked.getRGB());
+                    refresh.run();
+                    onChanged.run();
+                    repaint();
+                }
+            });
+            reset.addActionListener(ev -> {
+                settings.setSchemaCableLineColor(type, null);
+                refresh.run();
+                onChanged.run();
+                repaint();
+            });
+            gc.gridx = 0;
+            gc.anchor = java.awt.GridBagConstraints.WEST;
+            gc.weightx = 1;
+            rows.add(name, gc);
+            gc.gridx = 1;
+            gc.weightx = 0;
+            rows.add(swatch, gc);
+            gc.gridx = 2;
+            rows.add(reset, gc);
+            gc.gridy++;
+        }
+        javax.swing.JLabel hint = new javax.swing.JLabel("<html><div style='width:320px'>Цвет типа применяется ко всем связям"
+                + " этого типа, кроме тех, у которых цвет задан вручную.</div></html>");
+        hint.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 12, 8, 12));
+        dlg.getContentPane().add(new javax.swing.JScrollPane(rows), java.awt.BorderLayout.CENTER);
+        dlg.getContentPane().add(hint, java.awt.BorderLayout.SOUTH);
+        dlg.pack();
+        dlg.setSize(Math.max(dlg.getWidth(), 420), Math.min(Math.max(dlg.getHeight(), 200), 520));
+        dlg.setLocationRelativeTo(owner);
+        dlg.setVisible(true);
+    }
+
     /** Содержимое авто-блока «Легенда линий» (docs/schema-ports-rework/PLAN.md, задача
      *  T5.4, см. {@link SchemaNode#isAutoLineLegend()}) — список "цветной штрих —
      *  подпись": роли (режим сигнала, {@link AppModel#lineLegendRoles}) или номиналы
@@ -4390,19 +4609,7 @@ public class SchemaCanvasPanel extends JPanel {
         List<String> labels = new ArrayList<>();
         List<Color> colors = new ArrayList<>();
         if (scene != null) {
-            if (mode == SchemaMode.SIGNAL) {
-                for (InterfaceRole role : model.lineLegendRoles(scene, n.getSheetId())) {
-                    Color c = style.roleLineColor(role);
-                    labels.add(role.getLabel());
-                    colors.add(c != null ? c : style.defaultEdgeColor);
-                }
-            } else {
-                for (String nominal : model.lineLegendPowerNominals(scene, n.getSheetId())) {
-                    Color c = style.powerNominalLineColor(nominal);
-                    labels.add(nominal);
-                    colors.add(c != null ? c : style.defaultEdgeColor);
-                }
-            }
+            legendRows(scene, n.getSheetId(), labels, colors);
         }
         if (labels.isEmpty()) {
             drawClipped(g2, "нет связей с определённым цветом", left, top, tableW);
@@ -6058,7 +6265,7 @@ public class SchemaCanvasPanel extends JPanel {
             if (title == null || title.isEmpty()) {
                 title = model.categoryLabel(n.getType());
             }
-            title = withControllerLegendTag(n, title);
+            title = withConverterModeTag(n, withControllerLegendTag(n, title));
             g2.setColor(style.titleText);
             g2.setFont(titleFont);
             // Название по центру блока — ТОЛЬКО когда включена вертикальная

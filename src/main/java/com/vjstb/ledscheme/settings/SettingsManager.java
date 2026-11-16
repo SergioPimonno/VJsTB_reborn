@@ -170,6 +170,12 @@ public class SettingsManager {
         persist();
     }
 
+    /** Меняет цвет типа кабеля в активном профиле; null возвращает тип к цвету по роли/номиналу. */
+    public void setSchemaCableLineColor(String cableType, Integer rgb) {
+        activeProfile().setSchemaCableLineColor(cableType, rgb);
+        persist();
+    }
+
     public void clearSchemaRoleLineColors() {
         activeProfile().clearSchemaRoleLineColors();
         persist();
@@ -242,6 +248,11 @@ public class SettingsManager {
 
     public void setSchemaWireHops(boolean enabled) {
         activeProfile().setSchemaWireHops(enabled);
+        persist();
+    }
+
+    public void setOpticalLineStyle(OpticalLineStyle style) {
+        activeProfile().setOpticalLineStyle(style);
         persist();
     }
 

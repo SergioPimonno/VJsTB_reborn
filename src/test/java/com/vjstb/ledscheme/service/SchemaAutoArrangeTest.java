@@ -38,6 +38,31 @@ class SchemaAutoArrangeTest {
     }
 
     @Test
+    void lockedBlocksStayPutAndFreeBlocksNeverLandOnThem(@TempDir Path dir) {
+        AppModel m = model(dir);
+        SchemaNode lockedCtrl = node(m, SchemaMode.SIGNAL, SchemaNodeType.CONTROLLER, "Закреплён", 633, 280);
+        lockedCtrl.setPositionLocked(true);
+        SchemaNode freeCtrl = node(m, SchemaMode.SIGNAL, SchemaNodeType.CONTROLLER, "Свободный", 0, 0);
+        SchemaNode conv1 = node(m, SchemaMode.SIGNAL, SchemaNodeType.CONVERTER, "CVT1", 0, 100);
+        SchemaNode conv2 = node(m, SchemaMode.SIGNAL, SchemaNodeType.CONVERTER, "CVT2", 0, 200);
+        SchemaNode screen = node(m, SchemaMode.SIGNAL, SchemaNodeType.SCREEN, "Экран", 0, 300);
+        SchemaNode server = node(m, SchemaMode.SIGNAL, SchemaNodeType.SERVER, "Сервер", 0, 400);
+
+        m.arrangeSchemaNodes(SchemaMode.SIGNAL);
+
+        assertEquals(633, lockedCtrl.getX(), 1e-9, "закреплённый блок не двигается");
+        assertEquals(280, lockedCtrl.getY(), 1e-9);
+        for (SchemaNode n : List.of(freeCtrl, conv1, conv2, screen, server)) {
+            boolean overlapX = n.getX() < lockedCtrl.getX() + lockedCtrl.getWidth()
+                    && lockedCtrl.getX() < n.getX() + n.getWidth();
+            boolean overlapY = n.getY() < lockedCtrl.getY() + lockedCtrl.getHeight()
+                    && lockedCtrl.getY() < n.getY() + n.getHeight();
+            assertTrue(!(overlapX && overlapY), n.getLabel() + " не должен лежать поверх закреплённого блока");
+        }
+        assertEquals(lockedCtrl.getX(), freeCtrl.getX(), 1e-9, "свободный контроллер встал в один столбец с закреплённым");
+    }
+
+    @Test
     void signalColumnsGoServersOtherControllersConvertersScreens(@TempDir Path dir) {
         AppModel m = model(dir);
         // намеренно перемешанные позиции

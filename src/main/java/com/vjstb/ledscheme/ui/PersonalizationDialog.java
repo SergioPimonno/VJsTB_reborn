@@ -51,6 +51,8 @@ public class PersonalizationDialog extends javax.swing.JDialog {
      *  сюда, пожелание пользователя 2026-09-18: "оформление общей схемы и способ
      *  отрисовки" — выбор ВНЕШНЕГО ВИДА логичнее держать рядом с цветами и
      *  остальной персонализацией профиля, а не в поведенческих переключателях). */
+    private final JComboBox<com.vjstb.ledscheme.settings.OpticalLineStyle> opticalStyleCombo =
+            new JComboBox<>(com.vjstb.ledscheme.settings.OpticalLineStyle.values());
     private boolean refreshingSchemaCombos;
     private final List<JButton> signalSwatches = new ArrayList<>();
     private final java.util.Map<InterfaceRole, JButton> schemaRoleLineSwatches = new java.util.EnumMap<>(InterfaceRole.class);
@@ -387,6 +389,21 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         modeRow.add(schemaRenderModeCombo, java.awt.BorderLayout.EAST);
         body.add(modeRow);
 
+        JPanel opticalRow = new JPanel(new java.awt.BorderLayout(8, 0));
+        opticalRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        opticalRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+        opticalRow.setToolTipText("Как рисуются оптические линии (разъём Fiber/оптика или тип кабеля с «оптика»)."
+                + " «Трубка» — оболочка и светящаяся жила (по умолчанию), «Контур и блик» — тёмный контур со светлой"
+                + " сердцевиной и бликом, «Стандарт» — как остальные линии. Цвет линии не меняется.");
+        opticalRow.add(new JLabel("Оптические линии"), java.awt.BorderLayout.CENTER);
+        opticalStyleCombo.addActionListener(e -> {
+            if (!refreshingSchemaCombos) {
+                settings.setOpticalLineStyle((com.vjstb.ledscheme.settings.OpticalLineStyle) opticalStyleCombo.getSelectedItem());
+            }
+        });
+        opticalRow.add(opticalStyleCombo, java.awt.BorderLayout.EAST);
+        body.add(opticalRow);
+
         return (JPanel) UiKit.section("Общая схема", body);
     }
 
@@ -422,6 +439,7 @@ public class PersonalizationDialog extends javax.swing.JDialog {
     private void refreshSchemaCombos() {
         refreshingSchemaCombos = true;
         schemaStylePresetCombo.setSelectedItem(settings.activeProfile().getSchemaStylePreset());
+        opticalStyleCombo.setSelectedItem(settings.activeProfile().getOpticalLineStyle());
         schemaRenderModeCombo.setSelectedItem(settings.activeProfile().getSchemaRenderMode());
         signalSideScrollSpinner.setValue(settings.activeProfile().getSignalSideScrollUnitPx());
         refreshingSchemaCombos = false;

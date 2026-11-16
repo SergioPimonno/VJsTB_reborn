@@ -527,6 +527,50 @@ public class UserProfile {
         this.signalColors = signalColors;
     }
 
+    /** Вид оптических линий общей схемы; {@code null} (профиль до появления поля) — по умолчанию «Трубка». */
+    private OpticalLineStyle opticalLineStyle;
+
+    public OpticalLineStyle getOpticalLineStyle() {
+        return opticalLineStyle != null ? opticalLineStyle : OpticalLineStyle.TUBE;
+    }
+
+    public void setOpticalLineStyle(OpticalLineStyle style) {
+        this.opticalLineStyle = style;
+    }
+
+    /** Цвет линий по ТИПУ кабеля (подпись типа из {@code SchemaEdge#getWireType}) → RGB; пусто — цвет по роли/номиналу,
+     *  как раньше. Задаётся в таблице «Цвета кабелей» (ПКМ по легенде линий) и красит все связи этого типа, у которых нет
+     *  собственного цвета ({@code SchemaEdge#getColor() != null} — «цвет назначен вручную», он главнее). */
+    private Map<String, Integer> schemaCableLineColors;
+
+    public Map<String, Integer> getSchemaCableLineColors() {
+        return schemaCableLineColors != null ? new java.util.LinkedHashMap<>(schemaCableLineColors)
+                : new java.util.LinkedHashMap<>();
+    }
+
+    /** Jackson-сеттер: старый профиль без поля остаётся с пустой картой. */
+    public void setSchemaCableLineColors(Map<String, Integer> colors) {
+        this.schemaCableLineColors = colors == null || colors.isEmpty() ? null : new java.util.LinkedHashMap<>(colors);
+    }
+
+    public Integer getSchemaCableLineColor(String cableType) {
+        return schemaCableLineColors != null && cableType != null ? schemaCableLineColors.get(cableType) : null;
+    }
+
+    public void setSchemaCableLineColor(String cableType, Integer rgb) {
+        if (cableType == null) {
+            return;
+        }
+        if (schemaCableLineColors == null) {
+            schemaCableLineColors = new java.util.LinkedHashMap<>();
+        }
+        if (rgb == null) {
+            schemaCableLineColors.remove(cableType);
+        } else {
+            schemaCableLineColors.put(cableType, rgb);
+        }
+    }
+
     public Map<InterfaceRole, Integer> getSchemaRoleLineColors() {
         return schemaRoleLineColors != null ? new java.util.EnumMap<>(schemaRoleLineColors)
                 : new java.util.EnumMap<>(InterfaceRole.class);

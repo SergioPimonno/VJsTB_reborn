@@ -1380,6 +1380,38 @@ public class LibrariesStagePanel extends JPanel {
             }
             copyCardsFromOtherEquipment(picked);
         });
+        Runnable editSelectedSignalCard = () -> {
+            EquipmentPreset picked = signalPresetList.getSelectedValue();
+            SchemaCard card = signalCardList.getSelectedValue();
+            if (picked == null || card == null) {
+                JOptionPane.showMessageDialog(this, "Выберите карту-шаблон справа", "Карты",
+                        JOptionPane.INFORMATION_MESSAGE);
+                return;
+            }
+            if (model.isSeriesCard(picked, card.getId())) {
+                JOptionPane.showMessageDialog(this, "Карта «" + card.getName() + "» принадлежит серии и правится"
+                        + " только в админ-консоли (вид «EQUIPMENT_SERIES»).", "Карты",
+                        JOptionPane.INFORMATION_MESSAGE);
+                return;
+            }
+            EquipmentPreset target = editablePresetOrFork(picked, signalPresetList);
+            if (target == null) return;
+            CardsConfigDialog dlg = new CardsConfigDialog(topWindow(), target.getName(),
+                    CardsConfigDialog.forPreset(model, target), model);
+            dlg.editCard(card.getId(), card.getName());
+            dlg.setVisible(true);
+        };
+        JButton cardEdit = new JButton("Изменить карту");
+        cardEdit.addActionListener(e -> editSelectedSignalCard.run());
+        signalCardList.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2 && javax.swing.SwingUtilities.isLeftMouseButton(e)
+                        && signalCardList.locationToIndex(e.getPoint()) >= 0) {
+                    editSelectedSignalCard.run();
+                }
+            }
+        });
         Runnable deleteSelectedSignalCard = () -> {
             EquipmentPreset picked = signalPresetList.getSelectedValue();
             SchemaCard card = signalCardList.getSelectedValue();
@@ -1424,6 +1456,7 @@ public class LibrariesStagePanel extends JPanel {
             }
         });
         rightCrud.add(cardAdd);
+        rightCrud.add(cardEdit);
         rightCrud.add(cardCopy);
         rightCrud.add(cardDel);
         rightCrud.add(defaultLoadoutBtn);
@@ -1442,6 +1475,7 @@ public class LibrariesStagePanel extends JPanel {
             propose.setEnabled(sel != null && !shared);
             copyEdit.setEnabled(shared);
             cardAdd.setEnabled(sel != null);
+            cardEdit.setEnabled(sel != null);
             cardCopy.setEnabled(sel != null);
             cardDel.setEnabled(sel != null);
             defaultLoadoutBtn.setEnabled(sel != null);
@@ -1451,6 +1485,7 @@ public class LibrariesStagePanel extends JPanel {
             del.setToolTipText(tip);
             propose.setToolTipText(tip);
             cardAdd.setToolTipText(forkTip);
+            cardEdit.setToolTipText(forkTip != null ? forkTip : "Открыть выбранную карту на редактирование (двойной клик по карте)");
             cardCopy.setToolTipText(forkTip != null ? forkTip
                     : "Скопировать карты-шаблоны из другого оборудования в выбранное");
             cardDel.setToolTipText(forkTip);

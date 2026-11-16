@@ -500,10 +500,21 @@ public class SettingsDialog extends JDialog {
         row.add(text, BorderLayout.CENTER);
 
         JComponent ctl = controlOf(r);
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-        right.setOpaque(false);
-        right.add(ctl);
-        row.add(right, BorderLayout.EAST);
+        if (ctl.getPreferredSize().width > 360) {
+            // Широкий элемент (кнопки + длинный путь): справа он съедал всю ширину, и название с подсказкой схлопывались
+            // в нитку («артефакт» у строки «Папка экспорта»). Такой элемент идёт ПОД текстом строки.
+            JPanel below = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+            below.setOpaque(false);
+            below.setAlignmentX(Component.LEFT_ALIGNMENT);
+            below.add(ctl);
+            text.add(javax.swing.Box.createVerticalStrut(6));
+            text.add(below);
+        } else {
+            JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+            right.setOpaque(false);
+            right.add(ctl);
+            row.add(right, BorderLayout.EAST);
+        }
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
         return row;
     }

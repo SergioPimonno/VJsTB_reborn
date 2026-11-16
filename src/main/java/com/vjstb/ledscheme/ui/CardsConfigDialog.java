@@ -532,6 +532,31 @@ public class CardsConfigDialog extends JDialog {
         editButton.setText("✖ Отменить редактирование");
     }
 
+    /** Открывает диалог сразу на правке карты {@code cardId} (запрос 2026-11-16: «в клиенте нельзя править созданные
+     *  карточки» — функция была спрятана за кнопкой «Редактировать выбранную карту»); после копирования общего
+     *  оборудования id карт могут смениться, поэтому запасной поиск — по названию. */
+    public void editCard(String cardId, String cardName) {
+        SchemaCard found = null;
+        for (int i = 0; i < listModel.size(); i++) {
+            SchemaCard c = listModel.get(i);
+            if (c.getId().equals(cardId)) {
+                found = c;
+                break;
+            }
+            if (found == null && c.getName() != null && c.getName().equals(cardName)) {
+                found = c;
+            }
+        }
+        if (found == null) {
+            return;
+        }
+        if (editingCardId != null) {
+            cancelEdit();
+        }
+        list.setSelectedValue(found, true);
+        toggleEditSelected();
+    }
+
     private void cancelEdit() {
         editingCardId = null;
         nameField.setText("");

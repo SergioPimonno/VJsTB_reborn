@@ -40,6 +40,25 @@ public final class SchemaAutoArrange {
     private SchemaAutoArrange() {
     }
 
+    /** Сдвигает прямоугольник {@code (x, y, w, h)} вниз, пока он пересекает закреплённый блок (с запасом на зазор, чтобы
+     *  линии и усы между ними не слипались). */
+    private static double clearOfLocked(List<SchemaNode> locked, double x, double y, double w, double h) {
+        double margin = ROW_GAP / 2;
+        boolean moved = true;
+        while (moved) {
+            moved = false;
+            for (SchemaNode l : locked) {
+                boolean overlapX = x < l.getX() + l.getWidth() + margin && l.getX() < x + w + margin;
+                boolean overlapY = y < l.getY() + l.getHeight() + margin && l.getY() < y + h + margin;
+                if (overlapX && overlapY) {
+                    y = l.getY() + l.getHeight() + ROW_GAP;
+                    moved = true;
+                }
+            }
+        }
+        return y;
+    }
+
     /** Есть ли у блока питания входной (или проходной) разъём — то есть он сам от кого-то питается. */
     static boolean hasPowerInput(SchemaNode n) {
         for (CardPort p : n.getPowerConnectors()) {
@@ -70,16 +89,28 @@ public final class SchemaAutoArrange {
     }
 
     /** Новые координаты левого верхнего угла каждого блока; пустой список — пустой результат. */
-    public static Map<SchemaNode, double[]> arrange(List<SchemaNode> nodes, SchemaMode mode) {
+    public static Map<SchemaNode, double[]> arrange(List<SchemaNode> allNodes, SchemaMode mode) {
         Map<SchemaNode, double[]> result = new IdentityHashMap<>();
-        if (nodes.isEmpty()) {
+        if (allNodes.isEmpty()) {
             return result;
         }
         double originX = Double.POSITIVE_INFINITY;
         double originY = Double.POSITIVE_INFINITY;
-        for (SchemaNode n : nodes) {
+        for (SchemaNode n : allNodes) {
             originX = Math.min(originX, n.getX());
             originY = Math.min(originY, n.getY());
+        }
+        // Закреплённые блоки не двигаются и в расстановке участвуют как ПРЕПЯТСТВИЯ (баг-репорт 2026-11-15: «с
+        // закреплёнными блоками авторасстановка ломается» — остальные блоки ложились поверх них, потому что раскладка
+        // считалась так, будто закреплённых нет). Расставляются только свободные блоки, а каждый, чей прямоугольник
+        // задевает закреплённый, сдвигается вниз под него.
+        List<SchemaNode> locked = new ArrayList<>();
+        List<SchemaNode> nodes = new ArrayList<>();
+        for (SchemaNode n : allNodes) {
+            (n.isPositionLocked() ? locked : nodes).add(n);
+        }
+        if (nodes.isEmpty()) {
+            return result;
         }
 
         List<List<SchemaNode>> columns = new ArrayList<>();
@@ -121,7 +152,18 @@ public final class SchemaAutoArrange {
         for (int c = 0; c < columns.size(); c++) {
             double y = originY + (tallest - heights[c]) / 2.0;
             double widest = 0;
+            // закреплённый блок той же колонки (того же вида оборудования) задаёт её положение: свободные блоки этого
+            // вида выстраиваются в один столбец с ним, а не рядом
+            int columnIndex = columnOf(columns.get(c).get(0), mode);
+            for (SchemaNode l : locked) {
+                if (columnOf(l, mode) == columnIndex) {
+                    x = l.getX();
+                    widest = Math.max(widest, l.getWidth());
+                    break;
+                }
+            }
             for (SchemaNode n : columns.get(c)) {
+                y = clearOfLocked(locked, x, y, n.getWidth(), n.getHeight());
                 result.put(n, new double[]{x, y});
                 y += n.getHeight() + ROW_GAP;
                 widest = Math.max(widest, n.getWidth());

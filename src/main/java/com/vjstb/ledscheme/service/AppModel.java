@@ -9214,6 +9214,10 @@ public class AppModel {
      *  иначе узлу было бы вовсе некуда подвести связь (см. {@link
      *  #cardPortGroupForLocalPort}, зеркальный случай). */
     private void mirrorControllerCardsOntoNode(SchemaNode node, ControllerInstance ci, String fallbackCardName) {
+        List<CardPort> oldPorts = new ArrayList<>();
+        for (SchemaCard c : node.getCards()) {
+            oldPorts.addAll(c.getPorts());
+        }
         node.getCards().clear();
         if (!ci.getCards().isEmpty()) {
             for (SchemaCard c : ci.getCards()) {
@@ -9223,6 +9227,63 @@ public class AppModel {
             SchemaCard synthetic = new SchemaCard(fallbackCardName, new ArrayList<>());
             synthetic.getPorts().add(new CardPort("Ethernet", PortDirection.OUT, ci.getPortCount()));
             node.getCards().add(synthetic);
+        }
+        keepPortIdsAcrossRebuild(node, oldPorts);
+    }
+
+    /** После пересборки карт блока (привязка к контроллеру) связи, проведённые ДО неё, больше не ломаются (баг-репорт
+     *  2026-11-15: «сначала вставил контроллеры и нарисовал связи, потом связал их с контроллерами в расключении — связи
+     *  сломались»): новые гнёзда получали свежие id, и связи указывали в пустоту. Теперь k-е гнездо старого блока с тем же
+     *  разъёмом и направлением отдаёт свой id k-му новому (затем — повторный проход по одному разъёму без учёта
+     *  направления); связи на гнёзда, которым пары не нашлось (такого разъёма у реального контроллера нет), переходят на
+     *  сам блок (без привязки к гнезду) вместо висящего id. */
+    private void keepPortIdsAcrossRebuild(SchemaNode node, List<CardPort> oldPorts) {
+        if (oldPorts.isEmpty()) {
+            return;
+        }
+        List<CardPort> fresh = new ArrayList<>();
+        for (SchemaCard c : node.getCards()) {
+            fresh.addAll(c.getPorts());
+        }
+        java.util.Set<CardPort> usedFresh = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        java.util.Set<CardPort> matchedOld = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (int pass = 0; pass < 2; pass++) {
+            for (CardPort old : oldPorts) {
+                if (matchedOld.contains(old)) {
+                    continue;
+                }
+                for (CardPort np : fresh) {
+                    if (usedFresh.contains(np)) {
+                        continue;
+                    }
+                    boolean sameType = java.util.Objects.equals(
+                            old.getConnectorType() == null ? "" : old.getConnectorType().trim().toLowerCase(java.util.Locale.ROOT),
+                            np.getConnectorType() == null ? "" : np.getConnectorType().trim().toLowerCase(java.util.Locale.ROOT));
+                    if (sameType && (pass == 1 || old.getDirection() == np.getDirection())) {
+                        np.setId(old.getId());
+                        usedFresh.add(np);
+                        matchedOld.add(old);
+                        break;
+                    }
+                }
+            }
+        }
+        java.util.Set<String> lost = new java.util.HashSet<>();
+        for (CardPort old : oldPorts) {
+            if (!matchedOld.contains(old)) {
+                lost.add(old.getId());
+            }
+        }
+        if (lost.isEmpty()) {
+            return;
+        }
+        for (SchemaEdge e : schemaEdgesInSheetOf(node)) {
+            if (node.getId().equals(e.getFromNodeId()) && e.getFromPortId() != null && lost.contains(e.getFromPortId())) {
+                e.setFromPortId(null);
+            }
+            if (node.getId().equals(e.getToNodeId()) && e.getToPortId() != null && lost.contains(e.getToPortId())) {
+                e.setToPortId(null);
+            }
         }
     }
 
@@ -9752,6 +9813,49 @@ public class AppModel {
             }
         }
         return result;
+    }
+
+    /** Режим контроллера для подписи блока-конвертера (CVT и т.п., запрос 2026-11-16): «Main» — все порты подключённых к
+     *  нему контроллеров заняты как основные у экранов, «Backup» — только как резервные; контроллер смешанный (и то и
+     *  другое) или режим не определён — {@code null}, подпись не меняется. Подключённость — по связям листа узла (конвертер
+     *  — контроллер, в любую сторону). Считается на лету по цепочкам сигнала, имя блока не хранит и не правит. */
+    public String converterModeLabel(Scene scene, SchemaNode node) {
+        if (scene == null || node == null || node.getType() != SchemaNodeType.CONVERTER) {
+            return null;
+        }
+        java.util.Set<String> controllerIds = new java.util.LinkedHashSet<>();
+        for (SchemaEdge e : schemaEdgesOfSheet(scene, node.getSheetId())) {
+            String otherId = node.getId().equals(e.getFromNodeId()) ? e.getToNodeId()
+                    : node.getId().equals(e.getToNodeId()) ? e.getFromNodeId() : null;
+            if (otherId == null) {
+                continue;
+            }
+            for (SchemaNode other : schemaNodesOfSheet(scene, node.getSheetId())) {
+                if (other.getId().equals(otherId) && other.getType() == SchemaNodeType.CONTROLLER
+                        && other.getControllerInstanceRefId() != null) {
+                    controllerIds.add(other.getControllerInstanceRefId());
+                }
+            }
+        }
+        if (controllerIds.isEmpty()) {
+            return null;
+        }
+        boolean anyMain = false;
+        boolean anyBackup = false;
+        for (SignalChain c : scene.getSignalChains()) {
+            ControllerInstance main = c.getPortNumber() != null ? controllerForPortInScene(scene, c.getPortNumber()) : null;
+            ControllerInstance backup = c.getBackupPortNumber() != null
+                    ? controllerForPortInScene(scene, c.getBackupPortNumber()) : null;
+            anyMain |= main != null && controllerIds.contains(main.getId());
+            anyBackup |= backup != null && controllerIds.contains(backup.getId());
+        }
+        if (anyMain && !anyBackup) {
+            return "Main";
+        }
+        if (anyBackup && !anyMain) {
+            return "Backup";
+        }
+        return null;
     }
 
     /** Одна строка табличной авто-легенды сигнальных портов (см. {@link

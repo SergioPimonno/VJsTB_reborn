@@ -578,6 +578,68 @@ class SchemaEdgeRoutingTest {
     }
 
     @Test
+    void cableTypeColorBeatsRoleColorButManualEdgeColorBeatsBoth(@TempDir Path dir) {
+        AppModel model = model(dir);
+        SchemaNode a = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.SOURCE, "A", 0, 0, null);
+        CardPort data = model.addCardToNode(a, "LED", List.of(
+                new CardPort("Ethernet", PortDirection.OUT, 1))).getPorts().get(0);
+        data.setRole(InterfaceRole.LED_DATA);
+        SchemaNode b = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.SOURCE, "B", 300, 0, null);
+        CardPort input = model.addCardToNode(b, "LED", List.of(
+                new CardPort("Ethernet", PortDirection.IN, 1))).getPorts().get(0);
+        SchemaEdge typed = model.addSchemaEdge(SchemaMode.SIGNAL, a.getId(), data.getId(), b.getId(), input.getId(), null);
+        typed.setWireType("Cat6");
+        SchemaEdge manual = model.addSchemaEdge(SchemaMode.SIGNAL, a.getId(), data.getId(), b.getId(), input.getId(), null);
+        manual.setWireType("Cat6");
+        manual.setColor(0x222222);
+
+        SettingsManager settings = new SettingsManager(new SettingsStore(new File(dir.toFile(), "cable.json")));
+        settings.setSchemaCableLineColor("Cat6", 0x12AB34);
+        SchemaCanvasPanel canvas = new SchemaCanvasPanel(model, SchemaMode.SIGNAL, settings);
+        canvas.renderImage(10, 10, false, 1.0);
+
+        assertEquals(new Color(0x12AB34), canvas.edgeDefaultColorForTest(typed), "цвет типа кабеля красит связь без своего цвета");
+        // собственный цвет связи (getColor() != null) рисуется поверх и в таблицу типов не попадает
+        assertEquals(0x222222, manual.getColor());
+        settings.setSchemaCableLineColor("Cat6", null);
+        assertTrue(!new Color(0x12AB34).equals(canvas.edgeDefaultColorForTest(typed)), "сброс возвращает цвет по роли");
+    }
+
+    @Test
+    void opticalLinesGetTheGlassStyleAndOnlyOpticalOnes(@TempDir Path dir) {
+        AppModel model = model(dir);
+        SchemaNode a = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.SOURCE, "A", 0, 0, null);
+        CardPort fiber = model.addCardToNode(a, "Fiber", List.of(
+                new CardPort("Fiber", PortDirection.OUT, 1))).getPorts().get(0);
+        SchemaNode b = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.SOURCE, "B", 300, 0, null);
+        CardPort fiberIn = model.addCardToNode(b, "Fiber", List.of(
+                new CardPort("Fiber", PortDirection.IN, 1))).getPorts().get(0);
+        SchemaEdge optical = model.addSchemaEdge(SchemaMode.SIGNAL, a.getId(), fiber.getId(), b.getId(), fiberIn.getId(), null);
+
+        java.awt.image.BufferedImage[] shots = new java.awt.image.BufferedImage[3];
+        com.vjstb.ledscheme.settings.OpticalLineStyle[] styles = com.vjstb.ledscheme.settings.OpticalLineStyle.values();
+        for (int i = 0; i < styles.length; i++) {
+            SettingsManager settings = new SettingsManager(new SettingsStore(new File(dir.toFile(), "opt" + i + ".json")));
+            settings.setOpticalLineStyle(styles[i]);
+            SchemaCanvasPanel canvas = new SchemaCanvasPanel(model, SchemaMode.SIGNAL, settings);
+            shots[i] = canvas.renderImage(500, 200, false, 1.0);
+        }
+        assertEquals(com.vjstb.ledscheme.settings.OpticalLineStyle.TUBE,
+                new SettingsManager(new SettingsStore(new File(dir.toFile(), "fresh.json"))).activeProfile().getOpticalLineStyle(),
+                "по умолчанию — «Трубка»");
+        boolean tubeDiffers = false;
+        boolean glowDiffers = false;
+        for (int y = 0; y < shots[0].getHeight() && !(tubeDiffers && glowDiffers); y++) {
+            for (int x = 0; x < shots[0].getWidth(); x++) {
+                tubeDiffers |= shots[0].getRGB(x, y) != shots[2].getRGB(x, y);
+                glowDiffers |= shots[0].getRGB(x, y) != shots[1].getRGB(x, y);
+            }
+        }
+        assertTrue(tubeDiffers && glowDiffers, "стеклянные варианты рисуются иначе, чем «Стандарт»");
+        assertTrue(optical.getWireType() == null);
+    }
+
+    @Test
     void customEdgeColorAlwaysWinsOverRoleColor(@TempDir Path dir) {
         AppModel model = model(dir);
         SchemaNode a = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.SOURCE, "A", 0, 0, null);
