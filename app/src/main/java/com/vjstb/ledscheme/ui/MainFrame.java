@@ -99,7 +99,20 @@ public class MainFrame extends JFrame {
         setLayout(new BorderLayout());
         setIconImages(AppIcons.loadAppIconImages());
 
-        setJMenuBar(new MainMenuBar(this, model, settings, this::showShortcuts));
+        MainMenuBar menuBar = new MainMenuBar(this, model, settings, this::showShortcuts);
+        // справа в строке меню, в одном ряду с кнопками окна: «Библиотеки» (вспомогательный раздел, не этап) и синхронизация
+        menuBar.add(javax.swing.Box.createHorizontalGlue());
+        javax.swing.JButton librariesBtn = new javax.swing.JButton("Библиотеки", ShellIcons.of("layers", 16));
+        librariesBtn.setToolTipText("Оборудование, кабели, контроллеры и другие библиотеки");
+        librariesBtn.setFocusable(false);
+        librariesBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        librariesBtn.setMaximumSize(librariesBtn.getPreferredSize());
+        librariesBtn.addActionListener(e -> switchStage(StageSwitcher.LIBRARIES));
+        menuBar.add(librariesBtn);
+        SyncButton syncBtn = new SyncButton();
+        syncBtn.addActionListener(e -> syncLibrary(syncBtn));
+        menuBar.add(syncBtn);
+        setJMenuBar(menuBar);
 
         JPanel top = new JPanel(new BorderLayout());
         UiShellKind shell = SetupVariant.onlySetup() ? UiShellKind.CLASSIC
@@ -129,12 +142,6 @@ public class MainFrame extends JFrame {
                 this::switchStage, stagePanels.stream().map(StagePanel::stageId).toList());
         palette = new CommandPalette(this, settings, commandList);
         toolRow.add(new QuickPanel(settings, commandList));
-        // «Библиотеки» — вспомогательный раздел, а не этап работы: отдельная кнопка рядом с «Отменить» и «Руководство»
-        javax.swing.JButton librariesBtn = new javax.swing.JButton("Библиотеки", ShellIcons.of("layers", 16));
-        librariesBtn.setToolTipText("Оборудование, кабели, контроллеры и другие библиотеки");
-        librariesBtn.setFocusable(false);
-        librariesBtn.addActionListener(e -> switchStage(StageSwitcher.LIBRARIES));
-        toolRow.add(librariesBtn);
         toolRow.add(undoButton);
         toolRow.add(guideBtn);
         toolRow.add(shortcutsBtn);
@@ -264,6 +271,33 @@ public class MainFrame extends JFrame {
 
     private void switchStage(String stage) {
         uiShell.showStage(stage);
+    }
+
+    /** Синхронизация общей библиотеки с сервера по кнопке в строке меню: стрелки вращаются, пока идёт обмен. */
+    private void syncLibrary(SyncButton button) {
+        button.setBusy(true);
+        new javax.swing.SwingWorker<com.vjstb.ledscheme.sync.LibrarySyncClient.ChangesResult, Void>() {
+            @Override
+            protected com.vjstb.ledscheme.sync.LibrarySyncClient.ChangesResult doInBackground() throws Exception {
+                return com.vjstb.ledscheme.sync.LibrarySync.fetch(settings);
+            }
+
+            @Override
+            protected void done() {
+                String message;
+                try {
+                    com.vjstb.ledscheme.sync.LibrarySyncClient.ChangesResult result = get();
+                    model.applyLibrarySyncItems(result.items());
+                    com.vjstb.ledscheme.sync.LibrarySync.remember(settings, result);
+                    message = "Библиотека синхронизирована";
+                } catch (Exception ex) {
+                    Throwable c = ex.getCause() != null ? ex.getCause() : ex;
+                    message = "Не удалось синхронизировать библиотеку: " + c.getMessage();
+                }
+                button.setBusy(false);
+                statusBar.setText(message);
+            }
+        }.execute();
     }
 
     /** Переход на этап для тестов и скриншотов (то же, что переход из меню). */

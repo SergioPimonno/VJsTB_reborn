@@ -1155,6 +1155,28 @@ public class SceneCanvasPanel extends JPanel {
         return shown;
     }
 
+    /** Подбирает масштаб детального режима так, чтобы вся сцена поместилась в видимую область; дальше Ctrl+колесо работает как обычно. */
+    public void fitDetailToViewport() {
+        if (!detailMode || detailFit) {
+            return;
+        }
+        double[] b = boundsMm();
+        Dimension vp = viewportSize();
+        if (b == null || vp.width <= 0 || vp.height <= 0) {
+            return;
+        }
+        double w = b[2] - b[0];
+        double h = b[3] - b[1];
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        double kx = (vp.width - PADDING * 2) / (w * DETAIL_PX_PER_MM);
+        double ky = (vp.height - PADDING * 2) / (h * DETAIL_PX_PER_MM);
+        detailZoom = Math.max(0.2, Math.min(4.0, Math.min(kx, ky)));
+        revalidate();
+        repaint();
+    }
+
     public void setDetailMode(boolean enabled, boolean power, boolean fitToViewport) {
         this.detailMode = enabled;
         this.detailPower = power;

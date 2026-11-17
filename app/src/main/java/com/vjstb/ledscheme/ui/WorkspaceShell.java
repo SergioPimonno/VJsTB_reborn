@@ -375,12 +375,6 @@ final class WorkspaceShell {
             selectDesk(desks.size() - 1);
         });
         tabBar.add(addDesk);
-        JButton addPane = new JButton("Панель", ShellIcons.of("plus", 14));
-        addPane.putClientProperty("JButton.buttonType", "toolBarButton");
-        addPane.setToolTipText("Добавить на стол ещё один этап рядом (для «Питания» и «Сигнала» можно второй раз, с другим экраном)");
-        addPane.setFocusable(false);
-        addPane.addActionListener(e -> addPane());
-        tabBar.add(addPane);
         tabBar.revalidate();
         tabBar.repaint();
     }
@@ -513,10 +507,56 @@ final class WorkspaceShell {
             layout = sp;
         }
         body.add(layout, BorderLayout.CENTER);
+        if (panes.size() < WorkspaceDesks.MAX_PANES) {
+            body.add(addPaneButton(), BorderLayout.EAST); // «Панель» сбоку: понятно, что добавляется именно панель
+        }
         refreshFocusBorders();
         body.revalidate();
         body.repaint();
         building = false;
+    }
+
+    private JComponent addPaneButton() {
+        JButton b = new JButton("Панель", ShellIcons.of("plus", 20));
+        b.setVerticalTextPosition(JButton.BOTTOM);
+        b.setHorizontalTextPosition(JButton.CENTER);
+        b.setIconTextGap(6);
+        b.setFocusable(false);
+        b.setContentAreaFilled(false);
+        b.setBorder(new DashedBorder(borderColor()));
+        b.setToolTipText("Добавить на стол ещё одну панель с этапом рядом (для «Питания» и «Сигнала» можно ещё раз, с другим экраном)");
+        b.addActionListener(e -> addPane());
+        JPanel wrap = new JPanel(new BorderLayout());
+        wrap.setOpaque(false);
+        wrap.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0));
+        wrap.setPreferredSize(new java.awt.Dimension(80, 10));
+        wrap.add(b, BorderLayout.CENTER);
+        return wrap;
+    }
+
+    /** Пунктирная скруглённая рамка кнопки добавления панели. */
+    private static final class DashedBorder extends javax.swing.border.AbstractBorder {
+        private final Color color;
+
+        DashedBorder(Color color) {
+            this.color = color;
+        }
+
+        @Override
+        public void paintBorder(Component c, java.awt.Graphics g, int x, int y, int w, int h) {
+            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.setStroke(new java.awt.BasicStroke(1f, java.awt.BasicStroke.CAP_BUTT, java.awt.BasicStroke.JOIN_MITER, 10f,
+                    new float[] {4f, 3f}, 0f));
+            g2.drawRoundRect(x, y, w - 1, h - 1, 8, 8);
+            g2.dispose();
+        }
+
+        @Override
+        public java.awt.Insets getBorderInsets(Component c) {
+            return new java.awt.Insets(4, 4, 4, 4);
+        }
     }
 
     private void refreshFocusBorders() {
@@ -546,6 +586,12 @@ final class WorkspaceShell {
             super(new BorderLayout());
             this.stage = stage;
             this.panel = panel;
+        }
+
+        /** Панель можно сузить: без этого минимальный размер этапа не давал двигать разделитель между панелями. */
+        @Override
+        public java.awt.Dimension getMinimumSize() {
+            return new java.awt.Dimension(180, 120);
         }
 
         void build() {

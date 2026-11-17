@@ -26,7 +26,7 @@ final class DesksTopBar extends JPanel {
 
     private final JLabel where = new JLabel();
 
-    DesksTopBar(UiShell.Context ctx, java.util.function.Consumer<String> goStage) {
+    DesksTopBar(UiShell.Context ctx) {
         super(new BorderLayout(12, 0));
         setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Palette.BORDER),
                 BorderFactory.createEmptyBorder(6, 12, 6, 12)));
@@ -55,12 +55,6 @@ final class DesksTopBar extends JPanel {
             b.addActionListener(e -> c.run().run());
             right.add(b);
         }
-        JButton libs = new JButton("Библиотеки", ShellIcons.of("layers", 16));
-        libs.putClientProperty("JButton.buttonType", "toolBarButton");
-        libs.setToolTipText("Оборудование, кабели, контроллеры и другие библиотеки");
-        libs.setFocusable(false);
-        libs.addActionListener(e -> goStage.accept(StageSwitcher.LIBRARIES));
-        right.add(libs);
         JButton search = new JButton("  Команды, этапы…        Ctrl K", ShellIcons.of("search", 15));
         search.setHorizontalAlignment(JButton.LEFT);
         search.setFocusable(false);

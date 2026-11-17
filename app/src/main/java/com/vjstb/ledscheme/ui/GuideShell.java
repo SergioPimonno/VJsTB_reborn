@@ -75,7 +75,6 @@ final class GuideShell {
     private final JButton next = new JButton("Далее");
     private final Consumer<Boolean> onMode;
     private boolean simple;
-    private JButton librariesBtn;
     private String current;
     private AppModel model;
     /** Готовность этапа по содержимому проекта: {@code true}/{@code false}, {@code null} — проверить нечем (тогда «пройден» = открывали). */
@@ -117,16 +116,9 @@ final class GuideShell {
                 .onChange(i -> setSimple(i == 0));
         JButton search = iconButton("search", "Поиск команд и этапов (Ctrl+K)");
         search.addActionListener(e -> ctx.openPalette());
-        // «Библиотеки» — вспомогательный раздел, не шаг маршрута; в «Простом» режиме кнопки нет (раздел доступен через Ctrl+K)
-        librariesBtn = new JButton("Библиотеки", ShellIcons.of("layers", 16));
-        librariesBtn.setToolTipText("Оборудование, кабели, контроллеры и другие библиотеки");
-        librariesBtn.setFocusable(false);
-        librariesBtn.setVisible(!simple);
-        librariesBtn.addActionListener(e -> onSelect.accept(StageSwitcher.LIBRARIES));
 
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         right.setOpaque(false);
-        right.add(librariesBtn);
         right.add(mode);
         right.add(search);
 
@@ -292,9 +284,6 @@ final class GuideShell {
     }
 
     private void applyMode() {
-        if (librariesBtn != null) {
-            librariesBtn.setVisible(!simple);
-        }
         List<String> vis = visible();
         for (Map.Entry<String, StepRow> e : rows.entrySet()) {
             e.getValue().setVisible(vis.contains(e.getKey()));

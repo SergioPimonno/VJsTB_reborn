@@ -140,7 +140,7 @@ final class UiShells {
                     ctx::createExtra, ctx.model());
             ctx.hideTopBar(); // свою верхнюю строку рисует оболочка
             JPanel root = new JPanel(new BorderLayout());
-            root.add(new DesksTopBar(ctx, shell::showStage), BorderLayout.NORTH);
+            root.add(new DesksTopBar(ctx), BorderLayout.NORTH);
             root.add(shell.view(), BorderLayout.CENTER);
             ctx.frame().add(root, BorderLayout.CENTER);
         }
