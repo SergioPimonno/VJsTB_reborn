@@ -96,6 +96,13 @@ public final class RadialMenu {
      *  компоненту (например, ShapeEditorPanel) знать, когда меню активно, чтобы не
      *  обрабатывать свои собственные клики по холсту, пока идёт выбор в меню. */
     public static void show(Component invoker, int screenX, int screenY, List<Item> items, Runnable onClose) {
+        show(invoker, screenX, screenY, items, onClose, null);
+    }
+
+    /** {@code back} — как вернуться на прошлое кольцо (у вложенного уровня); {@code null} у корня. В центре меню рисуется
+     *  значок: «назад» при {@code back != null}, иначе крестик «закрыть»; отпускание кнопки в центре делает это действие. */
+    private static void show(Component invoker, int screenX, int screenY, List<Item> items, Runnable onClose,
+                             Runnable back) {
         if (items.isEmpty()) {
             onClose.run();
             return;
@@ -106,7 +113,7 @@ public final class RadialMenu {
         win.setFocusableWindowState(false);
         boolean translucent = tryEnableTranslucency(win);
 
-        RadialContent content = new RadialContent(items, translucent);
+        RadialContent content = new RadialContent(items, translucent, back != null);
         win.setContentPane(content);
         int size = content.computeWindowSize();
         win.setSize(size, size);
@@ -148,13 +155,20 @@ public final class RadialMenu {
             }
             int idx = content.hoverIndexFor(p.x - centerX, p.y - centerY);
             content.setHover(idx);
+            boolean inCenter = Math.hypot(p.x - centerX, p.y - centerY) < DEAD_ZONE;
+            content.setCenterHover(inCenter);
 
             if (id == MouseEvent.MOUSE_RELEASED) {
                 cleanup.run();
+                if (inCenter && back != null) {
+                    back.run(); // центр вложенного кольца — шаг назад
+                    return;
+                }
                 if (idx >= 0) {
                     Item selected = items.get(idx);
                     if (selected.isBranch()) {
-                        show(invoker, screenX, screenY, selected.children, onClose);
+                        show(invoker, screenX, screenY, selected.children, onClose,
+                                () -> show(invoker, screenX, screenY, items, onClose, back));
                         return;
                     } else if (selected.action != null) {
                         selected.action.run();
@@ -202,11 +216,14 @@ public final class RadialMenu {
         private final List<Item> items;
         private final boolean translucent;
         private int hover = -1;
+        private final boolean backMode;
+        private boolean centerHover;
         private int ringRadius;
         private int labelRadius;
         private int pieRadius;
 
-        RadialContent(List<Item> items, boolean translucent) {
+        RadialContent(List<Item> items, boolean translucent, boolean backMode) {
+            this.backMode = backMode;
             this.items = items;
             this.translucent = translucent;
             setOpaque(false);
@@ -262,6 +279,13 @@ public final class RadialMenu {
             }
             int idx = (int) Math.round(theta / step) % items.size();
             return idx;
+        }
+
+        void setCenterHover(boolean v) {
+            if (v != centerHover) {
+                centerHover = v;
+                repaint();
+            }
         }
 
         void setHover(int idx) {
@@ -365,8 +389,23 @@ public final class RadialMenu {
                 g2.setColor(Color.WHITE);
                 g2.drawString(shown, cx - bfm.stringWidth(shown) / 2, cy + bfm.getAscent() / 2 - 1);
             } else {
+                if (centerHover) {
+                    g2.setColor(Palette.ACCENT);
+                    g2.fillOval(cx - DEAD_ZONE, cy - DEAD_ZONE, DEAD_ZONE * 2, DEAD_ZONE * 2);
+                }
                 g2.setColor(Palette.MUTED);
                 g2.drawOval(cx - DEAD_ZONE, cy - DEAD_ZONE, DEAD_ZONE * 2, DEAD_ZONE * 2);
+                // значок в центре: «назад» (стрелка влево) на вложенном кольце, иначе крестик «закрыть»
+                g2.setColor(centerHover ? Color.WHITE : Palette.MUTED);
+                g2.setStroke(new java.awt.BasicStroke(2.2f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+                if (backMode) {
+                    g2.drawLine(cx + 9, cy, cx - 9, cy);
+                    g2.drawLine(cx - 9, cy, cx - 2, cy - 7);
+                    g2.drawLine(cx - 9, cy, cx - 2, cy + 7);
+                } else {
+                    g2.drawLine(cx - 7, cy - 7, cx + 7, cy + 7);
+                    g2.drawLine(cx - 7, cy + 7, cx + 7, cy - 7);
+                }
             }
 
             g2.dispose();
