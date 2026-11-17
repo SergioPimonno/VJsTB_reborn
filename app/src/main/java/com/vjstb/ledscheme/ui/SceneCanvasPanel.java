@@ -50,6 +50,8 @@ public class SceneCanvasPanel extends JPanel {
     private boolean detailMode;
     private boolean detailPower;
     private boolean detailFit;
+    /** Нижний предел масштаба детального вида: раньше 0.2, и большая сцена (десятки экранов) не помещалась в окно. */
+    static final double MIN_DETAIL_ZOOM = 0.02;
     private double detailZoom = 1.0;
     // По умолчанию true (Питание/Сигнал/Вывод должны видеть прописанные цепочки в
     // detailMode) — но этап Сетап использует эту же панель только для перестановки/
@@ -632,7 +634,7 @@ public class SceneCanvasPanel extends JPanel {
                 }
                 if (detailMode && !detailFit && e.isControlDown()) {
                     double factor = e.getWheelRotation() < 0 ? 1.1 : 1 / 1.1;
-                    detailZoom = Math.max(0.2, Math.min(4.0, detailZoom * factor));
+                    detailZoom = Math.max(MIN_DETAIL_ZOOM, Math.min(4.0, detailZoom * factor));
                     revalidate();
                     repaint();
                 } else if (compact && !detailMode && e.isControlDown()) {
@@ -1247,7 +1249,7 @@ public class SceneCanvasPanel extends JPanel {
             if (b != null && vp != null) {
                 double needW = (b[2] - b[0]) * DETAIL_PX_PER_MM + PADDING * 2;
                 double needH = (b[3] - b[1]) * DETAIL_PX_PER_MM + PADDING * 2;
-                detailZoom = Math.max(0.2, Math.min(1.0, Math.min(vp.getWidth() / needW, vp.getHeight() / needH)));
+                detailZoom = Math.max(MIN_DETAIL_ZOOM, Math.min(1.0, Math.min(vp.getWidth() / needW, vp.getHeight() / needH)));
             }
             revalidate();
             repaint();

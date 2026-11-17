@@ -502,6 +502,8 @@ final class WorkspaceShell {
         assignPins();
         for (Pane p : panes) {
             p.build();
+            // панель можно сузить почти до нуля: JSplitPane не даёт двигать разделитель глубже минимального размера содержимого
+            p.setMinimumSize(new java.awt.Dimension(1, 1));
         }
         JComponent layout = panes.get(panes.size() - 1);
         for (int i = panes.size() - 2; i >= 0; i--) {
@@ -510,6 +512,7 @@ final class WorkspaceShell {
             sp.setDividerSize(7);
             sp.setBorder(null);
             sp.setContinuousLayout(true);
+            sp.setMinimumSize(new java.awt.Dimension(1, 1));
             layout = sp;
         }
         body.add(layout, BorderLayout.CENTER);
