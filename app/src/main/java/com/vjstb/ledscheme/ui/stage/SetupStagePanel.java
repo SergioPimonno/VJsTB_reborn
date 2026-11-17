@@ -332,7 +332,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     private JPanel navPanel;
     private JScrollPane mainScroll;
     private JPanel chipsBar;
-    private JPanel navDrawer;
+    private javax.swing.JPopupMenu navPopup;
     private boolean routeLayout;
     private JPanel prerigStats;
     private javax.swing.JCheckBox cabinetsCheck;
@@ -3837,21 +3837,26 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             if (!cabinetsCheck.isSelected()) {
                 cabinetsCheck.doClick();
             }
-            // сразу вписываем экран в окно; для точной правки масштаб включается повторным кликом по галочке
-            prerigPreview.setDetailMode(true, true, true);
+            // сцена вписывается в окно, зум Ctrl+колесом и сдвиг средней кнопкой работают как обычно
+            prerigPreview.fitDetailToViewport();
+            javax.swing.Timer fit = new javax.swing.Timer(300, ev -> prerigPreview.fitDetailToViewport());
+            fit.setRepeats(false);
+            fit.start();
+            if (screenParamsQuickBtn != null) {
+                screenParamsQuickBtn.setVisible(false); // инспектор параметров экрана и так закреплён справа
+            }
         });
         inspectorDocked = true; // не сохраняется в профиль: классический облик остаётся как у пользователя
         remove(outerSplit);
         outerSplit.removeAll();
-        navDrawer = new JPanel(new BorderLayout());
-        navDrawer.add(navPanel, BorderLayout.CENTER);
-        navDrawer.setPreferredSize(new Dimension(300, 10));
-        navDrawer.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, Palette.BORDER));
-        navDrawer.setVisible(false);
+        // дерево проекта: всплывающая панель под кнопкой «Проекты и сцены», не отнимает место у редактора экрана,
+        // закрывается кликом в любом другом месте
+        navPopup = new javax.swing.JPopupMenu();
+        navPanel.setPreferredSize(new Dimension(360, 560));
+        navPopup.add(navPanel);
         chipsBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
         chipsBar.setOpaque(false);
         add(chipsBar, BorderLayout.NORTH);
-        add(navDrawer, BorderLayout.WEST);
         add(mainScroll, BorderLayout.CENTER);
         revalidate();
         repaint();
@@ -3863,18 +3868,16 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         chipsBar.removeAll();
         com.vjstb.ledscheme.model.Scene scene = model.getCurrentScene();
         Screen cur = model.getCurrentScreen();
+        // «Проекты и сцены» всегда первая кнопка слева
+        JButton tree = chip("Проекты и сцены", false, null, "layers");
+        tree.addActionListener(e -> navPopup.show(tree, 0, tree.getHeight() + 2));
+        chipsBar.add(tree);
         if (scene != null) {
             for (Screen s : scene.getScreens()) {
                 chipsBar.add(chip(s.getName(), s == cur, () -> model.selectScreen(s), "grid"));
             }
             chipsBar.add(chip("Экран", false, this::addScreen, "plus"));
         }
-        JButton tree = chip("Проекты и сцены", navDrawer.isVisible(), () -> {
-            navDrawer.setVisible(!navDrawer.isVisible());
-            refreshRoute();
-            revalidate();
-        }, "layers");
-        chipsBar.add(tree);
         chipsBar.revalidate();
         chipsBar.repaint();
         if (cur != null && openInspectorLevel == null) {
@@ -3892,7 +3895,9 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             b.putClientProperty("FlatLaf.style", String.format("background:#%06x; foreground:#%06x; borderColor:#%06x;"
                     + " font:bold", a.getRGB() & 0xFFFFFF, on.getRGB() & 0xFFFFFF, a.getRGB() & 0xFFFFFF));
         }
-        b.addActionListener(e -> action.run());
+        if (action != null) {
+            b.addActionListener(e -> action.run());
+        }
         return b;
     }
 
