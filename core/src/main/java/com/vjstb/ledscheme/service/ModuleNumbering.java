@@ -60,7 +60,8 @@ public final class ModuleNumbering {
         return order(card, screen, ScreenModules.index(screen));
     }
 
-    static List<String> order(ReceiverCardInstance card, Screen screen, Map<String, CabinetInstance> index) {
+    /** Для снимка многих карт: индекс ScreenModules.index(screen) строится один раз на всё чтение. */
+    public static List<String> order(ReceiverCardInstance card, Screen screen, Map<String, CabinetInstance> index) {
         Set<String> members = new LinkedHashSet<>();
         for (String id : card.getModuleIds()) {
             CabinetInstance c = index.get(id);

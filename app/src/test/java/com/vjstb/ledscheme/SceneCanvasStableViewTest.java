@@ -15,11 +15,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * Этап С5 плана docs/next-version/CANVAS_VIEWPORT.md: масштаб обзора Сетапа не пересчитывается от того, куда сейчас
- * подвинули крайний экран или поверхность. Поверхность, поставленную далеко, сцена «помнит» (масштаб остаётся мелким), пока
- * её не удалили или не нажали «Вписать»; раньше достаточно было вернуть её обратно, чтобы всё вокруг «улетело».
- */
+/** Regression: content edits must never change the camera; only an explicit fit may do so. */
 class SceneCanvasStableViewTest {
 
     private static AppModel model(Path dir) {
@@ -58,18 +54,18 @@ class SceneCanvasStableViewTest {
 
         ProjectionSurface far = model.addProjectionSurface("Далеко");
         model.updateProjectionSurface(far, "x", () -> far.setPosXMm(9000));
-        int small = widthOf(canvas, near, 45);
-        assertTrue(small < tight / 3, "вторая далеко — первая сжалась (мир вырос)");
+        int small = widthOf(canvas, near, 100);
+        assertEquals(tight, small, "добавление далёкой поверхности не меняет масштаб");
 
         model.updateProjectionSurface(far, "x", () -> far.setPosXMm(1500));
-        assertEquals(small, widthOf(canvas, near, 45), "плоскость вернули — масштаб остался прежним, ничего не «летает»");
+        assertEquals(small, widthOf(canvas, near, 100), "плоскость вернули — масштаб остался прежним, ничего не «летает»");
 
         canvas.fitView();
-        assertTrue(widthOf(canvas, near, 45) > small, "«Вписать» подогнал мир под текущее содержимое");
+        assertTrue(widthOf(canvas, near, 45) < small, "«Вписать» теперь охватывает обе поверхности");
     }
 
     @Test
-    void deletingTheFarSurfaceRefitsAutomatically(@TempDir Path dir) {
+    void deletingTheFarSurfaceKeepsTheCameraUntilExplicitFit(@TempDir Path dir) {
         AppModel model = model(dir);
         ProjectionSurface near = model.addProjectionSurface("Рядом");
         ProjectionSurface far = model.addProjectionSurface("Далеко");
@@ -77,7 +73,9 @@ class SceneCanvasStableViewTest {
         SceneCanvasPanel canvas = canvas(model, dir);
         int small = widthOf(canvas, near, 45);
         model.deleteProjectionSurface(far);
-        assertSame(near, canvas.surfaceAtForTest(100, 100), "после удаления сцена снова вписана по оставшемуся");
+        assertEquals(small, widthOf(canvas, near, 45), "удаление не меняет масштаб");
+        canvas.fitView();
+        assertSame(near, canvas.surfaceAtForTest(100, 100));
         assertTrue(widthOf(canvas, near, 100) > small);
     }
 }

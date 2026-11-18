@@ -8,9 +8,7 @@ import com.vjstb.ledscheme.service.room.RoomLibraryAdapter;
 import com.vjstb.ledscheme.service.room.RoomPlanCalc;
 import com.vjstb.ledscheme.service.room.RoomSelection;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Общее состояние редактора Планера, которое делят все панели окна: текущая раскладка, каталог,
@@ -39,7 +37,6 @@ public final class PlannerSession {
 
     private final AppModel model;
     private final List<Listener> listeners = new ArrayList<>();
-    private final Map<String, RoomHistory> histories = new HashMap<>();
     private ControlRoomLayout layout;
     private RoomLibraryAdapter catalog;
     private RoomPlanCalc.Result calc;
@@ -50,6 +47,14 @@ public final class PlannerSession {
     public PlannerSession(AppModel model) {
         this.model = model;
         this.catalog = RoomLibraryAdapter.of(model);
+    }
+
+    /** Isolated rendering view: reading never promotes legacy loose items or schedules a save. */
+    static PlannerSession forRendering(AppModel model, ControlRoomLayout layout) {
+        PlannerSession session = new PlannerSession(model);
+        session.layout = layout;
+        session.recalc();
+        return session;
     }
 
     public AppModel model() {
@@ -94,7 +99,7 @@ public final class PlannerSession {
     }
 
     private RoomHistory history() {
-        return layout == null ? null : histories.computeIfAbsent(layout.getId(), k -> new RoomHistory());
+        return layout == null ? null : model.roomHistory(layout);
     }
 
     public boolean canUndo() {
@@ -112,6 +117,7 @@ public final class PlannerSession {
         if (l == layout) {
             return;
         }
+        commitLive(); // Release the shared history of the previous layout before switching.
         layout = l;
         selection = null;
         reload();
@@ -132,6 +138,14 @@ public final class PlannerSession {
         calc = layout == null ? null : RoomPlanCalc.calc(layout, catalog);
         if (selection != null && !exists(selection)) {
             selection = null;
+        }
+    }
+
+    /** An external planner edit: recalculate views without promoting/mutating library references. */
+    public void refreshExternal() {
+        if (!liveStarted) {
+            recalc();
+            fire();
         }
     }
 
@@ -175,6 +189,7 @@ public final class PlannerSession {
     public void beginLive() {
         if (layout != null && !liveStarted) {
             history().push(layout);
+            history().beginLive();
             liveStarted = true;
         }
     }
@@ -191,6 +206,7 @@ public final class PlannerSession {
     public void commitLive() {
         if (liveStarted) {
             liveStarted = false;
+            history().endLive();
             saveAndRefresh();
         }
     }

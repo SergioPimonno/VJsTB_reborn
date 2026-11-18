@@ -74,14 +74,28 @@ public final class SchemeRenderer {
      *  иначе часть отрисовки учитывала бы смещение, а часть — нет, и ячейка визуально
      *  «расползалась» бы между линией цепочки/подписью и своим же контуром).
      *  type может быть null (см. effectiveTypeOf) — тогда смещение не применяется. */
-    private static int cabX(CabinetInstance cab, CabinetType type, int cellW, int offX) {
+    private static int cabX(CabinetInstance cab, CabinetType type, double cellW, int offX) {
         double dx = type != null ? ScreenLogic.offsetPx(cab.getOffsetXMm(), cellW, type.getWidthMm()) : 0;
         return offX + (int) Math.round(cab.getColIndex() * cellW + dx);
     }
 
-    private static int cabY(CabinetInstance cab, CabinetType type, int cellH, int offY) {
+    private static int cabY(CabinetInstance cab, CabinetType type, double cellH, int offY) {
         double dy = type != null ? ScreenLogic.offsetPx(cab.getOffsetYMm(), cellH, type.getHeightMm()) : 0;
         return offY + (int) Math.round(cab.getRowIndex() * cellH + dy);
+    }
+
+    static int cabinetWidth(CabinetInstance cab, CabinetType type, double cellW, Workspace workspace) {
+        double start = cab.getColIndex() * cellW
+                + (type == null ? 0 : ScreenLogic.offsetPx(cab.getOffsetXMm(), cellW, type.getWidthMm()));
+        double size = ScreenLogic.effectiveCellW(effectiveTypeOf(cab, type, workspace), type, cellW);
+        return (int) (Math.round(start + size) - Math.round(start));
+    }
+
+    static int cabinetHeight(CabinetInstance cab, CabinetType type, double cellH, Workspace workspace) {
+        double start = cab.getRowIndex() * cellH
+                + (type == null ? 0 : ScreenLogic.offsetPx(cab.getOffsetYMm(), cellH, type.getHeightMm()));
+        double size = ScreenLogic.effectiveCellH(effectiveTypeOf(cab, type, workspace), type, cellH);
+        return (int) (Math.round(start + size) - Math.round(start));
     }
 
     /** Экранный прямоугольник ячейки кабинета целиком — та же геометрия, что cabX/cabY
@@ -95,11 +109,10 @@ public final class SchemeRenderer {
      *  кабинетов сломались" — та же причина, что и у {@code SceneCanvasPanel
      *  .cabinetAtPoint}/{@code locateCabinet}). {@code workspace} может быть
      *  {@code null} — тогда переопределение не резолвится, как и раньше. */
-    public static java.awt.Rectangle cabinetScreenRect(CabinetInstance cab, CabinetType type, int cellW, int cellH,
+    public static java.awt.Rectangle cabinetScreenRect(CabinetInstance cab, CabinetType type, double cellW, double cellH,
             int offX, int offY, Workspace workspace) {
-        CabinetType effective = effectiveTypeOf(cab, type, workspace);
-        int ew = (int) Math.round(ScreenLogic.effectiveCellW(effective, type, cellW));
-        int eh = (int) Math.round(ScreenLogic.effectiveCellH(effective, type, cellH));
+        int ew = cabinetWidth(cab, type, cellW, workspace);
+        int eh = cabinetHeight(cab, type, cellH, workspace);
         return new java.awt.Rectangle(cabX(cab, type, cellW, offX), cabY(cab, type, cellH, offY), ew, eh);
     }
 
@@ -116,7 +129,7 @@ public final class SchemeRenderer {
      *  где цепочка не хранилась целиком, вообще не рисовал свою часть — приходилось
      *  дорисовывать её отдельным проходом в CanvasPanel/SceneCanvasPanel. */
     public static void paintScheme(Graphics2D g2, Screen scr, CabinetType type, boolean power,
-                                   int cellW, int cellH, int offX, int offY, Workspace workspace,
+                                   double cellW, double cellH, int offX, int offY, Workspace workspace,
                                    List<PowerChain> powerChains, List<SignalChain> signalChains) {
         paintScheme(g2, scr, type, power, cellW, cellH, offX, offY, workspace, powerChains, signalChains,
                 List.of(), false);
@@ -139,7 +152,7 @@ public final class SchemeRenderer {
      *  Питание/Сигнал этапов не имеют под рукой SettingsManager и рисуют схему без
      *  учёта юнитов (сигнальный режим — там power всегда false, юнит не участвует). */
     public static void paintScheme(Graphics2D g2, Screen scr, CabinetType type, boolean power,
-                                   int cellW, int cellH, int offX, int offY, Workspace workspace,
+                                   double cellW, double cellH, int offX, int offY, Workspace workspace,
                                    List<PowerChain> powerChains, List<SignalChain> signalChains,
                                    List<com.vjstb.ledscheme.model.ControllerInstance> sceneControllers,
                                    boolean powerUnitKw) {
@@ -154,7 +167,7 @@ public final class SchemeRenderer {
      *  уберём"). Остальные перегрузки всегда рисуют их (интерактивный холст
      *  прописи — привычный вид для клика по кабинетам). */
     public static void paintScheme(Graphics2D g2, Screen scr, CabinetType type, boolean power,
-                                   int cellW, int cellH, int offX, int offY, Workspace workspace,
+                                   double cellW, double cellH, int offX, int offY, Workspace workspace,
                                    List<PowerChain> powerChains, List<SignalChain> signalChains,
                                    List<com.vjstb.ledscheme.model.ControllerInstance> sceneControllers,
                                    boolean powerUnitKw, boolean showCabinetIndexLabels) {
@@ -174,7 +187,7 @@ public final class SchemeRenderer {
      *  (CanvasPanel, PortPickerPanel и т.п.), которым этот порядок безразличен,
      *  по-прежнему используют единый {@link #paintScheme}. */
     public static void paintSchemeGrid(Graphics2D g2, Screen scr, CabinetType type,
-                                        int cellW, int cellH, int offX, int offY, Workspace workspace) {
+                                        double cellW, double cellH, int offX, int offY, Workspace workspace) {
         paintSchemeGrid(g2, scr, type, cellW, cellH, offX, offY, workspace, true);
     }
 
@@ -184,7 +197,7 @@ public final class SchemeRenderer {
      *  через {@link SceneCanvasPanel} по-прежнему зовёт 8-параметровую перегрузку
      *  выше, всегда получая подписи). */
     public static void paintSchemeGrid(Graphics2D g2, Screen scr, CabinetType type,
-                                        int cellW, int cellH, int offX, int offY, Workspace workspace,
+                                        double cellW, double cellH, int offX, int offY, Workspace workspace,
                                         boolean showCabinetIndexLabels) {
         for (CabinetInstance cab : scr.getCabinets()) {
             // Деактивированная (скрытая) ячейка — по определению "не считается, не
@@ -207,8 +220,8 @@ public final class SchemeRenderer {
             // втискивается в номинальную cellW/cellH — иначе комбинация кабинетов
             // разных габаритов на одном экране визуально неотличима от однородной
             // сетки (баг-репорт про 500×1000мм кабинет в экране 500×500мм).
-            int ew = (int) Math.round(ScreenLogic.effectiveCellW(effective, type, cellW));
-            int eh = (int) Math.round(ScreenLogic.effectiveCellH(effective, type, cellH));
+            int ew = cabinetWidth(cab, type, cellW, workspace);
+            int eh = cabinetHeight(cab, type, cellH, workspace);
 
             g2.setColor(Palette.CELL_BORDER);
             outlineCabinetShape(g2, x, y, ew, eh, shape, rotationDeg);
@@ -228,7 +241,7 @@ public final class SchemeRenderer {
      *  подпись «строка,столбец», иначе заливка её перекрыла бы) кладётся МЕЖДУ
      *  {@link #paintSchemeGrid} и {@link #paintSchemeChains}, чтобы не закрашивать линию
      *  цепочки; {@code fillPass=false} (контур) — после цепочек. */
-    public static void paintOverlapWarnings(Graphics2D g2, Screen scr, CabinetType type, int cellW, int cellH,
+    public static void paintOverlapWarnings(Graphics2D g2, Screen scr, CabinetType type, double cellW, double cellH,
                                             int offX, int offY, Workspace workspace, boolean fillPass) {
         java.util.Set<String> covered = ScreenLogic.overlappedCabinetIds(scr, type, workspace);
         if (covered.isEmpty()) {
@@ -245,8 +258,8 @@ public final class SchemeRenderer {
             CabinetShape shape = cab.getShapeOverride() != null ? cab.getShapeOverride()
                     : (effective != null ? effective.getShape() : null);
             double rotationDeg = effectiveRotationDeg(cab, effective);
-            int ew = (int) Math.round(ScreenLogic.effectiveCellW(effective, type, cellW));
-            int eh = (int) Math.round(ScreenLogic.effectiveCellH(effective, type, cellH));
+            int ew = cabinetWidth(cab, type, cellW, workspace);
+            int eh = cabinetHeight(cab, type, cellH, workspace);
             if (fillPass) {
                 g2.setColor(new java.awt.Color(0xE5, 0x39, 0x35, 170));
                 fillCabinetShape(g2, x + 1, y + 1, ew - 2, eh - 2, shape, rotationDeg);
@@ -262,7 +275,7 @@ public final class SchemeRenderer {
 
     /** Часть {@link #paintScheme} — только линии цепочек, см. javadoc {@link #paintSchemeGrid}. */
     public static void paintSchemeChains(Graphics2D g2, Screen scr, boolean power,
-                                         int cellW, int cellH, int offX, int offY, CabinetType type,
+                                         double cellW, double cellH, int offX, int offY, CabinetType type,
                                          Workspace workspace, List<PowerChain> powerChains,
                                          List<SignalChain> signalChains,
                                          List<com.vjstb.ledscheme.model.ControllerInstance> sceneControllers) {
@@ -348,7 +361,7 @@ public final class SchemeRenderer {
      *  SchemaCanvasPanel), не для основного интерактивного холста прописи (там
      *  по-прежнему {@link #paintScheme} — привычный вид для клика по кабинетам). */
     public static void paintWiringDiagram(Graphics2D g2, Screen scr, CabinetType type, boolean power,
-                                           int cellW, int cellH, int offX, int offY, Workspace workspace,
+                                           double cellW, double cellH, int offX, int offY, Workspace workspace,
                                            List<PowerChain> powerChains, List<SignalChain> signalChains) {
         paintWiringDiagram(g2, scr, type, power, cellW, cellH, offX, offY, workspace, powerChains, signalChains,
                 List.of(), false);
@@ -357,7 +370,7 @@ public final class SchemeRenderer {
     /** Помещается ли на ячейку многострочная подпись (порт/фаза, номер, разрешение) — тот же порог, по которому
      *  «богатая» схема решает, писать ли текст; по нему же миниатюра блока модульного экрана решает, рисовать ли
      *  отдельные модули или только карты/блоки. */
-    public static boolean cellLabelsFit(int cellW, int cellH) {
+    public static boolean cellLabelsFit(double cellW, double cellH) {
         return cellH >= 34 && cellW >= 46;
     }
 
@@ -366,7 +379,7 @@ public final class SchemeRenderer {
      *  только пер-экранной нумерацией контроллеров). {@code powerUnitKw} — см. javadoc
      *  {@link #paintScheme}'s перегрузка с тем же параметром. */
     public static void paintWiringDiagram(Graphics2D g2, Screen scr, CabinetType type, boolean power,
-                                           int cellW, int cellH, int offX, int offY, Workspace workspace,
+                                           double cellW, double cellH, int offX, int offY, Workspace workspace,
                                            List<PowerChain> powerChains, List<SignalChain> signalChains,
                                            List<com.vjstb.ledscheme.model.ControllerInstance> sceneControllers,
                                            boolean powerUnitKw) {
@@ -378,7 +391,7 @@ public final class SchemeRenderer {
      *  питания (питание) целиком: на мелкой миниатюре тысячи модулей — сплошная каша (баг-репорт), а звено цепочки
      *  всё равно карта/блок. Обычные кабинеты того же экрана рисуются как всегда. */
     public static void paintWiringDiagram(Graphics2D g2, Screen scr, CabinetType type, boolean power,
-                                           int cellW, int cellH, int offX, int offY, Workspace workspace,
+                                           double cellW, double cellH, int offX, int offY, Workspace workspace,
                                            List<PowerChain> powerChains, List<SignalChain> signalChains,
                                            List<com.vjstb.ledscheme.model.ControllerInstance> sceneControllers,
                                            boolean powerUnitKw, boolean unitsOnly) {
@@ -408,7 +421,7 @@ public final class SchemeRenderer {
         // как обычная миниатюра, вместо нечитаемой мешанины из строк.
         boolean showLabels = cellLabelsFit(cellW, cellH);
         Font labelFont = showLabels
-                ? g2.getFont().deriveFont(Font.PLAIN, Math.max(8f, Math.min(cellH, cellW) * 0.13f)) : null;
+                ? g2.getFont().deriveFont(Font.PLAIN, (float) Math.max(8f, Math.min(cellH, cellW) * 0.13f)) : null;
 
         for (CabinetInstance cab : scr.getCabinets()) {
             if (cab.isHidden()) {
@@ -424,8 +437,8 @@ public final class SchemeRenderer {
             CabinetShape shape = cab.getShapeOverride() != null ? cab.getShapeOverride()
                     : (effective != null ? effective.getShape() : null);
             double rotationDeg = effectiveRotationDeg(cab, effective);
-            int ew = (int) Math.round(ScreenLogic.effectiveCellW(effective, type, cellW));
-            int eh = (int) Math.round(ScreenLogic.effectiveCellH(effective, type, cellH));
+            int ew = cabinetWidth(cab, type, cellW, workspace);
+            int eh = cabinetHeight(cab, type, cellH, workspace);
 
             g2.setColor(m != null ? m.color() : Palette.CELL_FILL);
             fillCabinetShape(g2, x, y, ew, eh, shape, rotationDeg);
@@ -527,7 +540,7 @@ public final class SchemeRenderer {
                 }
             }
         }
-        int minCellGlobal = Math.min(cellW, cellH);
+        int minCellGlobal = (int) Math.round(Math.min(cellW, cellH));
         if (minCellGlobal >= 10) {
             for (var entry : startLabelsByCabinet.entrySet()) {
                 CabinetInstance cab = ChainLinks.place(scr, entry.getKey());
@@ -565,9 +578,9 @@ public final class SchemeRenderer {
      *  правом нижнем углу вместо левого верхнего (для подписи резервного порта на
      *  ПОСЛЕДНЕМ кабинете цепочки — не должна перекрывать подпись начала другой
      *  цепочки, если та начинается в этой же ячейке). */
-    private static void drawStartLabelBadge(Graphics2D g2, CabinetInstance cab, CabinetType type, int cellW, int cellH,
+    private static void drawStartLabelBadge(Graphics2D g2, CabinetInstance cab, CabinetType type, double cellW, double cellH,
                                              int offX, int offY, List<LabelLine> lines, boolean bottomRight) {
-        int minCell = Math.min(cellW, cellH);
+        int minCell = (int) Math.round(Math.min(cellW, cellH));
         int x = cabX(cab, type, cellW, offX);
         int y = cabY(cab, type, cellH, offY);
         Font f = g2.getFont().deriveFont(Font.BOLD, Math.max(7f, Math.min(minCell * 0.32f, 11f)));
@@ -578,11 +591,11 @@ public final class SchemeRenderer {
         for (LabelLine line : lines) {
             maxTextW = Math.max(maxTextW, fm.stringWidth(line.text()));
         }
-        int tw = Math.min(cellW - 2, maxTextW + pad * 2);
+        int tw = Math.min((int) Math.round(cellW) - 2, maxTextW + pad * 2);
         int lineH = fm.getHeight();
         int th = lineH * lines.size();
-        int bx = bottomRight ? x + cellW - tw - 1 : x + 1;
-        int by = bottomRight ? y + cellH - th - 1 : y + 1;
+        int bx = bottomRight ? x + (int) Math.round(cellW) - tw - 1 : x + 1;
+        int by = bottomRight ? y + (int) Math.round(cellH) - th - 1 : y + 1;
         g2.setColor(new Color(0, 0, 0, 190));
         g2.fillRoundRect(bx, by, tw, th, 4, 4);
         int ty = by + fm.getAscent();
@@ -636,7 +649,7 @@ public final class SchemeRenderer {
     /** Точка привязки коммутации КОНКРЕТНОГО кабинета в системе координат сетки
      *  экрана — собирает координаты ячейки + её фактическую форму/угол и делегирует
      *  {@link #cabinetConnectionAnchor}. */
-    private static java.awt.Point anchorFor(CabinetInstance cab, int offX, int offY, int cellW, int cellH,
+    private static java.awt.Point anchorFor(CabinetInstance cab, int offX, int offY, double cellW, double cellH,
                                              CabinetType type, Workspace workspace) {
         int x = cabX(cab, type, cellW, offX);
         int y = cabY(cab, type, cellH, offY);
@@ -644,8 +657,8 @@ public final class SchemeRenderer {
         CabinetShape shape = cab.getShapeOverride() != null ? cab.getShapeOverride()
                 : (effective != null ? effective.getShape() : null);
         double rotationDeg = effectiveRotationDeg(cab, effective);
-        int ew = (int) Math.round(ScreenLogic.effectiveCellW(effective, type, cellW));
-        int eh = (int) Math.round(ScreenLogic.effectiveCellH(effective, type, cellH));
+        int ew = cabinetWidth(cab, type, cellW, workspace);
+        int eh = cabinetHeight(cab, type, cellH, workspace);
         return cabinetConnectionAnchor(x, y, ew, eh, shape, rotationDeg);
     }
 
@@ -655,7 +668,7 @@ public final class SchemeRenderer {
      * центрам карт); блок питания — точка привязки его «места». {@code null} — звена на этом экране нет (цепочка
      * продолжается на другом): отрезок не рисуется, как и для не найденного кабинета.
      */
-    static java.awt.Point linkAnchor(Screen scr, String id, int offX, int offY, int cellW, int cellH,
+    static java.awt.Point linkAnchor(Screen scr, String id, int offX, int offY, double cellW, double cellH,
                                      CabinetType type, Workspace workspace) {
         CabinetInstance cab = ChainLinks.cabinet(scr, id);
         if (cab != null) {
@@ -720,9 +733,9 @@ public final class SchemeRenderer {
      *  друг поверх друга в одних и тех же точках. */
     /** Меньшая сторона ТИПИЧНОЙ (медианной) карты/блока модульного экрана в пикселях; для обычного экрана — меньшая
      *  сторона ячейки. От неё зависит, рисовать ли стрелки/кружки и какого они размера. */
-    private static int typicalUnitSide(Screen scr, boolean power, CabinetType type, int cellW, int cellH, int offX,
+    private static int typicalUnitSide(Screen scr, boolean power, CabinetType type, double cellW, double cellH, int offX,
                                        int offY, Workspace workspace) {
-        int cell = Math.min(cellW, cellH);
+        int cell = (int) Math.round(Math.min(cellW, cellH));
         com.vjstb.ledscheme.service.ChainUnits cu = com.vjstb.ledscheme.service.ChainUnits.of(scr, workspace);
         if (!cu.isModular()) {
             return cell;
@@ -750,7 +763,7 @@ public final class SchemeRenderer {
     }
 
     private static void drawChainWithDots(Graphics2D g2, Screen scr, List<String> ids,
-                                           int cellW, int cellH, int offX, int offY,
+                                           double cellW, double cellH, int offX, int offY,
                                            CabinetType type, Workspace workspace, boolean dashed, int symbolMin) {
         int minCell = symbolMin;
         float strokeWidth = (float) Math.max(0.8, Math.min(2.5, minCell * 0.08));
@@ -921,7 +934,7 @@ public final class SchemeRenderer {
      *  цепочки — ей рисовать метку рано, у неё пока нет фиксированного порта/фазы
      *  «на бумаге»). */
     public static void drawChain(Graphics2D g2, Screen scr, List<String> ids, Color color, boolean dashed,
-                                 int cellW, int cellH, int offX, int offY, CabinetType type, Workspace workspace) {
+                                 double cellW, double cellH, int offX, int offY, CabinetType type, Workspace workspace) {
         drawChain(g2, scr, ids, color, dashed, cellW, cellH, offX, offY, type, workspace, null);
     }
 
@@ -933,7 +946,7 @@ public final class SchemeRenderer {
      *  обзор сцены целиком) — иначе при сильном зум-ауте стрелка/линия крупнее
      *  самой ячейки и цепочка визуально накладывается на соседние кабинеты/подписи. */
     public static void drawChain(Graphics2D g2, Screen scr, List<String> ids, Color color, boolean dashed,
-                                 int cellW, int cellH, int offX, int offY, CabinetType type, Workspace workspace,
+                                 double cellW, double cellH, int offX, int offY, CabinetType type, Workspace workspace,
                                  String label) {
         drawChain(g2, scr, ids, color, dashed, cellW, cellH, offX, offY, type, workspace, label, label);
     }
@@ -946,9 +959,9 @@ public final class SchemeRenderer {
      *  Task #93/v1.5) — центр ГЕОМЕТРИЧЕСКОЙ ячейки для треугольника мог попасть в
      *  незакрашенный вырезанный угол, линия визуально проходила "мимо" фигуры. */
     public static void drawChain(Graphics2D g2, Screen scr, List<String> ids, Color color, boolean dashed,
-                                 int cellW, int cellH, int offX, int offY, CabinetType type, Workspace workspace,
+                                 double cellW, double cellH, int offX, int offY, CabinetType type, Workspace workspace,
                                  String startLabel, String endLabel) {
-        int minCell = Math.min(cellW, cellH);
+        int minCell = (int) Math.round(Math.min(cellW, cellH));
         float strokeWidth = (float) Math.max(0.8, Math.min(2.5, minCell * 0.08));
         g2.setStroke(dashed
                 ? new BasicStroke(strokeWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 0, new float[]{6, 5}, 0)
@@ -1006,13 +1019,13 @@ public final class SchemeRenderer {
      *  (см. {@link #clipToWidth}) — при длинных подписях (например "C12·P8") на мелкой
      *  сетке лучше усечь, чем вылезти за пределы кружка. */
     static void drawChainEndpointLabel(Graphics2D g2, Screen scr, String cabId, Color color, CabinetType type,
-                                                int cellW, int cellH, int offX, int offY, String label) {
+                                                double cellW, double cellH, int offX, int offY, String label) {
         CabinetInstance cab = scr.cabinetById(cabId);
         int cx;
         int cy;
         if (cab != null) {
-            cx = cabX(cab, type, cellW, offX) + cellW / 2;
-            cy = cabY(cab, type, cellH, offY) + cellH / 2;
+            cx = cabX(cab, type, cellW, offX) + (int) Math.round(cellW / 2);
+            cy = cabY(cab, type, cellH, offY) + (int) Math.round(cellH / 2);
         } else {
             // звено-карта/блок (трек D): кружок на точке звена, а не на ячейке
             java.awt.Point p = linkAnchor(scr, cabId, offX, offY, cellW, cellH, type, null);

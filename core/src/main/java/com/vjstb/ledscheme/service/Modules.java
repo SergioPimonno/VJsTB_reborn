@@ -31,6 +31,13 @@ public final class Modules {
     /** Генератор технических заданий на контент (.docx/.pdf, конструктор шаблона). */
     public static final String CONTENT_TZ = "content_tz";
 
+    /** Внешний API (локальный HTTP, MCP, headless) для ИИ-агентов, n8n и скриптов — {@code docs/external-api/PLAN.md}.
+     *  Отдельный, но рекомендуемый модуль (решение 2026-11-16): установщик ставит его и в «Основном комплекте». */
+    public static final String EXTERNAL_API = "external_api";
+
+    /** Optional live cursors over Setup and diagrams; requires external_api. */
+    public static final String AGENT_VISUALIZER = "agent_visualizer";
+
     /** Описание необязательного модуля для окна «Модули…». */
     public record Info(String id, String title, String description) {
     }
@@ -44,7 +51,10 @@ public final class Modules {
                 new Info(PLANNER, "Планер пультовой", "Окно планирования пультовой на FOH"),
                 new Info(VEHICLE, "Калькулятор транспорта", "Подбор машины и числа кофров"),
                 new Info(CONTENT_PREVIEW, "Контент превью", "Таймлайн, слои контента, маппинги и видео (видео — через ffmpeg)"),
-                new Info(CONTENT_TZ, "ТЗ на контент", "Конструктор технических заданий для контентщиков (Word и PDF)"));
+                new Info(CONTENT_TZ, "ТЗ на контент", "Конструктор технических заданий для контентщиков (Word и PDF)"),
+                new Info(AGENT_VISUALIZER, "Курсоры агентов", "Цветные курсоры, этапы работы и подсветка объектов; требуется Внешний API"),
+                new Info(EXTERNAL_API, "Внешний API",
+                        "Рекомендуется: управление проектами из ИИ-агентов, n8n и скриптов (локально, по токену)"));
     }
 
     /**

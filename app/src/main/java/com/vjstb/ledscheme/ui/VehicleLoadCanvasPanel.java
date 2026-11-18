@@ -496,90 +496,16 @@ public class VehicleLoadCanvasPanel extends JPanel {
      * как без {@code preferVertical}) — не проваливается в {@code leftover}
      * только из-за того, что "вертикально" не подошло, если "лёжа" подходит. */
     public Map<CaseType, Integer> autoPlaceAll(Map<CaseType, Integer> needed, boolean preferVertical) {
+        var result = com.vjstb.ledscheme.service.VehicleLoadLogic.pack(vehicle, needed, preferVertical);
         placements.clear();
         selected = null;
-        Map<CaseType, Integer> leftover = new LinkedHashMap<>();
-        if (vehicle == null) {
-            leftover.putAll(needed);
-            return leftover;
-        }
-
-        record Slot(CaseType type, int units, double footprintWMm, double footprintHMm, boolean vertical) {
-        }
-        List<Slot> slots = new ArrayList<>();
-        for (Map.Entry<CaseType, Integer> entry : needed.entrySet()) {
-            CaseType type = entry.getKey();
-            int count = entry.getValue();
-            if (count <= 0) {
-                continue;
-            }
-            if (preferVertical && type.getLengthMm() <= vehicle.getCargoHeightMm()) {
-                // "На попа" — без штабелирования, одна штука на клетку.
-                for (int i = 0; i < count; i++) {
-                    slots.add(new Slot(type, 1, type.getWidthMm(), type.getHeightMm(), true));
-                }
-                continue;
-            }
-            int heightCap = (int) Math.floor(vehicle.getCargoHeightMm() / type.getHeightMm());
-            if (heightCap < 1) {
-                leftover.merge(type, count, Integer::sum);
-                continue;
-            }
-            int effectiveStack = Math.max(1, Math.min(type.getMaxStackCount(), heightCap));
-            int remaining = count;
-            while (remaining > 0) {
-                int units = Math.min(effectiveStack, remaining);
-                slots.add(new Slot(type, units, type.getLengthMm(), type.getWidthMm(), false));
-                remaining -= units;
-            }
-        }
-        slots.sort((a, b) -> Double.compare(b.footprintWMm() * b.footprintHMm(), a.footprintWMm() * a.footprintHMm()));
-
-        double cargoL = vehicle.getCargoLengthMm();
-        double cargoW = vehicle.getCargoWidthMm();
-        double curX = 0;
-        double curY = 0;
-        double rowH = 0;
-        for (Slot slot : slots) {
-            double clearance = slot.type().getClearanceMm();
-            double w = slot.footprintWMm() + clearance;
-            double h = slot.footprintHMm() + clearance;
-            boolean rotated = false;
-            if (w > cargoL) {
-                double rw = slot.footprintHMm() + clearance;
-                double rh = slot.footprintWMm() + clearance;
-                if (rw <= cargoL) {
-                    w = rw;
-                    h = rh;
-                    rotated = true;
-                }
-            }
-            if (w > cargoL) {
-                leftover.merge(slot.type(), slot.units(), Integer::sum);
-                continue;
-            }
-            if (curX + w > cargoL) {
-                curX = 0;
-                curY += rowH;
-                rowH = 0;
-            }
-            if (curY + h > cargoW) {
-                leftover.merge(slot.type(), slot.units(), Integer::sum);
-                continue;
-            }
-            Placement p = new Placement(slot.type());
-            p.rotated = rotated;
-            p.vertical = slot.vertical();
-            p.xMm = curX;
-            p.yMm = curY;
-            p.stackCount = slot.units();
-            placements.add(p);
-            curX += w;
-            rowH = Math.max(rowH, h);
-        }
+        Map<String, CaseType> types = new java.util.HashMap<>();
+        needed.keySet().forEach(t -> types.put(t.getId(), t));
+        for (var p : result.placements()) restorePlacement(types.get(p.getCaseTypeId()), p.getXMm(), p.getYMm(),
+                p.isRotated(), p.isVertical(), p.getStackCount(), p.getNote());
         revalidate();
         repaint();
-        return leftover;
+        return result.leftover();
     }
 
     /** Кнопка «Убрать все» (запрос пользователя) — полностью очищает раскладку

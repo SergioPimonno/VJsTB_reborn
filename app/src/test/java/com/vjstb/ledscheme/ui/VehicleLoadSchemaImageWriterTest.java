@@ -1,6 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.vjstb.ledscheme.model.CaseType;
 import com.vjstb.ledscheme.model.VehicleType;
@@ -81,5 +82,16 @@ class VehicleLoadSchemaImageWriterTest {
         BufferedImage img = VehicleLoadSchemaImageWriter.render(vehicle(), List.of(), "Пустая", 1.0);
 
         assertTrue(img.getWidth() > 0 && img.getHeight() > 0);
+    }
+
+    @Test
+    void uprightCaseUsesWidthByHeightFootprintInsteadOfLengthByWidth() {
+        CaseType c = caseType("Upright", 1800, 500, false);
+        var empty = VehicleLoadSchemaImageWriter.render(vehicle(), List.of(), "", 1);
+        var upright = VehicleLoadSchemaImageWriter.render(vehicle(), List.of(
+                new VehicleLoadSchemaImageWriter.PlacedCase(c,0,0,false,true,1,"")), "", 1);
+        // Scale 0.25: vertical footprint ends at X=145; lying footprint would end at X=470.
+        assertEquals(empty.getRGB(300,100), upright.getRGB(300,100), "space beyond the upright footprint remains cargo floor");
+        assertTrue(empty.getRGB(70,100) != upright.getRGB(70,100), "upright case is drawn within its true footprint");
     }
 }

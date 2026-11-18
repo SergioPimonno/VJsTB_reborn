@@ -290,6 +290,10 @@ public class StageViz3DPanel extends JPanel {
     private String rotateId;
 
     public StageViz3DPanel(Host host) {
+        this(host, false);
+    }
+
+    private StageViz3DPanel(Host host, boolean detached) {
         super(new BorderLayout());
         this.host = host;
         setPreferredSize(new Dimension(900, 560));
@@ -303,6 +307,7 @@ public class StageViz3DPanel extends JPanel {
             }
         });
         rotateCommit.setRepeats(false);
+        if (detached) return; // No GLJPanel, input listeners, timer starts or native window for API export.
         if (GraphicsEnvironment.isHeadless()) {
             add(unavailableLabel(null), BorderLayout.CENTER);
             return;
@@ -1715,10 +1720,22 @@ public class StageViz3DPanel extends JPanel {
      *
      * @throws IllegalStateException GL недоступен, размер больше лимита видеокарты или рендер не удался
      */
+    /** Render immutable snapshot data in a private offscreen GL context. Does not construct a native window. */
+    public static BufferedImage renderDetached(StageVizLayout layout, List<Item> items, StageVizCamera camera, int width, int height) {
+        StageViz3DPanel renderer = new StageViz3DPanel(null, true);
+        renderer.layout = layout;
+        renderer.items = List.copyOf(items);
+        return renderer.renderOffscreen(camera, width, height);
+    }
+
     public BufferedImage renderImage(StageVizCamera cam, int widthPx, int heightPx) {
         if (!isAvailable()) {
             throw new IllegalStateException("3D недоступно на этой системе");
         }
+        return renderOffscreen(cam, widthPx, heightPx);
+    }
+
+    private BufferedImage renderOffscreen(StageVizCamera cam, int widthPx, int heightPx) {
         if (cam == null || widthPx < 1 || heightPx < 1) {
             throw new IllegalArgumentException("Нужны камера и положительный размер кадра");
         }

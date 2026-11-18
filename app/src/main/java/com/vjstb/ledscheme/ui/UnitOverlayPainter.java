@@ -55,7 +55,7 @@ public final class UnitOverlayPainter {
         numbering = n != null ? n : ReceiverCardNumbering.DEFAULT;
     }
 
-    static void paint(Graphics2D g2, Screen scr, boolean power, int cellW, int cellH, int offX, int offY,
+    static void paint(Graphics2D g2, Screen scr, boolean power, double cellW, double cellH, int offX, int offY,
                       CabinetType type, Workspace workspace, List<PowerChain> powerChains,
                       List<SignalChain> signalChains) {
         if (workspace == null) {
@@ -132,7 +132,7 @@ public final class UnitOverlayPainter {
     }
 
     /** Заливка ячеек области и контур по её внешней границе (стороны ячеек, чей сосед не из этой области). */
-    static void paintArea(Graphics2D g2, List<CabinetInstance> cells, CabinetType type, int cellW, int cellH,
+    static void paintArea(Graphics2D g2, List<CabinetInstance> cells, CabinetType type, double cellW, double cellH,
                                   int offX, int offY, Workspace workspace, Color fill, Color edge, float edgeWidth) {
         Set<Long> keys = new HashSet<>();
         for (CabinetInstance c : cells) {
@@ -169,7 +169,7 @@ public final class UnitOverlayPainter {
 
     /** Плашка с именем звена (К3 / БП2) на месте карты/блока. На мелком масштабе имя не помещается — не рисуется. */
     private static void paintPlate(Graphics2D g2, Screen scr, ChainUnits.Unit u, String name, Color bg,
-                                   CabinetType type, int cellW, int cellH, int offX, int offY, Workspace workspace) {
+                                   CabinetType type, double cellW, double cellH, int offX, int offY, Workspace workspace) {
         if (name == null || name.isEmpty() || Math.min(cellW, cellH) < 16) {
             return;
         }

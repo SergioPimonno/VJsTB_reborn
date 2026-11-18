@@ -50,6 +50,14 @@ public class MainMenuBar extends JMenuBar {
         modulesItem.addActionListener(e -> new ModulesDialog(owner).setVisible(true));
         menu.add(modulesItem);
 
+        if (com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.EXTERNAL_API)) {
+            JMenuItem apiItem = new JMenuItem("Внешний API");
+            apiItem.setToolTipText("ИИ-агенты, n8n и скрипты: включение, токены, журнал вызовов");
+            apiItem.addActionListener(e -> ApiSettingsDialog.open(owner,
+                    com.vjstb.ledscheme.api.ExternalApi.forGui(model)));
+            menu.add(apiItem);
+        }
+
         return menu;
     }
 
@@ -145,6 +153,28 @@ public class MainMenuBar extends JMenuBar {
         tz.addActionListener(e -> TzEditorDialog.showWindow(owner, model, settings));
         if (com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.CONTENT_TZ)) {
             menu.add(tz);
+        }
+
+        // Installed external packages contribute their own tools. A module flag
+        // can hide a package, but cannot make an absent company addon appear.
+        var addons = com.vjstb.ledscheme.addon.AddonManager.forModel(model);
+        for (var addon : addons.installed()) {
+            if (!com.vjstb.ledscheme.service.Modules.isEnabled(addon.id())) continue;
+            JMenuItem addonItem = new JMenuItem(addon.title());
+            addonItem.addActionListener(e -> {
+                try { addon.instance().open(owner); }
+                catch (RuntimeException | LinkageError failure) {
+                    JOptionPane.showMessageDialog(owner, failure.getMessage(),
+                            "Не удалось открыть надстройку", JOptionPane.ERROR_MESSAGE);
+                }
+            });
+            menu.add(addonItem);
+        }
+        if (!addons.problems().isEmpty()) {
+            JMenuItem addonProblems = new JMenuItem("Ошибки загрузки надстроек…");
+            addonProblems.addActionListener(e -> JOptionPane.showMessageDialog(owner,
+                    String.join("\n", addons.problems()), "Надстройки", JOptionPane.WARNING_MESSAGE));
+            menu.add(addonProblems);
         }
 
         menu.addSeparator();

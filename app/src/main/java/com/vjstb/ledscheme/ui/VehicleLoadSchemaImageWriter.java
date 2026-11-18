@@ -48,11 +48,31 @@ public final class VehicleLoadSchemaImageWriter {
     /** Один размещённый кофр с УЖЕ разрешёнными ссылками (см. class-javadoc) —
      *  вызывающий код резолвит {@code caseTypeId} в {@link CaseType} через
      *  {@code Workspace#caseTypeById} до вызова {@link #render}. */
-    public record PlacedCase(CaseType type, double xMm, double yMm, boolean rotated, int stackCount, String note) {
+    public record PlacedCase(CaseType type, double xMm, double yMm, boolean rotated, boolean vertical, int stackCount, String note) {
+        public PlacedCase(CaseType type,double xMm,double yMm,boolean rotated,int stackCount,String note) {
+            this(type,xMm,yMm,rotated,false,stackCount,note);
+        }
     }
 
-    public static BufferedImage render(VehicleType vehicle, List<PlacedCase> placements, String title,
-                                        double dpiScale) {
+    public record Rendered(BufferedImage image, int sourceWidth, int sourceHeight) { }
+
+    public static BufferedImage render(VehicleType vehicle, List<PlacedCase> placements, String title, double dpiScale) {
+        return renderBounded(vehicle, placements, title, dpiScale, Integer.MAX_VALUE, Integer.MAX_VALUE, false).image();
+    }
+
+    /** Draw directly into the requested bounds. Explicit print colors never mutate the application Palette. */
+    public static Rendered renderBounded(VehicleType vehicle, List<PlacedCase> placements, String title,
+                                         double dpiScale, int maxWidth, int maxHeight, boolean print) {
+        if (!Double.isFinite(dpiScale) || dpiScale <= 0 || maxWidth < 1 || maxHeight < 1
+                || !Double.isFinite(vehicle.getCargoLengthMm()) || vehicle.getCargoLengthMm() <= 0
+                || !Double.isFinite(vehicle.getCargoWidthMm()) || vehicle.getCargoWidthMm() <= 0)
+            throw new IllegalArgumentException("Invalid transport image dimensions");
+        Color background = print ? Color.WHITE : Palette.BG;
+        Color text = print ? new Color(0x1f2328) : Palette.TEXT;
+        Color panel = print ? new Color(0xf6f8fa) : Palette.PANEL;
+        Color border = print ? new Color(0xd0d7de) : Palette.BORDER;
+        Color muted = print ? new Color(0x656d76) : Palette.MUTED;
+        Color accent = Palette.ACCENT;
         double scale = Math.max(MIN_SCALE,
                 Math.min(BASE_LOGICAL_W / Math.max(1, vehicle.getCargoLengthMm()),
                         BASE_LOGICAL_H / Math.max(1, vehicle.getCargoWidthMm())));
@@ -64,30 +84,36 @@ public final class VehicleLoadSchemaImageWriter {
         int logicalW = cw + MARGIN * 2;
         int logicalH = cargoY + ch + MARGIN + 18;
 
-        BufferedImage img = new BufferedImage(Math.max(1, (int) Math.round(logicalW * dpiScale)),
-                Math.max(1, (int) Math.round(logicalH * dpiScale)), BufferedImage.TYPE_INT_RGB);
+        double sourceW = logicalW * dpiScale, sourceH = logicalH * dpiScale;
+        if (logicalW <= 0 || logicalH <= 0 || sourceW > 10_000_000 || sourceH > 10_000_000)
+            throw new IllegalArgumentException("Transport image geometry too large");
+        int sourceWidth = Math.max(1, (int) Math.round(sourceW)), sourceHeight = Math.max(1, (int) Math.round(sourceH));
+        dpiScale = Math.min(dpiScale, Math.min((double) maxWidth / logicalW, (double) maxHeight / logicalH));
+        int width = Math.max(1, (int) Math.round(logicalW * dpiScale)), height = Math.max(1, (int) Math.round(logicalH * dpiScale));
+        if ((long) width * height > 128_000_000) throw new IllegalArgumentException("Transport image exceeds 128 Mpix");
+        BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D g2 = img.createGraphics();
         g2.scale(dpiScale, dpiScale);
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g2.setColor(Palette.BG);
+        g2.setColor(background);
         g2.fillRect(0, 0, logicalW, logicalH);
 
-        g2.setColor(Palette.TEXT);
+        g2.setColor(text);
         g2.setFont(g2.getFont().deriveFont(Font.BOLD, 15f));
         g2.drawString((title != null && !title.isBlank() ? title + " — " : "") + vehicle.getName(), MARGIN, titleY);
 
-        g2.setColor(Palette.PANEL);
+        g2.setColor(panel);
         g2.fillRect(MARGIN, cargoY, cw, ch);
-        g2.setColor(Palette.ACCENT);
+        g2.setColor(accent);
         g2.setStroke(new BasicStroke(2f));
         g2.drawRect(MARGIN, cargoY, cw, ch);
 
         Font labelFont = g2.getFont().deriveFont(Font.BOLD, 11f);
         Font noteFont = g2.getFont().deriveFont(Font.ITALIC, 10f);
         for (PlacedCase p : placements) {
-            double footW = p.rotated() ? p.type().getWidthMm() : p.type().getLengthMm();
-            double footH = p.rotated() ? p.type().getLengthMm() : p.type().getWidthMm();
+            var footprint = com.vjstb.ledscheme.service.VehicleLoadLogic.footprint(p.type(), p.vertical(), p.rotated());
+            double footW = footprint.widthMm(), footH = footprint.depthMm();
             int x = MARGIN + (int) Math.round(p.xMm() * scale);
             int y = cargoY + (int) Math.round(p.yMm() * scale);
             int w = Math.max(2, (int) Math.round(footW * scale));
@@ -96,24 +122,24 @@ public final class VehicleLoadSchemaImageWriter {
             g2.setColor(p.type().isCarriesCabinets()
                     ? VehicleLoadCanvasPanel.COLOR_CARRIES_CABINETS : VehicleLoadCanvasPanel.COLOR_OTHER);
             g2.fillRect(x, y, w, h);
-            g2.setColor(Palette.BORDER);
+            g2.setColor(border);
             g2.setStroke(new BasicStroke(1.2f));
             g2.drawRect(x, y, w, h);
 
             drawLabel(g2, labelFont, noteFont, p, x, y, w, h);
 
-            if (p.stackCount() > 1) {
+            if (!p.vertical() && p.stackCount() > 1) {
                 drawStackBadge(g2, x, y, w, h, p.stackCount());
             }
         }
 
-        g2.setColor(Palette.MUTED);
+        g2.setColor(muted);
         g2.setFont(g2.getFont().deriveFont(10f));
         g2.drawString("Кузов " + (int) vehicle.getCargoLengthMm() + "×" + (int) vehicle.getCargoWidthMm() + " мм",
                 MARGIN, cargoY + ch + 16);
 
         g2.dispose();
-        return img;
+        return new Rendered(img, sourceWidth, sourceHeight);
     }
 
     /** Та же логика "подпись следует повороту кофра" (имя+примечание вертикально

@@ -293,6 +293,19 @@ public class NetworkCanvasPanel extends JPanel {
     private Point linkCursorPoint;
     private PortHit hoveredPort;
     private Runnable onChanged = () -> { };
+    private Runnable unwatchNetworkEditor;
+    private boolean popupEditing;
+    /** Only real manual interactions block API writes; an idle visible canvas stays editable by the agent. */
+    public boolean isEditingPlan() { return dragging!=null || resizing!=null || draggingWaypointLink!=null || linkingFrom!=null || popupEditing; }
+    @Override public void addNotify() { super.addNotify(); if(unwatchNetworkEditor==null)unwatchNetworkEditor=model.watchNetworkEditor(this::isEditingPlan); }
+    @Override public void removeNotify() { if(unwatchNetworkEditor!=null){unwatchNetworkEditor.run();unwatchNetworkEditor=null;}super.removeNotify(); }
+    private void guardPopup(javax.swing.JPopupMenu menu) {
+        menu.addPopupMenuListener(new javax.swing.event.PopupMenuListener(){
+            public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e){popupEditing=true;}
+            public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e){popupEditing=false;}
+            public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e){popupEditing=false;}
+        });
+    }
     private double zoom = 1.0;
     /** Направляющие линии Shift-снаппинга (точки излома И размера блока) — в
      *  КООРДИНАТАХ КАНВАСА (не px), {@code null} = сейчас ни к чему не
@@ -551,6 +564,8 @@ public class NetworkCanvasPanel extends JPanel {
         selectedLink = null;
         dragging = null;
         resizing = null;
+        draggingWaypointLink = null;
+        draggingWaypointIndex = -1;
         linkingFrom = null;
         revalidate();
         repaint();
@@ -605,6 +620,7 @@ public class NetworkCanvasPanel extends JPanel {
      *  Возвращает {@code true}, если что-то реально изменилось — вызывающая
      *  сторона персистит план только тогда, а не на каждый вызов. */
     public boolean refreshAdminLaptopAddresses() {
+        if (!hasAdminLaptop()) return false;
         String ip = LocalNetworkInterfaces.primaryIp();
         boolean changed = false;
         for (NetworkDevicePlacement p : plan.getDevices()) {
@@ -812,30 +828,8 @@ public class NetworkCanvasPanel extends JPanel {
      *  максимальной ширине/высоте СРЕДИ устройств этой сети (после Round 8
      *  они разного размера, растягиваются), с отступом {@code gap}. */
     public void autoArrangeNetwork(String networkId) {
-        List<NetworkDevicePlacement> devices = NetworkTopology.devicesInNetwork(plan, networkId);
-        if (devices.isEmpty()) {
-            return;
-        }
-        double gap = 30;
-        double anchorX = Double.MAX_VALUE, anchorY = Double.MAX_VALUE;
-        double maxW = 0, maxH = 0;
-        for (NetworkDevicePlacement d : devices) {
-            anchorX = Math.min(anchorX, d.getXMm());
-            anchorY = Math.min(anchorY, d.getYMm());
-            maxW = Math.max(maxW, d.getWidth());
-            maxH = Math.max(maxH, d.getHeight());
-        }
-        int cols = Math.max(1, (int) Math.ceil(Math.sqrt(devices.size())));
-        for (int i = 0; i < devices.size(); i++) {
-            NetworkDevicePlacement d = devices.get(i);
-            int row = i / cols;
-            int col = i % cols;
-            d.setXMm(anchorX + col * (maxW + gap));
-            d.setYMm(anchorY + row * (maxH + gap));
-        }
-        selected = null;
-        onChanged.run();
-        repaint();
+        com.vjstb.ledscheme.service.NetworkPlanLogic.autoArrangeNetwork(plan,networkId);
+        selected=null;onChanged.run();repaint();
     }
 
     // ---- Автоперенос сетей из общей схемы ----
@@ -889,80 +883,13 @@ public class NetworkCanvasPanel extends JPanel {
      *  «Перенести из схемы…» (запрос 2026-09-30). Дедупликация «уже в плане» по-прежнему
      *  по всему плану (узлы разных схем имеют разные id). */
     public SchemaImportPreview previewSchemaImport(String sheetId) {
-        Scene scene = model.getCurrentScene();
-        if (scene == null) {
-            return new SchemaImportPreview(List.of(), 0);
-        }
-        AppModel.NetworkGraph graph = model.networkGraphFromSheet(scene, sheetId);
-        java.util.Set<String> usedAnywhere = plan.getDevices().stream()
-                .map(NetworkDevicePlacement::getLinkedSchemaNodeId)
-                .filter(java.util.Objects::nonNull)
-                .collect(java.util.stream.Collectors.toSet());
-
-        List<AppModel.NetworkGraphDevice> newDevices = graph.devices().stream()
-                .filter(d -> !usedAnywhere.contains(d.nodeId())).toList();
-        List<AppModel.NetworkGraphDevice> newSwitches = graph.switches().stream()
-                .filter(d -> !usedAnywhere.contains(d.nodeId())).toList();
-        int alreadyImportedCount = (graph.devices().size() - newDevices.size())
-                + (graph.switches().size() - newSwitches.size());
-
-        java.util.Map<String, AppModel.NetworkGraphDevice> allById = new java.util.LinkedHashMap<>();
-        newDevices.forEach(d -> allById.put(d.nodeId(), d));
-        newSwitches.forEach(d -> allById.put(d.nodeId(), d));
-        java.util.Set<String> switchIds = newSwitches.stream()
-                .map(AppModel.NetworkGraphDevice::nodeId).collect(java.util.stream.Collectors.toSet());
-
-        List<AppModel.NetworkGraphLink> relevantLinks = graph.links().stream()
-                .filter(l -> allById.containsKey(l.fromNodeId()) && allById.containsKey(l.toNodeId())).toList();
-
-        java.util.Map<String, String> parent = new java.util.LinkedHashMap<>();
-        for (String id : allById.keySet()) {
-            parent.put(id, id);
-        }
-        for (AppModel.NetworkGraphLink l : relevantLinks) {
-            unionComponents(parent, l.fromNodeId(), l.toNodeId());
-        }
-        java.util.Map<String, List<String>> components = new java.util.LinkedHashMap<>();
-        for (String id : allById.keySet()) {
-            components.computeIfAbsent(findComponent(parent, id), k -> new ArrayList<>()).add(id);
-        }
-
-        List<ImportGroup> groups = new ArrayList<>();
-        int autoIndex = 1;
-        for (List<String> ids : components.values()) {
-            List<AppModel.NetworkGraphDevice> gDevices = new ArrayList<>();
-            List<AppModel.NetworkGraphDevice> gSwitches = new ArrayList<>();
-            for (String id : ids) {
-                (switchIds.contains(id) ? gSwitches : gDevices).add(allById.get(id));
-            }
-            List<AppModel.NetworkGraphLink> gLinks = relevantLinks.stream()
-                    .filter(l -> ids.contains(l.fromNodeId()) && ids.contains(l.toNodeId())).toList();
-            String name = gSwitches.size() == 1 ? gSwitches.get(0).label() : "Импорт " + autoIndex++;
-            groups.add(new ImportGroup(name, gDevices, gSwitches, gLinks));
-        }
-        return new SchemaImportPreview(groups, alreadyImportedCount);
+        var preview=com.vjstb.ledscheme.service.NetworkPlanLogic.previewSchemaImport(model,model.getCurrentScene(),plan,sheetId);
+        return new SchemaImportPreview(preview.newGroups().stream().map(g->new ImportGroup(g.suggestedName(),g.devices(),g.switches(),g.links())).toList(),preview.alreadyImportedCount());
     }
 
-    private static String findComponent(java.util.Map<String, String> parent, String id) {
-        String root = id;
-        while (!parent.get(root).equals(root)) {
-            root = parent.get(root);
-        }
-        while (!parent.get(id).equals(root)) {
-            String next = parent.get(id);
-            parent.put(id, root);
-            id = next;
-        }
-        return root;
-    }
 
-    private static void unionComponents(java.util.Map<String, String> parent, String a, String b) {
-        String rootA = findComponent(parent, a);
-        String rootB = findComponent(parent, b);
-        if (!rootA.equals(rootB)) {
-            parent.put(rootA, rootB);
-        }
-    }
+
+
 
     /** Применяет ВЫБРАННЫЕ пользователем группы предпросмотра — на группу:
      *  новая {@link Network} (цвет — {@link #defaultColorForIndex}, тот же
@@ -977,94 +904,17 @@ public class NetworkCanvasPanel extends JPanel {
      *  пропускаются, не создаются «за пределами видимых портов», вызывающая
      *  сторона может показать это одной строкой статуса. */
     public List<AppModel.NetworkGraphLink> applySchemaImport(List<ImportGroup> groups) {
-        List<AppModel.NetworkGraphLink> skippedLinks = new ArrayList<>();
-        for (ImportGroup group : groups) {
-            Network network = new Network();
-            network.setName(group.suggestedName());
-            network.setColor(defaultColorForIndex(plan.getNetworks().size()).getRGB());
-            plan.getNetworks().add(network);
-
-            java.util.Map<String, NetworkDevicePlacement> placementByNodeId = new java.util.LinkedHashMap<>();
-            for (AppModel.NetworkGraphDevice d : group.devices()) {
-                placementByNodeId.put(d.nodeId(), placeImported(d.nodeId(), network));
-            }
-            for (AppModel.NetworkGraphDevice s : group.switches()) {
-                NetworkDevicePlacement sp = placeImported(s.nodeId(), network);
-                // Коммутатор из общей схемы (узел с networkDeviceTypeId) должен прийти как
-                // КАТАЛОЖНЫЙ блок — с зелёным цветом и числом портов из типа библиотеки, а
-                // не как обычный «связанный» блок с 4 портами по умолчанию (баг-репорт
-                // 2026-09-25: «Aruba перенеслась как обычный блок, а не сетевой»).
-                // linkedSchemaNodeId остаётся — по нему работает дедупликация и подпись.
-                String typeId = networkDeviceTypeIdOfNode(s.nodeId());
-                if (typeId != null) {
-                    sp.setDeviceTypeId(typeId);
-                }
-                placementByNodeId.put(s.nodeId(), sp);
-            }
-
-            for (AppModel.NetworkGraphLink link : group.links()) {
-                NetworkDevicePlacement from = placementByNodeId.get(link.fromNodeId());
-                NetworkDevicePlacement to = placementByNodeId.get(link.toNodeId());
-                if (from == null || to == null) {
-                    continue;
-                }
-                Integer fromPort = firstFreePort(from);
-                Integer toPort = firstFreePort(to);
-                if (fromPort == null || toPort == null) {
-                    skippedLinks.add(link);
-                    continue;
-                }
-                NetworkLink nl = new NetworkLink();
-                nl.setFromDeviceId(from.getId());
-                nl.setFromPort(fromPort);
-                nl.setToDeviceId(to.getId());
-                nl.setToPort(toPort);
-                plan.getLinks().add(nl);
-            }
-
-            autoArrangeNetwork(network.getId());
-        }
-        return skippedLinks;
+        var result=com.vjstb.ledscheme.service.NetworkPlanLogic.applySchemaImport(model,model.getCurrentScene(),plan,
+            groups.stream().map(g->new com.vjstb.ledscheme.service.NetworkPlanLogic.ImportGroup(g.suggestedName(),g.devices(),g.switches(),g.links())).toList());
+        selected=null;onChanged.run();repaint();return result;
     }
 
-    /** id типа сетевого устройства узла схемы текущей сцены, если он ещё есть в библиотеке
-     *  (иначе {@code null} — с несуществующим типом у блока было бы 0 портов). Узел
-     *  ищется по всем схемам сцены (плоский список, id уникальны); импортируется только
-     *  узел выбранной схемы, но тип читается тем же поиском — устойчиво и к узлу,
-     *  исчезнувшему вместе с удалённой схемой (тогда {@code null}). */
-    private String networkDeviceTypeIdOfNode(String schemaNodeId) {
-        Scene scene = model.getCurrentScene();
-        if (scene == null) {
-            return null;
-        }
-        for (SchemaNode n : scene.getSchemaNodes()) {
-            if (n.getId().equals(schemaNodeId)) {
-                String typeId = n.getNetworkDeviceTypeId();
-                return typeId != null && model.getWorkspace().networkDeviceTypeById(typeId) != null ? typeId : null;
-            }
-        }
-        return null;
-    }
 
-    private NetworkDevicePlacement placeImported(String schemaNodeId, Network network) {
-        NetworkDevicePlacement p = new NetworkDevicePlacement();
-        p.setLinkedSchemaNodeId(schemaNodeId);
-        p.setXMm(nextSpotX());
-        p.setYMm(0);
-        p.getAttachments().add(new NetworkAttachment(network.getId()));
-        plan.getDevices().add(p);
-        return p;
-    }
 
-    private Integer firstFreePort(NetworkDevicePlacement device) {
-        int total = effectiveTotalPortCount(device);
-        for (int port = 1; port <= total; port++) {
-            if (linkAtPort(device, port) == null) {
-                return port;
-            }
-        }
-        return null;
-    }
+
+
+
+
 
     // ---- ПКМ меню устройства/связи/точки излома ----
 
@@ -1149,6 +999,7 @@ public class NetworkCanvasPanel extends JPanel {
         remove.addActionListener(e -> deleteDeviceEntirely(device));
         menu.add(remove);
 
+        guardPopup(menu);
         menu.show(this, x, y);
     }
 
@@ -1175,6 +1026,8 @@ public class NetworkCanvasPanel extends JPanel {
     }
 
     private void attachToNetwork(NetworkDevicePlacement device, Network network) {
+        Runnable release=model.holdNetworkEditor();
+        try {
         NetworkAttachment attachment = new NetworkAttachment(network.getId());
         NetworkAttachmentDialog dlg = new NetworkAttachmentDialog(
                 (java.awt.Window) SwingUtilities.getWindowAncestor(this), network.getName(), device, attachment);
@@ -1183,9 +1036,13 @@ public class NetworkCanvasPanel extends JPanel {
             onChanged.run();
             repaint();
         }
+
+        } finally { release.run(); }
     }
 
     private void editAttachment(NetworkDevicePlacement device, Network network) {
+        Runnable release=model.holdNetworkEditor();
+        try {
         NetworkAttachment attachment = device.attachmentFor(network.getId());
         if (attachment == null) {
             return;
@@ -1196,6 +1053,8 @@ public class NetworkCanvasPanel extends JPanel {
             onChanged.run();
             repaint();
         }
+
+        } finally { release.run(); }
     }
 
     /** Отключает {@code device} от сети {@code networkId} — снимает ТОЛЬКО это
@@ -1264,6 +1123,7 @@ public class NetworkCanvasPanel extends JPanel {
             repaint();
         });
         menu.add(remove);
+        guardPopup(menu);
         menu.show(this, x, y);
     }
 
@@ -1276,6 +1136,7 @@ public class NetworkCanvasPanel extends JPanel {
             repaint();
         });
         menu.add(remove);
+        guardPopup(menu);
         menu.show(this, x, y);
     }
 
@@ -1285,6 +1146,8 @@ public class NetworkCanvasPanel extends JPanel {
      *  многосетевых устройств разные порты могут принадлежать разным сетям).
      *  Попытка соединить порты разных сетей отклоняется с предупреждением. */
     private void createLink(PortHit from, PortHit to) {
+        Runnable release=model.holdNetworkEditor();
+        try {
         Network ownerFrom = NetworkTopology.networkOfPort(plan, from.device(), from.port());
         Network ownerTo = NetworkTopology.networkOfPort(plan, to.device(), to.port());
         if (ownerFrom == null || ownerTo == null || !ownerFrom.getId().equals(ownerTo.getId())) {
@@ -1302,6 +1165,8 @@ public class NetworkCanvasPanel extends JPanel {
         selectedLink = link;
         onChanged.run();
         repaint();
+
+        } finally { release.run(); }
     }
 
     /** Вставляет новую точку излома в связь на месте клика — вставляется в список
@@ -1496,6 +1361,8 @@ public class NetworkCanvasPanel extends JPanel {
     }
 
     private void editParams(NetworkDevicePlacement device) {
+        Runnable release=model.holdNetworkEditor();
+        try {
         Integer typeEthernet = null;
         Integer typeOptical = null;
         if (device.getDeviceTypeId() != null) {
@@ -1512,6 +1379,8 @@ public class NetworkCanvasPanel extends JPanel {
             onChanged.run();
             repaint();
         }
+
+        } finally { release.run(); }
     }
 
     // ---- резолв живых данных ----
@@ -1545,21 +1414,9 @@ public class NetworkCanvasPanel extends JPanel {
     /** Действующее число Ethernet-портов — из каталожного типа для устройств
      *  оттуда, иначе из собственного поля размещения (см. class-javadoc про
      *  различие с портами вывода видео контроллера). */
-    private int effectiveEthernetPortCount(NetworkDevicePlacement p) {
-        if (p.getDeviceTypeId() != null) {
-            NetworkDeviceType type = model.getWorkspace().networkDeviceTypeById(p.getDeviceTypeId());
-            return type != null ? Math.max(0, type.getEthernetPortCount()) : 0;
-        }
-        return Math.max(0, p.getEthernetPortCount());
-    }
+    private int effectiveEthernetPortCount(NetworkDevicePlacement p) { return com.vjstb.ledscheme.service.NetworkPlanLogic.ethernetPorts(model.getWorkspace(),p); }
 
-    private int effectiveOpticalPortCount(NetworkDevicePlacement p) {
-        if (p.getDeviceTypeId() != null) {
-            NetworkDeviceType type = model.getWorkspace().networkDeviceTypeById(p.getDeviceTypeId());
-            return type != null ? Math.max(0, type.getOpticalPortCount()) : 0;
-        }
-        return Math.max(0, p.getOpticalPortCount());
-    }
+    private int effectiveOpticalPortCount(NetworkDevicePlacement p) { return com.vjstb.ledscheme.service.NetworkPlanLogic.opticalPorts(model.getWorkspace(),p); }
 
     private int effectiveTotalPortCount(NetworkDevicePlacement p) {
         return effectiveEthernetPortCount(p) + effectiveOpticalPortCount(p);
@@ -1712,15 +1569,38 @@ public class NetworkCanvasPanel extends JPanel {
 
     @Override
     public Dimension getPreferredSize() {
-        double s = scale();
-        double maxX = 0, maxY = 0;
-        for (NetworkDevicePlacement p : plan.getDevices()) {
-            maxX = Math.max(maxX, p.getXMm() + p.getWidth());
-            maxY = Math.max(maxY, p.getYMm() + p.getHeight());
+        double[] bounds=exportBounds();
+        return new Dimension((int)Math.ceil(bounds[2]),(int)Math.ceil(bounds[3]));
+    }
+
+    /** Routes may leave the device rectangle, including negative coordinates. The export must retain them. */
+    private double[] exportBounds() {
+        double s=scale(),minX=0,minY=0,maxX=REF_VIEWPORT_W,maxY=REF_VIEWPORT_H;
+        for(NetworkDevicePlacement d:plan.getDevices()) {
+            minX=Math.min(minX,PADDING+(d.getXMm()-NETWORK_BG_PADDING)*s);
+            minY=Math.min(minY,PADDING+(d.getYMm()-NETWORK_BG_PADDING)*s);
+            maxX=Math.max(maxX,PADDING+(d.getXMm()+d.getWidth()+NETWORK_BG_PADDING)*s+PADDING);
+            maxY=Math.max(maxY,PADDING+(d.getYMm()+d.getHeight()+NETWORK_BG_PADDING)*s+PADDING);
         }
-        int w = (int) (maxX * s) + PADDING * 2;
-        int h = (int) (maxY * s) + PADDING * 2;
-        return new Dimension(Math.max(REF_VIEWPORT_W, w), Math.max(REF_VIEWPORT_H, h));
+        for(NetworkLink l:plan.getLinks())for(NetworkLinkWaypoint w:l.getWaypoints()) {
+            minX=Math.min(minX,PADDING+(w.getX()-NETWORK_BG_PADDING)*s-PADDING);
+            minY=Math.min(minY,PADDING+(w.getY()-NETWORK_BG_PADDING)*s-PADDING);
+            maxX=Math.max(maxX,PADDING+(w.getX()+NETWORK_BG_PADDING)*s+PADDING);
+            maxY=Math.max(maxY,PADDING+(w.getY()+NETWORK_BG_PADDING)*s+PADDING);
+        }
+        if(!Double.isFinite(maxX-minX)||!Double.isFinite(maxY-minY)||maxX-minX>10_000_000||maxY-minY>10_000_000)throw new IllegalArgumentException("Слишком большие/некорректные координаты сети");
+        return new double[]{minX,minY,maxX-minX,maxY-minY};
+    }
+
+    public record Rendered(java.awt.image.BufferedImage image,int sourceWidth,int sourceHeight) {}
+    /** Direct bounded raster: no huge intermediate image, settings, window, network probing or model writes. */
+    public Rendered renderBounded(double dpiScale,int maxWidth,int maxHeight) {
+        if(!Double.isFinite(dpiScale)||dpiScale<=0||maxWidth<1||maxHeight<1||(long)maxWidth*maxHeight>128_000_000)throw new IllegalArgumentException("Некорректные размеры изображения сети");
+        double[] b=exportBounds();int sw=(int)Math.ceil(b[2]*dpiScale),sh=(int)Math.ceil(b[3]*dpiScale);
+        double factor=Math.min(1,Math.min((double)maxWidth/sw,(double)maxHeight/sh));int w=Math.max(1,(int)Math.floor(sw*factor)),h=Math.max(1,(int)Math.floor(sh*factor));
+        var img=new java.awt.image.BufferedImage(w,h,java.awt.image.BufferedImage.TYPE_INT_RGB);var g=img.createGraphics();
+        try {g.setColor(Palette.BG);g.fillRect(0,0,w,h);g.scale(w/b[2],h/b[3]);g.translate(-b[0],-b[1]);paint(g);}finally{g.dispose();}
+        return new Rendered(img,sw,sh);
     }
 
     /** Границы сети в КООРДИНАТАХ КАНВАСА (до масштаба/{@link #PADDING}) — живьём
@@ -1836,6 +1716,8 @@ public class NetworkCanvasPanel extends JPanel {
         g2.scale(dpiScale, dpiScale);
         g2.setColor(Palette.BG);
         g2.fillRect(0, 0, width, height);
+        double[] exportBounds=exportBounds();
+        g2.translate(-exportBounds[0],-exportBounds[1]);
         paint(g2);
         g2.dispose();
         return img;

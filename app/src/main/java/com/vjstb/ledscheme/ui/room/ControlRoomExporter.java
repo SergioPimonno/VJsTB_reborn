@@ -65,8 +65,7 @@ public final class ControlRoomExporter {
      */
     public static BufferedImage render(AppModel model, String sceneName, ControlRoomLayout layout, View view,
                                        double dpiScale) {
-        PlannerSession session = new PlannerSession(model);
-        session.setLayout(layout);
+        PlannerSession session = PlannerSession.forRendering(model, layout);
         RoomTheme theme = RoomTheme.current();
         double s = PX_PER_CM * Math.max(0.5, dpiScale);
         BufferedImage body = switch (view) {
@@ -99,9 +98,81 @@ public final class ControlRoomExporter {
 
     /** Спецификация раскладки текстом — то же, что кнопка «Копировать спецификацию» в окне планера. */
     public static String specText(AppModel model, ControlRoomLayout layout) {
-        PlannerSession session = new PlannerSession(model);
-        session.setLayout(layout);
+        PlannerSession session = PlannerSession.forRendering(model, layout);
         return RoomSpecText.of(layout, session.catalog(), session.calc());
+    }
+
+    /** Natural dimensions describe the unbounded image; allocation is only the bounded PNG size. */
+    public record Rendered(BufferedImage image, int sourceWidth, int sourceHeight) { }
+
+    /**
+     * Draw the same four UI views directly into a bounded image, without allocating a full-size
+     * intermediate. All components belong to this rendering session and are never displayed.
+     * Print styling is thread-local: the live application palette is never temporarily changed.
+     */
+    public static Rendered renderBounded(AppModel model, String sceneName, ControlRoomLayout layout, View view,
+                                         double dpiScale, int maxWidth, int maxHeight, boolean print,
+                                         RoomUnitsFormat.Mode units) {
+        if (maxWidth < 1 || maxHeight < 1 || (long) maxWidth * maxHeight > 67_108_864L
+                || !Double.isFinite(dpiScale) || dpiScale < 0.5 || dpiScale > 600.0 / 72.0) {
+            throw new IllegalArgumentException("Недопустимые размеры изображения пультовой");
+        }
+        if (print) return RoomTheme.withPrintTheme(() -> renderBounded(model, sceneName, layout, view,
+                dpiScale, maxWidth, maxHeight, false, units));
+        PlannerSession session = PlannerSession.forRendering(model, layout);
+        session.setUnits(units);
+        RoomTheme theme = RoomTheme.current();
+        Dimension natural;
+        java.util.function.Consumer<Graphics2D> painter;
+        switch (view) {
+            case PLAN -> {
+                natural = PlanView.sizeFor(layout, PX_PER_CM * dpiScale);
+                PlanView plan = new PlanView(session);
+                Dimension d = natural;
+                painter = g -> plan.paint(g, d.width, d.height);
+            }
+            case ELEVATION -> {
+                natural = ElevationView.sizeFor(layout, PX_PER_CM * dpiScale);
+                ElevationView elevation = new ElevationView(session);
+                Dimension d = natural;
+                painter = g -> elevation.paint(g, d.width, d.height);
+            }
+            default -> {
+                RacksPanel racks = new RacksPanel(session, null);
+                racks.setTopView(view == View.RACKS_TOP);
+                Dimension size = racks.getPreferredSize();
+                racks.setSize(size);
+                natural = new Dimension((int) Math.ceil(size.width * dpiScale),
+                        (int) Math.ceil(size.height * dpiScale));
+                painter = g -> { g.scale(dpiScale, dpiScale); racks.paint(g); };
+            }
+        }
+        Font font = new Font(Font.SANS_SERIF, Font.BOLD, (int) Math.round(15 * dpiScale));
+        BufferedImage probe = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+        Graphics2D pg = probe.createGraphics();
+        FontMetrics metrics;
+        try { metrics = pg.getFontMetrics(font); } finally { pg.dispose(); }
+        int pad = (int) Math.round(10 * dpiScale), bar = metrics.getHeight() + pad * 2;
+        if (natural.width < 1 || natural.height < 1 || natural.width > 10_000_000
+                || natural.height > 10_000_000 - bar) {
+            throw new IllegalArgumentException("Геометрия пультовой слишком велика для изображения");
+        }
+        int sourceWidth = natural.width, sourceHeight = natural.height + bar;
+        double scale = Math.min(1, Math.min((double) maxWidth / sourceWidth, (double) maxHeight / sourceHeight));
+        Dimension bounded = new Dimension(Math.max(1, (int) Math.floor(sourceWidth * scale)),
+                Math.max(1, (int) Math.floor(sourceHeight * scale)));
+        BufferedImage image = paint(bounded, g -> {
+            g.scale(scale, scale);
+            g.setFont(font);
+            g.setColor(theme.ink);
+            g.drawString("Планер пультовой · " + sceneName + " · " + layout.getName() + " · " + view.fileTag(),
+                    pad, pad + metrics.getAscent());
+            g.setColor(theme.line);
+            g.drawLine(0, bar - 1, sourceWidth, bar - 1);
+            g.translate(0, bar);
+            painter.accept(g);
+        }, theme);
+        return new Rendered(image, sourceWidth, sourceHeight);
     }
 
     private static BufferedImage paint(Dimension size, java.util.function.Consumer<Graphics2D> body, RoomTheme theme) {

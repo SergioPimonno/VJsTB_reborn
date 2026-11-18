@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * Проверка «канвас не вмещает маски» (запрос 2026-09-30): размещение вылезает за
  * канвас, если его маска (с учётом множителя экрана-сетки, см. {@link MaskGeometry})
- * заходит за правый или нижний край — такой экран в экспорте канваса был бы молча
+ * заходит за любой край, включая отрицательные X/Y — такой экран в экспорте канваса был бы молча
  * обрезан.
  */
 public final class CanvasFit {
@@ -39,8 +39,8 @@ public final class CanvasFit {
                 continue;
             }
             MaskGeometry g = MaskGeometry.of(scr, model.typeOf(scr), model.getWorkspace());
-            int ox = Math.max(0, pl.getX() + g.width() - widthPx);
-            int oy = Math.max(0, pl.getY() + g.height() - heightPx);
+            int ox = Math.max(Math.max(0, -pl.getX()), pl.getX() + g.width() - widthPx);
+            int oy = Math.max(Math.max(0, -pl.getY()), pl.getY() + g.height() - heightPx);
             if (ox > 0 || oy > 0) {
                 out.add(new Overflow(pl, scr, ox, oy));
             }

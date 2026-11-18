@@ -15,6 +15,18 @@ import java.awt.Point;
  */
 final class CanvasViewport {
 
+    /** Apply size and scroll together on the EDT. Deferring only the scroll lets the next wheel event
+     *  combine the new scale with the old position and moves the zoom anchor. */
+    static void position(javax.swing.JComponent canvas, javax.swing.JViewport viewport, Point position) {
+        Dimension size = canvas.getPreferredSize();
+        Dimension extent = viewport.getExtentSize();
+        size = new Dimension(Math.max(size.width, extent.width), Math.max(size.height, extent.height));
+        viewport.setViewSize(size);
+        viewport.setViewPosition(new Point(
+                Math.max(0, Math.min(position.x, size.width - extent.width)),
+                Math.max(0, Math.min(position.y, size.height - extent.height))));
+    }
+
     /** Стартовый (и минимальный) размер мира, модельные единицы. */
     static final double MIN_WORLD_W = 800;
     static final double MIN_WORLD_H = 500;

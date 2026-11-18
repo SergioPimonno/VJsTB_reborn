@@ -215,7 +215,7 @@ final class SchemaInteractionController extends MouseAdapter {
             @Override
             public void mousePressed(MouseEvent e) {
                 stopAutoScroll();
-                if (panel.placementActive()) { // режим «призрак»: клик ставит блок, правая кнопка отменяет
+                if (panel.placementActive() && !SwingUtilities.isMiddleMouseButton(e)) { // режим «призрак»: клик ставит блок, правая кнопка отменяет
                     if (SwingUtilities.isLeftMouseButton(e)) {
                         panel.commitPlacement(panel.toModel(e.getPoint()));
                     } else {
@@ -544,7 +544,12 @@ final class SchemaInteractionController extends MouseAdapter {
                         Point newPos = new Point(
                                 Math.max(0, Math.min(maxX, panel.panStartViewPosition.x - dx)),
                                 Math.max(0, Math.min(maxY, panel.panStartViewPosition.y - dy)));
+                        Point previous = sp.getViewport().getViewPosition();
                         sp.getViewport().setViewPosition(newPos);
+                        if (panel.placementActive()) {
+                            panel.movePlacement(panel.toModel(new Point(e.getX() + newPos.x - previous.x,
+                                    e.getY() + newPos.y - previous.y)));
+                        }
                     }
                     return;
                 }
@@ -770,7 +775,7 @@ final class SchemaInteractionController extends MouseAdapter {
                 if (panel.panStartScreen != null) {
                     panel.panStartScreen = null;
                     panel.panStartViewPosition = null;
-                    panel.setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
+                    panel.setCursor(Cursor.getPredefinedCursor(panel.placementActive() ? Cursor.CROSSHAIR_CURSOR : Cursor.DEFAULT_CURSOR));
                     return;
                 }
                 if (panel.resizeNode != null) {
@@ -926,7 +931,13 @@ final class SchemaInteractionController extends MouseAdapter {
                     if (sp != null) {
                         javax.swing.JScrollBar bar = e.isShiftDown() ? sp.getHorizontalScrollBar()
                                 : sp.getVerticalScrollBar();
+                        Point previous = sp.getViewport().getViewPosition();
                         bar.setValue(bar.getValue() + e.getUnitsToScroll() * bar.getUnitIncrement());
+                        if (panel.placementActive()) {
+                            Point now = sp.getViewport().getViewPosition();
+                            panel.movePlacement(panel.toModel(new Point(e.getX() + now.x - previous.x,
+                                    e.getY() + now.y - previous.y)));
+                        }
                     }
                 }
             }

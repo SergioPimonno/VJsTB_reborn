@@ -72,8 +72,29 @@ public final class RiggingSchemaImageWriter {
     private RiggingSchemaImageWriter() {
     }
 
+    public record Rendered(BufferedImage image, int sourceWidth, int sourceHeight) { }
+
     public static BufferedImage render(Screen screen, CabinetType type, RiggingCalc.Result result,
             TrussCalc.Result truss) {
+        return renderBounded(screen, type, result, truss, 1, Integer.MAX_VALUE, Integer.MAX_VALUE, false).image();
+    }
+
+    /** Paint directly into the final buffer. Print colors are local: the engineer's live Palette never changes. */
+    public static Rendered renderBounded(Screen screen, CabinetType type, RiggingCalc.Result result,
+            TrussCalc.Result truss, double dpiScale, int maxWidth, int maxHeight, boolean print) {
+        if (!Double.isFinite(dpiScale) || dpiScale <= 0 || maxWidth < 1 || maxHeight < 1
+                || screen.getCols() < 1 || screen.getRows() < 1 || screen.getCols() > 1_000_000
+                || screen.getRows() > 1_000_000 || result.points().size() > 100_000
+                || truss.totalPieceCount() > 100_000) {
+            throw new IllegalArgumentException("Invalid rigging image dimensions");
+        }
+        Color background = print ? Color.WHITE : Palette.BG;
+        Color text = print ? Color.BLACK : Palette.TEXT;
+        Color warning = print ? new Color(0xb03020) : Palette.WARN;
+        Color border = print ? new Color(0x888888) : Palette.BORDER;
+        Color muted = print ? new Color(0x555555) : Palette.MUTED;
+        Color cabinet = print ? new Color(0xe5e7eb) : Palette.PHASE_NONE;
+
         int gridW = Math.max(1, screen.getCols() * CELL);
         int gridH = Math.max(1, screen.getRows() * CELL);
         int pointCount = result.points().size();
@@ -88,13 +109,13 @@ public final class RiggingSchemaImageWriter {
         // целиком", просто другая причина (не свес, а нехватка подходящей длины в каталоге).
         double kitOverageMm = truss.pieces() != null ? Math.max(0, truss.totalKitLengthMm() - truss.targetLengthMm())
                 : 0;
-        int extraLeftPx = pxPerMm > 0 ? Math.max(0, (int) Math.round(truss.gridLeftOffsetMm() * pxPerMm)) : 0;
+        int extraLeftPx = pxPerMm > 0 ? Math.max(0, coordinate(truss.gridLeftOffsetMm() * pxPerMm)) : 0;
         int extraRightPx = pxPerMm > 0
-                ? Math.max(0, (int) Math.round((truss.gridRightOffsetMm() + kitOverageMm) * pxPerMm)) : 0;
+                ? Math.max(0, coordinate((truss.gridRightOffsetMm() + kitOverageMm) * pxPerMm)) : 0;
 
         int labelColW = labelColumnWidth();
         int tableW = labelColW + pointCount * POINT_COL_W;
-        int width = Math.max(gridW + extraLeftPx + extraRightPx, tableW) + MARGIN * 2;
+        int width = Math.max(Math.addExact(Math.addExact(gridW, extraLeftPx), extraRightPx), tableW) + MARGIN * 2;
 
         boolean warnShort = truss.shorterThanScreenWarning();
         int titleY = MARGIN + 14;
@@ -104,25 +125,32 @@ public final class RiggingSchemaImageWriter {
         int tableTopY = tableTitleY + 10;
         int height = tableTopY + ROW_LABELS.length * ROW_H + MARGIN;
 
-        BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        int sourceWidth = coordinate(Math.ceil(width * dpiScale));
+        int sourceHeight = coordinate(Math.ceil(height * dpiScale));
+        double ratio = Math.min(1, Math.min((double) maxWidth / sourceWidth, (double) maxHeight / sourceHeight));
+        int targetWidth = Math.max(1, (int) Math.floor(sourceWidth * ratio));
+        int targetHeight = Math.max(1, (int) Math.floor(sourceHeight * ratio));
+        if ((long) targetWidth * targetHeight > 80_000_000L) throw new IllegalArgumentException("Rigging image exceeds 80 MP");
+        BufferedImage img = new BufferedImage(targetWidth, targetHeight, BufferedImage.TYPE_INT_RGB);
         Graphics2D g2 = img.createGraphics();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g2.setColor(Palette.BG);
-        g2.fillRect(0, 0, width, height);
+        g2.setColor(background);
+        g2.fillRect(0, 0, targetWidth, targetHeight);
+        g2.scale(dpiScale * ratio, dpiScale * ratio);
 
-        g2.setColor(Palette.TEXT);
+        g2.setColor(text);
         g2.setFont(g2.getFont().deriveFont(Font.BOLD, 15f));
         g2.drawString(screen.getName() + " — точки подвеса", MARGIN, titleY);
         if (warnShort) {
-            g2.setColor(Palette.WARN);
+            g2.setColor(warning);
             g2.setFont(g2.getFont().deriveFont(Font.BOLD, 12f));
             g2.drawString("Ферма короче ширины экрана", MARGIN, warnY);
         }
 
         int gridX = MARGIN + extraLeftPx;
         drawTruss(g2, truss, gridX, gridY - TRIANGLE_H - TRUSS_GAP - TRUSS_H, pxPerMm);
-        g2.setColor(Color.YELLOW);
+        g2.setColor(print ? new Color(0x8a6500) : Color.YELLOW);
         for (RiggingCalc.PointLoad p : result.points()) {
             int px = gridX + (widthMm > 0 ? (int) Math.round(p.xMm() / widthMm * gridW) : gridW / 2);
             drawDownwardTriangle(g2, px, gridY, TRIANGLE_H);
@@ -131,22 +159,22 @@ public final class RiggingSchemaImageWriter {
         for (CabinetInstance c : screen.getCabinets()) {
             int x = gridX + c.getColIndex() * CELL;
             int y = gridY + c.getRowIndex() * CELL;
-            g2.setColor(c.isHidden() ? Palette.BG : Palette.PHASE_NONE);
+            g2.setColor(c.isHidden() ? background : cabinet);
             g2.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
-            g2.setColor(c.isHidden() ? Palette.BORDER : Palette.MUTED);
+            g2.setColor(c.isHidden() ? border : muted);
             g2.drawRect(x + 1, y + 1, CELL - 2, CELL - 2);
         }
 
-        g2.setColor(Palette.TEXT);
+        g2.setColor(text);
         g2.setFont(g2.getFont().deriveFont(Font.BOLD, 13f));
         g2.drawString("Нагрузка по точкам подвеса", MARGIN, tableTitleY);
 
         g2.setFont(g2.getFont().deriveFont(Font.BOLD, 11f));
         for (int r = 0; r < ROW_LABELS.length; r++) {
-            g2.setColor(Palette.TEXT);
+            g2.setColor(text);
             g2.drawString(ROW_LABELS[r], MARGIN, tableTopY + r * ROW_H + ROW_H - 6);
         }
-        g2.setColor(Palette.BORDER);
+        g2.setColor(border);
         int dividerX = MARGIN + labelColW - 8;
         g2.drawLine(dividerX, tableTopY - 4, dividerX, tableTopY + ROW_LABELS.length * ROW_H);
 
@@ -155,19 +183,24 @@ public final class RiggingSchemaImageWriter {
         int tableX = MARGIN + labelColW;
         for (RiggingCalc.PointLoad p : result.points()) {
             int colCenter = tableX + p.index() * POINT_COL_W + POINT_COL_W / 2;
-            g2.setColor(p.overCapacity() ? Palette.WARN : Palette.TEXT);
+            g2.setColor(p.overCapacity() ? warning : text);
             drawCentered(g2, fm, String.valueOf(p.index() + 1), colCenter, tableTopY + ROW_H - 6);
             drawCentered(g2, fm, row(p.xMm()), colCenter, tableTopY + 2 * ROW_H - 6);
             drawCentered(g2, fm, row(p.loadKg()), colCenter, tableTopY + 3 * ROW_H - 6);
         }
 
         g2.dispose();
-        return img;
+        return new Rendered(img, sourceWidth, sourceHeight);
     }
 
     /** Целое округление — точная десятая доля мм/кг для читаемости в узкой колонке
      *  роли не играет, реальную позицию/нагрузку уже даёт живой диалог после расчёта
      *  ({@code SetupStagePanel.calculateRiggingPoints}), эта картинка — обзорная схема. */
+    private static int coordinate(double v) {
+        if (!Double.isFinite(v) || Math.abs(v) > 1_000_000_000) throw new IllegalArgumentException("Rigging geometry is too large");
+        return (int) Math.round(v);
+    }
+
     private static String row(double v) {
         return UiKit.fmt(Math.round(v));
     }

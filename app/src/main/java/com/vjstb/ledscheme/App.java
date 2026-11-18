@@ -29,6 +29,10 @@ import javax.swing.UIManager;
 public class App {
 
     public static void main(String[] args) {
+        if (com.vjstb.ledscheme.api.ApiHeadless.handles(args)) {
+            com.vjstb.ledscheme.api.ApiHeadless.main(args);
+            return;
+        }
         // Лог запуска (запрос 2026-09-30, пункт 7 — «программа не открывается на
         // диске D:»): под javaw/jpackage-лаунчером консоли нет, и причина отказа
         // запуска раньше нигде не оставалась. Обработчик необработанных исключений
@@ -109,6 +113,13 @@ public class App {
         }
         checkForUpdatesInBackground(frame, settings);
         syncLibraryInBackground(model, settings);
+        try {
+            var api = com.vjstb.ledscheme.api.ExternalApi.forGui(model);
+            com.vjstb.ledscheme.ui.AgentVisuals.attach(api);
+            if (api.lastError() != null) startupLog.write("Внешний API: " + api.lastError());
+        } catch (RuntimeException ex) {
+            startupLog.writeThrowable("Внешний API не запущен", ex);
+        }
     }
 
     /** Проверка обновлений при запуске (см. class-javadoc update.VersionManifest) —

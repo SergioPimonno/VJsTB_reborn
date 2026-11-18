@@ -159,11 +159,17 @@ final class SchemaContextMenus {
 
     /** Контекстное меню для КЛИКА ПРАВОЙ по связи, входящей в многовыделение (см.
      *  {@link #handleRightClick}) — только общие для группы действия (удаление,
-     *  перетрассировка), подробное меню одной связи ({@link #showEdgeMenu}) для
-     *  группы неприменимо (цвет/подпись/маршрут — свойства ОДНОЙ конкретной связи).
+     *  перетрассировка, цвет), подробное меню одной связи ({@link #showEdgeMenu}) для
+     *  группы неприменимо целиком (например, редактирование отдельной подписи).
      *  Тот же приём, что {@link #showMultiNodeMenu} для узлов. */
     void showMultiEdgeMenu(int x, int y) {
+        buildMultiEdgeMenu().show(panel, x, y);
+    }
+
+    JPopupMenu buildMultiEdgeMenu() {
         JPopupMenu menu = new JPopupMenu();
+        addEdgeColorMenuItems(menu, List.copyOf(panel.selectedEdges));
+        menu.addSeparator();
         javax.swing.JMenuItem reroute = new javax.swing.JMenuItem(
                 "Перетрассировать выбранные (" + panel.selectedEdges.size() + ")");
         reroute.addActionListener(ev -> panel.rerouteSelected());
@@ -172,7 +178,7 @@ final class SchemaContextMenus {
         javax.swing.JMenuItem del = new javax.swing.JMenuItem("Удалить выбранные (" + panel.selectedEdges.size() + ")");
         del.addActionListener(ev -> panel.deleteSelected());
         menu.add(del);
-        menu.show(panel, x, y);
+        return menu;
     }
 
     /** Контекстное меню для КЛИКА ПРАВОЙ по узлу, входящему в многовыделение (см.
@@ -744,26 +750,7 @@ final class SchemaContextMenus {
         });
         menu.add(dashedItem);
 
-        javax.swing.JMenuItem colorItem = new javax.swing.JMenuItem("Цвет линии");
-        colorItem.addActionListener(ev -> {
-            Color initial = edge.getColor() != null ? new Color(edge.getColor()) : panel.style.defaultEdgeColor;
-            Color chosen = UiKit.showColorChooser(panel, "Цвет линии связи", initial, panel.settings);
-            if (chosen != null) {
-                panel.model.setSchemaEdgeColor(edge, chosen.getRGB());
-                panel.onChanged.run();
-                panel.repaint();
-            }
-        });
-        menu.add(colorItem);
-        if (edge.getColor() != null) {
-            javax.swing.JMenuItem resetColor = new javax.swing.JMenuItem("Сбросить цвет линии");
-            resetColor.addActionListener(ev -> {
-                panel.model.setSchemaEdgeColor(edge, null);
-                panel.onChanged.run();
-                panel.repaint();
-            });
-            menu.add(resetColor);
-        }
+        addEdgeColorMenuItems(menu, List.of(edge));
 
         javax.swing.JMenuItem fontSizeItem = new javax.swing.JMenuItem("Размер шрифта");
         fontSizeItem.addActionListener(ev -> promptFontSize("Размер шрифта подписи связи", edge.getFontSize(), schemeEdgeFontSize(), size -> {
@@ -782,6 +769,42 @@ final class SchemaContextMenus {
             menu.add(resetLabelPos);
         }
 
+        addEdgeRoutingMenuItems(menu, edge);
+        menu.show(panel, x, y);
+    }
+
+    /** One chooser for the captured selection; a reset restores each edge's own automatic cable/role color. */
+    void addEdgeColorMenuItems(JPopupMenu menu, List<SchemaEdge> targets) {
+        if (targets.isEmpty()) return;
+        boolean multi = targets.size() > 1;
+        String title = multi ? "Цвет выбранных линий (" + targets.size() + ")" : "Цвет линии";
+        javax.swing.JMenuItem colorItem = new javax.swing.JMenuItem(title);
+        colorItem.addActionListener(ev -> {
+            Integer first = targets.getFirst().getColor();
+            Color initial = first != null && targets.stream().allMatch(e -> Objects.equals(e.getColor(), first))
+                    ? new Color(first) : panel.style.defaultEdgeColor;
+            Color chosen = UiKit.showColorChooser(panel, title, initial, panel.settings);
+            if (chosen != null) {
+                panel.model.setSchemaEdgesColor(targets, chosen.getRGB());
+                panel.onChanged.run();
+                panel.repaint();
+            }
+        });
+        menu.add(colorItem);
+        if (targets.stream().anyMatch(e -> e.getColor() != null)) {
+            javax.swing.JMenuItem resetColor = new javax.swing.JMenuItem(multi
+                    ? "Сбросить цвет выбранных линий (" + targets.size() + ")" : "Сбросить цвет линии");
+            resetColor.addActionListener(ev -> {
+                panel.model.setSchemaEdgesColor(targets, null);
+                panel.onChanged.run();
+                panel.repaint();
+            });
+            menu.add(resetColor);
+        }
+
+    }
+
+    private void addEdgeRoutingMenuItems(JPopupMenu menu, SchemaEdge edge) {
         // «Маршрут ▸» (docs/schema-ports-rework/PLAN.md, задача T4.4/§2.6) — прямое
         // переключение режима прокладки, в отличие от «Выпрямить» ниже (которое
         // только стирает изломы, не трогая сам режим).
@@ -830,7 +853,6 @@ final class SchemaContextMenus {
             panel.repaint();
         });
         menu.add(del);
-        menu.show(panel, x, y);
     }
 
     void showWaypointMenu(SchemaEdge edge, int index, int x, int y) {

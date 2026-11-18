@@ -166,6 +166,8 @@ public class AppModel {
                               List<com.vjstb.ledscheme.model.ContentLayer> contentLayersSnapshot,
                               List<com.vjstb.ledscheme.model.SurfaceGroup> surfaceGroupsSnapshot,
                               List<com.vjstb.ledscheme.model.ContentMapping> contentMappingsSnapshot,
+                              java.util.Map<Screen, List<ControllerInstance>> controllersSnapshot,
+                              com.vjstb.ledscheme.service.stageviz.StageVizState stageVizState,
                               String screenId) {
     }
 
@@ -195,6 +197,38 @@ public class AppModel {
 
     private final Deque<UndoEntry> undoStack = new ArrayDeque<>();
     private final List<Listener> listeners = new ArrayList<>();
+    /** Planner commits need revision/UI updates without rebuilding every application stage. EDT only. */
+    private final List<Listener> layoutListeners = new ArrayList<>();
+    private int networkDialogsOpen;
+    private final List<java.util.function.BooleanSupplier> networkEditGuards = new ArrayList<>();
+
+    /** EDT only: nested modal dialogs and live canvas gestures keep references to editable plan objects. */
+    public Runnable holdNetworkEditor() {
+        networkDialogsOpen++;
+        boolean[] released={false};
+        return ()->{if(!released[0]){released[0]=true;networkDialogsOpen--;}};
+    }
+    public Runnable watchNetworkEditor(java.util.function.BooleanSupplier busy) {
+        networkEditGuards.add(busy);
+        return ()->networkEditGuards.remove(busy);
+    }
+    public boolean isNetworkEditorBusy() {
+        return networkDialogsOpen>0 || networkEditGuards.stream().anyMatch(java.util.function.BooleanSupplier::getAsBoolean);
+    }
+
+    private int vehicleEditorsOpen;
+
+    /** Transport dialogs keep independent working copies. API writes must not race their later saves.
+     * EDT only. The returned idempotent release belongs to one visible dialog, including hide/dispose. */
+    public Runnable holdVehicleEditor() {
+        vehicleEditorsOpen++;
+        boolean[] released = {false};
+        return () -> { if (!released[0]) { released[0] = true; vehicleEditorsOpen--; } };
+    }
+
+    public boolean isVehicleEditorOpen() { return vehicleEditorsOpen > 0; }
+    private final Map<com.vjstb.ledscheme.model.ControlRoomLayout, com.vjstb.ledscheme.service.room.RoomHistory>
+            roomHistories = new java.util.WeakHashMap<>();
 
     public AppModel(WorkspaceStore store) {
         this.store = store;
@@ -208,6 +242,52 @@ public class AppModel {
             pruneUnknownChainUnits(project);
         }
         normalizeStructureCells(workspace.getProjects());
+    }
+
+    private AppModel(Workspace detached, Project project, Scene scene) {
+        this.store = null;
+        this.libraryStore = null;
+        this.workspace = detached;
+        this.currentProject = project;
+        this.currentScene = scene;
+    }
+
+    /** Detached scene + library for background rendering/export. Capture on the model thread, then use only
+     * the returned instance in the worker. It has no storage or GUI listeners and cannot save over user files. */
+    public AppModel snapshotForScene(Scene scene) {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper()
+                .disable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        Workspace detached = new Workspace();
+        detached.setLibrary(mapper.convertValue(workspace.getLibrary(), com.vjstb.ledscheme.model.Library.class));
+        Project parent = workspace.getProjects().stream().filter(p -> p.getScenes().contains(scene)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Scene is not in this workspace"));
+        Project project = new Project();
+        project.setId(parent.getId());
+        project.setName(parent.getName());
+        Scene copy = mapper.convertValue(scene, Scene.class);
+        project.getScenes().add(copy);
+        detached.getProjects().add(project);
+        return new AppModel(detached, project, copy);
+    }
+
+    /** Evaluate library-only edits on an independent copy. No projects, listeners, undo or disk writes.
+     * Import must reject changes requiring project reconciliation before committing this library. */
+    public <T> T previewLibraryEdit(java.util.function.Function<AppModel,T> body) {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper()
+                .disable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        Workspace detached = new Workspace();
+        detached.setLibrary(mapper.convertValue(workspace.getLibrary(), com.vjstb.ledscheme.model.Library.class));
+        AppModel shadow = new AppModel(detached, null, null);
+        shadow.batchDepth = 1;
+        return body.apply(shadow);
+    }
+
+    /** Commit a fully validated library-only import: durable atomic file replacement precedes visibility.
+     * Project objects and scene selection/undo are untouched. No module/PSU reconciliation is allowed here. */
+    public void commitLibraryImport(com.vjstb.ledscheme.model.Library prepared) {
+        libraryStore.save(prepared);
+        workspace.setLibrary(prepared);
+        fireChanged();
     }
 
     /** Нормализация ячеек наземного конструктива при загрузке (запрос 2026-10-01): дубли
@@ -287,6 +367,14 @@ public class AppModel {
         listeners.add(l);
     }
 
+    public void addLayoutListener(Listener l) { layoutListeners.add(l); }
+    public void removeLayoutListener(Listener l) { layoutListeners.remove(l); }
+
+    /** The same per-layout undo/redo stack is used by the planner window and external engineering agents. */
+    public com.vjstb.ledscheme.service.room.RoomHistory roomHistory(com.vjstb.ledscheme.model.ControlRoomLayout layout) {
+        return roomHistories.computeIfAbsent(layout, ignored -> new com.vjstb.ledscheme.service.room.RoomHistory());
+    }
+
     /** Отписка — для немодальных окон, создаваемых заново при каждом открытии (окно плана
      *  пола {@code ui.FloorPlanDialog}, 2026-10-01): без неё каждое открытие оставляло бы
      *  висящего слушателя. */
@@ -295,6 +383,7 @@ public class AppModel {
     }
 
     private void fireChanged() {
+        if (batchDepth > 0) return;
         // Копия — слушатель может отписаться (закрыть своё окно) прямо из оповещения.
         for (Listener l : new ArrayList<>(listeners)) {
             l.onModelChanged();
@@ -302,6 +391,7 @@ public class AppModel {
     }
 
     private void persist() {
+        if (store == null) throw new IllegalStateException("A render snapshot cannot be saved");
         if (layoutSaveTimer != null) {
             layoutSaveTimer.stop();
         }
@@ -366,6 +456,49 @@ public class AppModel {
             if (batchDepth == 0) {
                 changed();
             }
+        }
+    }
+
+    /** An API scene edit is atomic, including failures after the undo history reaches its limit.
+     * Keep the actual snapshot and the previous history rather than comparing stack depths (a full stack
+     * has the same depth after pushing). The temporary screen selection is never exposed to UI listeners. */
+    public <T> T runAtomicBatch(String label, boolean structural, List<Screen> screens, Runnable prepare,
+                               java.util.function.Supplier<T> body) {
+        if (batchDepth != 0 || currentScene == null) {
+            throw new IllegalStateException("Atomic scene edit requires a current scene and no active batch");
+        }
+        var history = new java.util.ArrayDeque<>(undoStack);
+        Screen selected = currentScreen;
+        undoExtraScreens = screens == null || screens.isEmpty() ? null : new ArrayList<>(screens);
+        pushUndo(label, structural);
+        UndoEntry checkpoint = undoStack.peek();
+        batchDepth++;
+        try {
+            if (prepare != null) prepare.run();
+            return body.get();
+        } catch (RuntimeException | Error e) {
+            restore(checkpoint);
+            undoStack.clear();
+            undoStack.addAll(history);
+            throw e;
+        } finally {
+            currentScreen = selected != null && currentScene.getScreens().contains(selected) ? selected : null;
+            // A nested editor command may prepare its own extra-screen snapshot while pushUndo is suppressed.
+            // The atomic batch already owns its checkpoint; do not leak that pending list into the next UI action.
+            undoExtraScreens = null;
+            batchDepth--;
+            changed();
+        }
+    }
+
+    /** One atomic full 3D layout edit, including layout lifecycle/cameras. The flag cannot leak to another UI undo. */
+    public <T> T runAtomicStageVizBatch(String label, java.util.function.Supplier<T> body) {
+        boolean previous = captureFullStageVizUndo;
+        captureFullStageVizUndo = true;
+        try {
+            return runAtomicBatch(label, false, List.of(), null, body);
+        } finally {
+            captureFullStageVizUndo = previous;
         }
     }
 
@@ -485,15 +618,23 @@ public class AppModel {
         pushUndo("Удаление проекционной плоскости", true);
         String id = surface.getId();
         currentScene.getProjectionSurfaces().remove(surface);
-        for (ContentCanvas canvas : currentScene.getCanvases()) {
-            canvas.getPlacements().removeIf(p -> id.equals(p.getScreenId()));
-        }
-        for (com.vjstb.ledscheme.model.StageVizLayout l : currentScene.getStageVizLayouts()) {
-            l.getPlacements().removeIf(p -> id.equals(p.getScreenId()));
-        }
+        removeTargetPlacements(id);
         surfaceTypes.remove(ProjectionSurfaces.TYPE_ID_PREFIX + id);
         pruneEmptySurfaceGroups(currentScene);
         changed();
+    }
+
+    /** Remove target references only on deletion; screen/surface conversion preserves the shared id. */
+    private void removeTargetPlacements(String id) {
+        for (ContentCanvas canvas : currentScene.getCanvases()) {
+            canvas.getPlacements().removeIf(p -> id.equals(p.getScreenId()));
+        }
+        for (var layout : currentScene.getStageVizLayouts()) {
+            layout.getPlacements().removeIf(p -> id.equals(p.getScreenId()));
+        }
+        for (var mapping : currentScene.getContentMappings()) {
+            mapping.getRects().removeIf(p -> id.equals(p.getScreenId()));
+        }
     }
 
     // ---- группы проекционных плоскостей (отдельно от групп экранов, см. model.SurfaceGroup) ----
@@ -732,6 +873,7 @@ public class AppModel {
             }));
         }
         layoutSaveTimer.restart();
+        for (Listener listener : new ArrayList<>(layoutListeners)) listener.onModelChanged();
     }
 
     /** Дописать на диск отложенные правки раскладок (закрытие окна Планера, выход из приложения). */
@@ -1207,12 +1349,18 @@ public class AppModel {
 
     public void removeControllerFromScreen(Screen screen, String controllerInstanceId) {
         pushUndo("Удаление контроллера с экрана");
+        removeControllerNoNotify(screen, controllerInstanceId);
+        changed();
+    }
+
+    /** Shared with owner-screen deletion/conversion: no nested history or intermediate notifications. */
+    private void removeControllerNoNotify(Screen screen, String controllerInstanceId) {
         Scene scene = sceneContaining(screen);
         // Сквозной сценовой offset/размер удаляемого контроллера — ДО удаления,
         // чтобы сдвинуть номера портов контроллеров, стоящих за ним (см.
-        // shiftSceneChainPorts): портов удаляемого контроллера ЭТО не касается —
-        // их цепочки просто перестают резолвиться в конкретный контроллер, как и
-        // раньше, но не удаляются (баг-репорт: удаление контроллера из середины
+        // shiftSceneChainPorts). Сначала снимаем привязки к его собственным портам:
+        // оставленный номер после сдвига стал бы портом СЛЕДУЮЩЕГО контроллера.
+        // Маршруты сохраняются без порта для переназначения (баг-репорт: удаление из середины
         // списка "ломало" расключение следующих контроллеров — они физически
         // остаются на своих портах, а offset других контроллеров уменьшился).
         ControllerInstance removed = controllerById(scene, controllerInstanceId);
@@ -1234,10 +1382,19 @@ public class AppModel {
                     link != null && controllerInstanceId.equals(link.getControllerId()));
         }
         if (removed != null && removedCount > 0) {
+            for (SignalChain chain : scene.getSignalChains()) {
+                Integer port = chain.getPortNumber();
+                if (port != null && port > removedOffset && port <= removedOffset + removedCount) {
+                    chain.setPortNumber(null);
+                }
+                Integer backupPort = chain.getBackupPortNumber();
+                if (backupPort != null && backupPort > removedOffset && backupPort <= removedOffset + removedCount) {
+                    chain.setBackupPortNumber(null);
+                }
+            }
             shiftSceneChainPorts(scene, removedOffset + removedCount, -removedCount);
         }
         renumberControllers(scene);
-        changed();
     }
 
     // ---- замена контроллера (запрос 2026-10-03) ----
@@ -2018,6 +2175,17 @@ public class AppModel {
         return p;
     }
 
+    /** Full independent local copy (API-001). Construct and remap first, then add once; preserve selection/undo.
+     * Library entries and media files stay referenced, while all project-owned objects receive fresh ids.
+     * A copy is never linked to the original cloud revision. Project creation has no scene-level undo. */
+    public Project duplicateProject(Project source, String name) {
+        if (!workspace.getProjects().contains(source)) throw new IllegalArgumentException("Проект не найден");
+        Project copy = ProjectCopies.copy(source, name);
+        workspace.getProjects().add(copy);
+        changed();
+        return copy;
+    }
+
     public void deleteProject(Project p) {
         workspace.getProjects().remove(p);
         if (currentProject == p) {
@@ -2026,6 +2194,15 @@ public class AppModel {
             currentScreen = null;
             undoStack.clear();
         }
+        changed();
+    }
+
+    /** Project metadata is outside scene undo. Explicit target keeps another open project selected. */
+    public void updateProject(Project project, String name, String description) {
+        if (!workspace.getProjects().contains(project)) throw new IllegalArgumentException("Проект не найден");
+        project.setName(name);
+        project.setDescription(description);
+        project.setUpdatedAt(System.currentTimeMillis());
         changed();
     }
 
@@ -2096,24 +2273,65 @@ public class AppModel {
         if (currentProject == null) {
             throw new IllegalStateException("Не выбран проект");
         }
+        return addScene(currentProject, name);
+    }
+
+    /** Create in an explicitly named project without selecting it (agent working in the background). */
+    public Scene addScene(Project project, String name) {
+        if (!workspace.getProjects().contains(project)) throw new IllegalArgumentException("Проект не найден");
         Scene s = new Scene(name);
-        s.setOrderIndex(currentProject.getScenes().size());
+        s.setOrderIndex(project.getScenes().stream().mapToInt(Scene::getOrderIndex).max().orElse(-1) + 1);
         SchemaSheetMigration.ensure(s); // по листу «Схема питания»/«Схема сигнала» сразу
-        currentProject.getScenes().add(s);
-        currentProject.setUpdatedAt(System.currentTimeMillis());
+        project.getScenes().add(s);
+        project.setUpdatedAt(System.currentTimeMillis());
         changed();
         return s;
+    }
+
+    public Scene duplicateScene(Scene source, Project target, String name) {
+        if (!workspace.getProjects().contains(target) || workspace.getProjects().stream().noneMatch(p -> p.getScenes().contains(source)))
+            throw new IllegalArgumentException("Сцена или целевой проект не найдены");
+        Scene copy = ProjectCopies.copyScene(source, name);
+        copy.setOrderIndex(target.getScenes().stream().mapToInt(Scene::getOrderIndex).max().orElse(-1) + 1);
+        target.getScenes().add(copy);
+        target.setUpdatedAt(System.currentTimeMillis());
+        changed();
+        return copy;
+    }
+
+    /** Renaming/reordering scenes is project metadata, not a scene edit. Validate before mutating any field. */
+    public void updateScene(Project owner, Scene scene, String name, Integer orderIndex) {
+        if (!workspace.getProjects().contains(owner) || !owner.getScenes().contains(scene)) throw new IllegalArgumentException("Сцена не найдена в проекте");
+        if (orderIndex != null && (orderIndex < 0 || orderIndex >= owner.getScenes().size())) throw new IllegalArgumentException("orderIndex вне списка сцен");
+        scene.setName(name);
+        if (orderIndex != null) {
+            List<Scene> ordered = new ArrayList<>(owner.getScenes());
+            ordered.sort(java.util.Comparator.comparingInt(Scene::getOrderIndex));
+            ordered.remove(scene); ordered.add(orderIndex, scene);
+            for (int i = 0; i < ordered.size(); i++) ordered.get(i).setOrderIndex(i);
+            owner.setScenes(ordered);
+        }
+        owner.setUpdatedAt(System.currentTimeMillis());
+        changed();
     }
 
     public void deleteScene(Scene s) {
         if (currentProject == null) {
             return;
         }
-        currentProject.getScenes().remove(s);
+        deleteScene(currentProject, s);
+    }
+
+    public void deleteScene(Project owner, Scene s) {
+        if (!workspace.getProjects().contains(owner) || !owner.getScenes().contains(s)) throw new IllegalArgumentException("Сцена не найдена в проекте");
+        owner.getScenes().remove(s);
+        owner.getVehicleCaseCustomSceneIds().remove(s.getId());
+        owner.setUpdatedAt(System.currentTimeMillis());
         if (currentScene == s) {
             currentScene = null;
             currentScreen = null;
             undoStack.clear();
+            currentSchemaSheetIds.clear();
         }
         changed();
     }
@@ -2615,7 +2833,8 @@ public class AppModel {
      *  (запрос 2026-10-22: левая и правая группы собираются под 90°, центральная — под 120°). {@code
      *  moverToRight} — экран справа от опоры (иначе слева); {@code interiorAngleDeg} — угол между
      *  лицевыми поверхностями (180° — в линию); {@code towardViewer} — загиб к зрителю. Считает абсолютную
-     *  позу один раз — связь не запоминается. Одна запись отмены. */
+     *  позу и запоминает привязку: при перемещении опоры экран следует за ней; собственная ручная правка позы
+     *  или detachStructureScreen разрывают связь. Одна запись отмены. */
     public void attachStructureScreen(Screen mover, Screen reference, boolean moverToRight,
                                        double interiorAngleDeg, boolean towardViewer) {
         if (mover == reference) {
@@ -2761,8 +2980,15 @@ public class AppModel {
         if (width != null) {
             to.getStructureTowerWidths().add(new StructureTowerWidth(n, width));
         }
-        to.getStructureTowerPlacements().add(new StructureTowerPlacement(n, local.anchorX(), local.anchorZ(),
-                local.yawDeg()));
+        StructureTowerPlacement transferred = new StructureTowerPlacement(n, local.anchorX(), local.anchorZ(),
+                local.yawDeg());
+        // Смена владельца сохраняет всю мировую позу (2026-11-17, API-регрессия): плоский конструктор
+        // раньше обнулял подъём, наклон и крен, хотя X/Z/yaw пересчитывались правильно.
+        // Поза экрана меняет только X/Z/yaw; высота основания и pitch/roll башни остаются прежними.
+        transferred.setElevationMm(p.getElevationMm());
+        transferred.setPitchDeg(p.getPitchDeg());
+        transferred.setRollDeg(p.getRollDeg());
+        to.getStructureTowerPlacements().add(transferred);
         to.setStructureTowerCount(2 * (n + 1));
         ScreenLogic.removeStructureTower(from, tower);
         changed();
@@ -4582,8 +4808,19 @@ public class AppModel {
 
     /** null — сбросить на стандартный цвет режима схемы (см. SchemaCanvasPanel.edgeColor). */
     public void setSchemaEdgeColor(SchemaEdge edge, Integer rgb) {
-        pushUndo("Цвет связи");
-        edge.setColor(rgb);
+        setSchemaEdgesColor(List.of(edge), rgb);
+    }
+
+    /** Общий цвет многовыделения (2026-11-17): один снимок отмены, одно сохранение и оповещение.
+     * null снимает собственный цвет каждой линии и возвращает её цвет кабеля/роли из оформления схемы. */
+    public void setSchemaEdgesColor(java.util.Collection<SchemaEdge> edges, Integer rgb) {
+        if (currentScene == null || edges == null) return;
+        List<SchemaEdge> targets = edges.stream().filter(java.util.Objects::nonNull).distinct()
+                .filter(currentScene.getSchemaEdges()::contains)
+                .filter(edge -> !java.util.Objects.equals(edge.getColor(), rgb)).toList();
+        if (targets.isEmpty()) return;
+        pushUndo(targets.size() == 1 ? "Цвет связи" : "Цвет выбранных связей");
+        targets.forEach(edge -> edge.setColor(rgb));
         changed();
     }
 
@@ -5030,6 +5267,33 @@ public class AppModel {
         preset.setDescription(description == null ? "" : description.trim());
         preset.setCustomCategoryLabel(customCategoryLabel);
         changed();
+    }
+
+    /** Complete personal preset edit prepared and validated before this single notification.
+     * Existing nodes/controllers are assembled copies and intentionally are not rebuilt. */
+    public EquipmentPreset savePersonalEquipmentPreset(EquipmentPreset edited, boolean create) {
+        if (isSharedEquipmentPreset(edited.getId())) throw new IllegalArgumentException("Общий пресет менять нельзя");
+        EquipmentPreset target = create ? edited : workspace.getEquipmentPresets().stream()
+                .filter(p -> p.getId().equals(edited.getId())).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Личный пресет не найден"));
+        if (create) workspace.getEquipmentPresets().add(edited);
+        else {
+            target.setName(edited.getName()); target.setMode(edited.getMode()); target.setCategory(edited.getCategory());
+            target.setCompany(edited.getCompany()); target.setDescription(edited.getDescription());
+            target.setCustomCategoryLabel(edited.getCustomCategoryLabel()); target.setVendor(edited.getVendor());
+            target.setPortCount(edited.getPortCount()); target.setPortBandwidthMbps(edited.getPortBandwidthMbps());
+            target.setInputPortCount(edited.getInputPortCount()); target.setLoopPort(edited.isLoopPort());
+            target.setSeriesId(edited.getSeriesId()); target.setMaxInputCards(edited.getMaxInputCards()); target.setMaxOutputCards(edited.getMaxOutputCards());
+            target.setCards(edited.getCards()); target.setPowerConnectors(edited.getPowerConnectors());
+            target.setDefaultCardTemplateIds(edited.getDefaultCardTemplateIds()); target.setPhysical(edited.getPhysical());
+        }
+        changed(); return target;
+    }
+
+    /** Interface names/versions belong to the admin catalog; engineers can edit the default role. */
+    public void updateInterfaceTypeDefaultRole(InterfaceType type, InterfaceRole role) {
+        if (!getInterfaceTypes().contains(type)) throw new IllegalArgumentException("Интерфейс не найден");
+        type.setDefaultRole(role); changed();
     }
 
     public void deleteEquipmentPreset(EquipmentPreset preset) {
@@ -6623,7 +6887,7 @@ public class AppModel {
      *  резолвиться без переноса ссылок (см. javadoc миграции ниже); при импорте
      *  старого файла совпадение/несовпадение id неважно — импорт сопоставляет по
      *  имени, как и остальные виды. */
-    private static EquipmentPreset equipmentPresetFromLegacyControllerType(ControllerType t) {
+    public static EquipmentPreset equipmentPresetFromLegacyControllerType(ControllerType t) {
         EquipmentPreset p = new EquipmentPreset(SchemaMode.SIGNAL, SchemaNodeType.CONTROLLER, t.getName(), "");
         p.setId(t.getId());
         p.setVendor(t.getVendor());
@@ -6632,6 +6896,8 @@ public class AppModel {
         p.setInputPortCount(t.getInputPortCount());
         p.setLoopPort(t.isLoopPort());
         p.setCompany(t.getCompany());
+        // Legacy files may already contain planner dimensions; conversion must not discard them.
+        p.setPhysical(t.getPhysical() == null ? null : t.getPhysical().copy());
         List<SchemaCard> cards = new ArrayList<>();
         for (SchemaCard c : t.getCards()) {
             cards.add(c.copy());
@@ -7521,6 +7787,11 @@ public class AppModel {
 
     /** {@code dropPlacements = false} — экран превращается в поверхность с тем же id: размещения на канвасах остаются. */
     private void removeScreenNoNotify(Screen screen, boolean dropPlacements) {
+        // Controllers are stored on screens but their routes span the whole scene. Remove
+        // their physical port ranges before the owner, without intermediate notifications.
+        for (ControllerInstance controller : new ArrayList<>(screen.getControllers())) {
+            removeControllerNoNotify(screen, controller.getId());
+        }
         currentScene.getScreens().remove(screen);
         // Карты и блоки удалённого экрана пропадают вместе с ним — их звенья уходят из цепочек сцены
         // (отмена структурной правки вернёт и экран, и цепочки: они в снимке).
@@ -7539,9 +7810,7 @@ public class AppModel {
         currentScene.getSchemaEdges().removeIf(e ->
                 orphanNodeIds.contains(e.getFromNodeId()) || orphanNodeIds.contains(e.getToNodeId()));
         if (dropPlacements) {
-            for (ContentCanvas c : currentScene.getCanvases()) {
-                c.getPlacements().removeIf(p -> screen.getId().equals(p.getScreenId()));
-            }
+            removeTargetPlacements(screen.getId());
         }
     }
 
@@ -10291,6 +10560,7 @@ public class AppModel {
     /** Экраны, чьё содержимое правит ближайшая операция и которые нужно вернуть при отмене (кроме текущего):
      *  ставится ПЕРЕД {@code pushUndo}, сбрасывается им. */
     private List<Screen> undoExtraScreens;
+    private boolean captureFullStageVizUndo;
 
     /** Снимает текущее состояние сцены (экран, если выбран, + цепочки + канвасы) для
      *  «отменить». Требует только currentScene — НЕ currentScreen, т.к. правка масок
@@ -10394,8 +10664,16 @@ public class AppModel {
         for (com.vjstb.ledscheme.model.ContentLayer l : currentScene.getContentLayers()) {
             layersSnap.add(l.copy());
         }
+        // Controller routes and reservations are scene-wide even though instances live on screens.
+        // Owner deletion mutates the removed screen too, so structural reference-only snapshots
+        // cannot restore them. Copy controller lists for every screen without copying all grids.
+        java.util.Map<Screen, List<ControllerInstance>> controllers = new java.util.IdentityHashMap<>();
+        for (Screen scr : currentScene.getScreens()) {
+            controllers.put(scr, scr.getControllers().stream().map(ControllerInstance::copy).toList());
+        }
         undoStack.push(new UndoEntry(screenSnap, pc, sc, cv, sn, se, sh, actionLabel, screens, groups, meta,
-                maskProps, poses, extra, surf, vizPlacements, layersSnap, sgSnap, mapSnap, screenSnapId));
+                maskProps, poses, extra, surf, vizPlacements, layersSnap, sgSnap, mapSnap, controllers,
+                captureFullStageVizUndo ? com.vjstb.ledscheme.service.stageviz.StageVizState.capture(currentScene) : null, screenSnapId));
         while (undoStack.size() > UNDO_LIMIT) {
             undoStack.removeLast();
         }
@@ -10429,6 +10707,7 @@ public class AppModel {
     }
 
     private void restore(UndoEntry snap) {
+        if (snap.stageVizState() != null) snap.stageVizState().restore(currentScene);
         if (snap.screensSnapshot() != null) {
             currentScene.getScreens().clear();
             currentScene.getScreens().addAll(snap.screensSnapshot());
@@ -10494,6 +10773,8 @@ public class AppModel {
         if (snap.extraScreensSnapshot() != null) {
             snap.extraScreensSnapshot().forEach(ScreenLogic::restore);
         }
+        snap.controllersSnapshot().forEach((screen, controllers) ->
+                screen.setControllers(new ArrayList<>(controllers)));
     }
 
     /** Подписи отменяемых действий, сверху — самое свежее (индекс 0 = «отменить

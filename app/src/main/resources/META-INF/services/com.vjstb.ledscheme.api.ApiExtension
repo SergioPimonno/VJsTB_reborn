@@ -1,0 +1,7 @@
+com.vjstb.ledscheme.api.render.VisualApiExtension
+com.vjstb.ledscheme.api.render.RoomVisualApiExtension
+com.vjstb.ledscheme.api.render.TransportVisualApiExtension
+com.vjstb.ledscheme.api.render.NetworkVisualApiExtension
+com.vjstb.ledscheme.api.render.Stage3dApiExtension
+com.vjstb.ledscheme.api.render.TzApiExtension
+com.vjstb.ledscheme.api.render.RiggingVisualApiExtension

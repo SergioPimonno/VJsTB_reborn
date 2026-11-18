@@ -42,6 +42,7 @@ public final class PlannerEditorPanel extends JPanel implements PlannerSession.L
     private enum Tab { RACKS, PLAN }
 
     private final PlannerSession session;
+    private final AppModel.Listener externalLayoutChanged;
     private final RoomDnd.Controller dnd;
     private final RacksPanel racks;
     private final PlanPanel plan;
@@ -89,6 +90,7 @@ public final class PlannerEditorPanel extends JPanel implements PlannerSession.L
     public PlannerEditorPanel(AppModel model, RoomLibraryActions libraryActions) {
         super(new BorderLayout());
         session = new PlannerSession(model);
+        externalLayoutChanged = session::refreshExternal;
         dnd = new RoomDnd.Controller(this);
         racks = new RacksPanel(session, dnd);
         plan = new PlanPanel(session, this::refreshPlanTools);
@@ -203,6 +205,17 @@ public final class PlannerEditorPanel extends JPanel implements PlannerSession.L
     }
 
     /** Показать раскладку (или {@code null}, если у сцены их нет). */
+    @Override public void addNotify() {
+        super.addNotify();
+        session.model().addLayoutListener(externalLayoutChanged);
+    }
+
+    @Override public void removeNotify() {
+        session.model().removeLayoutListener(externalLayoutChanged);
+        session.commitLive();
+        super.removeNotify();
+    }
+
     public void showLayout(ControlRoomLayout l) {
         if (session.layout() == l) {
             session.reload();

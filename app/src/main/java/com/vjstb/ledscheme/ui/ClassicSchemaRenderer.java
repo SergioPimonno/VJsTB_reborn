@@ -462,7 +462,6 @@ final class ClassicSchemaRenderer {
             g2.setFont(panel.getFont().deriveFont(14f));
             String msg = "Схема пока пуста. Добавьте узлы оборудования справа.";
             g2.drawString(msg, SchemaCanvasPanel.MARGIN, SchemaCanvasPanel.MARGIN + 20);
-            g2.dispose();
             return;
         }
 
@@ -655,6 +654,5 @@ final class ClassicSchemaRenderer {
             }
         }
 
-        g2.dispose();
     }
 }

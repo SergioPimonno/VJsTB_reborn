@@ -269,21 +269,30 @@ class StructureLayoutPanelTest {
 
     @Test
     void screenListIsShownOnlyForAScreenFromAGroup(@TempDir Path dir) throws Exception {
-        Screen single = addScreen(dir, "Одиночный", 12);
-        StructureLayoutPanel p = panelFor(new Structure3DPanel(model, false));
-        assertFalse(p.screenListVisible(), "экран вне группы — списка нет");
-        assertTrue(p.screenNameText().contains("Одиночный"));
-
-        Screen a = group(dir);
-        model.selectScreen(a);
-        flushEdt(); // отложенная авто-расстановка группы выполняется на EDT — дожидаемся её, потом синхронизируем там же
-        SwingUtilities.invokeAndWait(p::syncFromModel);
-        assertTrue(p.screenListVisible(), "экран из группы — список экранов группы");
-        assertEquals(2, p.screenList().getModel().getSize());
-        model.selectScreen(single);
+        Screen[] single = new Screen[1];
+        StructureLayoutPanel[] panel = new StructureLayoutPanel[1];
+        // После подписки панели изменения модели тоже выполняются на EDT: иначе
+        // отложенная расстановка и поток JUnit одновременно меняют DefaultListModel.
+        SwingUtilities.invokeAndWait(() -> {
+            single[0] = addScreen(dir, "Одиночный", 12);
+            panel[0] = panelFor(new Structure3DPanel(model, false));
+            assertFalse(panel[0].screenListVisible(), "экран вне группы — списка нет");
+            assertTrue(panel[0].screenNameText().contains("Одиночный"));
+            Screen a = group(dir);
+            model.selectScreen(a);
+        });
+        flushEdt(); // дожидаемся отложенной авто-расстановки группы
+        SwingUtilities.invokeAndWait(() -> {
+            panel[0].syncFromModel();
+            assertTrue(panel[0].screenListVisible(), "экран из группы — список экранов группы");
+            assertEquals(2, panel[0].screenList().getModel().getSize());
+            model.selectScreen(single[0]);
+        });
         flushEdt();
-        SwingUtilities.invokeAndWait(p::syncFromModel);
-        assertFalse(p.screenListVisible());
+        SwingUtilities.invokeAndWait(() -> {
+            panel[0].syncFromModel();
+            assertFalse(panel[0].screenListVisible());
+        });
     }
 
     @Test

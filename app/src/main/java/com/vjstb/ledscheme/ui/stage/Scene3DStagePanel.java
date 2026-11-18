@@ -363,32 +363,8 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
     }
 
     private List<StageViz3DPanel.Item> buildItems() {
-        List<StageViz3DPanel.Item> items = new ArrayList<>();
-        StageVizLayout layout = currentLayout();
-        Scene scene = model.getCurrentScene();
-        if (layout == null || scene == null) {
-            return items;
-        }
-        for (Screen s : model.screensWithSurfaces(scene)) {
-            CabinetType t = model.typeOf(s);
-            StageVizPlacement p = layout.placementFor(s.getId());
-            if (t == null || p == null) {
-                continue;
-            }
-            StageVizCabinetLayout.Layout lay = StageVizCabinetLayout.of(s, t, model.getWorkspace());
-            List<StageViz3DPanel.CabinetBox> boxes = new ArrayList<>(lay.boxes().size());
-            for (StageVizCabinetLayout.Box b : lay.boxes()) {
-                boxes.add(new StageViz3DPanel.CabinetBox(b.xMm(), b.yMm(), b.wMm(), b.hMm(), b.depthMm(),
-                        b.cabU0(), b.cabV0(), b.cabU1(), b.cabV1(), b.maskU0(), b.maskV0(), b.maskU1(), b.maskV1()));
-            }
-            ScreenStats st = ScreenLogic.stats(s, t, model.getWorkspace());
-            String sub = st.resolutionWidthPx() + "×" + st.resolutionHeightPx() + " px";
-            items.add(new StageViz3DPanel.Item(s.getId(), s.getName(), sub, lay.widthMm(), lay.heightMm(), p,
-                    boxes, lay.maskRectMm(), lay.maskOnMissingRectsMm(),
-                    () -> StageVizTextures.cabinets(s, t, model.getWorkspace(), TEXTURE_MAX_PX),
-                    () -> layout.isContentMode() ? contentTexture(s, t) : StageVizTextures.mask(s, t, model.getWorkspace(), TEXTURE_MAX_PX)));
-        }
-        return items;
+        return com.vjstb.ledscheme.ui.StageVizSceneItems.build(model, model.getCurrentScene(), currentLayout(),
+                contentTimeSec, TEXTURE_MAX_PX, CONTENT_TEXTURE_MAX_PX);
     }
 
     /** Текстура экрана в режиме «Контент»: кадр слоёв поверх чёрного, в размере маски экрана (не больше лимита текстуры). */

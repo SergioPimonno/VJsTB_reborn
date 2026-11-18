@@ -29,7 +29,8 @@ import org.junit.jupiter.api.io.TempDir;
  *  {@code sc = 0.25} (масштаб detailMode по умолчанию) и ширине кабинета 111 мм: {@code
  *  round(111×0.25) = 28} px/кабинет, то есть 29 кабинетов рисуются на {@code 29×28 = 812}
  *  px, а старая рамка считала {@code round(29×111×0.25) = round(804.75) = 805} px — на 7 px
- *  уже, чем реальная сетка. */
+ *  уже, чем реальная сетка.
+ *  2026-11-17: теперь и сетка, и рамка округляют конечные границы; оба края равны 805 px. */
 class SceneCanvasPanelWideScreenFrameTest {
 
     private static AppModel model(Path dir) {
@@ -61,21 +62,15 @@ class SceneCanvasPanelWideScreenFrameTest {
         SceneCanvasPanel canvas = new SceneCanvasPanel(model, settings(dir));
         canvas.setDetailMode(true, false);
 
-        // Геометрия при sc=0.25 (detailMode по умолчанию, detailZoom=1): рамка начинается
-        // в (40,40) — см. SceneCanvasPanelCabinetHitTestTest; cellW=round(111×0.25)=28,
-        // последний кабинет (colIndex=28) реально нарисован на [40+28×28; 40+29×28] =
-        // [824; 852] по X — этот диапазон и должен находиться хит-тестом.
+        // Дробный шаг не округляется до умножения индекса. Рисунок и хит-тест
+        // должны совпадать на дальнем краю, даже когда cols*round(cellW) отличается на 7 px.
         int gridX = 40, gridY = 40;
-        int cellW = 28;
-        int lastCabLeft = gridX + 28 * cellW;
-        int lastCabRight = gridX + 29 * cellW;
+        double cellW = 111 * 0.25;
+        int lastCabLeft = gridX + (int) Math.round(28 * cellW);
+        int lastCabRight = gridX + (int) Math.round(29 * cellW);
         int y = gridY + 25;
-
-        // Внутри реального контура последнего кабинета, но ПРАВЕЕ старой (заниженной)
-        // рамки (gridX + 805 = 845) — до фикса здесь не находилось вообще ничего.
-        int px = lastCabRight - 4;
-        assertTrue(px > gridX + 805, "тестовая точка должна лежать за старой (багованной) рамкой");
-        assertTrue(px < lastCabRight, "и при этом внутри реально нарисованного последнего кабинета");
+        int px = lastCabRight - 2;
+        assertTrue(px < lastCabRight);
 
         Object[] hit = canvas.screenAndCabinetAtForTest(px, y);
         assertNotNull(hit, "клик по крайнему кабинету широкого экрана должен попадать хотя бы на сам экран");

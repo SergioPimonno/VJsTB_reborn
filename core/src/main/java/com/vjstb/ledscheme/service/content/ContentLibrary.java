@@ -68,6 +68,14 @@ public final class ContentLibrary implements ContentCompositor.SourceProvider {
         return entry(path).source();
     }
 
+    /** One consistent observation, including while a background video preparation finishes. */
+    public record Status(ContentSource source, boolean preparing, String error) { }
+
+    public Status inspect(String path) {
+        Entry e = entry(path);
+        return new Status(e.source(), PREPARING.equals(e.error()), e.error());
+    }
+
     /** Почему файл не открылся; {@code null} — открыт или ещё не запрашивался. */
     public String errorFor(String path) {
         return entry(path).error();

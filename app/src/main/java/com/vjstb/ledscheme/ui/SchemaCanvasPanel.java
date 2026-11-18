@@ -73,6 +73,7 @@ public class SchemaCanvasPanel extends JPanel {
     private static final double MIN_SCALE = 0.3;
     private static final double MAX_SCALE = 2.5;
     final AppModel model;
+    private final AgentVisuals.CanvasLayer agentVisuals;
     final SchemaMode mode;
     final com.vjstb.ledscheme.settings.SettingsManager settings;
     Runnable onChanged = () -> { };
@@ -375,6 +376,7 @@ public class SchemaCanvasPanel extends JPanel {
         this.model = model;
         this.mode = mode;
         this.settings = settings;
+        this.agentVisuals = new AgentVisuals.CanvasLayer(this, model, this::agentTargetBounds);
         setBackground(Palette.BG);
         setFocusable(true);
         // Переключатель "экран блоком/схемой" в Персонализации должен сразу
@@ -395,7 +397,9 @@ public class SchemaCanvasPanel extends JPanel {
         // блоков. WHEN_FOCUSED, как и Delete (см. UiKit.bindDeleteKey) — клавиша
         // ловится только пока холст схемы в фокусе, не конфликтует с копированием
         // где-либо ещё. Действия сами проверяют, есть ли что копировать/вставлять.
-        int menuMask = java.awt.Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        // The same renderer is used for background exports/API without a desktop toolkit.
+        int menuMask = java.awt.GraphicsEnvironment.isHeadless() ? java.awt.event.InputEvent.CTRL_DOWN_MASK
+                : java.awt.Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
         javax.swing.InputMap im = getInputMap(WHEN_FOCUSED);
         javax.swing.ActionMap am = getActionMap();
         im.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_C, menuMask), "schema-copy");
@@ -1760,8 +1764,8 @@ public class SchemaCanvasPanel extends JPanel {
         if (placementAction == null || placementCursor == null) {
             return;
         }
-        int x = (int) Math.round(placementCursor.x - placementW / 2);
-        int y = (int) Math.round(placementCursor.y - placementH / 2);
+        int x = Math.max(0, (int) Math.round(placementCursor.x - placementW / 2));
+        int y = Math.max(0, (int) Math.round(placementCursor.y - placementH / 2));
         int w = (int) Math.round(placementW);
         int h = (int) Math.round(placementH);
         g2.setColor(new Color(style.accent.getRed(), style.accent.getGreen(), style.accent.getBlue(), 60));
@@ -1821,8 +1825,11 @@ public class SchemaCanvasPanel extends JPanel {
         revalidate();
         repaint();
         if (vp != null) {
-            // revalidate исполняется в очереди событий раньше нашего invokeLater: к моменту установки новый размер уже есть
-            SwingUtilities.invokeLater(() -> vp.setViewPosition(view.viewPositionKeeping(mx, my, cursorInView)));
+            CanvasViewport.position(this, vp, view.viewPositionKeeping(mx, my, cursorInView));
+            if (placementActive()) {
+                Point pos = vp.getViewPosition();
+                movePlacement(toModel(new Point(pos.x + cursorInView.x, pos.y + cursorInView.y)));
+            }
         }
         return true;
     }
@@ -1846,8 +1853,8 @@ public class SchemaCanvasPanel extends JPanel {
         repaint();
         if (vp != null && minX != Double.MAX_VALUE) {
             double fx = Math.max(0, minX - MARGIN), fy = Math.max(0, minY - MARGIN);
-            SwingUtilities.invokeLater(() -> vp.setViewPosition(new Point((int) Math.round(fx * view.scale()),
-                    (int) Math.round(fy * view.scale()))));
+            CanvasViewport.position(this, vp, new Point((int) Math.round(fx * view.scale()),
+                    (int) Math.round(fy * view.scale())));
         }
     }
 
@@ -1863,6 +1870,28 @@ public class SchemaCanvasPanel extends JPanel {
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
+        agentVisuals.paint((Graphics2D) g, this::paintSchemaContents);
+    }
+
+    @Override public void repaint(long tm, int x, int y, int width, int height) {
+        if (agentVisuals != null) agentVisuals.invalidate();
+        super.repaint(tm, x, y, width, height);
+    }
+
+    java.awt.geom.Rectangle2D agentTargetBounds(com.vjstb.ledscheme.api.ApiActivity.Target target) {
+        Scene scene = model.getCurrentScene();
+        if (scene == null || target == null || target.sceneId() != null && !target.sceneId().equals(scene.getId())) return null;
+        var sheet = model.currentSchemaSheet(mode);
+        if (target.sheetId() != null && (sheet == null || !target.sheetId().equals(sheet.getId()))) return null;
+        for (SchemaNode node : nodes()) if (target.nodeId() != null ? target.nodeId().equals(node.getId())
+                : target.screenId() != null && target.screenId().equals(node.getScreenRefId())) {
+            return new java.awt.geom.Rectangle2D.Double(node.getX() * view.scale(), node.getY() * view.scale(),
+                    node.getWidth() * view.scale(), node.getHeight() * view.scale());
+        }
+        return null;
+    }
+
+    private void paintSchemaContents(Graphics2D g) {
         Graphics2D g2 = (Graphics2D) g.create();
         // Масштаб — только для ИНТЕРАКТИВНОГО вида (Ctrl+колесо, см. mouseWheelMoved);
         // renderImage (экспорт пакета документации) вызывает paint(...) напрямую в
@@ -1871,7 +1900,13 @@ public class SchemaCanvasPanel extends JPanel {
         g2.scale(view.scale(), view.scale());
         int logicalW = view.logicalSize(getWidth());
         int logicalH = view.logicalSize(getHeight());
-        paint(g2, logicalW, logicalH, settings.activeProfile().isSchemaScreensAsWiringDiagram());
+        // Content renderers borrow their context; overlays must not inherit their clip/stroke/transform.
+        Graphics2D content = (Graphics2D) g2.create();
+        try {
+            paint(content, logicalW, logicalH, settings.activeProfile().isSchemaScreensAsWiringDiagram());
+        } finally {
+            content.dispose();
+        }
         drawSnapGuides(g2, logicalW, logicalH);
         drawPlacementGhost(g2);
         drawRubberBand(g2);
@@ -1963,6 +1998,17 @@ public class SchemaCanvasPanel extends JPanel {
         return exporter.renderImageWithMargin(width, height, renderScreenWiring, dpiScale);
     }
 
+    /** Bounded API preview: scale before allocating the bitmap, including routes/labels beyond node bounds. */
+    public BufferedImage renderThumbnail(int maxWidth, int maxHeight, boolean renderScreenWiring) {
+        double[] b = exporter.exportContentBounds(1, 1);
+        double width = b[2] - b[0], height = b[3] - b[1];
+        if (!Double.isFinite(width) || !Double.isFinite(height) || width > 10_000_000 || height > 10_000_000) {
+            throw new IllegalArgumentException("Слишком большие границы схемы для превью");
+        }
+        double scale = Math.min(1, Math.min(maxWidth / (width * 1.1 + 2), maxHeight / (height * 1.1 + 2)));
+        return exporter.renderImageWithMargin(1, 1, renderScreenWiring, scale);
+    }
+
     /** {@code true}, если в «Предпочтениях» выбран классический (дорефакторинговый,
      *  «как до этого плана») рендер и хит-тестинг общей схемы (docs/schema-ports-
      *  rework/PLAN.md, задача T5.5, решение D16) — по умолчанию {@code false}
@@ -2003,7 +2049,6 @@ public class SchemaCanvasPanel extends JPanel {
             g2.setFont(getFont().deriveFont(14f));
             String msg = "Схема пока пуста. Добавьте узлы оборудования справа.";
             g2.drawString(msg, MARGIN, MARGIN + 20);
-            g2.dispose();
             return;
         }
 
@@ -2258,7 +2303,6 @@ public class SchemaCanvasPanel extends JPanel {
             }
         }
 
-        g2.dispose();
     }
 
     String resolveScreenLabel(SchemaNode n) {

@@ -22,6 +22,28 @@ public final class RoomHistory {
 
     private final Deque<String> undo = new ArrayDeque<>();
     private final Deque<String> redo = new ArrayDeque<>();
+    private boolean live;
+
+    /** A manual drag has a partially updated layout; an API edit must wait for its commit. */
+    public boolean isLive() { return live; }
+    public void beginLive() { live = true; }
+    public void endLive() { live = false; }
+
+    /** Commit one API edit to this shared stack, or restore everything without consuming undo/redo entries. */
+    public <T> T editAtomically(ControlRoomLayout layout, java.util.function.Supplier<T> edit) {
+        if (live) throw new IllegalStateException("Раскладка редактируется перетаскиванием");
+        String before = snapshot(layout);
+        try {
+            T result = edit.get();
+            undo.push(before);
+            while (undo.size() > LIMIT) undo.removeLast();
+            redo.clear();
+            return result;
+        } catch (RuntimeException | Error failure) {
+            restore(layout, before);
+            throw failure;
+        }
+    }
 
     /** Запомнить состояние до правки. */
     public void push(ControlRoomLayout layout) {

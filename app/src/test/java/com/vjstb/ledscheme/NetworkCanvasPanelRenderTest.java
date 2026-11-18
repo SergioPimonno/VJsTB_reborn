@@ -92,6 +92,14 @@ class NetworkCanvasPanelRenderTest {
     }
 
     @Test
+    void exportBoundsIncludeManualRouteOutsideDeviceBounds(@TempDir Path dir) {
+        var canvas=new NetworkCanvasPanel(model(dir),settings(dir));var plan=planWithOneDevice("net",0,0);
+        var link=new com.vjstb.ledscheme.model.NetworkLink();link.getWaypoints().add(new com.vjstb.ledscheme.model.NetworkLinkWaypoint(2000,1500));plan.getLinks().add(link);
+        canvas.setPlan(plan,null);var size=canvas.getPreferredSize();
+        assertTrue(size.width>2000,"Export must contain the remote waypoint X");assertTrue(size.height>1500,"Export must contain the remote waypoint Y");
+    }
+
+    @Test
     void renderImageOnEmptyPlanDoesNotCrash(@TempDir Path dir) {
         AppModel m = model(dir);
         SettingsManager s = settings(dir);

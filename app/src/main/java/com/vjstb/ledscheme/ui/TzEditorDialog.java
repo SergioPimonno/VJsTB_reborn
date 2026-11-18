@@ -119,6 +119,12 @@ public class TzEditorDialog extends JDialog {
     private final JTextField logoField = new JTextField();
     private final DefaultTableModel varModel = new DefaultTableModel(new Object[]{"Переменная", "Значение"}, 0);
 
+    /** API must not overwrite the editor's unsaved working copy. Read/export remain available. */
+    public static boolean isEditing(AppModel model) {
+        for (Window w : Window.getWindows()) if (w instanceof TzEditorDialog d && d.model == model && d.isDisplayable()) return true;
+        return false;
+    }
+
     public static void showWindow(Window owner, AppModel model, SettingsManager settings) {
         if (instance != null && instance.isDisplayable()) {
             instance.toFront();

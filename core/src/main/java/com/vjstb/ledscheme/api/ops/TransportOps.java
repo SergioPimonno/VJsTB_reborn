@@ -1,0 +1,127 @@
+package com.vjstb.ledscheme.api.ops;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.vjstb.ledscheme.api.*;
+import com.vjstb.ledscheme.model.*;
+import com.vjstb.ledscheme.service.*;
+import java.util.*;
+
+/** Typed transport commands. Indexed targets require a revision, and edits validate a detached plan before save.
+ * Like the existing calculator/visualizer, these data have no global scene undo. */
+public final class TransportOps {
+    private TransportOps() { }
+    private record Context(AppModel model,Scene scene,Project project,String scope,List<Scene> scenes,Map<String,Integer> counts) { }
+    private record Issue(String code,int sectionIndex,Integer placementIndex,Integer otherIndex,String message) { }
+    @FunctionalInterface private interface Edit { void apply(Context c,VehicleLoadPlan plan,JsonNode p); }
+
+    public static void register(ApiRegistry r) {
+        r.register(read("transport.get","Транспортный план и бюджет","Сохранённые количества, подсказки по кабинетам, план, оставшиеся/лишние кофры, проверки. "
+                        + "scope=SCENE/PROJECT/CUSTOM; CUSTOM использует sceneIds или сохранённый набор. Индексы от нуля действительны только при данной revision. "
+                        + "Чтение не создаёт план и не удаляет неизвестные записи библиотеки.")
+                .params(contextParams().build()).handler((c,p)->{var context=context(c.model(),p);return info(context,plan(context.scene));}));
+        r.register(read("transport.calculate","Подбор машины","Штатный VehicleCalc: оценка площади с зазорами и штабелированием по высоте каждой машины, опциональный вес. "
+                        + "rows необязательны (иначе сохранённый бюджет), count или autoCount=true. Рекомендация по площади НЕ подтверждает 2D-укладку; пустой набор не рекомендует машину.")
+                .params(contextParams().array("rows","Явные количества вместо сохранённых",false,rowSchema()).bool("checkWeight","Учитывать вес (true)",false).build())
+                .handler((c,p)->calculate(context(c.model(),p),p)));
+        r.register(write("transport.counts.set","Количество кофров","Полностью заменяет бюджет выбранной области; [] очищает, autoCount берёт число кабинетов выбранных сцен. "
+                        + "Раскладку не стирает: оставшиеся несоответствия видны в checks. Без Ctrl+Z; нужна baseRevision. Пока открыт ручной калькулятор/визуализатор — 409 transport_busy.")
+                .params(contextParams().array("rows","Тип и количество/autoCount",true,rowSchema()).bool("rememberScope","Сохранить область для следующего открытия калькулятора",false).build())
+                .handler((c,p)->{var ctx=context(c.model(),p);idle(ctx.model);var counts=rows(ctx,p.path("rows"));
+                    switch(ctx.scope){case "SCENE"->ctx.model.saveVehicleCaseCounts(ctx.scene,counts);case "PROJECT"->ctx.model.saveVehicleCaseCountsProject(ctx.project,counts);case "CUSTOM"->ctx.model.saveVehicleCaseCountsCustom(ctx.project,ctx.scenes.stream().map(Scene::getId).toList(),counts);default->throw new IllegalStateException();}
+                    if(p.path("rememberScope").asBoolean())ctx.model.saveVehicleCaseLastScope(ctx.project,ctx.scope);
+                    return info(context(c.model(),p),plan(ctx.scene));}));
+        edit(r,"transport.plan.set","Заменить транспортный план","Типизированный полный план: sections[{vehicleTypeId,placements:[{caseTypeId,xMm,yMm,rotated,vertical,stackCount,note}]}]. "
+                + "Позволяет одним вызовом перераспределить кофры между машинами, задать порядок, ориентации и примечания. [] удаляет все машины. "
+                + "Сначала проверяет весь новый план; прежний остаётся при ошибке. До 100 машин и 2000 размещений.",
+                contextParams().array("sections","Все машины по порядку",true,sectionSchema()),(c,plan,p)->{
+                    if(p.path("sections").size()>100)throw ApiException.badRequest("Не более 100 машин");
+                    List<VehicleLoadSection> sections=new ArrayList<>();for(JsonNode node:p.path("sections")){var section=new VehicleLoadSection();section.setVehicleTypeId(text(node,"vehicleTypeId"));vehicle(c.model,section.getVehicleTypeId());section.setPlacements(placements(c.model,node.path("placements")));sections.add(section);}plan.setSections(sections);
+                });
+        edit(r,"transport.sections.add","Добавить машину","Добавляет пустую машину в конец списка.",contextParams().string("vehicleTypeId","Тип машины из библиотеки",true),(c,plan,p)->{
+            var section=new VehicleLoadSection();section.setVehicleTypeId(text(p,"vehicleTypeId"));vehicle(c.model,section.getVehicleTypeId());plan.getSections().add(section);
+        });
+        edit(r,"transport.sections.update","Заменить машину","Меняет тип кузова, сохраняя кофры; если они не помещаются, отклоняет весь вызов.",sectionParams().string("vehicleTypeId","Новый тип машины",true),(c,plan,p)->section(plan,p).setVehicleTypeId(vehicle(c.model,text(p,"vehicleTypeId")).getId()));
+        edit(r,"transport.sections.delete","Убрать машину","Удаляет машину и её размещения; кофры возвращаются в остаток бюджета.",sectionParams(),(c,plan,p)->plan.getSections().remove(index(p,"sectionIndex",plan.getSections().size())));
+        edit(r,"transport.sections.reorder","Порядок машин","sectionIndices — точная перестановка всех текущих индексов; [] для пустого плана.",contextParams().array("sectionIndices","Индексы от нуля",true,integerSchema()),(c,plan,p)->{
+            var ids=p.path("sectionIndices");if(ids.size()!=plan.getSections().size())throw ApiException.badRequest("Нужны все индексы машин");var reordered=new ArrayList<VehicleLoadSection>();var used=new HashSet<Integer>();for(JsonNode n:ids){int i=n.asInt();if(i<0||i>=plan.getSections().size()||!used.add(i))throw ApiException.badRequest("Недопустимая перестановка");reordered.add(plan.getSections().get(i));}plan.setSections(reordered);
+        });
+        edit(r,"transport.placements.set","Размещения одной машины","Полная замена размещений одной машины; [] — «Убрать все». Точные мм от левого верхнего угла кузова, rotated — поворот 90°, vertical — на торец (без штабеля). "
+                + "stackCount — физическое количество, note — примечание. Другие машины сохраняются.",sectionParams().array("placements","Все размещения этой машины",true,placementSchema()),(c,plan,p)->section(plan,p).setPlacements(placements(c.model,p.path("placements"))));
+        edit(r,"transport.placements.move","Перенести кофр/стопку","Перенос целого размещения между машинами или внутри одной; сохраняет тип, количество, ориентацию и примечание. "
+                + "Если требуется одновременная перестановка нескольких кофров, используйте plan.set/placements.set.",placementParams().integer("targetSectionIndex","Целевая машина",true).number("xMm","Новый X",true).number("yMm","Новый Y",true),(c,plan,p)->{
+            var source=section(plan,p);int i=index(p,"placementIndex",source.getPlacements().size());var target=plan.getSections().get(index(p,"targetSectionIndex",plan.getSections().size()));var item=source.getPlacements().remove(i);item.setXMm(number(p,"xMm",0,0,1e7));item.setYMm(number(p,"yMm",0,0,1e7));target.getPlacements().add(item);
+        });
+        edit(r,"transport.stack.split","Разделить стопку","Отделяет count кофров в новое размещение выбранной машины; суммарное количество сохраняется. Исходная стопка остаётся непустой.",placementParams().integer("count","Отделяемое количество",true).integer("targetSectionIndex","Куда отделить",true).number("xMm","X новой стопки",true).number("yMm","Y новой стопки",true),(c,plan,p)->{
+            var source=section(plan,p);var item=source.getPlacements().get(index(p,"placementIndex",source.getPlacements().size()));if(item.isVertical())throw ApiException.badRequest("Вертикальный кофр не штабелируется");int count=integer(p,"count",1,1,item.getStackCount()-1);var target=plan.getSections().get(index(p,"targetSectionIndex",plan.getSections().size()));var copy=ApiJson.MAPPER.convertValue(item,VehicleLoadPlacement.class);copy.setStackCount(count);copy.setXMm(number(p,"xMm",0,0,1e7));copy.setYMm(number(p,"yMm",0,0,1e7));item.setStackCount(item.getStackCount()-count);target.getPlacements().add(copy);
+        });
+        edit(r,"transport.stack.merge","Объединить стопки","Суммирует две стопки одного типа в одной машине. Не обрезает количество до лимита: при превышении высоты/числа уровней весь вызов отклоняется. "
+                + "Примечания сохраняются, разные объединяются через перевод строки.",placementParams().integer("targetPlacementIndex","Индекс целевой стопки",true),(c,plan,p)->{
+            var section=section(plan,p);int from=index(p,"placementIndex",section.getPlacements().size()),to=index(p,"targetPlacementIndex",section.getPlacements().size());if(from==to)throw ApiException.badRequest("Нужны две разные стопки");var a=section.getPlacements().get(from);var b=section.getPlacements().get(to);if(!a.getCaseTypeId().equals(b.getCaseTypeId())||a.isVertical()||b.isVertical())throw ApiException.badRequest("Нужны невертикальные стопки одного типа");b.setStackCount(a.getStackCount()+b.getStackCount());String an=Objects.toString(a.getNote(),""),bn=Objects.toString(b.getNote(),"");if(!an.isBlank()&&!an.equals(bn))b.setNote(bn.isBlank()?an:bn+"\n"+an);if(Objects.toString(b.getNote(),"").length()>4000)throw ApiException.badRequest("Объединённое примечание длиннее 4000 символов");section.getPlacements().remove(from);
+        });
+        edit(r,"transport.autoPlace","Разместить остаток в машине","Штатный shelf-алгоритм UI: бюджет минус размещённое в ДРУГИХ машинах, сортировка по площади, зазоры, штабелирование по высоте. "
+                + "preferVertical=true пробует торец, иначе для типа возвращается к обычному положению. При непустой машине нужен replace=true; остаток виден в remaining. "
+                + "Эвристика не гарантирует оптимальную упаковку. До 10000 кофров на автоматический проход.",sectionParams().bool("preferVertical","Предпочесть торец",false).bool("replace","Подтвердить замену непустой раскладки",false),(c,plan,p)->{
+            var section=section(plan,p);if(!section.getPlacements().isEmpty()&&!p.path("replace").asBoolean())throw new ApiException(409,"transport_replace_required","Машина уже заполнена; replace=true для полной перераскладки");
+            Map<String,Integer> other=new HashMap<>();for(var s:plan.getSections())if(s!=section)for(var place:s.getPlacements())other.merge(place.getCaseTypeId(),place.isVertical()?1:place.getStackCount(),Integer::sum);
+            Map<CaseType,Integer> needed=new LinkedHashMap<>();int total=0;for(var entry:c.counts.entrySet()){int n=Math.max(0,entry.getValue()-other.getOrDefault(entry.getKey(),0));if(n>0){var type=type(c.model,entry.getKey());valid(type);needed.put(type,n);total+=n;}}if(total>10000)throw ApiException.badRequest("Не более 10000 кофров в автоматическом проходе");
+            var v=vehicle(c.model,section.getVehicleTypeId());valid(v);section.setPlacements(VehicleLoadLogic.pack(v,needed,p.path("preferVertical").asBoolean()).placements());
+        });
+    }
+
+    private static ApiOperation.Builder read(String name,String title,String desc){return ApiOperation.op(name,ApiScope.READ).module(Modules.VEHICLE).title(title).description(desc);}
+    private static ApiOperation.Builder write(String name,String title,String desc){return ApiOperation.op(name,ApiScope.WRITE).module(Modules.VEHICLE).title(title).description(desc).requiresRevision().sceneGuard().ownUndo();}
+    private static void idle(AppModel model){if(model.isVehicleEditorOpen())throw new ApiException(409,"transport_busy","Открыт ручной калькулятор или визуализатор транспорта со своей рабочей копией; закончите работу в нём перед записью через API");}
+    private static void edit(ApiRegistry r,String name,String title,String desc,ApiJson.SchemaBuilder schema,Edit edit){r.register(write(name,title,desc+" Без Ctrl+Z; обязательна baseRevision. Открытый ручной редактор: 409 transport_busy.")
+            .params(schema.bool("allowOverload","Явно разрешить превышение грузоподъёмности; warning сохраняется",false).build()).handler((c,p)->{
+                var ctx=context(c.model(),p);idle(ctx.model);var plan=ApiJson.MAPPER.convertValue(plan(ctx.scene),VehicleLoadPlan.class);edit.apply(ctx,plan,p);
+                if(plan.getSections().size()>100||plan.getSections().stream().mapToInt(s->s.getPlacements().size()).sum()>2000)throw ApiException.badRequest("Лимит: 100 машин, 2000 размещений");
+                var issues=issues(ctx,plan);for(var issue:issues)if(!issue.code.equals("payload_exceeded")||!p.path("allowOverload").asBoolean())throw new ApiException(409,"transport_invalid_plan",issue.message);
+                Object result=info(ctx,plan);ctx.model.saveVehicleLoadPlan(ctx.scene,plan);return result;
+            }));}
+    private static ApiJson.SchemaBuilder contextParams(){return ApiJson.object().string("sceneId","Целевая сцена; для PROJECT её родительский проект",true).enumString("scope","Бюджет SCENE (default), PROJECT, CUSTOM",false,"SCENE","PROJECT","CUSTOM").array("sceneIds","CUSTOM: выбранные сцены того же проекта",false,stringSchema());}
+    private static ApiJson.SchemaBuilder sectionParams(){return contextParams().integer("sectionIndex","Индекс машины от нуля",true);}
+    private static ApiJson.SchemaBuilder placementParams(){return sectionParams().integer("placementIndex","Индекс размещения от нуля",true);}
+    private static ObjectNode rowSchema(){return ApiJson.object().string("caseTypeId","Тип кофра",true).integer("count","0..100000",false).bool("autoCount","Вычислить по кабинетам, вместо count",false).build();}
+    private static ObjectNode placementSchema(){return ApiJson.object().string("caseTypeId","Тип кофра",true).number("xMm","Левый край, мм",false).number("yMm","Верхний край, мм",false).bool("rotated","Поворот 90°",false).bool("vertical","На торец",false).integer("stackCount","Количество в стопке (1)",false).string("note","Примечание до 4000 символов",false).build();}
+    private static ObjectNode sectionSchema(){return ApiJson.object().string("vehicleTypeId","Тип машины",true).array("placements","Размещения",true,placementSchema()).build();}
+    private static ObjectNode stringSchema(){return ApiJson.MAPPER.createObjectNode().put("type","string");}
+    private static ObjectNode integerSchema(){return ApiJson.MAPPER.createObjectNode().put("type","integer");}
+    private static String text(JsonNode p,String key){return ApiJson.requireText(p,key);}
+    private static double number(JsonNode p,String key,double fallback,double min,double max){double n=p.has(key)?p.path(key).asDouble():fallback;if(!Double.isFinite(n)||n<min||n>max)throw ApiException.badRequest(key+": "+min+".."+max);return n;}
+    private static int integer(JsonNode p,String key,int fallback,int min,int max){return (int)number(p,key,fallback,min,max);}
+    private static int index(JsonNode p,String key,int size){return integer(p,key,-1,0,size-1);}
+    private static VehicleLoadSection section(VehicleLoadPlan plan,JsonNode p){return plan.getSections().get(index(p,"sectionIndex",plan.getSections().size()));}
+    private static VehicleLoadPlan plan(Scene scene){return scene.getVehicleLoadPlan()==null?new VehicleLoadPlan():scene.getVehicleLoadPlan();}
+    private static Context context(AppModel model,JsonNode p){var scene=MaskEditOps.scene(model,p);var project=model.getWorkspace().getProjects().stream().filter(pr->pr.getScenes().contains(scene)).findFirst().orElseThrow();String scope=p.path("scope").asText("SCENE");
+        if(!scope.equals("CUSTOM")&&p.has("sceneIds"))throw ApiException.badRequest("sceneIds только для CUSTOM");List<Scene> scenes;
+        if(scope.equals("SCENE"))scenes=List.of(scene);else if(scope.equals("PROJECT"))scenes=project.getScenes();else{
+            List<String> ids=p.has("sceneIds")?ApiJson.MAPPER.convertValue(p.path("sceneIds"),new com.fasterxml.jackson.core.type.TypeReference<List<String>>(){}):project.getVehicleCaseCustomSceneIds();
+            if(ids.isEmpty()||ids.size()>1000||new HashSet<>(ids).size()!=ids.size())throw ApiException.badRequest("CUSTOM требует непустой уникальный набор sceneIds");scenes=new ArrayList<>();for(String id:ids)scenes.add(project.getScenes().stream().filter(s->s.getId().equals(id)).findFirst().orElseThrow(()->ApiException.notFound("Нет сцены CUSTOM в этом проекте: "+id)));
+        }
+        Map<String,Integer> saved=switch(scope){case "PROJECT"->project.getVehicleCaseCountsProject();case "CUSTOM"->project.getVehicleCaseCountsCustom();default->scene.getVehicleCaseCounts();};
+        // A different CUSTOM set cannot silently inherit the previous set's quantities.
+        if(scope.equals("CUSTOM")&&p.has("sceneIds")&&!new HashSet<>(project.getVehicleCaseCustomSceneIds()).equals(new HashSet<>(scenes.stream().map(Scene::getId).toList())))saved=Map.of();
+        Map<String,Integer> counts=new LinkedHashMap<>();if(saved!=null)saved.forEach((id,n)->{if(n!=null&&n>0)counts.put(id,n);});return new Context(model,scene,project,scope,scenes,counts);
+    }
+    private static LinkedHashMap<String,Integer> rows(Context c,JsonNode nodes){if(nodes.size()>1000)throw ApiException.badRequest("Не более 1000 типов кофров");var out=new LinkedHashMap<String,Integer>();int cabinets=ScreenLogic.cabinetCountAcross(c.scenes,c.model.getWorkspace());Set<String> seen=new HashSet<>();for(JsonNode row:nodes){String id=text(row,"caseTypeId");if(!seen.add(id))throw ApiException.badRequest("Повторный тип кофра");var type=type(c.model,id);valid(type);int count;if(row.path("autoCount").asBoolean()){
+            if(row.has("count")||!type.isCarriesCabinets()||type.getCabinetsPerCase()==null||type.getCabinetsPerCase()<1)throw ApiException.badRequest("autoCount требует кофр для кабинетов с вместимостью и без count");count=VehicleCalc.suggestCaseCount(cabinets,type.getCabinetsPerCase());
+        }else{if(!row.has("count"))throw ApiException.badRequest("Нужен count или autoCount=true");count=integer(row,"count",0,0,100000);}if(count>100000)throw ApiException.badRequest("Количество больше 100000");if(count>0)out.put(id,count);}return out;}
+    private static Object calculate(Context c,JsonNode p){Map<String,Integer> counts=p.has("rows")?rows(c,p.path("rows")):c.counts;List<VehicleCalc.CaseRow> rows=new ArrayList<>();for(var e:counts.entrySet()){var t=type(c.model,e.getKey());valid(t);rows.add(new VehicleCalc.CaseRow(t,e.getValue()));}boolean weight=p.path("checkWeight").asBoolean(true);List<VehicleType> vehicles=c.model.getVehicleTypes();vehicles.forEach(TransportOps::valid);var n=ApiJson.MAPPER.createObjectNode();n.set("rows",ApiJson.MAPPER.valueToTree(rows));n.put("cabinetCount",ScreenLogic.cabinetCountAcross(c.scenes,c.model.getWorkspace()));n.put("approximate",true);n.put("checkWeight",weight);n.put("recommendedVehicleTypeId",rows.isEmpty()?null:VehicleCalc.recommend(vehicles,rows,weight).map(VehicleType::getId).orElse(null));n.set("candidates",ApiJson.MAPPER.valueToTree(vehicles.stream().map(v->VehicleCalc.checkFit(v,rows,weight)).toList()));return n;}
+    private static ObjectNode info(Context c,VehicleLoadPlan plan){var n=ApiJson.MAPPER.createObjectNode().put("formatVersion",1).put("scope",c.scope).put("undoAvailable",false).put("editorOpen",c.model.isVehicleEditorOpen());n.set("sceneIds",ApiJson.MAPPER.valueToTree(c.scenes.stream().map(Scene::getId).toList()));n.set("counts",ApiJson.MAPPER.valueToTree(c.counts));var placed=new LinkedHashMap<String,Integer>();var sections=n.putArray("sections");for(int si=0;si<plan.getSections().size();si++){var section=plan.getSections().get(si);var s=sections.addObject().put("sectionIndex",si).put("vehicleTypeId",section.getVehicleTypeId());var placements=s.putArray("placements");for(int i=0;i<section.getPlacements().size();i++){var p=section.getPlacements().get(i);placements.addObject().put("placementIndex",i).put("caseTypeId",p.getCaseTypeId()).put("xMm",p.getXMm()).put("yMm",p.getYMm()).put("rotated",p.isRotated()).put("vertical",p.isVertical()).put("stackCount",p.getStackCount()).put("note",p.getNote());placed.merge(p.getCaseTypeId(),p.isVertical()?1:p.getStackCount(),Integer::sum);}}
+        var remaining=n.putObject("remaining");c.counts.forEach((id,count)->remaining.put(id,Math.max(0,count-placed.getOrDefault(id,0))));n.set("placed",ApiJson.MAPPER.valueToTree(placed));n.set("checks",ApiJson.MAPPER.valueToTree(issues(c,plan)));var suggested=n.putObject("suggestedCounts");int cabinets=ScreenLogic.cabinetCountAcross(c.scenes,c.model.getWorkspace());for(var type:c.model.getCaseTypes())if(type.isCarriesCabinets()&&type.getCabinetsPerCase()!=null&&type.getCabinetsPerCase()>0)suggested.put(type.getId(),VehicleCalc.suggestCaseCount(cabinets,type.getCabinetsPerCase()));return n;}
+    private static List<VehicleLoadPlacement> placements(AppModel model,JsonNode nodes){if(nodes.size()>2000)throw ApiException.badRequest("Не более 2000 размещений");List<VehicleLoadPlacement> out=new ArrayList<>();for(JsonNode node:nodes){var p=new VehicleLoadPlacement();p.setCaseTypeId(type(model,text(node,"caseTypeId")).getId());p.setXMm(number(node,"xMm",0,0,1e7));p.setYMm(number(node,"yMm",0,0,1e7));p.setRotated(node.path("rotated").asBoolean());p.setVertical(node.path("vertical").asBoolean());p.setStackCount(integer(node,"stackCount",1,1,100000));String note=node.path("note").asText("");if(note.length()>4000)throw ApiException.badRequest("Примечание до 4000 символов");p.setNote(note);out.add(p);}return out;}
+    private static CaseType type(AppModel m,String id){var t=m.getWorkspace().caseTypeById(id);if(t==null)throw ApiException.notFound("Нет типа кофра "+id);return t;}
+    private static VehicleType vehicle(AppModel m,String id){var t=m.getWorkspace().vehicleTypeById(id);if(t==null)throw ApiException.notFound("Нет типа машины "+id);return t;}
+    private static void valid(CaseType t){if(!positive(t.getLengthMm())||!positive(t.getWidthMm())||!positive(t.getHeightMm())||!nonnegative(t.getClearanceMm())||!nonnegative(t.getWeightKg())||t.getMaxStackCount()<1)throw ApiException.badRequest("Некорректные габариты/вес/штабель кофра "+t.getId());}
+    private static void valid(VehicleType v){if(!positive(v.getCargoLengthMm())||!positive(v.getCargoWidthMm())||!positive(v.getCargoHeightMm())||!nonnegative(v.getPayloadKg()))throw ApiException.badRequest("Некорректные габариты/грузоподъёмность машины "+v.getId());}
+    private static boolean positive(double n){return Double.isFinite(n)&&n>0;}
+    private static boolean nonnegative(double n){return Double.isFinite(n)&&n>=0;}
+    private static List<Issue> issues(Context c,VehicleLoadPlan plan){List<Issue> out=new ArrayList<>();Map<String,Integer> totals=new HashMap<>();for(int si=0;si<plan.getSections().size();si++){var section=plan.getSections().get(si);var vehicle=c.model.getWorkspace().vehicleTypeById(section.getVehicleTypeId());if(vehicle==null){out.add(new Issue("missing_vehicle",si,null,null,"Не найден тип машины"));continue;}try{valid(vehicle);}catch(ApiException e){out.add(new Issue("invalid_vehicle",si,null,null,e.getMessage()));continue;}double weight=0;for(int i=0;i<section.getPlacements().size();i++){var p=section.getPlacements().get(i);var type=c.model.getWorkspace().caseTypeById(p.getCaseTypeId());if(type==null){out.add(new Issue("missing_case",si,i,null,"Не найден тип кофра"));continue;}try{valid(type);}catch(ApiException e){out.add(new Issue("invalid_case",si,i,null,e.getMessage()));continue;}int count=p.isVertical()?1:p.getStackCount();totals.merge(type.getId(),count,Integer::sum);weight+=count*type.getWeightKg();var footprint=VehicleLoadLogic.footprint(type,p.isVertical(),p.isRotated());
+                if(p.getStackCount()<1||p.isVertical()&&p.getStackCount()!=1||!p.isVertical()&&p.getStackCount()>type.getMaxStackCount())out.add(new Issue("stack_limit",si,i,null,"Недопустимое количество уровней стопки"));
+                double height=p.isVertical()?type.getLengthMm():type.getHeightMm()*p.getStackCount();if(height>vehicle.getCargoHeightMm())out.add(new Issue("height_exceeded",si,i,null,"Кофр/стопка выше кузова"));
+                if(!nonnegative(p.getXMm())||!nonnegative(p.getYMm())||p.getXMm()+footprint.widthMm()>vehicle.getCargoLengthMm()+1e-7||p.getYMm()+footprint.depthMm()>vehicle.getCargoWidthMm()+1e-7)out.add(new Issue("outside_vehicle",si,i,null,"Кофр выходит за кузов"));
+                for(int j=0;j<i;j++){var b=section.getPlacements().get(j);var bt=c.model.getWorkspace().caseTypeById(b.getCaseTypeId());if(bt==null)continue;var bf=VehicleLoadLogic.footprint(bt,b.isVertical(),b.isRotated());double gap=(type.getClearanceMm()+bt.getClearanceMm())/2;if(p.getXMm()-gap<b.getXMm()+bf.widthMm()-1e-7&&p.getXMm()+footprint.widthMm()+gap>b.getXMm()+1e-7&&p.getYMm()-gap<b.getYMm()+bf.depthMm()-1e-7&&p.getYMm()+footprint.depthMm()+gap>b.getYMm()+1e-7)out.add(new Issue("collision",si,i,j,"Кофры пересекаются или не соблюдён зазор"));}
+            }if(weight>vehicle.getPayloadKg())out.add(new Issue("payload_exceeded",si,null,null,"Превышена грузоподъёмность машины "+si+": "+weight+" кг"));}
+        for(var entry:totals.entrySet())if(entry.getValue()>c.counts.getOrDefault(entry.getKey(),0))out.add(new Issue("budget_exceeded",-1,null,null,"Размещено больше кофров типа "+entry.getKey()+", чем в бюджете "+c.scope));return out;}
+}

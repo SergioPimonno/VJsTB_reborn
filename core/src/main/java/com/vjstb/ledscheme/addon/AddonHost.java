@@ -1,0 +1,30 @@
+package com.vjstb.ledscheme.addon;
+
+import java.nio.file.Path;
+import java.util.List;
+
+/**
+ * Narrow read-only bridge to AVE_TB. No internal AppModel object crosses the JAR
+ * boundary, so an addon cannot depend on the host's project serialization format.
+ * Project reads are marshalled to the UI thread by the host implementation.
+ */
+public interface AddonHost {
+    /** Private persistent directory for this addon, not the installation directory. */
+    Path dataDirectory();
+    ProjectContext currentProject();
+    List<DemandSource> demandSources();
+    DemandSnapshot readDemand(String sourceId);
+
+    record ProjectContext(String projectId, String projectName, String sceneId, String sceneName) { }
+    record DemandSource(String id, String title, String projectId, String sceneId) { }
+    record DemandLine(String sourceKey, String label, int quantity, String unit, List<String> sourceIds) {
+        public DemandLine { sourceIds = List.copyOf(sourceIds); }
+    }
+    record DemandSnapshot(String projectId, String sceneId, String scope,
+                          List<DemandLine> lines, List<String> warnings) {
+        public DemandSnapshot {
+            lines = List.copyOf(lines);
+            warnings = List.copyOf(warnings);
+        }
+    }
+}

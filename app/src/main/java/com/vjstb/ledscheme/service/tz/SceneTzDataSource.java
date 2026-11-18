@@ -88,47 +88,36 @@ public final class SceneTzDataSource implements TzDataSource {
     @Override
     public BufferedImage canvasPlan(int maxSide) {
         List<ContentCanvas> canvases = scene.getCanvases();
-        if (canvases.isEmpty()) {
-            return null;
-        }
-        int gap = 24;
-        int cellH = Math.max(120, maxSide / 3);
-        List<BufferedImage> thumbs = new ArrayList<>();
-        int totalW = gap;
+        if (canvases.isEmpty()) return null;
+        int side = Math.max(1, maxSide), gap = 24, cellH = Math.max(120, side / 3);
+        double totalW = gap;
+        List<Double> widths = new ArrayList<>();
         for (ContentCanvas c : canvases) {
-            int h = Math.max(1, c.getHeightPx());
-            int w = Math.max(1, c.getWidthPx());
-            double k = (double) cellH / h;
-            BufferedImage t = MaskImage.canvas(c, scene, model, settings).thumbnail((int) Math.max(1, w * k), cellH);
-            thumbs.add(t);
-            totalW += t.getWidth() + gap;
+            double width = Math.max(1.0, (double)Math.max(1,c.getWidthPx()) * cellH / Math.max(1,c.getHeightPx()));
+            widths.add(width); totalW += width + gap;
         }
-        double fit = Math.min(1.0, (double) maxSide / totalW);
-        BufferedImage sheet = new BufferedImage(totalW, cellH + 2 * gap + 18, BufferedImage.TYPE_INT_RGB);
+        double totalH = cellH + 2.0 * gap + 18;
+        double fit = Math.min(1.0, side / Math.max(totalW,totalH));
+        // Allocate the final image directly: a panoramic canvas used to allocate an enormous intermediate row.
+        BufferedImage sheet = new BufferedImage(Math.max(1,(int)Math.round(totalW*fit)),
+                Math.max(1,(int)Math.round(totalH*fit)), BufferedImage.TYPE_INT_RGB);
         Graphics2D g = sheet.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g.setColor(new Color(0x20, 0x22, 0x26));
-        g.fillRect(0, 0, sheet.getWidth(), sheet.getHeight());
-        int x = gap;
-        for (int i = 0; i < thumbs.size(); i++) {
-            BufferedImage t = thumbs.get(i);
-            g.drawImage(t, x, gap, null);
-            g.setColor(Color.WHITE);
-            g.drawString(canvases.get(i).getName() + "  " + canvases.get(i).getWidthPx() + "x"
-                    + canvases.get(i).getHeightPx(), x, gap + cellH + 16);
-            x += t.getWidth() + gap;
-        }
-        g.dispose();
-        if (fit >= 1.0) {
-            return sheet;
-        }
-        BufferedImage scaled = new BufferedImage((int) (sheet.getWidth() * fit), (int) (sheet.getHeight() * fit),
-                BufferedImage.TYPE_INT_RGB);
-        Graphics2D sg = scaled.createGraphics();
-        sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        sg.drawImage(sheet, 0, 0, scaled.getWidth(), scaled.getHeight(), null);
-        sg.dispose();
-        return scaled;
+        try {
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g.setColor(new Color(0x20,0x22,0x26));g.fillRect(0,0,sheet.getWidth(),sheet.getHeight());
+            g.setFont(g.getFont().deriveFont((float)Math.max(1,g.getFont().getSize2D()*fit)));
+            double x=gap;
+            for(int i=0;i<canvases.size();i++) {
+                ContentCanvas c=canvases.get(i);
+                int w=Math.max(1,(int)Math.round(widths.get(i)*fit)),h=Math.max(1,(int)Math.round(cellH*fit));
+                BufferedImage thumb=MaskImage.canvas(c,scene,model,settings).thumbnail(w,h);
+                g.drawImage(thumb,(int)Math.round(x*fit),(int)Math.round(gap*fit),null);
+                g.setColor(Color.WHITE);g.drawString(c.getName()+"  "+c.getWidthPx()+"x"+c.getHeightPx(),
+                        (float)(x*fit),(float)((gap+cellH+16)*fit));
+                x+=widths.get(i)+gap;
+            }
+        } finally {g.dispose();}
+        return sheet;
     }
 
     private final List<String> warnings = new ArrayList<>();

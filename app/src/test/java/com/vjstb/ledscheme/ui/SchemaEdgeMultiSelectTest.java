@@ -49,15 +49,19 @@ class SchemaEdgeMultiSelectTest {
     /** Три узла-источника, каждый с одним HDMI-выходом, все включены в одного
      *  общего приёмника — три независимые связи для многовыделения. */
     private static SchemaEdge[] threeEdgesIntoOneSink(AppModel model) {
-        SchemaNode sink = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.SOURCE, "Sink", 500, 0, null);
+        return threeEdgesIntoOneSink(model, SchemaMode.SIGNAL);
+    }
+
+    private static SchemaEdge[] threeEdgesIntoOneSink(AppModel model, SchemaMode mode) {
+        SchemaNode sink = model.addSchemaNode(mode, SchemaNodeType.SOURCE, "Sink", 500, 0, null);
         CardPort sinkIn = model.addCardToNode(sink, "Видео", List.of(
                 new CardPort("HDMI", PortDirection.IN, 3))).getPorts().get(0);
         SchemaEdge[] result = new SchemaEdge[3];
         for (int i = 0; i < 3; i++) {
-            SchemaNode src = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.SOURCE, "Src" + i, 0, i * 150, null);
+            SchemaNode src = model.addSchemaNode(mode, SchemaNodeType.SOURCE, "Src" + i, 0, i * 150, null);
             CardPort out = model.addCardToNode(src, "Видео", List.of(
                     new CardPort("HDMI", PortDirection.OUT, 1))).getPorts().get(0);
-            result[i] = model.addSchemaEdge(SchemaMode.SIGNAL, src.getId(), out.getId(), sink.getId(), sinkIn.getId(), null);
+            result[i] = model.addSchemaEdge(mode, src.getId(), out.getId(), sink.getId(), sinkIn.getId(), null);
         }
         return result;
     }
@@ -146,5 +150,61 @@ class SchemaEdgeMultiSelectTest {
 
         model.undo();
         assertEquals(3, model.getCurrentScene().getSchemaEdges().size(), "один Ctrl+Z должен вернуть ОБЕ удалённые связи разом");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(SchemaMode.class)
+    void selectedEdgeColorsChangeTogetherAndUndoRestoresTheirDifferentColors(SchemaMode mode, @TempDir Path dir) {
+        AppModel model = model(dir);
+        SchemaEdge[] edges = threeEdgesIntoOneSink(model, mode);
+        model.setSchemaEdgeColor(edges[0], 0xFF112233);
+        model.setSchemaEdgeColor(edges[1], 0xFF445566);
+        int depth = model.undoDepth();
+        java.util.concurrent.atomic.AtomicInteger notifications = new java.util.concurrent.atomic.AtomicInteger();
+        model.addListener(notifications::incrementAndGet);
+
+        model.setSchemaEdgesColor(List.of(edges[0], edges[2]), 0xFF778899);
+        assertEquals(0xFF778899, edges[0].getColor());
+        assertEquals(0xFF778899, edges[2].getColor());
+        assertEquals(0xFF445566, edges[1].getColor(), "невыделенная линия не меняется");
+        assertEquals(depth + 1, model.undoDepth());
+        assertEquals(1, notifications.get());
+        model.setSchemaEdgesColor(List.of(edges[0], edges[2]), 0xFF778899);
+        assertEquals(depth + 1, model.undoDepth(), "тот же цвет не добавляет пустой шаг отмены");
+        model.undo();
+        assertEquals(0xFF112233, currentEdge(model, edges[0]).getColor());
+        assertNull(currentEdge(model, edges[2]).getColor());
+        assertEquals(0xFF445566, currentEdge(model, edges[1]).getColor());
+    }
+
+    @Test
+    void multiSelectionMenuOffersColorAndResetForAllSelectedEdges(@TempDir Path dir) {
+        AppModel model = model(dir);
+        SchemaEdge[] edges = threeEdgesIntoOneSink(model);
+        model.setSchemaEdgeColor(edges[0], 0xFF112233);
+        model.setSchemaEdgeColor(edges[1], 0xFF445566);
+        model.setSchemaEdgeColor(edges[2], 0xFF778899);
+        SchemaCanvasPanel canvas = canvas(model, dir);
+        canvas.toggleEdgeSelectionForTest(edges[0]);
+        canvas.toggleEdgeSelectionForTest(edges[2]);
+        var menu = new SchemaContextMenus(canvas).buildMultiEdgeMenu();
+        var items = java.util.Arrays.stream(menu.getComponents())
+                .filter(javax.swing.JMenuItem.class::isInstance).map(javax.swing.JMenuItem.class::cast).toList();
+        assertTrue(items.stream().anyMatch(i -> i.getText().equals("Цвет выбранных линий (2)")));
+        int depth = model.undoDepth();
+        items.stream().filter(i -> i.getText().startsWith("Сбросить цвет")).findFirst().orElseThrow().doClick();
+        assertNull(edges[0].getColor());
+        assertNull(edges[2].getColor());
+        assertEquals(0xFF445566, edges[1].getColor());
+        assertEquals(Set.of(edges[0], edges[2]), canvas.getSelectedEdges());
+        assertEquals(depth + 1, model.undoDepth());
+        model.undo();
+        assertEquals(0xFF112233, currentEdge(model, edges[0]).getColor());
+        assertEquals(0xFF778899, currentEdge(model, edges[2]).getColor());
+    }
+
+    private static SchemaEdge currentEdge(AppModel model, SchemaEdge original) {
+        return model.getCurrentScene().getSchemaEdges().stream()
+                .filter(e -> e.getId().equals(original.getId())).findFirst().orElseThrow();
     }
 }

@@ -332,6 +332,8 @@ public class NetworkManagerPanel extends JPanel {
      *  остальных кнопок тулбара НЕ требует выбранной сети слева — импорт сам
      *  создаёт новые сети под каждую группу. */
     private void openSchemaImportDialog() {
+        Runnable release=model.holdNetworkEditor();
+        try {
         if (currentPlan == null) {
             JOptionPane.showMessageDialog(this, "Сначала выберите сцену", "Нет сцены",
                     JOptionPane.WARNING_MESSAGE);
@@ -360,6 +362,8 @@ public class NetworkManagerPanel extends JPanel {
                             + " свободных портов. Устройства и сети перенесены, эти связи достройте вручную.",
                     "Перенесено частично", JOptionPane.INFORMATION_MESSAGE);
         }
+
+        } finally { release.run(); }
     }
 
     // ---- список сетей ----
@@ -418,6 +422,8 @@ public class NetworkManagerPanel extends JPanel {
     }
 
     private void addNetwork() {
+        Runnable release=model.holdNetworkEditor();
+        try {
         if (currentPlan == null) {
             return;
         }
@@ -432,6 +438,8 @@ public class NetworkManagerPanel extends JPanel {
         networkListModel.addElement(network);
         networkList.setSelectedValue(network, true);
         persistPlan();
+
+        } finally { release.run(); }
     }
 
     /** Цвет подложки/линий сети в списке слева — тот же резолв (явный цвет ИЛИ
@@ -448,6 +456,8 @@ public class NetworkManagerPanel extends JPanel {
     }
 
     private void pickNetworkColor() {
+        Runnable release=model.holdNetworkEditor();
+        try {
         Network selected = networkList.getSelectedValue();
         if (selected == null) {
             return;
@@ -461,9 +471,13 @@ public class NetworkManagerPanel extends JPanel {
         networkList.repaint();
         canvas.repaint();
         persistPlan();
+
+        } finally { release.run(); }
     }
 
     private void renameSelectedNetwork() {
+        Runnable release=model.holdNetworkEditor();
+        try {
         Network selected = networkList.getSelectedValue();
         if (selected == null) {
             return;
@@ -476,6 +490,8 @@ public class NetworkManagerPanel extends JPanel {
         networkList.repaint();
         canvas.repaint();
         persistPlan();
+
+        } finally { release.run(); }
     }
 
     /** Удаляет сеть — если в ней есть устройства, спрашивает подтверждение (та
@@ -486,6 +502,8 @@ public class NetworkManagerPanel extends JPanel {
      *  канваса совсем, только если это подключение было у него ЕДИНСТВЕННЫМ
      *  (тот же принцип, что {@code NetworkCanvasPanel#detachFromNetwork}). */
     private void removeSelectedNetwork() {
+        Runnable release=model.holdNetworkEditor();
+        try {
         Network selected = networkList.getSelectedValue();
         if (selected == null || currentPlan == null) {
             return;
@@ -518,6 +536,8 @@ public class NetworkManagerPanel extends JPanel {
         currentPlan.getNetworks().remove(selected);
         networkListModel.removeElement(selected);
         persistPlan();
+
+        } finally { release.run(); }
     }
 
     private void onNetworkSelected() {
@@ -615,6 +635,8 @@ public class NetworkManagerPanel extends JPanel {
     }
 
     private void createCustomDeviceType() {
+        Runnable release=model.holdNetworkEditor();
+        try {
         NetworkDeviceType created = new NetworkDeviceTypeDialog(
                 (java.awt.Window) javax.swing.SwingUtilities.getWindowAncestor(this), null).showDialog();
         if (created == null) {
@@ -632,6 +654,8 @@ public class NetworkManagerPanel extends JPanel {
             ProposeDialog.show((java.awt.Window) javax.swing.SwingUtilities.getWindowAncestor(this), settings,
                     "NETWORK_DEVICE", saved.getName(), saved);
         }
+
+        } finally { release.run(); }
     }
 
     private JScrollPane buildCanvasHost() {
@@ -657,7 +681,7 @@ public class NetworkManagerPanel extends JPanel {
     /** Единая точка обновления — вызывается из {@code model.addListener}, то есть
      *  на КАЖДОЕ изменение модели, не только относящееся к Сетевому менеджеру
      *  (тот же приём, что {@code SignalStagePanel}/{@code SchemaPanel}). Перечитывает
-     *  план заново ТОЛЬКО при смене текущей сцены ({@link #lastSceneId}) — иначе
+     *  план при внешней замене его объекта или смене текущей сцены ({@link #lastSceneId}) — иначе
      *  обычный клик где-то ещё в приложении откатывал бы несохранённое выделение
      *  сети/выбор в палитре. */
     private void refresh() {
@@ -666,6 +690,11 @@ public class NetworkManagerPanel extends JPanel {
         if (!Objects.equals(sceneId, lastSceneId)) {
             lastSceneId = sceneId;
             loadPlanForCurrentScene(scene);
+        } else if(scene!=null && scene.getNetworkManagerPlan()!=null && scene.getNetworkManagerPlan()!=currentPlan) {
+            // External edit swaps a fully validated plan. Preserve the selected network by stable id.
+            String selectedId=networkList.getSelectedValue()==null?null:networkList.getSelectedValue().getId();
+            loadPlanForCurrentScene(scene);
+            if(selectedId!=null) for(int i=0;i<networkListModel.size();i++) if(selectedId.equals(networkListModel.get(i).getId())) {networkList.setSelectedIndex(i);break;}
         }
         refreshDevicePalette();
         refreshSchemaPalette();

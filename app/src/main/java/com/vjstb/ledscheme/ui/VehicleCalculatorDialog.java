@@ -89,6 +89,23 @@ public class VehicleCalculatorDialog extends JDialog {
     private static final String[] SCOPE_LABELS = {"Текущая сцена", "Весь проект", "Несколько сцен…"};
 
     private final AppModel model;
+    private Runnable releaseApiGuard;
+
+    @Override public void setVisible(boolean visible) {
+        if (visible && releaseApiGuard == null && model != null) releaseApiGuard = model.holdVehicleEditor();
+        if (!visible) releaseApiGuard();
+        super.setVisible(visible);
+    }
+
+    @Override public void dispose() {
+        releaseApiGuard();
+        super.dispose();
+    }
+
+    private void releaseApiGuard() {
+        if (releaseApiGuard != null) { releaseApiGuard.run(); releaseApiGuard = null; }
+    }
+
     private final SettingsManager settings;
 
     private final JComboBox<String> scopeCombo = new JComboBox<>(SCOPE_LABELS);

@@ -39,6 +39,20 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- One source for the engineer-facing API reference and the guide shipped to new agents. -->
+            <resource>
+                <directory>../docs/external-api</directory>
+                <targetPath>api/reference</targetPath>
+                <includes>
+                    <include>AGENT_API.md</include>
+                    <include>USAGE.md</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <!-- Тестовые помощники ядра (фикстуры проектов, схем) нужны и тестам окна -->
             <plugin>

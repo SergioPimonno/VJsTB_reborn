@@ -442,7 +442,7 @@ public final class CabinetSelectionEditor {
         if (hit != null && hit != cur) {
             return false;
         }
-        int[] geo = canvas.gridGeometry(cur);
+        CabinetGrid geo = canvas.gridGeometry(cur);
         if (geo == null) {
             return false;
         }
@@ -498,7 +498,7 @@ public final class CabinetSelectionEditor {
             return false;
         }
         Screen cur = model.getCurrentScreen();
-        int[] geo = cur == null ? null : canvas.gridGeometry(cur);
+        CabinetGrid geo = cur == null ? null : canvas.gridGeometry(cur);
         if (cur == null || geo == null) {
             return true;
         }
@@ -520,7 +520,7 @@ public final class CabinetSelectionEditor {
         }
         gesture = false;
         Screen cur = model.getCurrentScreen();
-        int[] geo = cur == null ? null : canvas.gridGeometry(cur);
+        CabinetGrid geo = cur == null ? null : canvas.gridGeometry(cur);
         if (cur != null && geo != null) {
             if (moveStart != null) {
                 commitMove(cur, geo, e.getPoint());
@@ -539,7 +539,7 @@ public final class CabinetSelectionEditor {
         return true;
     }
 
-    private CabinetInstance visibleCabinetAt(Screen cur, int[] geo, Point p) {
+    private CabinetInstance visibleCabinetAt(Screen cur, CabinetGrid geo, Point p) {
         List<CabinetInstance> all = cur.getCabinets();
         for (int i = all.size() - 1; i >= 0; i--) {
             CabinetInstance c = all.get(i);
@@ -550,14 +550,14 @@ public final class CabinetSelectionEditor {
         return null;
     }
 
-    private void paintAt(Point p, Screen cur, int[] geo) {
+    private void paintAt(Point p, Screen cur, CabinetGrid geo) {
         Point from = lastPaintPoint == null ? p : lastPaintPoint;
         int steps = Math.max(1, (int) (from.distance(p) / 3));
         for (int i = 0; i <= steps; i++) {
             Point q = new Point(from.x + (p.x - from.x) * i / steps, from.y + (p.y - from.y) * i / steps);
             if (tool == Tool.ADD) {
-                int col = Math.floorDiv(q.x - geo[0], geo[2]);
-                int row = Math.floorDiv(q.y - geo[1], geo[3]);
+                int col = (int) Math.floor((q.x - geo.x()) / geo.cellW());
+                int row = (int) Math.floor((q.y - geo.y()) / geo.cellH());
                 CabinetInstance there = null;
                 for (CabinetInstance c : cur.getCabinets()) {
                     if (c.getRowIndex() == row && c.getColIndex() == col) {
@@ -635,9 +635,9 @@ public final class CabinetSelectionEditor {
         menu.show(canvas, at.x, at.y);
     }
 
-    private void commitMove(Screen cur, int[] geo, Point end) {
-        int dCol = (int) Math.round((end.x - moveStart.x) / (double) geo[2]);
-        int dRow = (int) Math.round((end.y - moveStart.y) / (double) geo[3]);
+    private void commitMove(Screen cur, CabinetGrid geo, Point end) {
+        int dCol = (int) Math.round((end.x - moveStart.x) / (double) geo.cellW());
+        int dRow = (int) Math.round((end.y - moveStart.y) / (double) geo.cellH());
         if (dCol == 0 && dRow == 0) {
             CabinetInstance c = visibleCabinetAt(cur, geo, end);
             if (c != null && Math.abs(end.x - moveStart.x) < 4 && Math.abs(end.y - moveStart.y) < 4) {
@@ -649,7 +649,7 @@ public final class CabinetSelectionEditor {
         move(dRow, dCol);
     }
 
-    private void commitBand(Screen cur, int[] geo) {
+    private void commitBand(Screen cur, CabinetGrid geo) {
         Rectangle band = bandRect();
         boolean click = band.width < 4 && band.height < 4;
         Set<String> picked = new LinkedHashSet<>();
@@ -686,15 +686,15 @@ public final class CabinetSelectionEditor {
             return;
         }
         Screen cur = model.getCurrentScreen();
-        int[] geo = cur == null ? null : canvas.gridGeometry(cur);
+        CabinetGrid geo = cur == null ? null : canvas.gridGeometry(cur);
         if (cur == null || geo == null) {
             return;
         }
         java.awt.Stroke old = g2.getStroke();
         Rectangle band = bandStart != null ? bandRect() : null;
         boolean bandReal = band != null && band.width + band.height >= 4;
-        int snapDx = moveStart == null ? 0 : (int) Math.round(moveDx / (double) geo[2]) * geo[2];
-        int snapDy = moveStart == null ? 0 : (int) Math.round(moveDy / (double) geo[3]) * geo[3];
+        int snapDx = moveStart == null ? 0 : (int) Math.round(Math.round(moveDx / geo.cellW()) * geo.cellW());
+        int snapDy = moveStart == null ? 0 : (int) Math.round(Math.round(moveDy / geo.cellH()) * geo.cellH());
         for (CabinetInstance c : cur.getCabinets()) {
             Rectangle r = canvas.cabinetRect(cur, c, geo);
             if (c.isHidden()) {
@@ -726,7 +726,7 @@ public final class CabinetSelectionEditor {
         }
         g2.setColor(ADD_FILL);
         for (Point cell : addCells) {
-            g2.fillRect(geo[0] + cell.x * geo[2], geo[1] + cell.y * geo[3], geo[2], geo[3]);
+            g2.fill(geo.cell(cell.x, cell.y));
         }
         if (bandReal) {
             g2.setColor(SEL_LINE);

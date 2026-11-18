@@ -1738,6 +1738,14 @@ public final class ScreenLogic {
         live.setRiggingNotes(snapshot.getRiggingNotes());
         live.setRiggingSafetyFactorMin(snapshot.getRiggingSafetyFactorMin());
         live.setRiggingHoistCapacityKg(snapshot.getRiggingHoistCapacityKg());
+        // API-проверка подвеса (2026-11-17): copy() сохранял эти поля, но Ctrl+Z их не возвращал.
+        // Лебёдка/ферма и нагрузка должны откатываться вместе, иначе отмена показывала старые точки с новой WLL.
+        live.setRiggingHoistTypeId(snapshot.getRiggingHoistTypeId());
+        live.setRiggingTrussProfileId(snapshot.getRiggingTrussProfileId());
+        live.setRiggingTrussLengthMm(snapshot.getRiggingTrussLengthMm());
+        live.setRiggingTrussSymmetricOffset(snapshot.isRiggingTrussSymmetricOffset());
+        live.setRiggingTrussManualLeftOffsetMm(snapshot.getRiggingTrussManualLeftOffsetMm());
+        live.setRiggingTrussNotes(snapshot.getRiggingTrussNotes());
         live.setNotes(snapshot.getNotes());
         // Напольный каркас (2026-10-01, AppModel#updateScreenFloor): число зубов и выбор
         // рамы/стакана — без этого Ctrl+Z после «Рассчитать пол» молча ничего не возвращал
@@ -1782,6 +1790,11 @@ public final class ScreenLogic {
         live.setStructurePeremychkaLevels(snapshot.getStructurePeremychkaLevels());
         live.setStructureExtendedBaseSections(snapshot.getStructureExtendedBaseSections());
         live.setStructureBaseExtensionMm(snapshot.getStructureBaseExtensionMm());
+        // Состав деталей без исходных параметров расчёта давал смешанное состояние после отмены.
+        live.setStructureBallastRatio(snapshot.getStructureBallastRatio());
+        live.setStructureBallastTypeId(snapshot.getStructureBallastTypeId());
+        live.setStructureScreenElevationMm(snapshot.getStructureScreenElevationMm());
+        live.setStructureNotes(snapshot.getStructureNotes());
         Screen cellsCopy = snapshot.copy();
         live.setStructureFrameCells(cellsCopy.getStructureFrameCells());
         live.setStructurePeremychkaCells(cellsCopy.getStructurePeremychkaCells());

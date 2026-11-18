@@ -45,6 +45,7 @@ public class SceneCanvasPanel extends JPanel {
      *  (баг-репорт "ферму почти не видно"). */
     private static final Color TRUSS_FILL = new Color(0xc9d1d9);
     private final AppModel model;
+    private final AgentVisuals.CanvasLayer agentVisuals;
     private final SettingsManager settings;
     private boolean compact;
     private boolean detailMode;
@@ -162,11 +163,6 @@ public class SceneCanvasPanel extends JPanel {
     private Double screenSnapGuideAbsMmX;
     private Double screenSnapGuideAbsMmY;
 
-    /** v3.0: зум компактного (не detailMode) обзора сцены — Ctrl+колесо, см. {@link
-     *  #mouseWheelMoved}; 1.0 = обычная подгонка под окно, без искусственного минимума
-     *  (в отличие от {@link #detailZoom}, тут уменьшать некуда — фит уже минимален). */
-    private double compactZoom = 1.0;
-
     /** v3.0: панорамирование средней кнопкой мыши — двигает viewport окружающего
      *  JScrollPane напрямую (та же логика, что у полосы прокрутки), работает и в
      *  compact, и в detailMode. */
@@ -213,27 +209,27 @@ public class SceneCanvasPanel extends JPanel {
     }
 
     /** Геометрия сетки экрана в px для редактора выделения: {@code {x0, y0, cellW, cellH}} — как у хит-теста. */
-    int[] gridGeometry(Screen s) {
+    CabinetGrid gridGeometry(Screen s) {
         double[] b = boundsMm();
         CabinetType t = model.typeOf(s);
         if (b == null || t == null) {
             return null;
         }
         double sc = scaleFor(b, getWidth(), getHeight());
-        int cellW = (int) Math.round(t.getWidthMm() * sc);
-        int cellH = (int) Math.round(t.getHeightMm() * sc);
+        double cellW = t.getWidthMm() * sc;
+        double cellH = t.getHeightMm() * sc;
         if (cellW <= 0 || cellH <= 0) {
             return null;
         }
         int padding = padding();
-        return new int[]{screenGridX(s, b, sc, padding), screenGridY(s, b, sc, padding), cellW, cellH};
+        return new CabinetGrid(screenGridX(s, b, sc, padding), screenGridY(s, b, sc, padding), cellW, cellH);
     }
 
     /** Прямоугольник кабинета в px с учётом смещения и переопределённого типа (по {@link #gridGeometry}). */
-    java.awt.Rectangle cabinetRect(Screen s, CabinetInstance cab, int[] geo) {
+    java.awt.Rectangle cabinetRect(Screen s, CabinetInstance cab, CabinetGrid geo) {
         CabinetType t = model.typeOf(s);
-        return new java.awt.Rectangle(cabX(cab, t, geo[2], geo[0]), cabY(cab, t, geo[3], geo[1]),
-                effW(cab, t, geo[2]), effH(cab, t, geo[3]));
+        return new java.awt.Rectangle(cabX(cab, t, geo.cellW(), geo.x()), cabY(cab, t, geo.cellH(), geo.y()),
+                effW(cab, t, geo.cellW()), effH(cab, t, geo.cellH()));
     }
 
     Screen screenAtPoint(int px, int py) {
@@ -248,9 +244,11 @@ public class SceneCanvasPanel extends JPanel {
     }
 
     public SceneCanvasPanel(AppModel model, SettingsManager settings) {
+        sceneView.setScale(DETAIL_PX_PER_MM);
         this.model = model;
         this.screens = new ScreenSource(model);
         this.settings = settings;
+        this.agentVisuals = new AgentVisuals.CanvasLayer(this, model, this::agentTargetBounds);
         setBackground(Palette.BG);
         MouseAdapter mouse = new MouseAdapter() {
             @Override
@@ -632,20 +630,9 @@ public class SceneCanvasPanel extends JPanel {
                     zoomViewAt(e.getX(), e.getY(), Math.pow(1.15, -e.getPreciseWheelRotation()));
                     return;
                 }
-                if (detailMode && !detailFit && e.isControlDown()) {
-                    double factor = e.getWheelRotation() < 0 ? 1.1 : 1 / 1.1;
-                    detailZoom = Math.max(MIN_DETAIL_ZOOM, Math.min(4.0, detailZoom * factor));
-                    revalidate();
-                    repaint();
-                } else if (compact && !detailMode && e.isControlDown()) {
-                    // v3.0: зум компактного обзора сцены (мини-превью прерига) — тот же жест
-                    // (Ctrl+колесо), что и detailZoom выше, отдельное поле (compactZoom),
-                    // т.к. базовый масштаб здесь всегда "подгонка под окно" (boundsToScale),
-                    // а не фиксированный DETAIL_PX_PER_MM.
-                    double factor = e.getWheelRotation() < 0 ? 1.1 : 1 / 1.1;
-                    compactZoom = Math.max(1.0, Math.min(6.0, compactZoom * factor));
-                    revalidate();
-                    repaint();
+                if (stableViewInUse() && e.isControlDown()) {
+                    zoomSceneAt(e.getPoint(), Math.pow(1.1, -e.getPreciseWheelRotation()));
+                    e.consume();
                 } else if (getParent() != null) {
                     getParent().dispatchEvent(e);
                 }
@@ -741,8 +728,8 @@ public class SceneCanvasPanel extends JPanel {
             if (t == null) {
                 continue;
             }
-            int cellW = (int) Math.round(t.getWidthMm() * sc);
-            int cellH = (int) Math.round(t.getHeightMm() * sc);
+            double cellW = t.getWidthMm() * sc;
+            double cellH = t.getHeightMm() * sc;
             if (cellW <= 0 || cellH <= 0) {
                 continue;
             }
@@ -768,7 +755,7 @@ public class SceneCanvasPanel extends JPanel {
      *  под курсором ищем перебором актуальных прямоугольников — экраны обычно от
      *  единиц до сотен кабинетов, перебор на глаз не заметен. */
     private CabinetInstance cabinetAtPoint(Screen s, CabinetType t, int px, int py,
-                                            int cellW, int cellH, int offX, int offY) {
+                                            double cellW, double cellH, int offX, int offY) {
         // Перебор С КОНЦА: кабинет, стоящий позже в списке, рисуется позже, то есть
         // сверху — при наложении хватается именно видимый верхний, а не тот, что под ним.
         // Габаритный прямоугольник даёт только запасной вариант: у треугольника/эллипса
@@ -877,12 +864,12 @@ public class SceneCanvasPanel extends JPanel {
      *  двигать как обычно. ПКМ по кабинету показывает его собственное меню, где «Добавить» даёт сторону. */
     private void showEmptySpaceMenu(MouseEvent e) {
         Screen scr = model.getCurrentScreen();
-        int[] geo = scr == null ? null : gridGeometry(scr);
+        CabinetGrid geo = scr == null ? null : gridGeometry(scr);
         if (geo == null) {
             return;
         }
-        int col = Math.floorDiv(e.getX() - geo[0], geo[2]);
-        int row = Math.floorDiv(e.getY() - geo[1], geo[3]);
+        int col = (int) Math.floor((e.getX() - geo.x()) / geo.cellW());
+        int row = (int) Math.floor((e.getY() - geo.y()) / geo.cellH());
         List<RadialMenu.Item> items = new ArrayList<>();
         items.add(RadialMenu.Item.leaf("Добавить кабинет", Palette.ACCENT, () -> {
             try {
@@ -1062,7 +1049,7 @@ public class SceneCanvasPanel extends JPanel {
      *  красится ТОЛЬКО реальное переопределение; имя базового типа при этом всё ещё
      *  называется в легенде — просто без закрашенного соответствия на самой сетке. */
     private void drawCabinetOverrideMarks(Graphics2D g2, Screen s, CabinetType defaultType,
-                                           int cellW, int cellH, int offX, int offY, boolean fillPass) {
+                                           double cellW, double cellH, int offX, int offY, boolean fillPass) {
         for (CabinetInstance c : s.getCabinets()) {
             if (c.isHidden()) {
                 continue;
@@ -1170,27 +1157,20 @@ public class SceneCanvasPanel extends JPanel {
         if (!detailMode || detailFit) {
             return;
         }
-        double[] b = boundsMm();
-        Dimension vp = viewportSize();
-        if (b == null || vp.width <= 0 || vp.height <= 0) {
-            return;
-        }
-        double w = b[2] - b[0];
-        double h = b[3] - b[1];
-        if (w <= 0 || h <= 0) {
-            return;
-        }
-        double kx = (vp.width - PADDING * 2) / (w * DETAIL_PX_PER_MM);
-        double ky = (vp.height - PADDING * 2) / (h * DETAIL_PX_PER_MM);
-        detailZoom = Math.max(0.2, Math.min(4.0, Math.min(kx, ky)));
-        revalidate();
-        repaint();
+        fitView();
     }
 
     public void setDetailMode(boolean enabled, boolean power, boolean fitToViewport) {
+        int oldPadding = padding();
+        int oldTop = oldPadding + rigHeadroomPx();
         this.detailMode = enabled;
         this.detailPower = power;
         this.detailFit = fitToViewport;
+        if (cameraReady && stableViewInUse()) {
+            // Keep the same world point at the same pixel even when rigging decorations disappear.
+            worldMm[0] += (padding() - oldPadding) / sceneView.scale();
+            worldMm[1] += (padding() + rigHeadroomPx() - oldTop) / sceneView.scale();
+        }
         revalidate();
         repaint();
     }
@@ -1204,29 +1184,19 @@ public class SceneCanvasPanel extends JPanel {
 
     @Override
     public Dimension getPreferredSize() {
-        if (detailMode && !detailFit) {
-            double[] b = boundsMm();
-            double scale = DETAIL_PX_PER_MM * detailZoom;
-            int w = b != null ? (int) Math.round((b[2] - b[0]) * scale) + PADDING * 2 : 600;
-            int h = b != null ? (int) Math.round((b[3] - b[1]) * scale) + PADDING * 2 : 400;
-            return new Dimension(Math.max(200, w), Math.max(200, h));
+        // Filtered canvases are used by export: size only the selected screens at the export scale.
+        if (!stableViewInUse() && detailMode && !detailFit) {
+            double[] b = liveBoundsMm();
+            double sc = DETAIL_PX_PER_MM * detailZoom;
+            return new Dimension(Math.max(200, b == null ? 600 : (int) Math.round((b[2] - b[0]) * sc) + PADDING * 2),
+                    Math.max(200, b == null ? 400 : (int) Math.round((b[3] - b[1]) * sc) + PADDING * 2));
         }
-        // v3.0: зум компактного обзора (см. compactZoom/mouseWheelMoved) — раздувает
-        // preferredSize пропорционально, чтобы окружающий JScrollPane начал скроллить
-        // (панорамирование средней кнопкой — panning выше — двигает именно этот
-        // скролл). Базовый ("подогнанный") масштаб считаем от размера ВЬЮПОРТА, а не
-        // текущего getWidth()/getHeight() этой панели — та уже могла быть раздута
-        // предыдущим зумом, взять фит-масштаб от неё же значило бы всё время
-        // отталкиваться от уже увеличенного размера (дрейф при повторном зуме).
-        if (compact && !detailMode && compactZoom != 1.0) {
+        if (stableViewInUse()) {
             double[] b = boundsMm();
             if (b != null) {
-                Dimension vp = viewportSize();
-                double fit = boundsToScale(b, vp.width, Math.max(1, vp.height - rigHeadroomPx()));
-                double scale = fit * compactZoom;
-                int w = (int) Math.round((b[2] - b[0]) * scale) + padding() * 2;
-                int h = (int) Math.round((b[3] - b[1]) * scale) + padding() * 2 + rigHeadroomPx();
-                return new Dimension(Math.max(vp.width, w), Math.max(vp.height, h));
+                double sc = sceneView.scale();
+                return new Dimension(Math.max(200, (int) Math.ceil((b[2] - b[0]) * sc) + padding() * 2),
+                        Math.max(200, (int) Math.ceil((b[3] - b[1]) * sc) + padding() * 2 + rigHeadroomPx()));
             }
         }
         return super.getPreferredSize();
@@ -1247,38 +1217,69 @@ public class SceneCanvasPanel extends JPanel {
 
     // ---- устойчивый вид обзора (этап С5 плана docs/next-version/CANVAS_VIEWPORT.md) ----
 
-    /** «Мир» обзора в мм: рамка, по которой считается масштаб «вписать» и начало координат экрана. Раньше они брались по
-     *  ТЕКУЩЕМУ габариту экранов, поэтому перенос любого крайнего экрана менял масштаб и сдвигал всё остальное, а поверхность,
-     *  поставленная далеко, сжимала сцену в угол. Теперь мир только растёт (кратно {@value #WORLD_GROWTH}, как у схемы) и
-     *  пересчитывается заново по команде «Вписать», при смене сцены и когда содержимое УМЕНЬШИЛОСЬ (экран или поверхность
-     *  удалены/скрыты). Только для обычного обзора: детальный режим с прокруткой и корнер-виджет считаются как раньше. */
+    /** Camera scale is independent of content bounds. Bounds grow only to supply scroll space;
+     *  removing content must not refit the view. Fit and a different scene are the only resets.
+     *  Export and the navigation-only corner preview retain their separate fit-to-image behavior. */
+    private final CanvasViewport sceneView = new CanvasViewport(0.0005, DETAIL_PX_PER_MM * 4);
     private double[] worldMm;
     private String worldSceneId;
-    private int worldItemCount;
+    private boolean cameraReady;
+    private boolean renderingImage;
     private static final double WORLD_GROWTH = 1.5;
 
-    private boolean frozenWorldInUse() {
-        return !detailMode && !viewOnly && !detailFit && screenFilter == null;
+    private boolean stableViewInUse() {
+        return !renderingImage && !viewOnly && (!detailMode || !detailFit) && screenFilter == null;
     }
 
-    /** Команда «Вписать»: мир обзора заново по текущему содержимому; в детальном режиме — масштаб, при котором видна вся
-     *  сцена, и вид в левый верхний угол. */
+    /** Explicitly fit all current content; ordinary repaint, resize and model edits never refit. */
     public void fitView() {
         worldMm = null;
-        if (detailMode && !detailFit) {
-            double[] b = liveBoundsMm();
-            javax.swing.JViewport vp = getParent() instanceof javax.swing.JViewport v ? v : null;
-            if (b != null && vp != null) {
-                double needW = (b[2] - b[0]) * DETAIL_PX_PER_MM + PADDING * 2;
-                double needH = (b[3] - b[1]) * DETAIL_PX_PER_MM + PADDING * 2;
-                detailZoom = Math.max(MIN_DETAIL_ZOOM, Math.min(1.0, Math.min(vp.getWidth() / needW, vp.getHeight() / needH)));
+        cameraReady = false;
+        boundsMm();
+        revalidate();
+        if (getParent() instanceof javax.swing.JViewport vp) {
+            CanvasViewport.position(this, vp, new java.awt.Point());
+        }
+        repaint();
+    }
+
+    private void zoomSceneAt(java.awt.Point point, double factor) {
+        double[] b = boundsMm();
+        if (b == null) return;
+        double mx = (point.x - padding()) / sceneView.scale();
+        double my = (point.y - padding() - rigHeadroomPx()) / sceneView.scale();
+        javax.swing.JViewport vp = getParent() instanceof javax.swing.JViewport v ? v : null;
+        java.awt.Point pos = vp == null ? new java.awt.Point() : vp.getViewPosition();
+        int cx = point.x - pos.x, cy = point.y - pos.y;
+        if (!sceneView.zoomByFactor(factor)) return;
+        if (vp != null) {
+            double scale = sceneView.scale();
+            double wantedX = mx * scale + padding() - cx;
+            double wantedY = my * scale + padding() + rigHeadroomPx() - cy;
+            int x = Math.max(0, (int) Math.round(wantedX));
+            int y = Math.max(0, (int) Math.round(wantedY));
+            // Zooming out from a fitted view can put the camera outside the content bounds.
+            // Supply that empty space instead of clamping the scroll and pulling the screen
+            // away from the cursor. The world is navigation space, not the content rectangle.
+            // Keep the fractional remainder in the world origin: Swing scrollbars use integers,
+            // and rounding their position on every wheel event otherwise accumulates visible drift.
+            worldMm[0] += (wantedX - x) / scale;
+            worldMm[1] += (wantedY - y) / scale;
+            double[] live = liveBoundsMm();
+            if (live != null && worldMm[0] > live[0]) {
+                int extra = (int) Math.ceil((worldMm[0] - live[0]) * scale);
+                worldMm[0] -= extra / scale;
+                x += extra;
             }
-            revalidate();
-            repaint();
-            if (vp != null) {
-                javax.swing.SwingUtilities.invokeLater(() -> vp.setViewPosition(new java.awt.Point(0, 0)));
+            if (live != null && worldMm[1] > live[1]) {
+                int extra = (int) Math.ceil((worldMm[1] - live[1]) * scale);
+                worldMm[1] -= extra / scale;
+                y += extra;
             }
-            return;
+            Dimension extent = vp.getExtentSize();
+            worldMm[2] = Math.max(worldMm[2], worldMm[0] + (x + extent.width) / scale);
+            worldMm[3] = Math.max(worldMm[3], worldMm[1] + (y + extent.height) / scale);
+            CanvasViewport.position(this, vp, new java.awt.Point(x, y));
         }
         revalidate();
         repaint();
@@ -1286,44 +1287,48 @@ public class SceneCanvasPanel extends JPanel {
 
     private double[] boundsMm() {
         double[] live = liveBoundsMm();
-        if (!frozenWorldInUse() || live == null) {
-            return live;
-        }
+        if (!stableViewInUse()) return live;
         Scene scene = model.getCurrentScene();
-        String sceneId = scene == null ? null : scene.getId();
-        int items = 0;
-        if (scene != null) {
-            items += shownScreens(scene).size();
-            for (com.vjstb.ledscheme.model.ProjectionSurface ps : scene.getProjectionSurfaces()) {
-                items += showSurfaces && !ps.isHiddenInSetup() ? 1 : 0;
-            }
+        String id = scene == null ? null : scene.getId();
+        if (!java.util.Objects.equals(id, worldSceneId)) {
+            worldMm = null;
+            cameraReady = false;
+            worldSceneId = id;
+            if (getParent() instanceof javax.swing.JViewport vp) vp.setViewPosition(new java.awt.Point());
         }
-        if (worldMm == null || !java.util.Objects.equals(sceneId, worldSceneId) || items < worldItemCount) {
-            worldMm = live.clone(); // другая сцена или содержимое уменьшилось — «вписать» заново
-        } else if (draggingSurface == null && draggingScreen == null && draggingCabinet == null) {
-            // во время перетаскивания мир не растёт: иначе масштаб менялся бы под рукой и предмет «убегал» от курсора;
-            // после отпускания мир догоняет содержимое одним шагом
-            double spanX = worldMm[2] - worldMm[0];
-            double spanY = worldMm[3] - worldMm[1];
-            while (live[2] > worldMm[2]) {
-                worldMm[2] = worldMm[0] + spanX * WORLD_GROWTH;
-                spanX *= WORLD_GROWTH;
-            }
-            while (live[0] < worldMm[0]) {
-                worldMm[0] = worldMm[2] - spanX * WORLD_GROWTH;
-                spanX *= WORLD_GROWTH;
-            }
-            while (live[3] > worldMm[3]) {
-                worldMm[3] = worldMm[1] + spanY * WORLD_GROWTH;
-                spanY *= WORLD_GROWTH;
-            }
-            while (live[1] < worldMm[1]) {
-                worldMm[1] = worldMm[3] - spanY * WORLD_GROWTH;
-                spanY *= WORLD_GROWTH;
-            }
+        if (live == null) return worldMm == null ? null : worldMm.clone();
+        if (worldMm == null) worldMm = live.clone();
+        Dimension extent = viewportSize();
+        if (!cameraReady && extent.width > 0 && extent.height > 0) {
+            sceneView.setScale(detailMode && !(getParent() instanceof javax.swing.JViewport)
+                    ? DETAIL_PX_PER_MM : boundsToScale(live, extent.width, extent.height - rigHeadroomPx()));
+            cameraReady = true;
         }
-        worldSceneId = sceneId;
-        worldItemCount = items;
+        double oldX = worldMm[0], oldY = worldMm[1];
+        double oldRight = worldMm[2], oldBottom = worldMm[3];
+        double spanX = Math.max(1, worldMm[2] - oldX), spanY = Math.max(1, worldMm[3] - oldY);
+        // Even zero-sized content can grow; never multiply a zero span in these loops.
+        while (live[2] > worldMm[2]) { spanX *= WORLD_GROWTH; worldMm[2] = worldMm[0] + spanX; }
+        while (live[0] < worldMm[0]) { spanX *= WORLD_GROWTH; worldMm[0] = worldMm[2] - spanX; }
+        while (live[3] > worldMm[3]) { spanY *= WORLD_GROWTH; worldMm[3] = worldMm[1] + spanY; }
+        while (live[1] < worldMm[1]) { spanY *= WORLD_GROWTH; worldMm[1] = worldMm[3] - spanY; }
+        if (oldX != worldMm[0] || oldY != worldMm[1] || oldRight != worldMm[2] || oldBottom != worldMm[3]) {
+            revalidate(); // Growth may be discovered by painting after a drag, rather than during layout.
+        }
+        if (cameraReady && (oldX != worldMm[0] || oldY != worldMm[1])
+                && getParent() instanceof javax.swing.JViewport vp) {
+            java.awt.Point pos = vp.getViewPosition();
+            // Bounds have already been updated, so getPreferredSize cannot repeat this compensation.
+            int dx = (int) Math.round((oldX - worldMm[0]) * sceneView.scale());
+            int dy = (int) Math.round((oldY - worldMm[1]) * sceneView.scale());
+            dragSurfacePressPxX += dx;
+            dragSurfacePressPxY += dy;
+            dragScreenPressPxX += dx;
+            dragScreenPressPxY += dy;
+            dragCabPressPxX += dx;
+            dragCabPressPxY += dy;
+            CanvasViewport.position(this, vp, new java.awt.Point(pos.x + dx, pos.y + dy));
+        }
         return worldMm.clone();
     }
 
@@ -1456,19 +1461,10 @@ public class SceneCanvasPanel extends JPanel {
      *  видеть ОДНИ И ТЕ ЖЕ границы, иначе клик и картинка разъедутся (тот же принцип,
      *  что и у SchemaCanvasPanel.computeSocketRects).
      *
-     * <p>Баг-репорт 2026-09-30: рамка была ЗАМЕТНО УЖЕ реально нарисованной сетки у
-     *  широких экранов (много колонок) — крайние кабинеты попадали правее рамки и
-     *  клик по ним отбраковывался ещё на этом грубом тесте (см. вызывающий код
-     *  screenAndCabinetAt), настроить их через прериг было невозможно. Причина —
-     *  разное округление: сетка (см. {@code SchemeRenderer#cabX}/{@link
-     *  #screenGridX}) кладёт КАЖДЫЙ кабинет на {@code col * cellW}, где {@code
-     *  cellW = round(мм_кабинета * sc)} УЖЕ округлён, — при 29 колонках погрешность
-     *  округления одного кабинета накапливается на всю ширину экрана. А эта рамка
-     *  раньше считала ширину ОДНИМ округлением всего пролёта в мм ({@code
-     *  round(cols * мм_кабинета * sc)}) — на широких экранах два числа расходятся на
-     *  несколько пикселей. Теперь рамка тоже строится из {@code cellW}/{@code cellH}
-     *  и той же формулы позиции кабинета, что и сама сетка — они больше не могут
-     *  разъехаться, независимо от числа колонок. */
+     * <p>Баг-репорты 2026-09-30 и 2026-11-17: рамка, сетка и хит-тест должны округлять одинаково.
+     * Раньше округление шага КАЖДОГО кабинета накапливалось с числом колонок: на 29 колонках изменение
+     * шага на 1 px заставляло дальний край прыгать на 29 px. Теперь шаг дробный, округляются только
+     * конечные границы каждого кабинета; тот же расчёт используют SchemeRenderer и редактор выделения. */
     private int[] screenBoxPx(Screen s, CabinetType t, double[] b, double sc, int padding) {
         return screenBoxPx(s, t, b, sc, padding, false);
     }
@@ -1476,8 +1472,8 @@ public class SceneCanvasPanel extends JPanel {
     /** {@code includeGrid=true} — габарит для хит-теста: вся сетка вместе с удалёнными ячейками (по ним тоже кликают);
      *  {@code false} — рамка экрана по видимым кабинетам. */
     private int[] screenBoxPx(Screen s, CabinetType t, double[] b, double sc, int padding, boolean includeGrid) {
-        int cellW = (int) Math.round(t.getWidthMm() * sc);
-        int cellH = (int) Math.round(t.getHeightMm() * sc);
+        double cellW = t.getWidthMm() * sc;
+        double cellH = t.getHeightMm() * sc;
         // Рамка = габарит ВИДИМЫХ кабинетов (запрос 2026-11-14: «рамка всегда пересчитывается от формы экрана»): удалённые
         // (скрытые) ячейки остаются в сетке и в разрешении, но рамку не растягивают и не создают ложных «наложений» экранов.
         // Экран без видимых кабинетов — прежняя рамка по всей сетке.
@@ -1487,9 +1483,8 @@ public class SceneCanvasPanel extends JPanel {
             if (cab.isHidden()) {
                 continue;
             }
-            CabinetType eff = ScreenLogic.effectiveType(cab, t, model.getWorkspace());
-            int ew = (int) Math.round(ScreenLogic.effectiveCellW(eff, t, cellW));
-            int eh = (int) Math.round(ScreenLogic.effectiveCellH(eff, t, cellH));
+            int ew = SchemeRenderer.cabinetWidth(cab, t, cellW, model.getWorkspace());
+            int eh = SchemeRenderer.cabinetHeight(cab, t, cellH, model.getWorkspace());
             int x0 = (int) Math.round(cab.getColIndex() * cellW
                     + ScreenLogic.offsetPx(cab.getOffsetXMm(), cellW, t.getWidthMm()));
             int y0 = (int) Math.round(cab.getRowIndex() * cellH
@@ -1502,8 +1497,8 @@ public class SceneCanvasPanel extends JPanel {
         if (minX == Integer.MAX_VALUE || includeGrid) {
             minX = Math.min(includeGrid && minX != Integer.MAX_VALUE ? minX : 0, 0);
             minY = Math.min(includeGrid && minY != Integer.MAX_VALUE ? minY : 0, 0);
-            maxX = Math.max(maxX == Integer.MIN_VALUE ? 0 : maxX, s.getCols() * cellW);
-            maxY = Math.max(maxY == Integer.MIN_VALUE ? 0 : maxY, s.getRows() * cellH);
+            maxX = Math.max(maxX == Integer.MIN_VALUE ? 0 : maxX, (int) Math.round(s.getCols() * cellW));
+            maxY = Math.max(maxY == Integer.MIN_VALUE ? 0 : maxY, (int) Math.round(s.getRows() * cellH));
         }
         int x = screenGridX(s, b, sc, padding) + minX;
         int y = screenGridY(s, b, sc, padding) + minY;
@@ -1562,6 +1557,7 @@ public class SceneCanvasPanel extends JPanel {
     }
 
     private double scaleFor(double[] b, int width, int height) {
+        if (stableViewInUse()) return sceneView.scale();
         if (detailMode && !detailFit) {
             return DETAIL_PX_PER_MM * detailZoom;
         }
@@ -1603,14 +1599,44 @@ public class SceneCanvasPanel extends JPanel {
                 Math.max(1, (int) Math.round(height * dpiScale)), BufferedImage.TYPE_INT_RGB);
         Graphics2D g2 = img.createGraphics();
         g2.scale(dpiScale, dpiScale);
-        paint(g2, width, height);
-        g2.dispose();
+        renderingImage = true;
+        try {
+            paint(g2, width, height);
+        } finally {
+            renderingImage = false;
+            g2.dispose();
+        }
         return img;
     }
 
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
+        agentVisuals.paint((Graphics2D) g, this::paintSceneContents);
+    }
+
+    @Override public void repaint(long tm, int x, int y, int width, int height) {
+        if (agentVisuals != null) agentVisuals.invalidate();
+        super.repaint(tm, x, y, width, height);
+    }
+
+    java.awt.geom.Rectangle2D agentTargetBounds(com.vjstb.ledscheme.api.ApiActivity.Target target) {
+        Scene scene = model.getCurrentScene();
+        if (scene == null || target == null || target.screenId() == null
+                || target.sceneId() != null && !target.sceneId().equals(scene.getId())) return null;
+        double[] bounds = boundsMm();
+        if (bounds == null) return null;
+        for (Screen screen : shownScreens(scene)) if (target.screenId().equals(screen.getId())) {
+            CabinetType type = model.typeOf(screen);
+            if (type == null) return null;
+            int[] box = screenBoxPx(screen, type, bounds, scaleFor(bounds, getWidth(), getHeight()), padding());
+            return new java.awt.geom.Rectangle2D.Double(box[0] + (viewTransformActive() ? viewPanX : 0),
+                    box[1] + (viewTransformActive() ? viewPanY : 0), box[2], box[3]);
+        }
+        return null;
+    }
+
+    private void paintSceneContents(Graphics2D g) {
         Graphics2D g2 = (Graphics2D) g.create();
         if (settings != null) {
             UnitOverlayPainter.setNumbering(settings.activeProfile().getReceiverCardNumbering());
@@ -1658,7 +1684,7 @@ public class SceneCanvasPanel extends JPanel {
         // может (обе точки перехода в разных локальных системах координат разных
         // экранов); внутренние отрезки цепочки внутри каждого экрана рисует сам
         // paintScheme, т.к. ему передаётся ПОЛНЫЙ список цепочек сцены.
-        java.util.Map<String, int[]> screenBoxes = new java.util.HashMap<>();
+        java.util.Map<String, CabinetGrid> screenBoxes = new java.util.HashMap<>();
         for (Screen s : shownScreens(scene)) {
             CabinetType t = model.typeOf(s);
             if (t == null) {
@@ -1733,8 +1759,8 @@ public class SceneCanvasPanel extends JPanel {
             }
 
             if (detailMode) {
-                int cellW = (int) Math.round(t.getWidthMm() * sc);
-                int cellH = (int) Math.round(t.getHeightMm() * sc);
+                double cellW = t.getWidthMm() * sc;
+                double cellH = t.getHeightMm() * sc;
                 if (cellW >= DETAIL_MIN_CELL_PX && cellH >= DETAIL_MIN_CELL_PX) {
                     // Экраны, физически перекрывающиеся по координатам (мм), рисуются здесь
                     // друг за другом в одних и тех же пикселях — без прозрачности каждый
@@ -1787,7 +1813,7 @@ public class SceneCanvasPanel extends JPanel {
                     // (возможно отрицательное) мм-смещение конкретного кабинета поверх
                     // этого якоря, поэтому якорь должен оставаться «как если бы смещений
                     // не было», иначе смещение учлось бы дважды.
-                    screenBoxes.put(s.getId(), new int[]{gridX, gridY, cellW, cellH});
+                    screenBoxes.put(s.getId(), new CabinetGrid(gridX, gridY, cellW, cellH));
                 }
                 g2.setColor(overlapped ? Color.RED : (current ? Palette.ACCENT : new Color(0xc0, 0xc8, 0xd0)));
                 g2.setFont(getFont().deriveFont(Font.BOLD, detailFit ? 10f : 12f));
@@ -1976,13 +2002,13 @@ public class SceneCanvasPanel extends JPanel {
      *  цель в мм относительно начала СЕТКИ ЭКРАНА — переводим в экранные px через
      *  {@code screenBoxes} (тот же offset/масштаб, что уже посчитан для отрисовки
      *  сетки этого экрана чуть выше в этом же вызове paintComponent). */
-    private void drawSnapGuides(Graphics2D g2, java.util.Map<String, int[]> screenBoxes, double[] b, double sc,
+    private void drawSnapGuides(Graphics2D g2, java.util.Map<String, CabinetGrid> screenBoxes, double[] b, double sc,
                                  int padding, int width, int height) {
         if ((snapGuideAbsMmX != null || snapGuideAbsMmY != null) && draggingCabinetScreen != null) {
-            int[] box = screenBoxes.get(draggingCabinetScreen.getId());
+            CabinetGrid box = screenBoxes.get(draggingCabinetScreen.getId());
             if (box != null) {
-                int gridX = box[0];
-                int gridY = box[1];
+                int gridX = box.x();
+                int gridY = box.y();
                 g2.setColor(Color.MAGENTA);
                 g2.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 0, new float[]{4, 4}, 0));
                 if (snapGuideAbsMmX != null) {
@@ -2021,7 +2047,7 @@ public class SceneCanvasPanel extends JPanel {
      *  кабинетов ДРУГИХ экранов сцены (цепочка сигнала может физически продолжаться
      *  туда) — SchemeRenderer.drawChain сам молча пропускает отрезки, где кабинет не
      *  резолвится на этот scr, как и paintScheme выше для сохранённых цепочек. */
-    private void drawChainBuildingOverlay(Graphics2D g2, Screen s, int cellW, int cellH, int offX, int offY) {
+    private void drawChainBuildingOverlay(Graphics2D g2, Screen s, double cellW, double cellH, int offX, int offY) {
         List<String> active = chainController.activeChainCabIds();
         Color c = detailPower ? Palette.phaseColor(model.getActivePhase()) : Color.WHITE;
         CabinetType type = model.typeOf(s);
@@ -2044,11 +2070,10 @@ public class SceneCanvasPanel extends JPanel {
             int cr = chainController.cursorRow();
             int cc = chainController.cursorCol();
             if (cr >= 0 && cc >= 0) {
-                int x = offX + cc * cellW;
-                int y = offY + cr * cellH;
+                java.awt.Rectangle r = new CabinetGrid(offX, offY, cellW, cellH).cell(cc, cr);
                 g2.setColor(Color.YELLOW);
                 g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[]{4, 3}, 0));
-                g2.drawRect(x + 3, y + 3, cellW - 6, cellH - 6);
+                g2.drawRect(r.x + 3, r.y + 3, r.width - 6, r.height - 6);
             }
         }
         g2.setStroke(prevStroke);
@@ -2257,20 +2282,20 @@ public class SceneCanvasPanel extends JPanel {
      *  отрисован детально (см. screenBoxes в paint()). */
     private record CabinetLoc(Screen screen, int cx, int cy) { }
 
-    private CabinetLoc locateCabinet(Scene scene, java.util.Map<String, int[]> screenBoxes, String cabId) {
+    private CabinetLoc locateCabinet(Scene scene, java.util.Map<String, CabinetGrid> screenBoxes, String cabId) {
         for (Screen s : scene.getScreens()) {
             // звено моста между экранами — кабинет либо «место» карты/блока (трек D)
             CabinetInstance cab = com.vjstb.ledscheme.service.ChainLinks.place(s, cabId);
             if (cab == null) {
                 continue;
             }
-            int[] box = screenBoxes.get(s.getId());
+            CabinetGrid box = screenBoxes.get(s.getId());
             if (box == null) {
                 return null;
             }
             CabinetType defaultType = model.typeOf(s);
-            int x = cabX(cab, defaultType, box[2], box[0]);
-            int y = cabY(cab, defaultType, box[3], box[1]);
+            int x = cabX(cab, defaultType, box.cellW(), box.x());
+            int y = cabY(cab, defaultType, box.cellH(), box.y());
             // Точка привязки моста между экранами — тот же принцип, что и внутри
             // одного экрана (см. SchemeRenderer.cabinetConnectionAnchor, Task #93/v1.5):
             // для непрямоугольного кабинета не геометрический центр ячейки, а центр
@@ -2283,15 +2308,15 @@ public class SceneCanvasPanel extends JPanel {
             com.vjstb.ledscheme.model.CabinetShape shape = cab.getShapeOverride() != null ? cab.getShapeOverride()
                     : (effective != null ? effective.getShape() : null);
             double rotationDeg = SchemeRenderer.effectiveRotationDeg(cab, effective);
-            // box[2]/box[3] — НОМИНАЛЬНЫЙ размер ячейки экрана, тот же баг, что и в
+            // box.cellW()/box.cellH() — НОМИНАЛЬНЫЙ размер ячейки экрана, тот же баг, что и в
             // cabinetAtPoint/drawCabinetOverrideMarks: для кабинета с переопределённым
             // типом другого физического размера точка моста между экранами должна
             // сходиться на ФАКТИЧЕСКОМ (уменьшенном) контуре, иначе после починки
             // визуального размера этот мост стал бы визуально утыкаться не в кабинет,
             // а в пустоту рядом с ним (баг-репорт: "привязки для уменьшенных
             // кабинетов сломались").
-            int ew = effW(cab, defaultType, box[2]);
-            int eh = effH(cab, defaultType, box[3]);
+            int ew = effW(cab, defaultType, box.cellW());
+            int eh = effH(cab, defaultType, box.cellH());
             java.awt.Point p = SchemeRenderer.cabinetConnectionAnchor(x, y, ew, eh, shape, rotationDeg);
             return new CabinetLoc(s, p.x, p.y);
         }
@@ -2306,7 +2331,7 @@ public class SceneCanvasPanel extends JPanel {
     private void drawCrossScreenBridges(Graphics2D g2, Scene scene,
                                          List<com.vjstb.ledscheme.model.PowerChain> powerChains,
                                          List<com.vjstb.ledscheme.model.SignalChain> signalChains,
-                                         java.util.Map<String, int[]> screenBoxes) {
+                                         java.util.Map<String, CabinetGrid> screenBoxes) {
         for (com.vjstb.ledscheme.model.PowerChain chain : powerChains) {
             drawBridgeSegments(g2, scene, chain.getCabinetInstanceIds(),
                     Palette.phaseColor(chain.getPhase()), screenBoxes);
@@ -2318,16 +2343,16 @@ public class SceneCanvasPanel extends JPanel {
     }
 
     private void drawBridgeSegments(Graphics2D g2, Scene scene, List<String> ids, Color color,
-                                     java.util.Map<String, int[]> screenBoxes) {
+                                     java.util.Map<String, CabinetGrid> screenBoxes) {
         for (int k = 0; k < ids.size() - 1; k++) {
             CabinetLoc a = locateCabinet(scene, screenBoxes, ids.get(k));
             CabinetLoc b = locateCabinet(scene, screenBoxes, ids.get(k + 1));
             if (a == null || b == null || a.screen() == b.screen()) {
                 continue;
             }
-            int[] boxA = screenBoxes.get(a.screen().getId());
-            int[] boxB = screenBoxes.get(b.screen().getId());
-            int minCell = Math.min(Math.min(boxA[2], boxA[3]), Math.min(boxB[2], boxB[3]));
+            CabinetGrid boxA = screenBoxes.get(a.screen().getId());
+            CabinetGrid boxB = screenBoxes.get(b.screen().getId());
+            int minCell = (int) Math.round(Math.min(Math.min(boxA.cellW(), boxA.cellH()), Math.min(boxB.cellW(), boxB.cellH())));
             SchemeRenderer.drawCrossScreenSegment(g2, a.cx(), a.cy(), b.cx(), b.cy(), color, minCell);
         }
     }
@@ -2662,12 +2687,12 @@ public class SceneCanvasPanel extends JPanel {
      *  что и в SchemeRenderer.cabX/cabY (независимая копия: этот класс сам не
      *  использует SchemeRenderer для отрисовки сетки в detailMode, паддинг/сетку
      *  считает сам). type может быть null — тогда смещение не применяется. */
-    private static int cabX(CabinetInstance cab, CabinetType type, int cellW, int offX) {
+    private static int cabX(CabinetInstance cab, CabinetType type, double cellW, int offX) {
         double dx = type != null ? ScreenLogic.offsetPx(cab.getOffsetXMm(), cellW, type.getWidthMm()) : 0;
         return offX + (int) Math.round(cab.getColIndex() * cellW + dx);
     }
 
-    private static int cabY(CabinetInstance cab, CabinetType type, int cellH, int offY) {
+    private static int cabY(CabinetInstance cab, CabinetType type, double cellH, int offY) {
         double dy = type != null ? ScreenLogic.offsetPx(cab.getOffsetYMm(), cellH, type.getHeightMm()) : 0;
         return offY + (int) Math.round(cab.getRowIndex() * cellH + dy);
     }
@@ -2675,14 +2700,12 @@ public class SceneCanvasPanel extends JPanel {
     /** Размер overlay-прямоугольника (подсветка строящейся цепочки) для ячейки с
      *  переопределённым типом другого физического размера — см. CanvasPanel.effW/
      *  effH и SchemeRenderer.paintScheme (ScreenLogic.effectiveCellW/H). */
-    private int effW(CabinetInstance cab, CabinetType defaultType, int cellW) {
-        CabinetType eff = ScreenLogic.effectiveType(cab, defaultType, model.getWorkspace());
-        return (int) Math.round(ScreenLogic.effectiveCellW(eff, defaultType, cellW));
+    private int effW(CabinetInstance cab, CabinetType defaultType, double cellW) {
+        return SchemeRenderer.cabinetWidth(cab, defaultType, cellW, model.getWorkspace());
     }
 
-    private int effH(CabinetInstance cab, CabinetType defaultType, int cellH) {
-        CabinetType eff = ScreenLogic.effectiveType(cab, defaultType, model.getWorkspace());
-        return (int) Math.round(ScreenLogic.effectiveCellH(eff, defaultType, cellH));
+    private int effH(CabinetInstance cab, CabinetType defaultType, double cellH) {
+        return SchemeRenderer.cabinetHeight(cab, defaultType, cellH, model.getWorkspace());
     }
 
     private double boundsToScale(double[] b, int width, int height) {

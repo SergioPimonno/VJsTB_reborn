@@ -63,17 +63,34 @@ public final class RoomTheme {
     private final Color optic;
     private final Color sdi;
 
+    private static final ThreadLocal<RoomTheme> renderTheme = new ThreadLocal<>();
+
+    /** Print palette scoped to this rendering thread; never changes the live global Palette. */
+    static <T> T withPrintTheme(java.util.function.Supplier<T> body) {
+        RoomTheme previous = renderTheme.get();
+        renderTheme.set(new RoomTheme(true));
+        try { return body.get(); }
+        finally { if (previous == null) renderTheme.remove(); else renderTheme.set(previous); }
+    }
+
     private static RoomTheme cached;
     private static Color cachedBg;
     private static Color cachedAccent;
 
-    private RoomTheme() {
-        dark = Palette.isDark();
-        panel = Palette.BG;
-        floor = Palette.PANEL;
-        card = dark ? mix(Palette.PANEL, Palette.BG, 0.0) : Palette.BG;
-        grid = mix(Palette.PANEL, Palette.BORDER, dark ? 0.55 : 0.7);
-        wall = Palette.MUTED;
+    private RoomTheme() { this(false); }
+
+    private RoomTheme(boolean print) {
+        Color bg = print ? c(0xffffff) : Palette.BG;
+        Color basePanel = print ? c(0xf6f8fa) : Palette.PANEL;
+        Color border = print ? c(0xd0d7de) : Palette.BORDER;
+        Color text = print ? c(0x1f2328) : Palette.TEXT;
+        Color mutedText = print ? c(0x656d76) : Palette.MUTED;
+        dark = !print && Palette.isDark();
+        panel = bg;
+        floor = basePanel;
+        card = dark ? mix(basePanel, bg, 0.0) : bg;
+        grid = mix(basePanel, border, dark ? 0.55 : 0.7);
+        wall = mutedText;
         stage = dark ? c(0x010409) : c(0x24292f);
         stageInk = c(0xe6edf3);
         furn = dark ? c(0x2d333b) : c(0xdde3ea);
@@ -81,15 +98,15 @@ public final class RoomTheme {
         deckLine = dark ? c(0x6e7681) : c(0x8c959f);
         tableDeck = dark ? c(0x5a4a1f) : c(0xeed9a0);
         tableDeckLine = dark ? c(0xd29922) : c(0xb08a2e);
-        ink = Palette.TEXT;
-        muted = Palette.MUTED;
-        line = Palette.BORDER;
+        ink = text;
+        muted = mutedText;
+        line = border;
         accent = Palette.ACCENT;
-        accentSoft = mix(Palette.BG, Palette.ACCENT, dark ? 0.28 : 0.2);
+        accentSoft = mix(bg, Palette.ACCENT, dark ? 0.28 : 0.2);
         warn = dark ? c(0xd29922) : c(0x9a6700);
-        warnBg = mix(Palette.BG, dark ? c(0xd29922) : c(0xd4a72c), dark ? 0.22 : 0.3);
+        warnBg = mix(bg, dark ? c(0xd29922) : c(0xd4a72c), dark ? 0.22 : 0.3);
         err = dark ? c(0xf85149) : c(0xcf222e);
-        errBg = mix(Palette.BG, err, 0.2);
+        errBg = mix(bg, err, 0.2);
         ok = dark ? c(0x3fb950) : c(0x1a7f37);
         caseBody = dark ? c(0x262c36) : c(0x2b3138);
         caseInk = c(0xd0d7de);
@@ -131,6 +148,8 @@ public final class RoomTheme {
 
     /** Тема по текущему оформлению приложения. */
     public static synchronized RoomTheme current() {
+        RoomTheme rendering = renderTheme.get();
+        if (rendering != null) return rendering;
         if (cached == null || cachedBg != Palette.BG || cachedAccent != Palette.ACCENT) {
             cached = new RoomTheme();
             cachedBg = Palette.BG;
