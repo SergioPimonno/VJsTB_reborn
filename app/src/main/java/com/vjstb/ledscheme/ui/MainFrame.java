@@ -113,14 +113,10 @@ public class MainFrame extends JFrame {
         // выключили/включили модуль в окне «Модули» — меню и этапы обновляются сразу, без перезапуска
         com.vjstb.ledscheme.service.Modules.addChangeListener(() -> SwingUtilities.invokeLater(() -> {
             setJMenuBar(buildMenuBar());
-            stagePanels.clear();
-            for (StagePanel p : allStagePanels) {
-                if (p.requiredModule() == null || com.vjstb.ledscheme.service.Modules.isEnabled(p.requiredModule())) {
-                    stagePanels.add(p);
-                }
-            }
+            filterThemeStages();
             if (uiShell != null) {
-                uiShell.modulesChanged();
+                if (stagePanels.stream().anyMatch(p -> !StageSwitcher.LIBRARIES.equals(p.stageId()))) uiShell.modulesChanged();
+                syncThemeContent();
             }
             revalidate();
             repaint();
@@ -128,8 +124,10 @@ public class MainFrame extends JFrame {
 
         JPanel top = new JPanel(new BorderLayout());
         UiShellKind shell = SetupVariant.onlySetup() ? UiShellKind.CLASSIC
-                : UiShellKind.byId(settings.activeProfile().getUiShell());
+                : StartupTheme.shell(settings.activeProfile().getUiShell());
+        getRootPane().putClientProperty("ave.theme.shell", shell.id());
         JPanel toolRow = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 4));
+        undoButton.putClientProperty(ThemeControls.ID, "toolbar.undo");
         undoButton.setToolTipText(UiText.get("stageNavigation", "undo.tip"));
         undoButton.addActionListener(e -> model.undo());
         undoButton.addMouseListener(new MouseAdapter() {
@@ -144,13 +142,16 @@ public class MainFrame extends JFrame {
             }
         });
         javax.swing.JButton shortcutsBtn = new javax.swing.JButton("⌨");
+        shortcutsBtn.putClientProperty(ThemeControls.ID, "toolbar.shortcuts");
         shortcutsBtn.setToolTipText(UiText.get("stageNavigation", "shortcuts"));
         shortcutsBtn.addActionListener(e -> showShortcuts());
         javax.swing.JButton guideBtn = new javax.swing.JButton(UiText.get("stageNavigation", "guide"));
+        guideBtn.putClientProperty(ThemeControls.ID, "toolbar.guide");
         guideBtn.setToolTipText(UiText.get("stageNavigation", "guide.tip"));
         guideBtn.addActionListener(e -> new GuideDialog(this, model).setVisible(true));
+        StageNavigation navigation = StageNavigation.atStartup();
         java.util.function.Supplier<List<AppCommands.Command>> commandList = () -> AppCommands.build(this, model, settings,
-                this::switchStage, stagePanels.stream().map(StagePanel::stageId).toList());
+                this::switchStage, navigation.ordered(stagePanels.stream().map(StagePanel::stageId).toList()));
         palette = new CommandPalette(this, settings, commandList);
         toolRow.add(new QuickPanel(settings, commandList));
         toolRow.add(undoButton);
@@ -164,19 +165,19 @@ public class MainFrame extends JFrame {
                 librariesStage);
         for (StagePanel p : allStagePanels) {
             // этап скрывается вместе со своим модулем (3D-сцена)
-            if (p.requiredModule() == null || com.vjstb.ledscheme.service.Modules.isEnabled(p.requiredModule())) {
-                stagePanels.add(p);
-            }
+
             stageById.put(p.stageId(), p);
         }
 
+        filterThemeStages();
         statusBar.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
         statusBar.setForeground(Palette.MUTED);
         JPanel south = new JPanel(new BorderLayout());
         south.add(statusBar, BorderLayout.SOUTH);
         add(south, BorderLayout.SOUTH);
 
-        uiShell = UiShells.create(shell, SetupVariant.onlySetup());
+        var theme = StartupTheme.active();
+        uiShell = UiShells.create(shell, SetupVariant.onlySetup(), navigation, theme == null ? null : theme.workspace());
         uiShell.install(new UiShell.Context() {
             @Override
             public java.awt.Container frame() {
@@ -214,6 +215,11 @@ public class MainFrame extends JFrame {
             }
 
             @Override
+            public JMenuItem availableThemeAction(String action) {
+                return getJMenuBar() instanceof MainMenuBar menu ? menu.availableThemeAction(action) : null;
+            }
+
+            @Override
             public void openPalette() {
                 palette.open();
             }
@@ -243,6 +249,7 @@ public class MainFrame extends JFrame {
                 }
                 if (p != null) {
                     extraPanels.add(p);
+                    configureInstruments(p);
                 }
                 return p;
             }
@@ -252,8 +259,17 @@ public class MainFrame extends JFrame {
         // после смены палитры (Персонализация) поля Palette обновляются, но холсты
         // рисуются через Graphics2D напрямую и сами не перерисуются — просим окно целиком.
         settings.addListener(this::repaint);
-        installShortcuts();
+        if (System.getProperty("ave.studio.session") == null) {
+            installShortcuts();
+            ThemeRadialCommands.installShortcut(this);
+        }
+        syncInstruments();
+        settings.addListener(this::refreshInstrumentValues);
         refresh();
+        syncThemeContent();
+        if (theme != null && !theme.elements().isEmpty()) ThemeElementRuntime.install(this, theme.elements());
+        if (theme != null && System.getProperty("ave.studio.session") == null)
+            SwingUtilities.invokeLater(() -> theme.windows().stream().filter(w -> w.floating() != null).forEach(w -> ThemeWindowDialog.open(this,w)));
     }
 
     /** Строка меню с кнопками справа; пересоздаётся при смене набора модулей. */
@@ -262,6 +278,7 @@ public class MainFrame extends JFrame {
         // справа в строке меню, в одном ряду с кнопками окна: «Библиотеки» (вспомогательный раздел, не этап) и синхронизация
         menuBar.add(javax.swing.Box.createHorizontalGlue());
         javax.swing.JButton librariesBtn = new javax.swing.JButton(UiText.get("stageNavigation", "stage.libraries"), ShellIcons.of("layers", 16));
+        librariesBtn.putClientProperty(ThemeControls.ID, "toolbar.libraries");
         librariesBtn.setToolTipText(UiText.get("stageNavigation", "libraries.tip"));
         librariesBtn.setFocusable(false);
         librariesBtn.putClientProperty("JButton.buttonType", "toolBarButton");
@@ -329,7 +346,93 @@ public class MainFrame extends JFrame {
         }.execute();
     }
 
-    /** Переход на этап для тестов и скриншотов (то же, что переход из меню). */
+    private final java.util.Map<Component,Boolean> blankVisibility = new java.util.IdentityHashMap<>();
+
+    private void filterThemeStages() {
+        stagePanels.clear();
+        var theme = StartupTheme.active();
+        for (var p:allStagePanels) {
+            if (p.requiredModule()!=null && !com.vjstb.ledscheme.service.Modules.isEnabled(p.requiredModule())) continue;
+            String control = StageNavigation.controlId(p.stageId());
+            if (theme==null || theme.stages()==null || control==null || theme.stages().contains(control.substring(6))) stagePanels.add(p);
+        }
+    }
+    private void syncThemeContent() {
+        var available=stagePanels.stream().filter(p->!p.stageId().equals(StageSwitcher.LIBRARIES)).toList();
+        if (available.isEmpty()) {
+            for (var child:getContentPane().getComponents()) {blankVisibility.putIfAbsent(child,child.isVisible());child.setVisible(false);}
+        } else {
+            blankVisibility.forEach(Component::setVisible);
+            blankVisibility.clear();
+            if(available.stream().noneMatch(p->p.stageId().equals(currentStage))) gotoStage(available.getFirst().stageId());
+        }
+        getContentPane().revalidate(); repaint();
+    }
+    void studioStagesChanged() {
+        var theme = StartupTheme.active();
+        setupStage.setInspectorLayers(theme == null ? List.of() : theme.inspectors());
+        var previous = List.copyOf(stagePanels);
+        filterThemeStages();
+        syncInstruments();
+        if(!previous.equals(stagePanels) && stagePanels.stream().anyMatch(p->!p.stageId().equals(StageSwitcher.LIBRARIES))) uiShell.modulesChanged();
+        syncThemeContent();
+    }
+
+    private final java.util.Map<StagePanel,java.util.List<BoundInstrument>> instruments = new java.util.IdentityHashMap<>();
+
+    private void syncInstruments() {
+        for (StagePanel stage : studioPanels()) configureInstruments(stage);
+        refreshInstrumentValues();
+    }
+
+    private void configureInstruments(StagePanel stage) {
+        var theme = StartupTheme.active();
+        String role = StageNavigation.controlId(stage.stageId());
+        String key = role == null ? "libraries" : role.substring(6);
+        var wanted = theme == null ? List.<com.vjstb.ledscheme.theme.VisualTheme.Instrument>of()
+                : theme.instruments().stream().filter(x -> x.stage().equals(key)).toList();
+        var previous = instruments.getOrDefault(stage,List.of());
+        if (previous.stream().map(x -> x.definition).toList().equals(wanted)) return;
+        for (var widget : previous) stage.component().remove(widget);
+        var next = new java.util.ArrayList<BoundInstrument>();
+        var values = new BoundInstrument.Values(model);
+        for (var definition : wanted) {
+            var widget = new BoundInstrument(definition,model,settings);
+            widget.refresh(values);
+            stage.component().add(widget,StageLayerLayout.SLOT,0);
+            next.add(widget);
+        }
+        if (next.isEmpty()) instruments.remove(stage); else instruments.put(stage,next);
+        stage.component().revalidate();
+        stage.component().repaint();
+    }
+
+    private void refreshInstrumentValues() {
+        if (instruments.isEmpty()) return;
+        var values = new BoundInstrument.Values(model);
+        instruments.values().forEach(list -> list.forEach(widget -> widget.refresh(values)));
+    }
+
+    List<AppCommands.Command> themeCommands() {
+        return AppCommands.build(this,model,settings,this::gotoStage,designerStages());
+    }
+
+    List<StagePanel> studioPanels() {
+        var panels = new java.util.ArrayList<>(allStagePanels);
+        panels.addAll(extraPanels);
+        return panels;
+    }
+
+    AppModel studioModel() { return model; }
+
+    List<String> designerStages() {
+        if (SetupVariant.onlySetup()) return List.of(StageSwitcher.SETUP);
+        return stagePanels.stream().map(StagePanel::stageId).toList();
+    }
+
+    String designerStage() { return currentStage; }
+
+    /** Переход из конструктора и из тестов использует обычную навигацию приложения. */
     void gotoStage(String stage) {
         switchStage(stage);
     }
@@ -474,6 +577,7 @@ public class MainFrame extends JFrame {
         SwingUtilities.invokeLater(() -> {
             undoButton.setEnabled(model.canUndo());
             undoButton.setText(model.undoDepth() > 0 ? UiText.get("stageNavigation", "undo.depth", model.undoDepth()) : UiText.get("stageNavigation", "undo.button"));
+            refreshInstrumentValues();
             updateStatus();
         });
     }

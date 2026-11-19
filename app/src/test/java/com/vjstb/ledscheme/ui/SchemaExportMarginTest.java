@@ -3,6 +3,8 @@ package com.vjstb.ledscheme.ui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.vjstb.ledscheme.model.EdgeRouteMode;
+import com.vjstb.ledscheme.model.EdgeWaypoint;
 import com.vjstb.ledscheme.model.SchemaEdge;
 import com.vjstb.ledscheme.model.SchemaMode;
 import com.vjstb.ledscheme.model.SchemaNode;
@@ -14,6 +16,7 @@ import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -87,8 +90,23 @@ class SchemaExportMarginTest {
         double[] b = canvas.exportContentBounds(size.width, size.height);
         assertTrue(b[0] <= -150, "левая граница учитывает блок левее нуля");
         BufferedImage framed = canvas.renderImageWithMargin(size.width, size.height, false, 1.0);
-        int mx = (int) Math.round(size.width * 0.05);
-        assertTrue(framed.getWidth() >= size.width + 2 * mx + 150);
+        int contentWidth = (int) Math.ceil(b[2]) - (int) Math.floor(b[0]);
+        assertEquals(contentWidth + 2 * Math.round(contentWidth * 0.05), framed.getWidth());
+    }
+
+    @Test
+    void exportFollowsTheDrawingEvenWhenTheCanvasHasGrownOrTheSheetIsOffset(@TempDir Path dir) {
+        AppModel model = SchemaFixtures.buildScene(dir);
+        var canvas = new SchemaCanvasPanel(model, SchemaMode.SIGNAL, settingsFor(dir));
+        double[] original = canvas.exportContentBounds(800, 500);
+        for (SchemaNode node : model.schemaNodesForCurrentScene(SchemaMode.SIGNAL)) {
+            node.setX(node.getX() + 4000);
+            node.setY(node.getY() - 2000);
+        }
+        double[] moved = canvas.exportContentBounds(20000, 10000);
+        for (int i = 0; i < moved.length; i++) {
+            assertEquals(original[i] + (i % 2 == 0 ? 4000 : -2000), moved[i], 1);
+        }
     }
 
     @Test
@@ -116,13 +134,12 @@ class SchemaExportMarginTest {
         SchemaCanvasPanel canvas = new SchemaCanvasPanel(model, SchemaMode.SIGNAL, settingsFor(dir));
         Dimension size = canvas.getPreferredSize();
         double[] plain = canvas.exportContentBounds(size.width, size.height);
-        // блок, переехавший вправо за прежнюю границу, тянет за собой и линии к нему
-        SchemaNode far = model.schemaNodesForCurrentScene(SchemaMode.SIGNAL).get(0);
-        far.setX(plain[2] + 2000);
-        Dimension grown = canvas.getPreferredSize();
-        double[] b = canvas.exportContentBounds(grown.width, grown.height);
-        assertTrue(b[2] >= far.getX() + far.getWidth());
-        BufferedImage framed = canvas.renderImageWithMargin(grown.width, grown.height, false, 1.0);
-        assertTrue(framed.getWidth() >= b[2] - b[0]);
+        var bend = new EdgeWaypoint(plain[2] + 2000, plain[1] - 300);
+        SchemaEdge edge = canvas.edges().get(0);
+        edge.setRouteMode(EdgeRouteMode.MANUAL);
+        model.setSchemaEdgeWaypoints(edge, List.of(bend));
+        double[] withBend = canvas.exportContentBounds(size.width, size.height);
+        assertTrue(withBend[2] >= bend.getX());
+        assertTrue(withBend[1] <= bend.getY());
     }
 }

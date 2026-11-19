@@ -15,9 +15,13 @@ import com.vjstb.ledscheme.service.stageviz.StageVizCabinetLayout;
 import com.vjstb.ledscheme.service.stageviz.StageVizChecks;
 import com.vjstb.ledscheme.service.stageviz.StageVizLayouts;
 import com.vjstb.ledscheme.service.stageviz.StageVizMath;
+import com.vjstb.ledscheme.settings.SettingsManager;
+import com.vjstb.ledscheme.theme.VisualTheme.PanelOption;
 import com.vjstb.ledscheme.ui.ContextBar;
 import com.vjstb.ledscheme.ui.StageViz3DPanel;
 import com.vjstb.ledscheme.ui.StageVizTextures;
+import com.vjstb.ledscheme.ui.StartupTheme;
+import com.vjstb.ledscheme.ui.ThemeDockPanel;
 import com.vjstb.ledscheme.ui.UiKit;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -28,6 +32,8 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -36,6 +42,7 @@ import javax.swing.DefaultComboBoxModel;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComponent;
 import javax.swing.JComboBox;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
@@ -61,7 +68,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
     private static final int TEXTURE_MAX_PX = 4096;
 
     private final AppModel model;
-    private final com.vjstb.ledscheme.settings.SettingsManager settings;
+    private final SettingsManager settings;
     private final StageViz3DPanel viewer;
     /** Серия правок полей положения — одна точка отмены (сбрасывается через паузу после последнего щелчка). */
     private boolean spinnerEditOpen;
@@ -91,16 +98,21 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
     private String shownSceneId;
 
     /** Открывает окно «Параметры экрана» (готовый инспектор Сетапа) для экрана. */
-    private final java.util.function.Consumer<Screen> openScreenParams;
+    private final Consumer<Screen> openScreenParams;
     private final StageVizWarningsBar warningsBar;
     private final com.vjstb.ledscheme.ui.TimelinePanel timeline;
+    private final ThemeDockPanel themeDock;
     private com.vjstb.ledscheme.ui.MappingEditorDialog mappingDialog;
     private javax.swing.JComponent mappingsSection;
     /** Потолок размера текстуры контента: во время воспроизведения она пересобирается каждый кадр, 4096 было бы тяжело. */
     private static final int CONTENT_TEXTURE_MAX_PX = 1024;
 
-    public Scene3DStagePanel(AppModel model, com.vjstb.ledscheme.settings.SettingsManager settings,
-                             java.util.function.Consumer<Screen> openScreenParams) {
+    public Scene3DStagePanel(AppModel model, SettingsManager settings, Consumer<Screen> openScreenParams) {
+        this(model, settings, openScreenParams, StartupTheme.active() == null ? Map.of() : StartupTheme.active().panelOptions());
+    }
+
+    Scene3DStagePanel(AppModel model, SettingsManager settings, Consumer<Screen> openScreenParams,
+                      Map<String, PanelOption> panelOptions) {
         this.model = model;
         this.settings = settings;
         this.openScreenParams = openScreenParams;
@@ -141,12 +153,10 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
                 }
             }
         });
-        setLayout(new BorderLayout());
+        setLayout(new com.vjstb.ledscheme.ui.StageLayerLayout());
         JPanel top = new JPanel(new BorderLayout());
-        top.add(new ContextBar(model, false), BorderLayout.NORTH);
+        top.add(new ContextBar(model, false), BorderLayout.CENTER);
         add(top, BorderLayout.NORTH);
-        JPanel center = new JPanel(new BorderLayout());
-        center.add(viewer, BorderLayout.CENTER);
         // таймлайн контента — сворачиваемая панель над «Замечаниями», по умолчанию открыта
         this.timeline = new com.vjstb.ledscheme.ui.TimelinePanel(model, settings, () -> null, t -> {
             contentTimeSec = t;
@@ -155,12 +165,13 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
                 viewer.invalidateTextures();
             }
         });
-        JPanel south = new JPanel(new BorderLayout());
-        south.add(timeline, BorderLayout.CENTER);
-        south.add(warningsBar, BorderLayout.SOUTH);
-        center.add(south, BorderLayout.SOUTH);
-        add(center, BorderLayout.CENTER);
-        add(buildSidePanel(), BorderLayout.EAST);
+        themeDock = installWorkspace(top, panelOptions);
+        viewer.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.CAPABILITY, "scene3d.view");
+        warningsBar.putClientProperty("ave.theme.dock","issues");
+        timeline.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.CAPABILITY, "scene3d.timeline");
+        var inspectorScroll = UiKit.scrollExistingPanel(buildSidePanel());
+        inspectorScroll.setPreferredSize(new Dimension(308, 0));
+        add(inspectorScroll, BorderLayout.EAST);
 
         com.vjstb.ledscheme.service.tz.TzShotProvider.Registry.register(new com.vjstb.ledscheme.service.tz.TzShotProvider() {
             @Override
@@ -195,6 +206,37 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         });
     }
 
+    private ThemeDockPanel installWorkspace(JPanel top, Map<String, PanelOption> panelOptions) {
+        PanelOption timelineRule = panelOptions.get("timeline");
+        PanelOption issuesRule = panelOptions.get("issues");
+        if (timelineRule == null && issuesRule == null) {
+            add(withFooter(viewer, withFooter(timeline, warningsBar)), BorderLayout.CENTER);
+            return null;
+        }
+
+        JButton panels = new JButton(UiText.get("themeDock", "panels"));
+        top.add(panels, BorderLayout.LINE_END);
+        // При одном правиле сохраняем порядок: таймлайн всегда над замечаниями.
+        ThemeDockPanel dock = new ThemeDockPanel(timelineRule == null ? withFooter(viewer, timeline) : viewer, panels);
+        if (timelineRule != null) {
+            timeline.useDockHeader();
+            dock.addDock("timeline", UiText.get("sceneMediaUi", "timeline.title"), timeline, BorderLayout.SOUTH, timelineRule);
+        }
+        if (issuesRule != null) {
+            warningsBar.useDockHeader();
+            dock.addDock("issues", UiText.get("sceneMediaUi", "warnings.title"), warningsBar, BorderLayout.SOUTH, issuesRule);
+        }
+        add(issuesRule == null ? withFooter(dock, warningsBar) : dock, BorderLayout.CENTER);
+        return dock;
+    }
+
+    private static JPanel withFooter(JComponent center, JComponent footer) {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.add(center, BorderLayout.CENTER);
+        panel.add(footer, BorderLayout.SOUTH);
+        return panel;
+    }
+
     // ---- боковая панель ----
 
     private JPanel buildSidePanel() {
@@ -211,7 +253,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         });
         JPanel layoutRow = new JPanel(new BorderLayout(4, 0));
         layoutRow.add(layoutCombo, BorderLayout.CENTER);
-        JPanel layoutBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
+        JPanel layoutBtns = UiKit.wrappingRow(FlowLayout.LEFT, 2, 0);
         JButton add = new JButton("+");
         add.setToolTipText(UiText.get("sceneMediaUi", "scene.newLayout"));
         add.addActionListener(e -> onAddLayout());
@@ -229,7 +271,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         JPanel layoutBox = UiKit.vbox();
         layoutBox.add(layoutRow);
         layoutBox.add(layoutBtns);
-        side.add(UiKit.section(UiText.get("sceneMediaUi", "scene.layout"), layoutBox));
+        side.add(UiKit.dynamicSection(UiText.get("sceneMediaUi", "scene.layout"), layoutBox));
 
         screenList.setCellRenderer(new DefaultListCellRenderer() {
             @Override
@@ -297,10 +339,11 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         });
         mappingsSection = UiKit.section(UiText.get("sceneMediaUi", "scene.contentMappings"), mappingsBtn);
         side.add(mappingsSection);
+        mappingsBtn.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.CAPABILITY, "scene3d.mapping");
 
         JPanel cams = UiKit.vbox();
         cams.add(cameraCombo);
-        JPanel camBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
+        JPanel camBtns = UiKit.wrappingRow(FlowLayout.LEFT, 2, 0);
         JButton saveCam = new JButton(UiText.get("sceneMediaUi", "scene.saveView"));
         saveCam.addActionListener(e -> onSaveCamera());
         JButton delCam = new JButton("✕");
@@ -324,16 +367,16 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
                         value instanceof StageVizCamera c ? c.getName() : UiText.get("sceneMediaUi", "scene.savedViews"), index, sel, focus);
             }
         });
-        side.add(UiKit.section(UiText.get("sceneMediaUi", "scene.views"), cams));
+        side.add(UiKit.dynamicSection(UiText.get("sceneMediaUi", "scene.views"), cams));
 
         JPanel render = UiKit.vbox();
-        JPanel size = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        JPanel size = UiKit.wrappingRow(FlowLayout.LEFT, 4, 0);
         size.add(renderW);
         size.add(new JLabel("×"));
         size.add(renderH);
         size.add(new JLabel("px"));
         render.add(size);
-        JPanel rb = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
+        JPanel rb = UiKit.wrappingRow(FlowLayout.LEFT, 2, 0);
         JButton one = new JButton(UiText.get("sceneMediaUi", "scene.renderView"));
         one.addActionListener(e -> onRender(false));
         JButton all = new JButton(UiText.get("sceneMediaUi", "scene.allViews"));
@@ -341,7 +384,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         rb.add(one);
         rb.add(all);
         render.add(rb);
-        side.add(UiKit.section(UiText.get("sceneMediaUi", "scene.renderPng"), render));
+        side.add(UiKit.dynamicSection(UiText.get("sceneMediaUi", "scene.renderPng"), render));
 
         statusLabel.setForeground(com.vjstb.ledscheme.ui.Palette.MUTED);
         side.add(statusLabel);
@@ -647,6 +690,9 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
     private void applyContentModule() {
         boolean on = com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.CONTENT_PREVIEW);
         timeline.setVisible(on);
+        if (themeDock != null) {
+            themeDock.setDockAvailable("timeline", on);
+        }
         contentCheck.setVisible(on);
         if (mappingsSection != null) {
             mappingsSection.setVisible(on);
@@ -844,5 +890,8 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
     @Override
     public String requiredModule() {
         return com.vjstb.ledscheme.service.Modules.SCENE_3D;
+    }
+    @Override public boolean isOptimizedDrawingEnabled() {
+        return !com.vjstb.ledscheme.ui.StageLayerLayout.hasLayers(this);
     }
 }

@@ -88,6 +88,8 @@ public final class CabinetSelectionEditor {
 
     private JDialog palette;
     private JPanel modePanel;
+    private JRadioButton artist;
+    private final java.util.EnumMap<Tool,JToggleButton> toolButtons = new java.util.EnumMap<>(Tool.class);
 
     public CabinetSelectionEditor(AppModel model, SceneCanvasPanel canvas) {
         this.model = model;
@@ -106,6 +108,17 @@ public final class CabinetSelectionEditor {
             }
         });
         installKeys();
+        for (Tool next : Tool.values()) {
+            String id = "artist." + next.name().toLowerCase(java.util.Locale.ROOT);
+            canvas.getActionMap().put(id, new AbstractAction(ThemeStudioTools.t("op." + id)) {
+                @Override public boolean isEnabled() { return model.getCurrentScreen() != null && artist != null; }
+                @Override public void actionPerformed(java.awt.event.ActionEvent event) {
+                    if (!isEnabled()) return;
+                    artist.doClick(0);
+                    if (toolButtons.containsKey(next)) toolButtons.get(next).doClick(0);
+                }
+            });
+        }
     }
 
     public Mode mode() {
@@ -153,6 +166,7 @@ public final class CabinetSelectionEditor {
         JRadioButton eng = new JRadioButton(UiText.get("cabinetControls", "mode.engineer"), mode == Mode.ENGINEER);
         eng.setToolTipText(UiText.get("cabinetControls", "mode.engineerTip"));
         JRadioButton art = new JRadioButton(UiText.get("cabinetControls", "mode.artist"), mode == Mode.ARTIST);
+        artist = art;
         art.setToolTipText(UiText.get("cabinetControls", "mode.artistTip"));
         for (JRadioButton b : new JRadioButton[]{eng, art}) {
             b.setOpaque(false);
@@ -252,6 +266,7 @@ public final class CabinetSelectionEditor {
         b.setMinimumSize(d);
         b.setMaximumSize(d);
         group.add(b);
+        toolButtons.put(t,b);
         b.addActionListener(e -> {
             tool = t;
             addCells.clear();
@@ -346,6 +361,9 @@ public final class CabinetSelectionEditor {
     private void bind(javax.swing.InputMap im, javax.swing.ActionMap am, int key, int mods, String name, Runnable r) {
         im.put(KeyStroke.getKeyStroke(key, mods), name);
         am.put(name, new AbstractAction() {
+            @Override public boolean isEnabled() {
+                return active && (!selection.isEmpty() || name.equals("sel.all") && model.getCurrentScreen() != null);
+            }
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 if (active && !selection.isEmpty()) {

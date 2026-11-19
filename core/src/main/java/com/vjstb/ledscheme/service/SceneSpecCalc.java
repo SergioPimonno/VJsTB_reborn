@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.SpecificationText.specText;
+
 import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
 
 import com.vjstb.ledscheme.model.CabinetInstance;
@@ -226,7 +228,7 @@ public final class SceneSpecCalc {
         List<String> base = new ArrayList<>();
         for (SheetData s : sheets) {
             String name = s.name() == null ? "" : s.name().trim();
-            base.add(name.isEmpty() ? (s.mode() == SchemaMode.POWER ? "Схема питания" : "Схема сигнала") : name);
+            base.add(name.isEmpty() ? (s.mode() == SchemaMode.POWER ? specText("powerDiagram") : specText("signalDiagram")) : name);
         }
         List<Column> result = new ArrayList<>();
         for (int i = 0; i < sheets.size(); i++) {
@@ -241,7 +243,7 @@ public final class SceneSpecCalc {
                 }
             }
             if (clash) {
-                title += s.mode() == SchemaMode.POWER ? " (питание)" : " (сигнал)";
+                title += s.mode() == SchemaMode.POWER ? specText("powerQualifier") : specText("signalQualifier");
             }
             result.add(new Column(s.sheetId(), s.mode(), title));
         }

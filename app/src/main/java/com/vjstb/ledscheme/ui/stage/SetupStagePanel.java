@@ -39,6 +39,9 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JSplitPane;
+import com.vjstb.ledscheme.theme.VisualTheme.PanelOption;
+import com.vjstb.ledscheme.ui.StartupTheme;
+import com.vjstb.ledscheme.ui.ThemeDockPanel;
 import javax.swing.JTextField;
 import javax.swing.JTree;
 import javax.swing.SpinnerNumberModel;
@@ -58,6 +61,34 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     private final AppModel model;
     private final com.vjstb.ledscheme.settings.SettingsManager settings;
     private boolean refreshing;
+    private final SetupInspectorLayers inspectorLayers = new SetupInspectorLayers(this);
+
+    public void setInspectorLayers(List<com.vjstb.ledscheme.theme.VisualTheme.InspectorLayer> layers) {
+        if (openInspectorLevel != null && layers.stream().anyMatch(layer -> layer.mode().equals(openInspectorLevel)))
+            hideInspector();
+        inspectorLayers.configure(layers);
+    }
+
+    @Override public boolean isOptimizedDrawingEnabled() {
+        return (inspectorLayers == null || !inspectorLayers.hasSlots()) && !com.vjstb.ledscheme.ui.StageLayerLayout.hasLayers(this);
+    }
+
+    String inspectorPrerequisite(String mode) {
+        if (model.getCurrentScene() == null) return "layer.scene";
+        if ("defaults".equals(mode)) return null;
+        if ("surface".equals(mode)) return currentSurface() == null ? "layer.surface" : null;
+        Screen screen = model.getCurrentScreen();
+        if (screen == null) return "layer.screen";
+        if ("screen".equals(mode)) return screenParamsDialog != null && screenParamsDialog.isShowing() ? "layer.dialog" : null;
+        var mount = screen.getMountType();
+        boolean matches = switch (mode) {
+            case "rigging" -> mount == com.vjstb.ledscheme.model.ScreenMountType.RIGGED;
+            case "structure" -> mount == com.vjstb.ledscheme.model.ScreenMountType.STRUCTURE;
+            case "floor" -> mount == com.vjstb.ledscheme.model.ScreenMountType.FLOOR;
+            default -> false;
+        };
+        return matches ? null : "layer." + mode;
+    }
 
     // Единое дерево Проекты → Сцены → Экраны (2026-09-14, было — три отдельных
     // JList в цепочке JSplitPane, см. git-историю SetupStagePanel — постоянно
@@ -341,14 +372,26 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     private javax.swing.JCheckBox cabinetsCheck;
     /** Ширина закреплённого инспектора: в обликах шире, чтобы подписи полей помещались. */
     private int dockWidth = 280;
+    private final PanelOption treeRule;
+    private final PanelOption inspectorRule;
+    private ThemeDockPanel themeDocks;
+    private JPanel themeCenter;
+    private JPanel themeToolbar;
 
     public SetupStagePanel(AppModel model, com.vjstb.ledscheme.settings.SettingsManager settings) {
+        this(model, settings, StartupTheme.active() == null ? java.util.Map.of() : StartupTheme.active().panelOptions());
+    }
+
+    SetupStagePanel(AppModel model, com.vjstb.ledscheme.settings.SettingsManager settings,
+                    java.util.Map<String, PanelOption> rules) {
+        treeRule = rules.get("tree");
+        inspectorRule = rules.get("inspector");
         this.model = model;
         this.settings = settings;
         // Восстанавливаем закреплённое/плавающее состояние инспектора из профиля —
         // баг-репорт 2026-09-15, см. javadoc com.vjstb.ledscheme.settings.UserProfile#isInspectorDocked.
         this.inspectorDocked = settings.activeProfile().isInspectorDocked();
-        setLayout(new BorderLayout());
+        setLayout(inspectorLayers);
 
         // Левая колонка — ТОЛЬКО навигация: единое дерево Проекты → Сцены → Экраны
         // (2026-09-14, было — три отдельных JList в цепочке JSplitPane, постоянно
@@ -363,6 +406,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         surfaceCard = wrapAsInspectorCard(UiText.get("stageSetup", "surface.settings"), surfacePanel);
         JPanel left = buildNav();
         navPanel = left;
+        navPanel.setName("projectNavigation");
 
         // v3.0: правая колонка — теперь только "Прериг сцены" целиком, без соседней
         // «Формы экрана» (та функция переехала в сам холст — ПКМ по кабинету в
@@ -372,6 +416,8 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         // сцены" и чем-то ещё больше не нужен — секция одна.
         prerigPreview = new com.vjstb.ledscheme.ui.SceneCanvasPanel(model, settings);
         prerigPreview.setShowRiggingPoints(true);
+        navTree.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.CAPABILITY, "setup.tree");
+        prerigPreview.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.CAPABILITY, "setup.canvas");
         // Этап Сетап показывает сетку кабинетов только для перестановки/масштаба
         // (режим "Кабинеты по отдельности" ниже), а не для прописи цепочек — рендер
         // цепочек копировался "как есть" с этапа Питание (см. setDetailMode(detail,
@@ -397,12 +443,36 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         rightScroll.getVerticalScrollBar().setUnitIncrement(16);
 
         mainScroll = rightScroll;
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, rightScroll);
-        outerSplit = split;
-        split.setContinuousLayout(true);
-        UiKit.persistentDivider(settings, "setup.outer", split, 0.28);
-        add(split, BorderLayout.CENTER);
+        dockPanel.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.CAPABILITY, "setup.inspector");
+        if (treeRule == null) {
+            outerSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, rightScroll);
+            outerSplit.setContinuousLayout(true);
+            UiKit.persistentDivider(settings, "setup.outer", outerSplit, 0.28);
+        }
+        if (treeRule == null && inspectorRule == null) {
+            add(outerSplit, BorderLayout.CENTER);
+        } else {
+            themeCenter = new JPanel(new BorderLayout());
+            themeCenter.add(treeRule == null ? outerSplit : mainScroll);
+            JButton panels = new JButton(UiText.get("themeDock", "panels"));
+            themeToolbar = new JPanel(new BorderLayout());
+            themeToolbar.add(panels, BorderLayout.LINE_END);
+            add(themeToolbar, BorderLayout.NORTH);
+            themeDocks = new ThemeDockPanel(themeCenter, panels);
+            add(themeDocks, BorderLayout.CENTER);
+            if (treeRule != null) {
+                navPanel.setPreferredSize(new Dimension(300, navPanel.getPreferredSize().height));
+                themeDocks.addDock("tree", UiText.get("stageSetup", "tree.projects"), navPanel, BorderLayout.WEST, treeRule);
+            }
+            if (inspectorRule != null) {
+                dockPanel.setPreferredSize(new Dimension(dockWidth, 200));
+                themeDocks.addDock("inspector", UiText.get("themeDock", "inspector"), dockPanel,
+                        BorderLayout.EAST, inspectorRule);
+                themeDocks.setDockAvailable("inspector", false);
+            }
+        }
 
+        if (StartupTheme.active() != null) setInspectorLayers(StartupTheme.active().inspectors());
         model.addListener(this::rebuild);
         // Переключатель Вт/кВт (Персонализация) не меняет модель — без этого подписчика
         // prerigPower оставался бы со старым текстом до следующего model-триггерного
@@ -1752,6 +1822,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         wireCardResize();
 
         dockPanel = new JPanel(new BorderLayout());
+        dockPanel.setName("setupInspector");
         dockPanel.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, Palette.BORDER));
 
         prerigCanvasHost = new JPanel(new BorderLayout());
@@ -1778,15 +1849,16 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         fitViewBtn.addActionListener(e -> prerigPreview.fitView());
         canvasFooter.add(UiKit.vgap(4));
         canvasFooter.add(fitViewBtn);
-        boolean editEnabled = com.vjstb.ledscheme.ui.SetupVariant.enabled();
-        if (editEnabled) {
-            selectionEditor = new com.vjstb.ledscheme.ui.CabinetSelectionEditor(model, prerigPreview);
-            prerigPreview.setSelectionEditor(selectionEditor);
-            canvasFooter.add(UiKit.vgap(4));
-            selectionToolbar = selectionEditor.modePanel();
-            selectionToolbar.setVisible(false); // виден только в режиме «Кабинеты по отдельности»
-            canvasFooter.add(selectionToolbar);
+        selectionEditor = new com.vjstb.ledscheme.ui.CabinetSelectionEditor(model, prerigPreview);
+        prerigPreview.setSelectionEditor(selectionEditor);
+        canvasFooter.add(UiKit.vgap(4));
+        selectionToolbar = selectionEditor.modePanel();
+        for (var component : selectionToolbar.getComponents()) {
+            if (component instanceof javax.swing.JRadioButton mode) mode.addActionListener(e -> {
+                if (!showCabinetsCheck.isSelected()) showCabinetsCheck.doClick(0);
+            });
         }
+        canvasFooter.add(selectionToolbar);
         canvasArea.add(canvasFooter, BorderLayout.SOUTH);
 
         showCabinetsCheck.addActionListener(e -> {
@@ -1797,10 +1869,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             // порог привязки к соседям физически недостижим мышью при мелком виде).
             prerigPreview.setDetailMode(detail, true, !detail);
             alignCabinetsBtn.setVisible(detail);
-            if (selectionToolbar != null) {
-                selectionToolbar.setVisible(detail);
-                selectionEditor.setActive(detail);
-            }
+            selectionEditor.setActive(detail);
             canvasFooter.revalidate();
             canvasFooter.repaint();
             if (prerigSection != null) {
@@ -1811,7 +1880,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             prerigPreview.revalidate();
             prerigPreview.repaint();
         });
-        if (editEnabled && com.vjstb.ledscheme.ui.SetupVariant.onlySetup()) {
+        if (com.vjstb.ledscheme.ui.SetupVariant.onlySetup()) {
             // тестовая сборка варианта: сразу режим «Кабинеты по отдельности» — именно в нём работает выделение
             javax.swing.SwingUtilities.invokeLater(() -> {
                 if (!showCabinetsCheck.isSelected()) {
@@ -2000,6 +2069,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
      *  слоем ({@link #prerigLayered}) и закреплённой колонкой ({@link #dockPanel}). */
     private JPanel wrapAsInspectorCard(String title, JPanel content) {
         JPanel card = new JPanel(new BorderLayout());
+        card.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.ROLE, UiText.codeOf(title));
         card.setBorder(BorderFactory.createLineBorder(Palette.BORDER));
         card.setBackground(Palette.PANEL);
         JPanel head = new JPanel(new BorderLayout());
@@ -2007,8 +2077,10 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         head.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, Palette.BORDER),
                 BorderFactory.createEmptyBorder(4, 8, 4, 4)));
-        head.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.MOVE_CURSOR));
-        head.setToolTipText(UiText.get("stageSetup", "panel.dockTip"));
+        if (inspectorRule == null) {
+            head.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.MOVE_CURSOR));
+            head.setToolTipText(UiText.get("stageSetup", "panel.dockTip"));
+        }
         JLabel titleLbl = new JLabel(title);
         titleLbl.setFont(titleLbl.getFont().deriveFont(java.awt.Font.BOLD));
         JButton undockBtn = new JButton(undockIcon());
@@ -2026,7 +2098,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         headButtons.add(undockBtn);
         headButtons.add(closeBtn);
         head.add(titleLbl, BorderLayout.WEST);
-        head.add(headButtons, BorderLayout.EAST);
+        if (inspectorRule == null) head.add(headButtons, BorderLayout.EAST);
         card.add(head, BorderLayout.NORTH);
         JScrollPane contentScroll = new JScrollPane(content);
         contentScroll.setBorder(null);
@@ -2117,16 +2189,22 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         if (screenParamsDialog == null) {
             screenParamsDialog = new javax.swing.JDialog(owner, UiText.get("stageSetup", "screen.properties"), java.awt.Dialog.ModalityType.MODELESS);
             screenParamsDialog.setDefaultCloseOperation(javax.swing.WindowConstants.HIDE_ON_CLOSE);
+            screenParamsDialog.addComponentListener(new java.awt.event.ComponentAdapter() {
+                    @Override public void componentHidden(java.awt.event.ComponentEvent e) { rebuild(); }
+            });
             screenParamsDialog.setSize(360, 680);
             screenParamsDialog.setLocationRelativeTo(owner);
         }
         screenParamsDialog.getContentPane().removeAll();
         screenParamsDialog.getContentPane().add(screenCard, BorderLayout.CENTER);
+        ((BorderLayout)screenCard.getLayout()).getLayoutComponent(BorderLayout.NORTH).setVisible(true);
+        screenCard.setVisible(true);
         Screen cur = model.getCurrentScreen();
         screenParamsDialog.setTitle(UiText.get("stageSetup", "screen.title", (cur != null ? " — " + cur.getName() : "")));
         screenParamsDialog.revalidate();
         screenParamsDialog.setVisible(true);
         screenParamsDialog.toFront();
+        inspectorLayers.refresh();
     }
 
     /** Перетаскивание за шапку карточки — свободное перемещение, пока карточка
@@ -2250,7 +2328,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         dockZoneIndicator.setVisible(hot);
     }
 
-    private JPanel cardFor(String level) {
+    JPanel cardFor(String level) {
         if ("screen".equals(level)) {
             return screenCard;
         }
@@ -2279,11 +2357,23 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
      *  com.vjstb.ledscheme.ui.SceneCanvasPanel.RigLevelListener}), и для кнопок
      *  «Лебёдки…»/«Ферма…»/«Конструктив…» в шапке. */
     private void showInspector(String level) {
+        if (inspectorLayers.owns(level)) {
+            inspectorLayers.refresh();
+            return;
+        }
         JPanel card = cardFor(level);
         if (card == null) {
             return;
         }
         openInspectorLevel = level;
+        if (inspectorRule != null) {
+            dockPanel.removeAll();
+            dockPanel.add(card);
+            themeDocks.setDockAvailable("inspector", true);
+            dockPanel.revalidate();
+            dockPanel.repaint();
+            return;
+        }
         if (inspectorDocked) {
             setUndockButtonVisible(card, true);
             dockPanel.removeAll();
@@ -2348,7 +2438,10 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
      *  экран/сцена/проект, другой способ монтажа — {@link
      *  #applyMountTypeVisibility}). */
     private void hideInspector() {
-        if (dockPanel.getParent() != null) {
+        if (inspectorRule != null) {
+            dockPanel.removeAll();
+            themeDocks.setDockAvailable("inspector", false);
+        } else if (dockPanel.getParent() != null) {
             dockPanel.removeAll();
             prerigCanvasHost.remove(dockPanel);
             prerigCanvasHost.revalidate();
@@ -2544,7 +2637,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             folder.mkdirs();
             java.io.File out = new java.io.File(folder,
                     "rigging_" + OutputPaths.name(scr.getName(), english) + ".png");
-            java.awt.image.BufferedImage img = com.vjstb.ledscheme.ui.ExportRendering.run(settings.activeProfile(),
+            java.awt.image.BufferedImage img = com.vjstb.ledscheme.ui.ExportRendering.run(settings,
                     () -> com.vjstb.ledscheme.ui.RiggingSchemaImageWriter.render(
                             scr, model.typeOf(scr), result, trussGeom));
             javax.imageio.ImageIO.write(img, "png", out);
@@ -3755,17 +3848,27 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             }
         });
         inspectorDocked = true; // не сохраняется в профиль: классический облик остаётся как у пользователя
-        remove(outerSplit);
-        outerSplit.removeAll();
+        if (outerSplit != null) {
+            (themeCenter == null ? this : themeCenter).remove(outerSplit);
+            outerSplit.removeAll();
+        }
+        if (inspectorRule != null) dockPanel.setPreferredSize(new Dimension(dockWidth, 200));
         // дерево проекта: всплывающая панель под кнопкой «Проекты и сцены», не отнимает место у редактора экрана,
         // закрывается кликом в любом другом месте
-        navPopup = new javax.swing.JPopupMenu();
-        navPanel.setPreferredSize(new Dimension(360, 560));
-        navPopup.add(navPanel);
+        if (treeRule == null) {
+            navPopup = new javax.swing.JPopupMenu();
+            navPanel.setPreferredSize(new Dimension(360, 560));
+            navPopup.add(navPanel);
+        }
         chipsBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
         chipsBar.setOpaque(false);
-        add(chipsBar, BorderLayout.NORTH);
-        add(mainScroll, BorderLayout.CENTER);
+        if (themeCenter == null) {
+            add(chipsBar, BorderLayout.NORTH);
+            add(mainScroll, BorderLayout.CENTER);
+        } else {
+            themeToolbar.add(chipsBar, BorderLayout.CENTER);
+            themeCenter.add(mainScroll, BorderLayout.CENTER);
+        }
         revalidate();
         repaint();
         refreshRoute();
@@ -3777,18 +3880,22 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         com.vjstb.ledscheme.model.Scene scene = model.getCurrentScene();
         Screen cur = model.getCurrentScreen();
         // «Проекты и сцены» всегда первая кнопка слева
-        JButton tree = chip(UiText.get("stageSetup", "tree.projects"), false, null, "layers");
-        tree.addActionListener(e -> navPopup.show(tree, 0, tree.getHeight() + 2));
-        chipsBar.add(tree);
+        if (treeRule == null) {
+            JButton tree = chip(UiText.get("stageSetup", "tree.projects"), false, null, "layers");
+            tree.addActionListener(e -> navPopup.show(tree, 0, tree.getHeight() + 2));
+            chipsBar.add(tree);
+        }
         if (scene != null) {
             for (Screen s : scene.getScreens()) {
-                chipsBar.add(chip(s.getName(), s == cur, () -> model.selectScreen(s), "grid"));
+                JButton screenChip = chip(s.getName(), s == cur, () -> model.selectScreen(s), "grid");
+                screenChip.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.ROLE, "screen." + s.getId());
+                chipsBar.add(screenChip);
             }
             chipsBar.add(chip(UiText.get("stageSetup", "screen"), false, this::addScreen, "plus"));
         }
         chipsBar.revalidate();
         chipsBar.repaint();
-        if (cur != null && openInspectorLevel == null) {
+        if (cur != null && openInspectorLevel == null && !screenDialogShowing()) {
             showInspector("screen");
         }
     }
@@ -3807,6 +3914,10 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             b.addActionListener(e -> action.run());
         }
         return b;
+    }
+
+    private boolean screenDialogShowing() {
+        return inspectorRule != null && screenParamsDialog != null && screenParamsDialog.isVisible();
     }
 
     private void doRebuild() {
@@ -3917,7 +4028,12 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                 pFloorTeeth.setValue(scr.getFloorTeethPerCabinet());
             }
             syncSurfaceSelection(false);
+            inspectorLayers.refresh();
             applyMountTypeVisibility(scr != null ? scr.getMountType() : null, scr != null);
+            if (inspectorRule != null && !hasScene && openInspectorLevel != null) hideInspector();
+            if (inspectorRule != null && scr != null && openInspectorLevel == null && !screenDialogShowing()) {
+                showInspector("screen");
+            }
 
         } finally {
             refreshing = false;

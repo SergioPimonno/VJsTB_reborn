@@ -804,8 +804,8 @@ public class SceneCanvasPanel extends JPanel {
      *  отдельного «Форма экрана» (см. class-javadoc {@link #radialMenuActive}). */
     private void showCabinetRadialMenu(MouseEvent e, Screen scr, CabinetInstance cab) {
         String cabId = cab.getId();
-        List<RadialMenu.Item> items = new ArrayList<>();
-        items.add(RadialMenu.Item.leaf(cab.isHidden() ? UiText.get("stageCanvas", "cabinet.restore") : UiText.get("stageCanvas", "cabinet.remove"),
+        var actions = new java.util.LinkedHashMap<String, RadialMenu.Item>();
+        actions.put("visibility", RadialMenu.Item.leaf(cab.isHidden() ? UiText.get("stageCanvas", "cabinet.restore") : UiText.get("stageCanvas", "cabinet.remove"),
                 Palette.MUTED, () -> {
                     // «Инженер»: кабинет из выделенной области — удаляется вся область; вне области — выделение
                     // сбрасывается и удаляется один кабинет
@@ -821,7 +821,7 @@ public class SceneCanvasPanel extends JPanel {
         if (!cab.isHidden()) {
             List<RadialMenu.Item> sides = addCabinetSubmenu(scr, cabId);
             if (!sides.isEmpty()) {
-                items.add(RadialMenu.Item.branch(UiText.get("stageCanvas", "add"), Palette.ACCENT, sides));
+                actions.put("add", RadialMenu.Item.branch(UiText.get("stageCanvas", "add"), Palette.ACCENT, sides));
             }
         }
         // Пункт "Форма" виден только если у эффективного типа этого кабинета вообще
@@ -829,14 +829,14 @@ public class SceneCanvasPanel extends JPanel {
         // пункт скрывается целиком: выбирать всё равно не из чего.
         CabinetType effective = ScreenLogic.effectiveType(cab, model.typeOf(scr), model.getWorkspace());
         if (effective != null && effective.getAllowedShapes().size() > 1) {
-            items.add(RadialMenu.Item.branch(UiText.get("stageCanvas", "shape"), Palette.BORDER, shapeSubmenu(cabId, effective)));
+            actions.put("shape", RadialMenu.Item.branch(UiText.get("stageCanvas", "shape"), Palette.BORDER, shapeSubmenu(cabId, effective)));
         }
         // "Угол" — только если ФАКТИЧЕСКАЯ форма ячейки (с учётом переопределения)
         // вообще непрямоугольная: прямоугольнику ориентировать нечего.
         com.vjstb.ledscheme.model.CabinetShape effectiveShape = cab.getShapeOverride() != null
                 ? cab.getShapeOverride() : (effective != null ? effective.getShape() : null);
         if (effectiveShape != null && effectiveShape != com.vjstb.ledscheme.model.CabinetShape.RECTANGLE) {
-            items.add(RadialMenu.Item.branch(UiText.get("stageCanvas", "angle"), Palette.ACCENT, rotationSubmenu(cabId, cab)));
+            actions.put("rotation", RadialMenu.Item.branch(UiText.get("stageCanvas", "angle"), Palette.ACCENT, rotationSubmenu(cabId, cab)));
         }
         java.awt.Point screenPt = e.getLocationOnScreen();
         // "Вид палитры" (радиалка/дропдаун, см. ui.PersonalizationDialog) — оба
@@ -847,11 +847,14 @@ public class SceneCanvasPanel extends JPanel {
         // из всех типов сразу становится нечитаемым.
         if (settings.activeProfile().getCabinetPaletteViewMode()
                 == com.vjstb.ledscheme.settings.CabinetPaletteViewMode.DROPDOWN) {
-            items.add(RadialMenu.Item.leaf(UiText.get("stageCanvas", "type.submenu"), Palette.ACCENT, () -> showTypeDropdown(cabId, screenPt)));
+            actions.put("type", RadialMenu.Item.leaf(UiText.get("stageCanvas", "type.submenu"), Palette.ACCENT, () -> showTypeDropdown(cabId, screenPt)));
         } else {
-            items.add(RadialMenu.Item.branch(UiText.get("stageCanvas", "type"), Palette.ACCENT, typeSubmenu(cabId)));
+            actions.put("type", RadialMenu.Item.branch(UiText.get("stageCanvas", "type"), Palette.ACCENT, typeSubmenu(cabId)));
         }
 
+        if (javax.swing.SwingUtilities.getWindowAncestor(this) instanceof MainFrame frame)
+            ThemeRadialCommands.addConfigured(frame, actions);
+        var items = ThemeStudioTools.ring(ThemeStudioTools.cabinetItems(actions, StartupTheme.active()));
         radialMenuActive = true;
         // onClose срабатывает синхронно ВНУТРИ обработки того же события мыши, что
         // его вызвало — см. class-javadoc radialMenuActive про click-through.

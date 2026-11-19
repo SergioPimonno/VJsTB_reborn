@@ -43,6 +43,7 @@ final class QuickPanel extends JPanel {
                 continue;
             }
             JButton b = new JButton(c.title());
+            b.putClientProperty("ave.theme.id", "quick." + c.id());
             b.setToolTipText(UiText.get("mainMenus", "palette.pinnedTip", c.title()));
             b.setFocusable(false);
             b.addActionListener(e -> c.run().run());

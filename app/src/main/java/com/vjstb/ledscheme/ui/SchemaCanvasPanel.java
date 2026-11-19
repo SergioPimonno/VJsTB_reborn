@@ -2152,7 +2152,7 @@ public class SchemaCanvasPanel extends JPanel {
             java.awt.Rectangle chip = labelChipBounds(edge);
             String display = edge.displayLabel();
             boolean hasLabel = display != null && !display.isEmpty();
-            boolean showChip = (hasLabel && !suppressedByBundleLabel(edge)) || shouldShowEmptyLabelChip(edge, selected);
+            boolean showChip = visibleEdgeLabel(edge, display) || shouldShowEmptyLabelChip(edge, selected);
             if (chip != null && showChip) {
                 g2.setColor(selected ? style.accent : hasLabel ? style.labelChipBackground : style.labelChipBackgroundEmpty);
                 g2.fillRoundRect(chip.x, chip.y, chip.width, chip.height, 8, 8);
@@ -3098,6 +3098,10 @@ public class SchemaCanvasPanel extends JPanel {
                 || suppressedByBundleLabelAtEnd(edge, edge.getToNodeId(), edge.getToPortId());
     }
 
+    boolean visibleEdgeLabel(SchemaEdge edge, String display) {
+        return classicMode() || (display != null && !display.isEmpty() && !suppressedByBundleLabel(edge));
+    }
+
     private boolean suppressedByBundleLabelAtEnd(SchemaEdge edge, String nodeId, String portId) {
         if (portId == null) {
             return false;
@@ -3194,29 +3198,13 @@ public class SchemaCanvasPanel extends JPanel {
             }
         }
         for (String portId : portIds) {
-            List<SchemaEdge> bundle = bundledEdges(node, portId);
-            if (bundle.size() < 2) {
+            BundleMarker marker = bundleMarker(node, portId);
+            if (marker == null) {
                 continue;
             }
-            var pin = pinFor(node, portId, null);
-            if (pin == null) {
-                continue;
-            }
-            double pinX = node.getX() + pin.x();
-            double pinY = node.getY() + pin.y();
-            List<List<double[]>> routes = new ArrayList<>();
-            for (SchemaEdge edge : bundle) {
-                List<double[]> r = normalizedRouteFromNode(edge, node);
-                if (!r.isEmpty()) {
-                    routes.add(r);
-                }
-            }
-            List<double[]> prefix = routes.size() >= 2
-                    ? com.vjstb.ledscheme.service.schemalayout.EdgeBundles.commonPrefix(routes)
-                    : List.of();
-            double[] at = !prefix.isEmpty() ? prefix.get(prefix.size() - 1) : new double[]{pinX, pinY};
-
-            boolean merged = busMerged(node, portId);
+            BundleChipHit hit = marker.hit();
+            boolean merged = hit.merged();
+            List<double[]> prefix = marker.prefix();
             if (merged && prefix.size() >= 2) {
                 g2.setColor(style.accent);
                 g2.setStroke(new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 0,
@@ -3229,56 +3217,94 @@ public class SchemaCanvasPanel extends JPanel {
             if (merged) {
                 g2.setColor(style.accent);
                 int dotD = PIN_DOT_D + 4;
-                g2.fillOval((int) Math.round(pinX - dotD / 2.0), (int) Math.round(pinY - dotD / 2.0), dotD, dotD);
+                g2.fillOval((int) Math.round(marker.pinX() - dotD / 2.0),
+                        (int) Math.round(marker.pinY() - dotD / 2.0), dotD, dotD);
             }
-
-            Integer bundleSize = sharedFontSize(bundle);
-            if (bundleSize == null && !bundle.isEmpty()) {
-                // ни у одной связи пучка нет своего размера (или они расходятся) —
-                // чип рисуется размером схемы для линий («Шрифт схемы…», 2026-09-30)
-                bundleSize = model.schemaEdgeFontSizeOverride(bundle.get(0));
+            if (exporting && !merged) {
+                continue; // Значок необъединённой шины нужен только для входа в меню редактора.
             }
-            g2.setFont(bundleSize != null ? EDGE_FONT.deriveFont((float) bundleSize) : EDGE_FONT);
-            boolean editable = bundleLabelEditable(bundle);
-            String sharedType = sharedWireType(bundle);
-            String text = sharedType != null ? bundleLabelText(bundle, sharedType) : "×" + bundle.size();
-            int atX = (int) Math.round(at[0]);
-            int atY = (int) Math.round(at[1]);
-            if (merged && editable) {
-                // ОБЪЕДИНЁННАЯ шина: настоящий чип с общей подписью, который можно двигать
-                // мышью (смещение — SchemaNode#getBusLabelOffsets, как у подписи линии)
-                FontMetrics fm = g2.getFontMetrics();
-                int chipW = fm.stringWidth(text) + 14;
-                int chipH = fm.getHeight() + 6;
-                double[] off = node.getBusLabelOffsets().get(portId);
-                int chipX = atX + 4 + (off != null ? (int) Math.round(off[0]) : 0);
-                int chipY = atY - chipH - 2 + (off != null ? (int) Math.round(off[1]) : 0);
-                boolean hasLabel = sharedType != null;
-                g2.setColor(hasLabel ? style.labelChipBackground : style.labelChipBackgroundEmpty);
-                g2.fillRoundRect(chipX, chipY, chipW, chipH, 8, 8);
+            g2.setFont(marker.font());
+            var rect = hit.rect();
+            if (hit.editable()) {
+                g2.setColor(marker.hasLabel() ? style.labelChipBackground : style.labelChipBackgroundEmpty);
+                g2.fillRoundRect(rect.x, rect.y, rect.width, rect.height, 8, 8);
                 g2.setColor(style.labelChipBorder);
                 g2.setStroke(new BasicStroke(1f));
-                g2.drawRoundRect(chipX, chipY, chipW, chipH, 8, 8);
-                g2.setColor(hasLabel ? style.labelChipText : style.labelChipTextEmpty);
-                g2.drawString(text, chipX + 7, chipY + chipH - fm.getDescent() - 2);
-                bundleChipHits.add(new BundleChipHit(node, portId,
-                        new java.awt.Rectangle(chipX, chipY, chipW, chipH), bundle, true, true));
-            } else if (!exporting || merged) {
-                // Шина НЕ объединена (по умолчанию) либо объединена, но кабели подписаны
-                // разными типами (общую подпись целиком не показать): значок «×N» без рамки —
-                // ПКМ по нему даёт «Объединить в шину»/«Размер шрифта…». В экспортируемую
-                // картинку значок необъединённой шины не попадает — это элемент редактора.
+                g2.drawRoundRect(rect.x, rect.y, rect.width, rect.height, 8, 8);
+                g2.setColor(marker.hasLabel() ? style.labelChipText : style.labelChipTextEmpty);
+            } else {
                 g2.setColor(style.mutedText);
-                FontMetrics fm = g2.getFontMetrics();
-                int textX = atX + 4;
-                int textY = atY - 3;
-                g2.drawString(text, textX, textY);
-                bundleChipHits.add(new BundleChipHit(node, portId,
-                        new java.awt.Rectangle(textX - 2, textY - fm.getAscent() - 2,
-                                fm.stringWidth(text) + 4, fm.getHeight() + 4),
-                        bundle, false, merged));
+            }
+            g2.drawString(marker.text(), marker.textX(), marker.textY());
+            bundleChipHits.add(hit);
+        }
+    }
+
+    private record BundleMarker(BundleChipHit hit, List<double[]> prefix, double pinX, double pinY,
+                                Font font, String text, boolean hasLabel, int textX, int textY) { }
+
+    /** Одна геометрия для отрисовки, выбора мышью и расчёта полей экспортируемого листа. */
+    private BundleMarker bundleMarker(SchemaNode node, String portId) {
+        List<SchemaEdge> bundle = bundledEdges(node, portId);
+        if (bundle.size() < 2) {
+            return null;
+        }
+        var pin = pinFor(node, portId, null);
+        if (pin == null) {
+            return null;
+        }
+        double pinX = node.getX() + pin.x(), pinY = node.getY() + pin.y();
+        List<List<double[]>> routes = new ArrayList<>();
+        for (SchemaEdge edge : bundle) {
+            List<double[]> route = normalizedRouteFromNode(edge, node);
+            if (!route.isEmpty()) {
+                routes.add(route);
             }
         }
+        List<double[]> prefix = routes.size() < 2 ? List.of()
+                : com.vjstb.ledscheme.service.schemalayout.EdgeBundles.commonPrefix(routes);
+        double[] at = prefix.isEmpty() ? new double[]{pinX, pinY} : prefix.get(prefix.size() - 1);
+        Integer size = sharedFontSize(bundle);
+        if (size == null) {
+            size = model.schemaEdgeFontSizeOverride(bundle.get(0));
+        }
+        Font font = size == null ? EDGE_FONT : EDGE_FONT.deriveFont(size.floatValue());
+        FontMetrics fm = getFontMetrics(font);
+        String shared = sharedWireType(bundle);
+        String text = shared == null ? "×" + bundle.size() : bundleLabelText(bundle, shared);
+        boolean merged = busMerged(node, portId);
+        boolean editable = merged && bundleLabelEditable(bundle);
+        int textX = (int) Math.round(at[0]) + 4, textY = (int) Math.round(at[1]) - 3;
+        java.awt.Rectangle rect;
+        if (editable) {
+            int w = fm.stringWidth(text) + 14, h = fm.getHeight() + 6;
+            double[] off = node.getBusLabelOffsets().get(portId);
+            int x = textX + (off == null ? 0 : (int) Math.round(off[0]));
+            int y = textY + 1 - h + (off == null ? 0 : (int) Math.round(off[1]));
+            rect = new java.awt.Rectangle(x, y, w, h);
+            textX = x + 7;
+            textY = y + h - fm.getDescent() - 2;
+        } else {
+            rect = new java.awt.Rectangle(textX - 2, textY - fm.getAscent() - 2, fm.stringWidth(text) + 4, fm.getHeight() + 4);
+        }
+        var hit = new BundleChipHit(node, portId, rect, bundle, editable, merged);
+        return new BundleMarker(hit, prefix, pinX, pinY, font, text, shared != null, textX, textY);
+    }
+
+    java.awt.Rectangle exportBundleLabelBounds(SchemaNode node) {
+        if (node.getMergedBusPortIds().isEmpty() || classicMode() || node.getType() == SchemaNodeType.SCREEN
+                || node.isAutoPortLegend() || node.isAutoLineLegend() || !hasPorts(node)) {
+            return null;
+        }
+        java.awt.Rectangle bounds = null;
+        for (String portId : node.getMergedBusPortIds()) {
+            BundleMarker marker = bundleMarker(node, portId);
+            if (marker != null && marker.hit().merged()) {
+                var rect = marker.hit().rect();
+                bounds = bounds == null ? rect : bounds.union(rect);
+            }
+        }
+        return bounds;
     }
 
     /** Только для тестов — открывает {@link #bundleCount} (T4.3/T4.4 доводка, T6.2). */

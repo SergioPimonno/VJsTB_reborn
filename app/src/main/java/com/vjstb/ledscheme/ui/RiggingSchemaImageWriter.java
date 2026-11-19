@@ -67,7 +67,6 @@ public final class RiggingSchemaImageWriter {
     private static final Color TRUSS_FILL = new Color(0xc9d1d9);
     private static final int POINT_COL_W = 56;
     private static final int ROW_H = 20;
-    private static final String[] ROW_LABELS = {"Точка", "X, мм", "Нагрузка, кг"};
 
     private RiggingSchemaImageWriter() {
     }
@@ -113,7 +112,8 @@ public final class RiggingSchemaImageWriter {
         int extraRightPx = pxPerMm > 0
                 ? Math.max(0, coordinate((truss.gridRightOffsetMm() + kitOverageMm) * pxPerMm)) : 0;
 
-        int labelColW = labelColumnWidth();
+        String[] rowLabels = {DocumentText.get("rigging.point"), DocumentText.get("rigging.x"), DocumentText.get("rigging.load")};
+        int labelColW = labelColumnWidth(rowLabels);
         int tableW = labelColW + pointCount * POINT_COL_W;
         int width = Math.max(Math.addExact(Math.addExact(gridW, extraLeftPx), extraRightPx), tableW) + MARGIN * 2;
 
@@ -123,7 +123,7 @@ public final class RiggingSchemaImageWriter {
         int gridY = warnY + 10 + TRUSS_H + TRUSS_GAP + TRIANGLE_H;
         int tableTitleY = gridY + gridH + MARGIN + 14;
         int tableTopY = tableTitleY + 10;
-        int height = tableTopY + ROW_LABELS.length * ROW_H + MARGIN;
+        int height = tableTopY + rowLabels.length * ROW_H + MARGIN;
 
         int sourceWidth = coordinate(Math.ceil(width * dpiScale));
         int sourceHeight = coordinate(Math.ceil(height * dpiScale));
@@ -141,11 +141,11 @@ public final class RiggingSchemaImageWriter {
 
         g2.setColor(text);
         g2.setFont(g2.getFont().deriveFont(Font.BOLD, 15f));
-        g2.drawString(screen.getName() + " — точки подвеса", MARGIN, titleY);
+        g2.drawString(screen.getName() + DocumentText.get("rigging.title"), MARGIN, titleY);
         if (warnShort) {
             g2.setColor(warning);
             g2.setFont(g2.getFont().deriveFont(Font.BOLD, 12f));
-            g2.drawString("Ферма короче ширины экрана", MARGIN, warnY);
+            g2.drawString(DocumentText.get("rigging.shortTruss"), MARGIN, warnY);
         }
 
         int gridX = MARGIN + extraLeftPx;
@@ -167,16 +167,16 @@ public final class RiggingSchemaImageWriter {
 
         g2.setColor(text);
         g2.setFont(g2.getFont().deriveFont(Font.BOLD, 13f));
-        g2.drawString("Нагрузка по точкам подвеса", MARGIN, tableTitleY);
+        g2.drawString(DocumentText.get("rigging.loads"), MARGIN, tableTitleY);
 
         g2.setFont(g2.getFont().deriveFont(Font.BOLD, 11f));
-        for (int r = 0; r < ROW_LABELS.length; r++) {
+        for (int r = 0; r < rowLabels.length; r++) {
             g2.setColor(text);
-            g2.drawString(ROW_LABELS[r], MARGIN, tableTopY + r * ROW_H + ROW_H - 6);
+            g2.drawString(rowLabels[r], MARGIN, tableTopY + r * ROW_H + ROW_H - 6);
         }
         g2.setColor(border);
         int dividerX = MARGIN + labelColW - 8;
-        g2.drawLine(dividerX, tableTopY - 4, dividerX, tableTopY + ROW_LABELS.length * ROW_H);
+        g2.drawLine(dividerX, tableTopY - 4, dividerX, tableTopY + rowLabels.length * ROW_H);
 
         g2.setFont(g2.getFont().deriveFont(Font.PLAIN, 10f));
         FontMetrics fm = g2.getFontMetrics();
@@ -205,13 +205,13 @@ public final class RiggingSchemaImageWriter {
         return UiKit.fmt(Math.round(v));
     }
 
-    private static int labelColumnWidth() {
+    private static int labelColumnWidth(String[] rowLabels) {
         BufferedImage probe = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
         Graphics2D g2 = probe.createGraphics();
         g2.setFont(g2.getFont().deriveFont(Font.BOLD, 11f));
         FontMetrics fm = g2.getFontMetrics();
         int w = 0;
-        for (String label : ROW_LABELS) {
+        for (String label : rowLabels) {
             w = Math.max(w, fm.stringWidth(label));
         }
         g2.dispose();

@@ -42,6 +42,7 @@ public final class ExternalApi {
         com.vjstb.ledscheme.api.ops.AgentOps.register(r);
         com.vjstb.ledscheme.api.ops.AgentActivityOps.register(r);
         com.vjstb.ledscheme.api.ops.PreferenceOps.register(r);
+        com.vjstb.ledscheme.api.ops.ThemeOps.register(r);
         com.vjstb.ledscheme.api.ops.ProjectOps.register(r);
         com.vjstb.ledscheme.api.ops.ProjectLifecycleOps.register(r);
         com.vjstb.ledscheme.api.ops.ProjectFileOps.register(r);

@@ -80,7 +80,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
     private final JToggleButton cardsViewBtn = new JToggleButton(UiText.get("stageWiring", "cards"));
     private final ReceiverCardsView cardsView;
     /** Подсказка D26: клик по модулю без карты — в цепочку не идёт, ведёт в вид «Приёмные карты». */
-    private final JPanel moduleHintBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+    private final JPanel moduleHintBar = UiKit.wrappingRow(FlowLayout.LEFT, 8, 2);
     private final JToggleButton chainViewBtn = new JToggleButton(UiText.get("stageWiring", "screen.routing"), true);
     private final JToggleButton schemaViewBtn = new JToggleButton(UiText.get("stageWiring", "signal.diagram"));
     private final JToggleButton networkViewBtn = new JToggleButton(UiText.get("stageWiring", "network"));
@@ -359,6 +359,8 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         settings.addListener(this::refresh);
 
         JScrollPane sideScroll = new JScrollPane(buildSide());
+        canvas.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.CAPABILITY, "signal.canvas");
+        sideScroll.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.CAPABILITY, "signal.ports");
         // Без явного шага Swing брал 1 px на единицу колеса (buildSide() — обычный
         // JPanel, не Scrollable) — у контроллера со многими картами сетка портов
         // высокая, и прокрутка вниз еле ползла. Шаг настраивается в «Персонализации».
@@ -388,6 +390,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         viewContainer.add(cardsView, VIEW_CARDS);
         viewContainer.add(perScreen, VIEW_CHAIN);
         viewContainer.add(schemaPanel, VIEW_SCHEMA);
+        schemaPanel.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.CAPABILITY, "signal.schema");
         viewContainer.add(networkManagerPanel, VIEW_NETWORK);
         // CardLayout показывает ПЕРВУЮ добавленную карточку — это «Приёмные карты», а выбрана кнопка «Расключение
         // экрана»: на старте этап открывался на чужом виде (и в проектах без модулей тоже).
@@ -423,7 +426,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         quickConnectBtn.addActionListener(e -> canvas.setQuickConnectMode(quickConnectBtn.isSelected()));
         exportSchemeBtn.setToolTipText(UiText.get("stageWiring", "signal.exportTip"));
         exportSchemeBtn.addActionListener(e -> exportCurrentScheme());
-        JPanel toggleRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+        JPanel toggleRow = UiKit.wrappingRow(FlowLayout.LEFT, 8, 2);
         toggleRow.add(cardsViewBtn);
         toggleRow.add(chainViewBtn);
         toggleRow.add(schemaViewBtn);
@@ -453,7 +456,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         top.add(contextBar, BorderLayout.NORTH);
         top.add(south, BorderLayout.SOUTH);
 
-        setLayout(new BorderLayout());
+        setLayout(new com.vjstb.ledscheme.ui.StageLayerLayout());
         add(top, BorderLayout.NORTH);
         add(viewContainer, BorderLayout.CENTER);
 
@@ -1284,6 +1287,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         boolean selected = currentSelection != null && ci.getId().equals(currentSelection.getId());
 
         JPanel row = new JPanel(new BorderLayout(6, 0));
+        row.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.ROLE, "controller." + ci.getId());
         row.setAlignmentX(LEFT_ALIGNMENT);
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
         // Рамка — резерв (ПКМ, ждём цель); заливка — выбран для показа/расключения
@@ -1298,6 +1302,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
             text.setForeground(Palette.TEXT);
         }
         JButton del = new JButton("✕");
+        del.setName("removeController");
         del.setMargin(new java.awt.Insets(0, 4, 0, 4));
         del.addActionListener(e -> model.removeControllerFromScene(model.getCurrentScene(), ci.getId()));
 
@@ -1391,6 +1396,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
     private javax.swing.JComponent chainRow(String label, java.awt.Color dot, AppModel.SignalChainLoadStatus status,
                                              Runnable onAcknowledge, Runnable onDelete, SignalChain chain) {
         JPanel row = new JPanel(new BorderLayout(6, 0));
+        row.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.ROLE, "signalChain." + chain.getId());
         row.setAlignmentX(LEFT_ALIGNMENT);
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
         JLabel dotLabel = new JLabel("●");
@@ -1464,6 +1470,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         JButton del = new JButton("✕");
         del.setMargin(new java.awt.Insets(0, 4, 0, 4));
         del.addActionListener(e -> onDelete.run());
+        del.setName("deleteChain");
         east.add(del);
         row.add(dotLabel, BorderLayout.WEST);
         row.add(text, BorderLayout.CENTER);
@@ -1527,5 +1534,8 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         screens.setOverride(screen);
         refresh();
         canvas.repaint();
+    }
+    @Override public boolean isOptimizedDrawingEnabled() {
+        return !com.vjstb.ledscheme.ui.StageLayerLayout.hasLayers(this);
     }
 }

@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.settings.SettingsManager;
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.settings.ExportSchemaStyle;
 import com.vjstb.ledscheme.settings.UserProfile;
 
@@ -16,6 +18,11 @@ import com.vjstb.ledscheme.settings.UserProfile;
  * рисующая через {@code Palette}, получает печатный вид автоматически.
  */
 public final class ExportRendering {
+
+    public static <T, E extends Exception> T run(SettingsManager settings, Palette.Scoped<T, E> body) throws E {
+        return UiText.withExportLanguage(settings.getSettings().getExportTextLanguage(),
+                () -> run(settings.activeProfile(), body));
+    }
 
     private ExportRendering() {
     }

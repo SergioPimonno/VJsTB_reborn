@@ -3,25 +3,35 @@ package com.vjstb.ledscheme.ui;
 import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.AppInfo;
 import com.vjstb.ledscheme.service.AppModel;
+import com.vjstb.ledscheme.service.Modules;
 import com.vjstb.ledscheme.settings.SettingsManager;
+import com.vjstb.ledscheme.theme.VisualTheme;
+import java.util.HashMap;
+import java.util.Map;
 import javax.swing.ButtonGroup;
 import javax.swing.JFrame;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
+import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
 
 /** Верхнее меню: настройки, база данных, инструменты, персонализация, о программе. */
 public class MainMenuBar extends JMenuBar {
 
     private HotkeysDialog hotkeysDialog;
+    private final Map<String, JMenuItem> themeActions = new HashMap<>();
 
     public MainMenuBar(JFrame owner, AppModel model, SettingsManager settings, Runnable onShowShortcuts) {
+        this(owner, model, settings, onShowShortcuts, StartupTheme.active());
+    }
+
+    MainMenuBar(JFrame owner, AppModel model, SettingsManager settings, Runnable onShowShortcuts, VisualTheme theme) {
         add(buildSettingsMenu(owner, model, settings));
         add(buildDatabaseMenu(owner, model, settings));
         add(buildToolsMenu(owner, model, settings));
-        add(buildPersonalizationMenu(owner, settings));
+        add(buildPersonalizationMenu(owner, settings, theme));
         add(buildAboutMenu(owner, model, settings, onShowShortcuts));
     }
 
@@ -34,6 +44,7 @@ public class MainMenuBar extends JMenuBar {
         all.setToolTipText(UiText.get("mainMenus", "settings.tip"));
         all.addActionListener(e -> SettingsDialog.open(owner, settings, null));
         menu.add(all);
+        themeActions.put("settings", all);
         menu.add(new InterfaceLanguageMenu(owner, settings));
 
         JMenuItem hotkeys = new JMenuItem(UiText.get("mainMenus", "hotkeys"));
@@ -46,6 +57,7 @@ public class MainMenuBar extends JMenuBar {
             hotkeysDialog.toFront();
         });
         menu.add(hotkeys);
+        themeActions.put("hotkeys", hotkeys);
 
         JMenuItem modulesItem = new JMenuItem(UiText.get("mainMenus", "modules"));
         modulesItem.setToolTipText(UiText.get("mainMenus", "modules.tip"));
@@ -125,6 +137,7 @@ public class MainMenuBar extends JMenuBar {
         videoTiming.setToolTipText(UiText.get("mainMenus", "timing.tip"));
         videoTiming.addActionListener(e -> new VideoTimingCalculatorDialog(owner).setVisible(true));
         menu.add(videoTiming);
+        themeActions.put("vtiming", videoTiming);
 
         JMenuItem vehicleCalc = new JMenuItem(UiText.get("mainMenus", "transport"));
         vehicleCalc.setToolTipText(UiText.get("mainMenus", "transport.tip"));
@@ -136,8 +149,9 @@ public class MainMenuBar extends JMenuBar {
         JMenuItem planner = new JMenuItem(UiText.get("mainMenus", "planner"));
         planner.setToolTipText(UiText.get("mainMenus", "planner.tip"));
         planner.addActionListener(e -> ControlRoomPlannerDialog.showWindow(owner, model, settings));
-        if (com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.PLANNER)) {
+        if (Modules.isEnabled(Modules.PLANNER)) {
             menu.add(planner);
+            themeActions.put("planner", planner);
         }
 
         JMenuItem tz = new JMenuItem(UiText.get("mainMenus", "brief"));
@@ -153,6 +167,7 @@ public class MainMenuBar extends JMenuBar {
         for (var addon : addons.installed()) {
             if (!com.vjstb.ledscheme.service.Modules.isEnabled(addon.id())) continue;
             JMenuItem addonItem = new JMenuItem(addon.title());
+            addonItem.putClientProperty(ThemeControls.ID, "addon." + addon.id());
             addonItem.addActionListener(e -> {
                 try { addon.instance().open(owner); }
                 catch (RuntimeException | LinkageError failure) {
@@ -192,7 +207,7 @@ public class MainMenuBar extends JMenuBar {
 
     /** «Персонализация» — только внешний вид: тема и раздел «Внешний вид» единого окна настроек (стиль, шрифт,
      *  цвета, профили). Поведенческие настройки и горячие клавиши — в меню «Настройки». */
-    private JMenu buildPersonalizationMenu(JFrame owner, SettingsManager settings) {
+    private JMenu buildPersonalizationMenu(JFrame owner, SettingsManager settings, VisualTheme theme) {
         JMenu menu = new JMenu(UiText.get("mainMenus", "personalize"));
         ButtonGroup group = new ButtonGroup();
 
@@ -220,6 +235,13 @@ public class MainMenuBar extends JMenuBar {
         look.setToolTipText(UiText.get("mainMenus", "appearance.tip"));
         look.addActionListener(e -> SettingsDialog.open(owner, settings, SettingsDialog.LOOK));
         menu.add(look);
+        JMenuItem themeLibrary = new JMenuItem(UiText.get("themeLibrary","browser"));
+        themeLibrary.addActionListener(e -> new ThemeBrowser(owner,settings,id -> {}).setVisible(true));
+        menu.add(themeLibrary);
+
+        if (theme != null && !theme.windows().isEmpty()) {
+            menu.add(ThemeWindowDialog.createMenu(owner, theme.windows()));
+        }
 
         return menu;
     }
@@ -264,6 +286,7 @@ public class MainMenuBar extends JMenuBar {
         JMenuItem guide = new JMenuItem(UiText.get("mainMenus", "guide"));
         guide.addActionListener(e -> new GuideDialog(owner, model).setVisible(true));
         menu.add(guide);
+        themeActions.put("guide", guide);
 
         JMenuItem scenarios = new JMenuItem(UiText.get("mainMenus", "examples"));
         scenarios.addActionListener(e ->
@@ -297,9 +320,22 @@ public class MainMenuBar extends JMenuBar {
                 UiText.get("mainMenus", "version.body", AppInfo.VERSION, AppInfo.AUTHOR),
                 UiText.get("mainMenus", "about"), JOptionPane.INFORMATION_MESSAGE));
         menu.add(about);
+        themeActions.put("about", about);
         JMenuItem version = new JMenuItem(UiText.get("mainMenus", "version.label", AppInfo.VERSION));
         version.setEnabled(false);
         menu.add(version);
         return menu;
+    }
+
+    /** Module changes queue a menu rebuild on the EDT. Check the current flag even before that rebuild runs. */
+    JMenuItem availableThemeAction(String id) {
+        if ("planner".equals(id) && !Modules.isEnabled(Modules.PLANNER)) return null;
+        JMenuItem item = themeActions.get(id);
+        if (item != null && item.isEnabled() && item.isVisible() && item.getParent() instanceof JPopupMenu popup
+                && popup.getInvoker() instanceof JMenu menu && menu.getParent() == this
+                && menu.isEnabled() && menu.isVisible() && isEnabled() && isVisible()) {
+            return item;
+        }
+        return null;
     }
 }

@@ -118,6 +118,10 @@ public final class ExportProgressDialog implements AutoCloseable {
      * в текущем потоке. Подпись шага дополняется процентом записанных строк.
      */
     public <T> T runInBackground(String what, BackgroundTask<T> task) throws Exception {
+        return runInBackground(what, "default", task);
+    }
+
+    public <T> T runInBackground(String what, String textLanguage, BackgroundTask<T> task) throws Exception {
         if (cancelled) {
             throw new CancellationException(UiText.get("stageOutput", "progress.cancelled"));
         }
@@ -139,7 +143,7 @@ public final class ExportProgressDialog implements AutoCloseable {
             }
         };
         if (!SwingUtilities.isEventDispatchThread()) {
-            return task.run(progress);
+            return UiText.withExportLanguage(textLanguage, () -> task.run(progress));
         }
         label.setText(what);
         cancelButton.setVisible(true);
@@ -153,7 +157,7 @@ public final class ExportProgressDialog implements AutoCloseable {
         SwingWorker<T, Void> worker = new SwingWorker<>() {
             @Override
             protected T doInBackground() throws Exception {
-                return task.run(progress);
+                return UiText.withExportLanguage(textLanguage, () -> task.run(progress));
             }
 
             @Override

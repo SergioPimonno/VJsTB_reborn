@@ -283,6 +283,11 @@ class EdgeBundleRenderTest {
         canvas.renderImage(1200, 800, false);
         assertEquals(before, canvas.bundleChipRectForTest(fresh(model, source), out.getId()),
                 "сдвиг подписи шины отменяется одной записью");
+        model.setSchemaBusLabelOffset(fresh(model, source), out.getId(), 4500, -2800);
+        canvas.renderImage(1200, 800, false);
+        Rectangle distant = canvas.bundleChipRectForTest(fresh(model, source), out.getId());
+        double[] bounds = canvas.exportContentBounds(1200, 800);
+        assertTrue(bounds[1] <= distant.getMinY() && bounds[2] >= distant.getMaxX());
     }
 
     private static SchemaNode fresh(AppModel model, SchemaNode node) {

@@ -55,9 +55,9 @@ public final class RoomVisualApiExtension implements ApiExtension {
                     return (ApiWork) () -> {
                         List<String> warnings=new ArrayList<>();
                         return ApiExports.write(root,warnings,dir -> {
-                            Files.writeString(ApiExports.file(dir,"specification.txt"),ControlRoomExporter.specText(copy,layout),StandardCharsets.UTF_8);
+                            Files.writeString(ApiExports.file(dir,"specification.txt"),VisualApiExtension.documentContent(() -> ControlRoomExporter.specText(copy,layout)),StandardCharsets.UTF_8);
                             for(View view:selected) {
-                                var rendered=render(copy,layout,view,options);
+                                var rendered=VisualApiExtension.documentContent(() -> render(copy,layout,view,options));
                                 if(rendered.image().getWidth()<rendered.sourceWidth()||rendered.image().getHeight()<rendered.sourceHeight())
                                     warnings.add(view.name()+": изображение вписано в ограничение размера; для деталей увеличьте maxWidth/maxHeight");
                                 ImageIO.write(rendered.image(),"png",ApiExports.file(dir,view.name().toLowerCase(Locale.ROOT)+".png").toFile());

@@ -63,7 +63,7 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     private final JToggleButton suppliesViewBtn = new JToggleButton(UiText.get("stageWiring", "supplies"));
     private final PowerSuppliesView suppliesView;
     /** Подсказка D26: клик по модулю без блока — в цепочку не идёт, ведёт в вид «Блоки питания». */
-    private final JPanel moduleHintBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+    private final JPanel moduleHintBar = UiKit.wrappingRow(FlowLayout.LEFT, 8, 2);
     private javax.swing.Timer moduleHintTimer;
     private final JToggleButton chainViewBtn = new JToggleButton(UiText.get("stageWiring", "screen.routing"), true);
     private final JToggleButton schemaViewBtn = new JToggleButton(UiText.get("stageWiring", "power.diagram"));
@@ -194,6 +194,8 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
 
         JScrollPane sideScroll = new JScrollPane(buildSide());
         sideScroll.setBorder(null);
+        canvas.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.CAPABILITY, "power.canvas");
+        sideScroll.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.CAPABILITY, "power.chains");
         sideScroll.setMinimumSize(new Dimension(180, 100));
 
         JSplitPane perScreen = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, canvasLayered, sideScroll);
@@ -212,6 +214,7 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         viewContainer.add(suppliesView, VIEW_SUPPLIES);
         viewContainer.add(perScreen, VIEW_CHAIN);
         viewContainer.add(schemaPanel, VIEW_SCHEMA);
+        schemaPanel.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.CAPABILITY, "power.schema");
         // CardLayout показывает ПЕРВУЮ добавленную карточку — это «Блоки питания», а выбрана кнопка «Расключение
         // экрана»: на старте этап открывался на чужом виде (и в проектах без модулей тоже).
         viewCards.show(viewContainer, VIEW_CHAIN);
@@ -243,7 +246,7 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         quickConnectBtn.addActionListener(e -> canvas.setQuickConnectMode(quickConnectBtn.isSelected()));
         exportSchemeBtn.setToolTipText(UiText.get("stageWiring", "power.exportTip"));
         exportSchemeBtn.addActionListener(e -> exportCurrentScheme());
-        JPanel toggleRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+        JPanel toggleRow = UiKit.wrappingRow(FlowLayout.LEFT, 8, 2);
         toggleRow.add(suppliesViewBtn);
         toggleRow.add(chainViewBtn);
         toggleRow.add(schemaViewBtn);
@@ -272,7 +275,7 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         top.add(contextBar, BorderLayout.NORTH);
         top.add(south, BorderLayout.SOUTH);
 
-        setLayout(new BorderLayout());
+        setLayout(new com.vjstb.ledscheme.ui.StageLayerLayout());
         add(top, BorderLayout.NORTH);
         add(viewContainer, BorderLayout.CENTER);
 
@@ -428,6 +431,7 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         phaseRowPanel = phaseRow;
         ButtonGroup g = new ButtonGroup();
         for (JToggleButton b : new JToggleButton[]{phase1, phase2, phase3}) {
+            b.setName("phase." + b.getText()); // L1/L2/L3 are electrical phase identifiers.
             g.add(b);
             phaseRow.add(b);
         }
@@ -649,6 +653,7 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     private javax.swing.JComponent chainRow(String label, java.awt.Color dot, AppModel.ChainLoadStatus status,
                                              Runnable onAcknowledge, Runnable onDelete, PowerChain chain) {
         JPanel row = new JPanel(new BorderLayout(6, 0));
+        row.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.ROLE, "powerChain." + chain.getId());
         row.setAlignmentX(LEFT_ALIGNMENT);
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
         JLabel dotLabel = new JLabel("●");
@@ -726,6 +731,7 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             east.add(ack);
         }
         JButton del = new JButton("✕");
+        del.setName("deleteChain");
         del.setMargin(new java.awt.Insets(0, 4, 0, 4));
         del.addActionListener(e -> onDelete.run());
         east.add(del);
@@ -804,5 +810,8 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         screens.setOverride(screen);
         refresh();
         canvas.repaint();
+    }
+    @Override public boolean isOptimizedDrawingEnabled() {
+        return !com.vjstb.ledscheme.ui.StageLayerLayout.hasLayers(this);
     }
 }

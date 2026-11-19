@@ -158,7 +158,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
     public LibrariesStagePanel(AppModel model, SettingsManager settings) {
         this.model = model;
         this.settings = settings;
-        setLayout(new BorderLayout());
+        setLayout(new com.vjstb.ledscheme.ui.StageLayerLayout());
 
         JPanel body = UiKit.vbox();
         body.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
@@ -1821,5 +1821,8 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
     @Override
     public String stageId() {
         return com.vjstb.ledscheme.ui.StageSwitcher.LIBRARIES;
+    }
+    @Override public boolean isOptimizedDrawingEnabled() {
+        return !com.vjstb.ledscheme.ui.StageLayerLayout.hasLayers(this);
     }
 }

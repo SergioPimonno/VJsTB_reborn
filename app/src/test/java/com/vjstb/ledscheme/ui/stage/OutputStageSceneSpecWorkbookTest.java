@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui.stage;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -65,6 +67,41 @@ class OutputStageSceneSpecWorkbookTest {
             }
         }
         return -1;
+    }
+
+    @Test
+    void englishSpecTranslatesLabelsAndKeepsTypedValuesAndNumericCells(@TempDir Path dir) throws Exception {
+        AppModel model = new AppModel(new WorkspaceStore(dir.resolve("workspace.json").toFile()));
+        Project project = model.addProject("Проект");
+        model.selectProject(project);
+        Scene scene = model.addScene("Сцена");
+        model.selectScene(scene);
+        CabinetType cabinet = new CabinetType();
+        cabinet.setName("Кабинеты");
+        model.addCabinetType(cabinet);
+        model.addScreen("Экран", cabinet.getId(), 2, 2, 0, 0);
+        model.addSchemaSheet(SchemaMode.SIGNAL, "Резерв");
+        SettingsManager settings = new SettingsManager(new SettingsStore(dir.resolve("settings.json").toFile()));
+        SceneSpecWorkbook builder = new SceneSpecWorkbook(model, settings);
+        settings.getSettings().setExportTextLanguage("en");
+        try (Workbook wb = builder.build(project, scene)) {
+            assertEquals("Project", cellText(wb.getSheet("Info"), 1, 0));
+            assertEquals("Проект", cellText(wb.getSheet("Info"), 1, 1));
+            assertEquals("Сцена", cellText(wb.getSheet("Info"), 2, 1));
+            assertEquals(1, wb.getSheetIndex("Overall list"));
+            Sheet cabinets = wb.getSheet("Cabinets");
+            assertEquals("Кабинеты", cellText(cabinets, 1, 0));
+            assertEquals(4.0, cabinets.getRow(1).getCell(1).getNumericCellValue());
+            assertTrue(headers(wb.getSheet("Equipment")).contains("Резерв"));
+            assertEquals("Cable type", cellText(wb.getSheet("Wiring — summary"), 0, 1));
+        }
+        try (Workbook wb = UiText.withExportLanguage("ru", () -> builder.build(project, scene))) {
+            assertNotNull(wb.getSheet("Инфо"));
+        }
+        settings.getSettings().setExportTextLanguage("default");
+        try (Workbook wb = builder.build(project, scene)) {
+            assertNotNull(wb.getSheet("Инфо"));
+        }
     }
 
     @Test

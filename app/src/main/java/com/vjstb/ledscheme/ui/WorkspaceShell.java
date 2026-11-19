@@ -56,7 +56,7 @@ import javax.swing.UIManager;
  */
 final class WorkspaceShell {
 
-    private final List<String> available;
+    private List<String> available;
     private final List<WorkspaceDesks.Desk> desks;
     private final Consumer<List<WorkspaceDesks.Desk>> persist;
     private final Consumer<StagePanel> onFocusPanel;
@@ -69,8 +69,15 @@ final class WorkspaceShell {
     private final Map<StagePanel, String> pins = new HashMap<>();
 
     private final JPanel root = new JPanel(new BorderLayout());
-    private final JPanel tabBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
+    private final JPanel tabBar = UiKit.wrappingRow(FlowLayout.LEFT, 4, 4);
     private final JPanel body = new JPanel(new BorderLayout());
+
+    /** Move only the existing desk selector. The root still owns the live panes and focus listener. */
+    JComponent navigationForGrid(boolean vertical) {
+        root.remove(tabBar);
+        if (vertical) tabBar.setLayout(new javax.swing.BoxLayout(tabBar, javax.swing.BoxLayout.Y_AXIS));
+        return tabBar;
+    }
     private final List<Pane> panes = new ArrayList<>();
 
     private int deskIndex;
@@ -141,6 +148,7 @@ final class WorkspaceShell {
 
     /** Переход на этап из меню/кнопок приложения: если этап уже на столе — фокус на него, иначе он занимает сфокусированную панель. */
     void showStage(String stage) {
+        if (!available.contains(stage)) return;
         int at = indexOfStage(stage);
         if (at >= 0) {
             focusPane(at);
@@ -158,6 +166,36 @@ final class WorkspaceShell {
     }
 
     // ------------------------------------------------------------------
+
+    /** Refilter the saved desks without saving a temporary module restriction into the profile. */
+    void updateAvailable(List<StagePanel> primary, List<String> stages, List<WorkspaceDesks.Desk> configured) {
+        if (available.equals(stages)) return;
+        String name = desk().name();
+        int oldIndex = deskIndex;
+        String active = focusedStage();
+        available = stages;
+        for (StagePanel panel : primary) {
+            pool.computeIfAbsent(panel.stageId(), k -> new ArrayList<>(List.of(panel)));
+        }
+        desks.clear();
+        desks.addAll(configured);
+        normalizeDesks();
+        deskIndex = Math.min(oldIndex, desks.size() - 1);
+        if (!name.equals(desk().name())) {
+            for (int i = 0; i < desks.size(); i++) {
+                if (name.equals(desks.get(i).name())) {
+                    deskIndex = i;
+                    break;
+                }
+            }
+        }
+        if (focus >= desk().stages().size() || !desk().stages().get(focus).equals(active)) {
+            focus = Math.max(0, desk().stages().indexOf(active));
+        }
+        rebuildTabs();
+        rebuildBody();
+        notifyFocus();
+    }
 
     private void normalizeDesks() {
         for (WorkspaceDesks.Desk d : desks) {
@@ -484,7 +522,10 @@ final class WorkspaceShell {
             int k = seen.merge(s, 1, Integer::sum) - 1;
             StagePanel p = instance(s, k);
             if (p != null) {
-                panes.add(new Pane(s, p));
+                Pane pane = new Pane(s, p);
+                p.component().putClientProperty(ThemeElementCatalog.STAGE_INSTANCE, k);
+                pane.putClientProperty(ThemeElementCatalog.ROLE, "pane." + s + "." + k);
+                panes.add(pane);
             }
         }
         if (panes.isEmpty()) {
@@ -642,7 +683,7 @@ final class WorkspaceShell {
                     }
                 }
             });
-            JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+            JPanel left = UiKit.wrappingRow(FlowLayout.LEFT, 6, 0);
             left.setOpaque(false);
             left.add(combo);
             left.add(screenCombo);
@@ -652,7 +693,25 @@ final class WorkspaceShell {
             header.add(left, BorderLayout.CENTER);
             header.add(close, BorderLayout.EAST);
             add(header, BorderLayout.NORTH);
-            add(panel.component(), BorderLayout.CENTER);
+            // A desk can be narrower than a single control plus its inspector.
+            // Give the stage a scrollable surface once further wrapping cannot help.
+            JPanel surface = new JPanel(new BorderLayout()) {
+                @Override public java.awt.Dimension getPreferredSize() {
+                    var minimum = panel.component().getMinimumSize();
+                    int width = switch (stage) {
+                        case StageSwitcher.SCENE_3D -> 600;
+                        case StageSwitcher.VISUALIZATION -> 380;
+                        default -> minimum.width;
+                    };
+                    return new java.awt.Dimension(width, Math.max(160, minimum.height));
+                }
+            };
+            surface.add(panel.component());
+            var scroll = new javax.swing.JScrollPane(surface);
+            scroll.setBorder(null);
+            scroll.getHorizontalScrollBar().setUnitIncrement(20);
+            scroll.getVerticalScrollBar().setUnitIncrement(20);
+            add(scroll, BorderLayout.CENTER);
             refreshScreens();
         }
 

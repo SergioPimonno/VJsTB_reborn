@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui.receiver;
 
+import com.vjstb.ledscheme.ui.DocumentText;
 import com.vjstb.ledscheme.i18n.UiText;
 
 import com.vjstb.ledscheme.model.Project;
@@ -107,6 +108,12 @@ public final class ConnectionMapExport {
     public static int export(Scene scene, Workspace ws, ReceiverCardNumbering numbering, String numberFormat,
                              File sceneFolder, double dpiScale, ImageSink sink, Steps steps, boolean english)
             throws IOException {
+        return export(scene, ws, numbering, numberFormat, sceneFolder, dpiScale, sink, steps, english, "default");
+    }
+
+    public static int export(Scene scene, Workspace ws, ReceiverCardNumbering numbering, String numberFormat,
+                             File sceneFolder, double dpiScale, ImageSink sink, Steps steps, boolean english,
+                             String textLanguage) throws IOException {
         List<Screen> screens = modularScreens(scene, ws);
         if (screens.isEmpty()) {
             return 0;
@@ -125,21 +132,28 @@ public final class ConnectionMapExport {
             if (steps != null) {
                 steps.step(UiText.get("stageOutput", "map.cards", scene.getName(), screen.getName()));
             }
-            sink.write(renderCards(scene, screen, ws, numbering, numberFormat, dpiScale), dir, base + OutputPaths.term(english, " Карты", " Cards"));
+            sink.write(UiText.withExportLanguage(textLanguage,
+                    () -> renderCards(scene, screen, ws, numbering, numberFormat, dpiScale)), dir, base + OutputPaths.term(english, " Карты", " Cards"));
             files++;
             if (steps != null) {
                 steps.step(UiText.get("stageOutput", "map.supplies", scene.getName(), screen.getName()));
             }
-            sink.write(renderSupplies(scene, screen, ws, numbering, dpiScale), dir, base + OutputPaths.term(english, " Блоки питания", " Power Supplies"));
+            sink.write(UiText.withExportLanguage(textLanguage,
+                    () -> renderSupplies(scene, screen, ws, numbering, dpiScale)), dir, base + OutputPaths.term(english, " Блоки питания", " Power Supplies"));
             files++;
         }
         if (steps != null) {
             steps.step(UiText.get("stageOutput", "map.tables", scene.getName()));
         }
-        Workbook wb = SpecXlsxWriter.newWorkbook();
-        ConnectionMapTables.cards(screens, ws, numbering, numberFormat).addTo(wb);
-        ConnectionMapTables.supplies(screens, ws, numbering).addTo(wb);
-        SpecXlsxWriter.write(wb, new File(dir, OutputPaths.name(scene.getName(), english) + " " + mapName + ".xlsx"));
+        File table = new File(dir, OutputPaths.name(scene.getName(), english) + " " + mapName + ".xlsx");
+        UiText.withExportLanguage(textLanguage, () -> {
+            try (Workbook wb = SpecXlsxWriter.newWorkbook()) {
+                ConnectionMapTables.cards(screens, ws, numbering, numberFormat).addTo(wb);
+                ConnectionMapTables.supplies(screens, ws, numbering).addTo(wb);
+                SpecXlsxWriter.write(wb, table);
+            }
+            return null;
+        });
         return files + 1;
     }
 
@@ -154,15 +168,12 @@ public final class ConnectionMapExport {
         for (ReceiverCardChecks.CardCheck c : checks.cards()) {
             problems += c.hasProblem() ? 1 : 0;
         }
-        String subtitle = "Карт: " + data.cards().size() + " · модулей: " + data.modules().modules().size()
+        String subtitle = DocumentText.get("map.cards") + data.cards().size() + DocumentText.get("map.modules") + data.modules().modules().size()
                 + (checks.modulesWithoutCard().isEmpty() ? ""
-                : " · без карты: " + checks.modulesWithoutCard().size())
-                + (problems == 0 ? "" : " · карт с замечаниями: " + problems);
-        String legend = "На модуле — номер его выхода на карте (в обозначении по Предпочтениям), плашка — место карты."
-                + " Оранжевым — модуль без карты, красным — выход сверх числа выходов карты и шлейф длиннее"
-                + " допустимого. Порядок модулей внутри карты в файл NovaLCT (.rcfgx) не попадает — его выставляют"
-                + " в NovaLCT по этой схеме.";
-        return renderPage(scene, screen, ws, dpiScale, "приёмные карты", subtitle, legend,
+                : DocumentText.get("map.missingCards") + checks.modulesWithoutCard().size())
+                + (problems == 0 ? "" : DocumentText.get("map.cardIssues") + problems);
+        String legend = DocumentText.get("map.cardLegend");
+        return renderPage(scene, screen, ws, dpiScale, DocumentText.get("map.receivers"), subtitle, legend,
                 (g, geo, style) -> ReceiverCardsCanvas.render(g, data, ReceiverCardsCanvas.Options.NONE, geo, style));
     }
 
@@ -174,15 +185,13 @@ public final class ConnectionMapExport {
         for (var sup : data.checks().layout().supplies()) {
             over += sup.hasProblem() ? 1 : 0;
         }
-        String subtitle = "Блоков: " + data.checks().layout().supplies().size() + " · модулей: "
+        String subtitle = DocumentText.get("map.supplies") + data.checks().layout().supplies().size() + DocumentText.get("map.modules")
                 + data.modules().modules().size()
                 + (data.checks().modulesWithoutSupply().isEmpty() ? ""
-                : " · без питания: " + data.checks().modulesWithoutSupply().size())
-                + (over == 0 ? "" : " · блоков с замечаниями: " + over);
-        String legend = "На модуле — номер его шлейфа в блоке; контур и цвет области — какой блок питает; плашка «БПn» —"
-                + " место блока («+К» — блок питает приёмную карту). Оранжевым — модуль без питания, красным —"
-                + " перегруз блока и кабель длиннее допустимого.";
-        return renderPage(scene, screen, ws, dpiScale, "блоки питания", subtitle, legend,
+                : DocumentText.get("map.missingPower") + data.checks().modulesWithoutSupply().size())
+                + (over == 0 ? "" : DocumentText.get("map.supplyIssues") + over);
+        String legend = DocumentText.get("map.psuLegend");
+        return renderPage(scene, screen, ws, dpiScale, DocumentText.get("map.psus"), subtitle, legend,
                 (g, geo, style) -> PowerSuppliesCanvas.render(g, data, PowerSuppliesCanvas.Options.NONE, geo, style));
     }
 
@@ -233,7 +242,7 @@ public final class ConnectionMapExport {
             g.fillRect(0, 0, width, height);
             g.setColor(style.text);
             g.setFont(titleFont);
-            g.drawString("Сцена «" + scene.getName() + "» · экран «" + screen.getName() + "» — " + what, margin,
+            g.drawString(DocumentText.get("map.title", scene.getName(), screen.getName(), what), margin,
                     margin + g.getFontMetrics().getAscent());
             g.setFont(textFont);
             g.setColor(style.mutedText);

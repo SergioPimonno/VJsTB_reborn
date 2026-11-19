@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui.stage;
 
+import static com.vjstb.ledscheme.i18n.SpecificationText.specText;
+
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.*;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.settings.SettingsManager;
@@ -27,13 +30,20 @@ public final class SceneSpecWorkbook {
         return rows;
     }
 
-    public Workbook build(Project project, Scene scene) { // package-private ради теста
+    /** The API can call the builder directly. An enclosing document export takes precedence. */
+    public Workbook build(Project project, Scene scene) {
+        if (UiText.hasExportLanguage()) return buildWorkbook(project, scene);
+        return UiText.withExportLanguage(settings.getSettings().getExportTextLanguage(),
+                () -> buildWorkbook(project, scene));
+    }
+
+    private Workbook buildWorkbook(Project project, Scene scene) {
         Workbook wb = com.vjstb.ledscheme.service.SpecXlsxWriter.newWorkbook();
 
-        Sheet info = com.vjstb.ledscheme.service.SpecXlsxWriter.addSheet(wb, "Инфо", "Параметр", "Значение");
-        com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(info, "Проект", project.getName());
-        com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(info, "Сцена", scene.getName());
-        com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(info, "Дата",
+        Sheet info = com.vjstb.ledscheme.service.SpecXlsxWriter.addSheet(wb, specText("info"), specText("parameter"), specText("value"));
+        com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(info, specText("project"), project.getName());
+        com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(info, specText("scene"), scene.getName());
+        com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(info, specText("date"),
                 LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
         com.vjstb.ledscheme.service.SpecXlsxWriter.autoSizeColumns(info, 2);
 
@@ -53,11 +63,11 @@ public final class SceneSpecWorkbook {
         // формул/сортировки в Excel, не строкой с суффиксом единицы).
         boolean xlsxKw = settings.activeProfile().isPowerUnitKw();
         double powerScale = xlsxKw ? 1.0 / 1000.0 : 1.0;
-        String powerUnit = xlsxKw ? "кВт" : "Вт";
-        Sheet cabinetsSheet = com.vjstb.ledscheme.service.SpecXlsxWriter.addSheet(wb, "Кабинеты",
-                "Тип", "Кол-во, шт", "Мощность, " + powerUnit + "/шт", "Мощность всего, " + powerUnit,
-                "Вес, кг/шт", "Вес всего, кг",
-                "Линий питания, шт/кабинет", "Линий питания всего", "Линий сигнала, шт/кабинет", "Линий сигнала всего");
+        String powerUnit = xlsxKw ? specText("kw") : specText("w");
+        Sheet cabinetsSheet = com.vjstb.ledscheme.service.SpecXlsxWriter.addSheet(wb, specText("cabinets"),
+                specText("type"), specText("pieceQuantity"), specText("powerPerPiecePrefix") + powerUnit + specText("perPiece"), specText("totalPower") + powerUnit,
+                specText("weightKgPc"), specText("totalWeightKg"),
+                specText("powerLinesPerCabinet"), specText("totalPowerLines"), specText("signalLinesPerCabinet"), specText("totalSignalLines"));
         for (var entry : cabinets.entrySet()) {
             CabinetType t = entry.getKey();
             int qty = entry.getValue();
@@ -81,17 +91,18 @@ public final class SceneSpecWorkbook {
         // узлы одного типа считаются одной моделью оборудования; каждая схема сцены —
         // отдельная колонка (запрос 2026-09-30, решение D1, см. SceneSpecCalc#equipment).
         List<com.vjstb.ledscheme.service.SceneSpecCalc.EquipmentRow> equipment =
-                com.vjstb.ledscheme.service.SceneSpecCalc.equipment(sheets, model::categoryLabel);
+                com.vjstb.ledscheme.service.SceneSpecCalc.equipment(sheets,
+                        UiText.hasExportLanguage() ? model::categoryDisplayLabel : model::categoryLabel);
         // Модульные экраны (docs/receiver-cards/PLAN.md, раздел 7): приёмные карты, блоки питания, шлейфы и кабели
         // питания по моделям. Они стоят на ЭКРАНЕ, а не в схеме, поэтому для них отдельный последний столбец
         // «Экраны сцены»; в сцене без модульных экранов столбца нет и лист прежний.
         List<com.vjstb.ledscheme.service.ModularSpecCalc.Row> modularRows = sceneExtraSpecRows(scene);
-        String[] equipmentHeaders = schemaColumnHeaders(columns, "Схема", "Тип узла", "Подпись");
+        String[] equipmentHeaders = schemaColumnHeaders(columns, specText("diagram"), specText("nodeType"), specText("label"));
         if (!modularRows.isEmpty()) {
             equipmentHeaders = java.util.Arrays.copyOf(equipmentHeaders, equipmentHeaders.length + 1);
-            equipmentHeaders[equipmentHeaders.length - 1] = "Экраны сцены";
+            equipmentHeaders[equipmentHeaders.length - 1] = specText("sceneScreens");
         }
-        Sheet equipmentSheet = com.vjstb.ledscheme.service.SpecXlsxWriter.addSheet(wb, "Оборудование",
+        Sheet equipmentSheet = com.vjstb.ledscheme.service.SpecXlsxWriter.addSheet(wb, specText("equipment"),
                 equipmentHeaders);
         for (var row : equipment) {
             com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(equipmentSheet,
@@ -123,7 +134,7 @@ public final class SceneSpecWorkbook {
         // выше карты/агрегаты остальных листов), но по прямому запросу пользователя
         // должен идти визуально СРАЗУ ПОСЛЕ "Инфо" — переставляем позицию листа в
         // книге отдельно от порядка его заполнения (POI: индекс 0 = "Инфо").
-        wb.setSheetOrder("Общий список", 1);
+        wb.setSheetOrder(specText("overallList"), 1);
         return wb;
     }
 
@@ -195,9 +206,9 @@ public final class SceneSpecWorkbook {
      * раньше — по прямому указанию пользователя (2026-08-20): это физически один и тот же
      * каталожный тип рамы. */
     private void addStructureSheet(Workbook wb, Scene scene) {
-        Sheet sheet = com.vjstb.ledscheme.service.SpecXlsxWriter.addSheet(wb, "Конструктив",
-                "Сцена", "Экран", "Рам, шт", "Стаканов, шт", "Болтов, шт", "Требуемый балласт, кг",
-                "Отгрузов, шт");
+        Sheet sheet = com.vjstb.ledscheme.service.SpecXlsxWriter.addSheet(wb, specText("groundSupport"),
+                specText("scene"), specText("screen"), specText("framesPcs"), specText("cupsPcs"), specText("boltsPcs"), specText("requiredBallastKg"),
+                specText("ballastContainersPcs"));
         for (Screen scr : scene.getScreens()) {
             if (scr.getMountType() != com.vjstb.ledscheme.model.ScreenMountType.STRUCTURE) {
                 continue;
@@ -215,11 +226,11 @@ public final class SceneSpecWorkbook {
     /** Название рамы/стакана пола для спецификации: запись библиотеки не выбрана (или
      *  удалена) — явная пометка, а не пустая ячейка, чтобы позиция не потерялась в закупке. */
     private static String floorFrameLabel(com.vjstb.ledscheme.service.FloorCalc.Result r) {
-        return r.frameTypeName() != null ? r.frameTypeName() : "Рама (не выбрана в библиотеке)";
+        return r.frameTypeName() != null ? r.frameTypeName() : specText("frameNotSelectedInLibrary");
     }
 
     private static String floorCupLabel(com.vjstb.ledscheme.service.FloorCalc.Result r) {
-        return r.cupTypeName() != null ? r.cupTypeName() : "Стакан (не выбран в библиотеке)";
+        return r.cupTypeName() != null ? r.cupTypeName() : specText("cupNotSelectedInLibrary");
     }
 
     /** Спецификация напольного каркаса (см. {@code service.FloorCalc}, запрос 2026-10-01) —
@@ -233,9 +244,9 @@ public final class SceneSpecWorkbook {
      * неопёртые кабинеты сюда сознательно не выводятся (правка пользователя 2026-10-01: это
      * вспомогательная информация калькулятора, она есть в окне «Рассчитать пол»). */
     private void addFloorSheet(Workbook wb, Scene scene) {
-        Sheet sheet = com.vjstb.ledscheme.service.SpecXlsxWriter.addSheet(wb, "Напольный каркас",
-                "Сцена", "Экран", "Рама", "Рам, шт", "Стакан", "Стаканов, шт", "Болтов, шт", "Ножек, шт",
-                "Зубов, шт");
+        Sheet sheet = com.vjstb.ledscheme.service.SpecXlsxWriter.addSheet(wb, specText("floorFrame"),
+                specText("scene"), specText("screen"), specText("frame"), specText("framesPcs"), specText("cup"), specText("cupsPcs"), specText("boltsPcs"), specText("legsPcs"),
+                specText("teethPcs"));
         for (Screen scr : scene.getScreens()) {
             if (scr.getMountType() != com.vjstb.ledscheme.model.ScreenMountType.FLOOR) {
                 continue;
@@ -256,10 +267,10 @@ public final class SceneSpecWorkbook {
      *  TrussCalc.compute}, что и {@code SetupStagePanel#buildTrussSpec} — единственный
      *  источник правды. */
     private void addTrussSheet(Workbook wb, Scene scene) {
-        Sheet sheet = com.vjstb.ledscheme.service.SpecXlsxWriter.addSheet(wb, "Фермы",
-                "Сцена", "Экран", "Тип фермы", "Целевая длина, мм", "Отступ слева, мм", "Отступ справа, мм",
-                "Комплект", "Сегментов, шт", "Стыков, шт", "Пальцев, шт", "Шпилек, шт",
-                "Бобышек, шт (в комплекте фермы)");
+        Sheet sheet = com.vjstb.ledscheme.service.SpecXlsxWriter.addSheet(wb, specText("trusses"),
+                specText("scene"), specText("screen"), specText("trussType"), specText("targetLengthMm"), specText("leftOffsetMm"), specText("rightOffsetMm"),
+                specText("kit"), specText("segmentsPcs"), specText("jointsPcs"), specText("pinsPcs"), specText("clipsPcs"),
+                specText("spigotsPcsIncludedWithTruss"));
         for (Screen scr : scene.getScreens()) {
             if (scr.getMountType() != com.vjstb.ledscheme.model.ScreenMountType.RIGGED
                     || scr.getRiggingTrussProfileId() == null) {
@@ -269,12 +280,12 @@ public final class SceneSpecWorkbook {
                     model.getWorkspace().trussProfileById(scr.getRiggingTrussProfileId());
             com.vjstb.ledscheme.service.TrussCalc.Result r = com.vjstb.ledscheme.service.TrussCalc.compute(
                     scr, model.typeOf(scr), model.getWorkspace());
-            String kitText = r.pieces() == null ? "каталог пуст"
+            String kitText = r.pieces() == null ? specText("emptyCatalog")
                     : r.pieces().stream()
-                            .map(p -> UiKit.fmt(p.lengthM()) + "м × " + p.count())
+                            .map(p -> UiKit.fmt(p.lengthM()) + specText("metersTimes") + p.count())
                             .collect(java.util.stream.Collectors.joining(", "));
             com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, scene.getName(), scr.getName(),
-                    profile != null ? profile.getName() : "(запись удалена)", r.targetLengthMm(),
+                    profile != null ? profile.getName() : specText("entryDeleted"), r.targetLengthMm(),
                     r.leftOffsetMm(), r.rightOffsetMm(), kitText, r.totalPieceCount(), r.jointCount(),
                     r.pinCount(), r.clipCount(), r.spigotCount());
         }
@@ -315,13 +326,13 @@ public final class SceneSpecWorkbook {
             java.util.function.BiFunction<com.vjstb.ledscheme.service.SceneSpecCalc.SheetData,
                     com.vjstb.ledscheme.model.SchemaEdge, Integer> edgeColor,
             List<com.vjstb.ledscheme.service.SceneSpecCalc.Column> columns) {
-        Sheet sheet = com.vjstb.ledscheme.service.SpecXlsxWriter.addSheet(wb, "Общий список",
-                schemaColumnHeaders(columns, "Категория", "Наименование", "Кол-во", "Ед."));
+        Sheet sheet = com.vjstb.ledscheme.service.SpecXlsxWriter.addSheet(wb, specText("overallList"),
+                schemaColumnHeaders(columns, specText("category"), specText("item"), specText("quantity"), specText("unit")));
         int schemaCols = columns.size();
 
         for (var entry : cabinets.entrySet()) {
-            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, "Кабинеты", entry.getKey().getName(),
-                    entry.getValue(), "шт");
+            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specText("cabinets"), entry.getKey().getName(),
+                    entry.getValue(), specText("pcs"));
         }
         // Линки кабинетов (число отдельных линий питания/сигнала, которые нужно развести
         // на каждый тип кабинета) — по строке на тип, где они заданы (0 = встроено, не
@@ -329,23 +340,23 @@ public final class SceneSpecWorkbook {
         for (var entry : cabinets.entrySet()) {
             CabinetType t = entry.getKey();
             if (t.getPowerConnectorsNeeded() > 0) {
-                com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, "Линки",
-                        "Линии питания: " + t.getName(), t.getPowerConnectorsNeeded() * entry.getValue(), "шт");
+                com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specText("links"),
+                        specText("powerLines") + t.getName(), t.getPowerConnectorsNeeded() * entry.getValue(), specText("pcs"));
             }
             if (t.getSignalConnectorsNeeded() > 0) {
-                com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, "Линки",
-                        "Линии сигнала: " + t.getName(), t.getSignalConnectorsNeeded() * entry.getValue(), "шт");
+                com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specText("links"),
+                        specText("signalLines") + t.getName(), t.getSignalConnectorsNeeded() * entry.getValue(), specText("pcs"));
             }
         }
         for (var row : equipment) {
             com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specRow(
-                    new Object[]{"Оборудование", row.typeLabel() + ": " + row.label() + " (" + row.modeLabel() + ")",
-                            null, "шт"}, row.counts()));
+                    new Object[]{specText("equipment"), row.typeLabel() + ": " + row.label() + " (" + row.modeLabel() + ")",
+                            null, specText("pcs")}, row.counts()));
         }
 
         // Модульные экраны: карты, блоки питания, шлейфы и кабели питания (см. лист «Оборудование»)
         for (var m : sceneExtraSpecRows(scene)) {
-            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, m.category(), m.label(), m.count(), "шт");
+            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, m.category(), m.label(), m.count(), specText("pcs"));
         }
 
         java.util.LinkedHashMap<String, Integer> hoists = new java.util.LinkedHashMap<>();
@@ -361,8 +372,8 @@ public final class SceneSpecWorkbook {
             }
         }
         for (var entry : hoists.entrySet()) {
-            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, "Такелаж", entry.getKey(), entry.getValue(),
-                    "шт");
+            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specText("rigging"), entry.getKey(), entry.getValue(),
+                    specText("pcs"));
         }
 
         // Фермы -- сегменты/крепёж стыков, просуммированные по каждому профилю библиотеки
@@ -403,15 +414,15 @@ public final class SceneSpecWorkbook {
         for (var entry : trusses.entrySet()) {
             String trussName = entry.getKey();
             for (var lenEntry : trussSegmentsByLength.get(trussName).entrySet()) {
-                com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, "Фермы",
-                        trussName + " — сегментов " + UiKit.fmt(lenEntry.getKey()) + "м", lenEntry.getValue(), "шт");
+                com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specText("trusses"),
+                        trussName + specText("segmentsOf") + UiKit.fmt(lenEntry.getKey()) + specText("meters"), lenEntry.getValue(), specText("pcs"));
             }
-            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, "Фермы", trussName + " — пальцев",
-                    entry.getValue()[0], "шт");
-            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, "Фермы", trussName + " — шпилек",
-                    entry.getValue()[1], "шт");
-            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, "Фермы",
-                    trussName + " — бобышек (в комплекте фермы)", entry.getValue()[2], "шт");
+            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specText("trusses"), trussName + specText("trussPins"),
+                    entry.getValue()[0], specText("pcs"));
+            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specText("trusses"), trussName + specText("trussClips"),
+                    entry.getValue()[1], specText("pcs"));
+            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specText("trusses"),
+                    trussName + specText("trussSpigots"), entry.getValue()[2], specText("pcs"));
         }
 
         // Рамы -- ОДНО общее число (вертикальные + перемычки + секции базы), не три строки, по
@@ -435,11 +446,11 @@ public final class SceneSpecWorkbook {
             structureBallastKg += r.requiredBallastKg();
         }
         if (structureFrames + structureCups + structureBolts + structureBallastContainers > 0) {
-            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, "Конструктив", "Рамы", structureFrames, "шт");
-            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, "Конструктив", "Стаканы", structureCups, "шт");
-            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, "Конструктив", "Болты", structureBolts, "шт");
-            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, "Конструктив", "Отгрузы",
-                    structureBallastContainers, "шт (" + UiKit.fmt(structureBallastKg) + " кг балласта)");
+            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specText("groundSupport"), specText("frames"), structureFrames, specText("pcs"));
+            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specText("groundSupport"), specText("cups"), structureCups, specText("pcs"));
+            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specText("groundSupport"), specText("bolts"), structureBolts, specText("pcs"));
+            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specText("groundSupport"), specText("ballastContainers"),
+                    structureBallastContainers, specText("piecesWithBallast") + UiKit.fmt(structureBallastKg) + specText("ballastWeightSuffix"));
         }
 
         // Напольный каркас (FLOOR, см. addFloorSheet) -- своя категория, НЕ слита с
@@ -469,21 +480,21 @@ public final class SceneSpecWorkbook {
             floorTeeth += r.toothCount();
         }
         for (var entry : floorFrames.entrySet()) {
-            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, "Напольный каркас", "Рамы: " + entry.getKey(),
-                    entry.getValue(), "шт");
+            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specText("floorFrame"), specText("framesPrefix") + entry.getKey(),
+                    entry.getValue(), specText("pcs"));
         }
         for (var entry : floorCups.entrySet()) {
-            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, "Напольный каркас",
-                    "Стаканы: " + entry.getKey(), entry.getValue(), "шт");
+            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specText("floorFrame"),
+                    specText("cupsPrefix") + entry.getKey(), entry.getValue(), specText("pcs"));
         }
         if (floorBolts > 0) {
-            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, "Напольный каркас", "Болты", floorBolts, "шт");
+            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specText("floorFrame"), specText("bolts"), floorBolts, specText("pcs"));
         }
         if (floorLegs > 0) {
-            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, "Напольный каркас", "Ножки", floorLegs, "шт");
+            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specText("floorFrame"), specText("legs"), floorLegs, specText("pcs"));
         }
         if (floorTeeth > 0) {
-            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, "Напольный каркас", "Зубы", floorTeeth, "шт");
+            com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specText("floorFrame"), specText("teeth"), floorTeeth, specText("pcs"));
         }
 
         // Кабель с каталогом длин — итоговое количество кусков по длинам (с учётом сплайсовки),
@@ -491,7 +502,7 @@ public final class SceneSpecWorkbook {
         for (var row : com.vjstb.ledscheme.service.SceneSpecCalc.wireSpecRows(wiring, sheets,
                 model::cableLengthProfileByName, edgeColor)) {
             com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(sheet, specRow(
-                    new Object[]{"Коммутация", row.label(), null, row.unit()}, row.counts()));
+                    new Object[]{specText("wiring"), row.label(), null, row.unit()}, row.counts()));
         }
 
         com.vjstb.ledscheme.service.SpecXlsxWriter.autoSizeColumns(sheet, 4 + schemaCols);
@@ -514,17 +525,17 @@ public final class SceneSpecWorkbook {
         int n = columns.size();
 
         String[] purchaseHeaders = new String[3 + n + 1];
-        purchaseHeaders[0] = "Схема";
-        purchaseHeaders[1] = "Тип провода";
-        purchaseHeaders[2] = "Длина куска, м";
+        purchaseHeaders[0] = specText("diagram");
+        purchaseHeaders[1] = specText("cableType");
+        purchaseHeaders[2] = specText("pieceLengthM");
         for (int i = 0; i < n; i++) {
             purchaseHeaders[3 + i] = columns.get(i).title();
         }
-        purchaseHeaders[3 + n] = "Примечание";
-        Sheet purchase = com.vjstb.ledscheme.service.SpecXlsxWriter.addSheet(wb, "Коммутация — сводная",
+        purchaseHeaders[3 + n] = specText("note");
+        Sheet purchase = com.vjstb.ledscheme.service.SpecXlsxWriter.addSheet(wb, specText("wiringSummary"),
                 purchaseHeaders);
-        Sheet splices = com.vjstb.ledscheme.service.SpecXlsxWriter.addSheet(wb, "Коммутация — сплайсовка",
-                schemaColumnHeaders(columns, "Схема", "Тип провода", "Требуемая длина линии, м", "Состав комплекта"));
+        Sheet splices = com.vjstb.ledscheme.service.SpecXlsxWriter.addSheet(wb, specText("wiringSplices"),
+                schemaColumnHeaders(columns, specText("diagram"), specText("cableType"), specText("requiredLineLengthM"), specText("kitContents")));
 
         for (var row : wiring.purchase()) {
             Object[] cells = new Object[3 + n + 1];
@@ -544,7 +555,7 @@ public final class SceneSpecWorkbook {
 
         if (wiring.uncountedEdges() > 0) {
             Object[] cells = new Object[3 + n + 1];
-            cells[3 + n] = wiring.uncountedEdges() + " связей без структурированной подписи не учтены в подсчёте";
+            cells[3 + n] = wiring.uncountedEdges() + specText("connectionsWithoutStructuredLabelsExcluded");
             com.vjstb.ledscheme.service.SpecXlsxWriter.addRow(purchase, cells);
         }
 

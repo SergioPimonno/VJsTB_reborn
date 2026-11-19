@@ -109,6 +109,28 @@ class OutputStageControlRoomTest {
     }
 
     @Test
+    void filenamesAndDocumentContentsAreIndependent(@TempDir Path dir) throws Exception {
+        Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless());
+        AppModel model = model(dir, false);
+        var settings = new SettingsManager(new SettingsStore(dir.resolve("settings.json").toFile()));
+        for (boolean ascii : List.of(false, true)) {
+            for (String language : List.of("ru", "en")) {
+                settings.setEnglishExportNames(ascii);
+                settings.setExportTextLanguage(language);
+                Path out = java.nio.file.Files.createDirectory(dir.resolve(ascii + "-" + language));
+                run(new OutputStagePanel(model, settings), out.toFile(), EnumSet.of(OutputPart.REPORT, OutputPart.SPEC), false);
+                String report = java.nio.file.Files.readString(out.resolve(ascii ? "P_report.txt" : "P_отчёт.txt"));
+                assertTrue(report.contains("Жара"), "User scene name must survive localization");
+                assertEquals(language.equals("ru"), report.contains("ИТОГО ПО ПРОЕКТУ"));
+                Path spec = out.resolve(ascii ? "Zhara/P_Zhara_Specification.xlsx" : "Жара/P_Жара_спецификация.xlsx");
+                try (var workbook = org.apache.poi.ss.usermodel.WorkbookFactory.create(spec.toFile())) {
+                    assertEquals(language.equals("ru"), workbook.getSheetName(0).matches(".*[А-Яа-я].*"));
+                }
+            }
+        }
+    }
+
+    @Test
     void specsFollowDistinctSceneFoldersWhenEnglishNamesCollide(@TempDir Path dir) throws Exception {
         Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless());
         AppModel m = model(dir, true);

@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.SpecificationText.specText;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.ModuleNumberingPattern;
 import com.vjstb.ledscheme.model.PowerSupplyInstance;
@@ -120,7 +122,7 @@ public final class UnitNames {
         Map<String, String> out = new LinkedHashMap<>();
         int i = 1;
         for (ReceiverCardInstance c : orderedCards(screen, numbering)) {
-            out.put(c.getId(), CARD_PREFIX + i++);
+            out.put(c.getId(), specText("cardPrefix") + i++);
         }
         return out;
     }
@@ -134,7 +136,7 @@ public final class UnitNames {
         Map<String, String> out = new LinkedHashMap<>();
         int i = 1;
         for (PowerSupplyInstance s : ordered) {
-            out.put(s.getId(), SUPPLY_PREFIX + i++);
+            out.put(s.getId(), specText("supplyPrefix") + i++);
         }
         return out;
     }

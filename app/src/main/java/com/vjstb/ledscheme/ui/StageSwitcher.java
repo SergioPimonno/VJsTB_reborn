@@ -4,6 +4,7 @@ import com.vjstb.ledscheme.i18n.UiText;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
@@ -30,10 +31,16 @@ public class StageSwitcher extends JPanel {
     private final Consumer<String> onSelect;
     private String selected = SETUP;
     private ButtonGroup group = new ButtonGroup();
+    private final boolean vertical;
 
     public StageSwitcher(Consumer<String> onSelect) {
+        this(onSelect, defaultStages(), false);
+    }
+
+    StageSwitcher(Consumer<String> onSelect, List<String> stages, boolean vertical) {
         this.onSelect = onSelect;
-        build();
+        this.vertical = vertical;
+        rebuild(stages);
     }
 
     /** Stage IDs are stored in workspace profiles. Only their presentation is localized. */
@@ -50,20 +57,23 @@ public class StageSwitcher extends JPanel {
         };
     }
 
-    private void build() {
+    private static List<String> defaultStages() {
+        boolean with3d = com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.SCENE_3D);
+        return List.of(PIPELINE).stream().filter(s -> with3d || !SCENE_3D.equals(s)).toList();
+    }
+
+    void rebuild(List<String> stages) {
         removeAll();
         buttons.clear();
         group = new ButtonGroup(); // при пересборке старые кнопки не должны оставаться в группе
-        boolean with3d = com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.SCENE_3D);
-        setLayout(new GridLayout(1, with3d ? PIPELINE.length : PIPELINE.length - 1));
+        setLayout(vertical ? new GridLayout(0, 1) : new GridLayout(1, 0));
         setBorder(BorderFactory.createEmptyBorder());
-        for (String stage : PIPELINE) {
-            if (!with3d && SCENE_3D.equals(stage)) {
-                continue; // модуль «3D-сцена» выключен — этапа нет
-            }
+        for (String stage : stages) {
+            if (LIBRARIES.equals(stage)) continue;
             JToggleButton b = new JToggleButton(displayName(stage));
+            b.putClientProperty("ave.theme.id", StageNavigation.controlId(stage));
             b.setFocusPainted(false);
-            b.setPreferredSize(new Dimension(120, 34));
+            if (!vertical) b.setPreferredSize(new Dimension(120, 34));
             b.addActionListener(e -> {
                 selected = stage;
                 onSelect.accept(stage);
@@ -72,27 +82,23 @@ public class StageSwitcher extends JPanel {
             buttons.put(stage, b);
             add(b);
         }
-        JToggleButton cur = buttons.get(selected);
-        (cur != null ? cur : buttons.get(SETUP)).setSelected(true);
+        select(selected);
+        revalidate();
+        repaint();
     }
 
     /** Пересобирает кнопки после смены набора модулей; возвращает этап, на котором теперь стоит переключатель (если
      *  выбранный этап исчез вместе с модулем — «Сетап»). */
     public String refreshModules() {
-        build();
-        if (!buttons.containsKey(selected)) {
-            selected = SETUP;
-            buttons.get(SETUP).setSelected(true);
-        }
-        revalidate();
-        repaint();
+        rebuild(defaultStages());
+        if (!LIBRARIES.equals(selected) && !buttons.containsKey(selected)) select(SETUP);
         return selected;
     }
 
     public void select(String stage) {
+        selected = stage;
         JToggleButton b = buttons.get(stage);
         if (b != null) {
-            selected = stage;
             b.setSelected(true);
         } else {
             group.clearSelection(); // открыт вспомогательный раздел («Библиотеки»): ни один этап в полосе не выделен

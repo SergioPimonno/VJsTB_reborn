@@ -3,6 +3,7 @@ package com.vjstb.ledscheme;
 import com.formdev.flatlaf.FlatLaf;
 import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.ui.ShellTheme;
+import com.vjstb.ledscheme.ui.StartupTheme;
 import com.vjstb.ledscheme.ui.UiShellKind;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.settings.SettingsManager;
@@ -30,6 +31,7 @@ import javax.swing.UIManager;
 public class App {
 
     public static void main(String[] args) {
+        boolean studio = com.vjstb.ledscheme.ui.ThemeStudioSession.initialize(args);
         if (com.vjstb.ledscheme.api.ApiHeadless.handles(args)) {
             com.vjstb.ledscheme.api.ApiHeadless.main(args);
             return;
@@ -56,10 +58,12 @@ public class App {
                 // машине/диске». Путь к логу — в тексте диалога, чтобы пользователь
                 // мог сразу прислать файл.
                 startupLog.writeThrowable("Не удалось запустить приложение", ex);
+                if (studio) { ex.printStackTrace(); System.exit(1); }
                 JOptionPane.showMessageDialog(null,
                         UiText.get("application", "startup.failure", ex.toString(), startupLog.file()),
                         UiText.get("application", "error"), JOptionPane.ERROR_MESSAGE);
                 ex.printStackTrace();
+
             }
         });
     }
@@ -80,11 +84,21 @@ public class App {
             System.setProperty("flatlaf.uiScale", activeProfile.getUiScalePercent() + "%");
         }
         // Облик со своей палитрой и шрифтами — только на тёмных стилях; Классический облик и светлые стили не меняются.
-        UiShellKind shellKind = UiShellKind.byId(activeProfile.getUiShell());
+        try {
+            if (com.vjstb.ledscheme.theme.ThemeLibrary.selectedId() == null)
+                com.vjstb.ledscheme.theme.ThemeLibrary.select("builtin-" + UiShellKind.byId(activeProfile.getUiShell()).id());
+        } catch (java.io.IOException ex) {
+            startupLog.writeThrowable("Theme library", ex);
+        }
+        UiShellKind shellKind = StartupTheme.shell(activeProfile.getUiShell());
         boolean themed = shellKind != UiShellKind.CLASSIC && style.isDark();
         ShellTheme.prepare(themed ? shellKind : UiShellKind.CLASSIC, activeProfile.getFontFamily() != null);
         try {
-            UIManager.setLookAndFeel(style.createLaf());
+            var laf = StartupTheme.base(style.createLaf());
+            if (laf instanceof FlatLaf flatLaf) {
+                StartupTheme.configure(flatLaf);
+            }
+            UIManager.setLookAndFeel(laf);
         } catch (Exception e) {
             // не критично — останется системная тема
         }
@@ -95,7 +109,15 @@ public class App {
         if (themed) {
             ShellTheme.applyPalette(shellKind, activeProfile.getAccentColor() != null);
         }
+        if (StartupTheme.active() != null) {
+            Palette.applyImportedColors(StartupTheme.active().colors());
+        }
+        com.vjstb.ledscheme.ui.ThemeControls.install();
         MainFrame frame = new MainFrame(model, settings);
+        if (System.getProperty("ave.studio.session") != null) {
+            com.vjstb.ledscheme.ui.ThemeStudioSession.show(frame, model, settings);
+            return;
+        }
         frame.setVisible(true);
         // Отметка «окно показано» — если в логе есть заголовок запуска, но нет этой
         // строки, значит старт оборвался до появления окна.

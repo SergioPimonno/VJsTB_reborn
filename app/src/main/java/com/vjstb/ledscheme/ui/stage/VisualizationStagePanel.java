@@ -115,13 +115,15 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
         this.canvasEditor = new CanvasEditorPanel(model, settings);
         canvasEditor.setOnChanged(this::refreshCanvasSide);
 
-        setLayout(new BorderLayout());
+        setLayout(new com.vjstb.ledscheme.ui.StageLayerLayout());
 
         JPanel canvasSide = buildCanvasSide();
+        canvasEditor.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.CAPABILITY, "masks.canvas");
+        placementsTable.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.CAPABILITY, "masks.grids");
         JPanel editorWithBar = new JPanel(new BorderLayout());
         editorWithBar.add(buildPreviewResolutionBar(), BorderLayout.NORTH);
         editorWithBar.add(canvasEditor, BorderLayout.CENTER);
-        JSplitPane canvasSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, editorWithBar, canvasSide);
+        JSplitPane canvasSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, editorWithBar, UiKit.scrollExistingPanel(canvasSide));
         canvasSplit.setContinuousLayout(true);
         canvasSplit.setResizeWeight(0.62);
         UiKit.persistentDivider(settings, "visualization.canvasSplitV", canvasSplit, 0.62);
@@ -148,7 +150,7 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
                 settings.setMaskPreviewResolution(r.name());
             }
         });
-        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        JPanel bar = UiKit.wrappingRow(FlowLayout.LEFT, 6, 2);
         bar.add(new JLabel(UiText.get("sceneMediaUi", "masks.previewResolution")));
         bar.add(combo);
         return bar;
@@ -220,7 +222,7 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
             placementsTableModel.fireTableDataChanged();
         });
 
-        JPanel canvasRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        JPanel canvasRow = UiKit.wrappingRow(FlowLayout.LEFT, 6, 2);
         canvasRow.add(new JLabel(UiText.get("sceneMediaUi", "masks.canvasLabel")));
         canvasRow.add(canvasCombo);
         JTextField nameField = new JTextField(UiText.get("sceneMediaUi", "masks.default1080"), 14);
@@ -344,7 +346,7 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
             CanvasPlacement pl = currentCanvas.getPlacements().get(row);
             model.removePlacement(currentCanvas, pl.getId());
         });
-        JPanel placeRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        JPanel placeRow = UiKit.wrappingRow(FlowLayout.LEFT, 6, 2);
         placeRow.add(new JLabel(UiText.get("sceneMediaUi", "masks.addScreen")));
         placeRow.add(addScreenCombo);
         placeRow.add(addScreenBtn);
@@ -367,7 +369,7 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
         JButton logoPrefsBtn = new JButton(UiText.get("sceneMediaUi", "masks.logoSettings"));
         logoPrefsBtn.addActionListener(e -> com.vjstb.ledscheme.ui.SettingsDialog.open(
                 SwingUtilities.getWindowAncestor(this), settings, com.vjstb.ledscheme.ui.SettingsDialog.EXPORT));
-        JPanel maskGlobalsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        JPanel maskGlobalsRow = UiKit.wrappingRow(FlowLayout.LEFT, 6, 2);
         maskGlobalsRow.add(largeGridNamesCheck);
         maskGlobalsRow.add(dropShadowCheck);
         maskGlobalsRow.add(textColorBtn);
@@ -419,8 +421,9 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
         folderRow.add(chooseFolderBtn, BorderLayout.EAST);
         body.add(UiKit.section(UiText.get("sceneMediaUi", "masks.outputFolder"), folderRow));
 
-        JPanel exportRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        JPanel exportRow = UiKit.wrappingRow(FlowLayout.LEFT, 8, 4);
         JButton exportMasks = new JButton(UiText.get("sceneMediaUi", "masks.exportMasks"));
+        exportMasks.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.CAPABILITY, "masks.export");
         exportMasks.addActionListener(e -> exportMasks());
         JButton exportSelectedCanvas = new JButton(UiText.get("sceneMediaUi", "masks.exportCanvas"));
         exportSelectedCanvas.setToolTipText(UiText.get("sceneMediaUi", "masks.exportCanvasHint"));
@@ -1136,7 +1139,7 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
         folder.mkdirs();
         int scriptCount = 0;
         try {
-            set.writeAll(this, UiText.get("sceneMediaUi", "masks.exportAe"), folder);
+            set.writeAll(this, UiText.get("sceneMediaUi", "masks.exportAe"), folder, settings == null ? "default" : settings.getSettings().getExportTextLanguage());
             scriptCount = writeAeScripts(folder, model, scene, names, english);
         } catch (java.util.concurrent.CancellationException cancelled) {
             JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.cancelledFile"), UiText.get("sceneMediaUi", "masks.cancelled"),
@@ -1293,7 +1296,7 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
         JButton save = new JButton(UiText.get("sceneMediaUi", "masks.saveAll", entries.size()));
         save.addActionListener(e -> {
             try {
-                int written = set.writeAll(dlg, UiText.get("sceneMediaUi", "masks.saving"), folder);
+                int written = set.writeAll(dlg, UiText.get("sceneMediaUi", "masks.saving"), folder, settings == null ? "default" : settings.getSettings().getExportTextLanguage());
                 dlg.dispose();
                 JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.filesSaved", written), UiText.get("sceneMediaUi", "masks.done"),
                         JOptionPane.INFORMATION_MESSAGE);
@@ -1323,5 +1326,8 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
     @Override
     public String stageId() {
         return com.vjstb.ledscheme.ui.StageSwitcher.VISUALIZATION;
+    }
+    @Override public boolean isOptimizedDrawingEnabled() {
+        return !com.vjstb.ledscheme.ui.StageLayerLayout.hasLayers(this);
     }
 }

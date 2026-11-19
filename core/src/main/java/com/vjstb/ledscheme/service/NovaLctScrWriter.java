@@ -214,6 +214,23 @@ public final class NovaLctScrWriter {
      *  цепочку с назначенным портом — тогда шаблон будет неполным (см. класс-javadoc):
      *  вызывающий код должен явно предупредить пользователя перед экспортом. */
     public static boolean hasUnwiredCabinets(Screen screen, Scene scene, Workspace workspace) {
+        var covered = coveredCabinets(screen, scene, workspace);
+        return screen.getCabinets().stream().anyMatch(c -> !c.isHidden() && !covered.contains(c.getId()));
+    }
+
+    /** Signal patch completeness in the same units used for the NovaLCT export check. */
+    public static Double patchedPercent(Screen screen, Scene scene, Workspace workspace) {
+        var covered = coveredCabinets(screen, scene, workspace);
+        int total = 0, assigned = 0;
+        for (var cabinet : screen.getCabinets()) {
+            if (cabinet.isHidden()) continue;
+            total++;
+            if (covered.contains(cabinet.getId())) assigned++;
+        }
+        return total == 0 ? null : 100.0 * assigned / total;
+    }
+
+    private static java.util.Set<String> coveredCabinets(Screen screen, Scene scene, Workspace workspace) {
         Map<String, Rec> byId = resolve(screen, scene, workspace);
         java.util.Set<String> covered = new java.util.HashSet<>(byId.keySet());
         // Модульный экран (трек D): в цепочке порта стоит карта, а в сетке NovaLCT она представлена одной ячейкой
@@ -226,12 +243,7 @@ public final class NovaLctScrWriter {
                 }
             }
         }
-        for (CabinetInstance cab : screen.getCabinets()) {
-            if (!cab.isHidden() && !covered.contains(cab.getId())) {
-                return true;
-            }
-        }
-        return false;
+        return covered;
     }
 
     private static Map<String, Rec> resolve(Screen screen, Scene scene, Workspace workspace) {

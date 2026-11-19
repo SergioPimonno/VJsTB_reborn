@@ -73,7 +73,7 @@ public class ContextBar extends JPanel {
         this.model = model;
         this.screens = new ScreenSource(model);
         this.includeScreen = includeScreen;
-        setLayout(new FlowLayout(FlowLayout.LEFT, 10, 6));
+        setLayout(new WrapLayout(FlowLayout.LEFT, 10, 6));
         setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
 
         projectCombo.setRenderer(new NamedRenderer<Project>(Project::getName, null));

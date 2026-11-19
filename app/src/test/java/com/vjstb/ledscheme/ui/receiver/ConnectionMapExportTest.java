@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui.receiver;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -42,6 +44,20 @@ class ConnectionMapExportTest {
         f.model.assignReceiverCardsManual(RIGHT, f.cardType.getId());
         f.model.assignPowerSuppliesManual(new GridRect(0, 0, 1, 3), f.psuType.getId());
         return f;
+    }
+
+    @Test
+    void connectionTablesTranslateGeneratedLabelsAndPreserveTypedNames(@TempDir Path dir) throws Exception {
+        ReceiverViewFixture f = modularProject(dir);
+        ConnectionMapTables.Table table = UiText.withExportLanguage("en", () -> ConnectionMapTables.cards(
+                List.of(f.screen()), f.model.getWorkspace(), ReceiverCardNumbering.DEFAULT, "{card}.{n}"));
+        assertEquals("Receiver cards", table.sheetName());
+        Object[] row = table.rows().get(0);
+        assertEquals("Э", row[0]);
+        assertEquals("C1", row[1]);
+        assertEquals("Карта А", row[2]);
+        assertEquals(1, row[4]);
+        assertEquals("C1.1", row[5]);
     }
 
     @Test

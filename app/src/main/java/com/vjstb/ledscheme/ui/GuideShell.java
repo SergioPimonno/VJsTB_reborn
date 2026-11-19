@@ -25,6 +25,7 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 
 /**
  * Облик «Маршрут» (ветка {@code avetb_visuals}, эскиз {@code docs/avetb-visuals}): спокойный тональный вид без рамок.
@@ -60,7 +61,9 @@ final class GuideShell {
     /** В простом режиме шаг «Библиотеки» не показывается: до него добираются из меню и палитры Ctrl+K. */
     private static final Set<String> SIMPLE_HIDDEN = Set.of(StageSwitcher.LIBRARIES);
 
-    private final List<String> stages;
+    private List<String> stages;
+    private final String edge;
+    private final boolean horizontal;
     private final Consumer<String> onSelect;
     private final Set<String> visited = new HashSet<>();
     private final Map<String, StepRow> rows = new LinkedHashMap<>();
@@ -82,7 +85,9 @@ final class GuideShell {
     /** Готовность этапа по содержимому проекта: {@code true}/{@code false}, {@code null} — проверить нечем (тогда «пройден» = открывали). */
     private java.util.function.Function<String, Boolean> completion = st -> null;
 
-    GuideShell(List<String> stages, Consumer<String> onSelect, boolean simple, Consumer<Boolean> onMode) {
+    GuideShell(List<String> stages, Consumer<String> onSelect, boolean simple, Consumer<Boolean> onMode, String edge) {
+        this.edge = edge == null ? BorderLayout.WEST : edge;
+        horizontal = BorderLayout.NORTH.equals(edge) || BorderLayout.SOUTH.equals(edge);
         this.stages = stages;
         this.onSelect = onSelect;
         this.simple = simple;
@@ -94,18 +99,30 @@ final class GuideShell {
         this.model = ctx.model();
         JPanel root = new JPanel(new BorderLayout(0, 14));
         root.setBorder(BorderFactory.createEmptyBorder(14, 16, 10, 16));
-        root.add(header(ctx), BorderLayout.NORTH);
+        root.add(header(ctx, false), BorderLayout.NORTH);
 
         JPanel body = new JPanel(new BorderLayout(16, 0));
         body.setOpaque(false);
-        body.add(buildRail(), BorderLayout.WEST);
+        body.add(buildRail(), edge);
         body.add(buildCard(stageContent), BorderLayout.CENTER);
         root.add(body, BorderLayout.CENTER);
         applyMode();
         return root;
     }
 
-    private JComponent header(UiShell.Context ctx) {
+    ThemeWorkspaceGrid buildGrid(JComponent stageContent, UiShell.Context ctx, com.vjstb.ledscheme.theme.VisualTheme.Workspace workspace) {
+        model = ctx.model();
+        JComponent steps = buildRail();
+        // Let the grid scroll a long rail, including all rows when placed on a vertical edge.
+        steps.setPreferredSize(null);
+        var tools = workspace.regions().tools();
+        ThemeWorkspaceGrid grid = new ThemeWorkspaceGrid(workspace, steps, buildCard(stageContent),
+                header(ctx, tools.h() > tools.w()), ctx::availableThemeAction);
+        applyMode();
+        return grid;
+    }
+
+    private JComponent header(UiShell.Context ctx, boolean vertical) {
         projectName.setFont(projectName.getFont().deriveFont(Font.BOLD, projectName.getFont().getSize2D() + 3f));
         sceneName.setForeground(Palette.MUTED);
         JPanel names = new JPanel();
@@ -126,10 +143,12 @@ final class GuideShell {
 
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
-        top.add(names, BorderLayout.WEST);
-        top.add(right, BorderLayout.EAST);
+        top.add(names, vertical ? BorderLayout.NORTH : BorderLayout.WEST);
+        top.add(right, vertical ? BorderLayout.CENTER : BorderLayout.EAST);
+        refreshNames();
 
         JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        if (vertical) chips.setLayout(new BoxLayout(chips, BoxLayout.Y_AXIS));
         chips.setOpaque(false);
         JLabel quick = new JLabel(UiText.get("stageNavigation", "quick"));
         quick.setForeground(Palette.MUTED);
@@ -154,7 +173,6 @@ final class GuideShell {
         col.add(top);
         col.add(Box.createVerticalStrut(10));
         col.add(chips);
-        refreshNames();
         return col;
     }
 
@@ -168,32 +186,52 @@ final class GuideShell {
     }
 
     private JComponent buildRail() {
-        rail.setBorder(BorderFactory.createEmptyBorder(22, 12, 14, 12));
-        rail.setPreferredSize(new Dimension(250, 100));
+        rail.setBorder(BorderFactory.createEmptyBorder(horizontal ? 4 : 22, 12, horizontal ? 4 : 14, 12));
+        if (!horizontal) rail.setPreferredSize(new Dimension(250, 100));
         JPanel head = new JPanel();
         head.setLayout(new BoxLayout(head, BoxLayout.Y_AXIS));
         head.setOpaque(false);
         ring.setAlignmentX(0.5f);
         ringText.setAlignmentX(0.5f);
         ringText.setForeground(Palette.MUTED);
+        if (horizontal) ring.setPreferredSize(new Dimension(30, 30));
         head.add(ring);
         head.add(Box.createVerticalStrut(6));
         head.add(ringText);
-        head.add(Box.createVerticalStrut(14));
-        rail.add(head, BorderLayout.NORTH);
+        if (!horizontal) head.add(Box.createVerticalStrut(14));
+        rail.add(head, horizontal ? BorderLayout.WEST : BorderLayout.NORTH);
 
-        stepsBox.setLayout(new BoxLayout(stepsBox, BoxLayout.Y_AXIS));
+        stepsBox.setLayout(new BoxLayout(stepsBox, horizontal ? BoxLayout.X_AXIS : BoxLayout.Y_AXIS));
         stepsBox.setOpaque(false);
+        setSteps(stages);
+        if (horizontal) {
+            JScrollPane scroll = new JScrollPane(stepsBox, JScrollPane.VERTICAL_SCROLLBAR_NEVER,
+                    JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+            scroll.setBorder(null);
+            scroll.getViewport().setOpaque(false);
+            scroll.setOpaque(false);
+            // Reserve scrollbar height even when a narrow window needs to scroll after pack().
+            scroll.setPreferredSize(new Dimension(0, 52 + scroll.getHorizontalScrollBar().getPreferredSize().height));
+            rail.add(scroll, BorderLayout.CENTER);
+        } else {
+            rail.add(stepsBox, BorderLayout.CENTER);
+        }
+        return rail;
+    }
+
+    void setSteps(List<String> steps) {
+        stages = steps;
+        rows.clear();
+        stepsBox.removeAll();
         int n = 1;
         for (String s : stages) {
             StepRow r = new StepRow(n++, s);
             r.setAlignmentX(0f);
             rows.put(s, r);
             stepsBox.add(r);
-            stepsBox.add(Box.createVerticalStrut(2));
+            stepsBox.add(horizontal ? Box.createHorizontalStrut(2) : Box.createVerticalStrut(2));
         }
-        rail.add(stepsBox, BorderLayout.CENTER);
-        return rail;
+        applyMode();
     }
 
     private JComponent buildCard(JComponent stageContent) {
@@ -343,15 +381,26 @@ final class GuideShell {
         StepRow(int number, String stage) {
             this.number = number;
             this.stage = stage;
+            setText(StageSwitcher.displayName(stage));
+            putClientProperty("ave.theme.id", StageNavigation.controlId(stage));
+            setForeground(Palette.TEXT);
             setFocusable(false);
             setContentAreaFilled(false);
             setBorderPainted(false);
             setOpaque(false);
             setRolloverEnabled(true);
             setToolTipText(HINTS.get(stage));
-            setPreferredSize(new Dimension(220, 52));
             setMaximumSize(new Dimension(Integer.MAX_VALUE, 52));
             addActionListener(e -> onSelect.accept(stage));
+        }
+
+        @Override public Dimension getPreferredSize() {
+            int width = horizontal ? 60 + getFontMetrics(getFont().deriveFont(Font.BOLD)).stringWidth(getText()) : 220;
+            return new Dimension(width, 52);
+        }
+
+        @Override public Dimension getMinimumSize() {
+            return horizontal ? getPreferredSize() : super.getMinimumSize();
         }
 
         @Override
@@ -394,12 +443,12 @@ final class GuideShell {
             }
             int tx = cx + d + 12;
             g2.setFont(getFont().deriveFont(Font.BOLD));
-            g2.setColor(Palette.TEXT);
+            g2.setColor(getForeground());
             FontMetrics fm = g2.getFontMetrics();
-            g2.drawString(StageSwitcher.displayName(stage), tx, getHeight() / 2 - 2);
+            g2.drawString(getText(), tx, getHeight() / 2 - 2);
             g2.setFont(getFont().deriveFont(getFont().getSize2D() - 2f));
             g2.setColor(Palette.MUTED);
-            String hint = HINTS.getOrDefault(stage, "");
+            String hint = getToolTipText() == null ? "" : getToolTipText();
             FontMetrics fs = g2.getFontMetrics();
             while (hint.length() > 3 && fs.stringWidth(hint) > getWidth() - tx - 6) {
                 hint = hint.substring(0, hint.length() - 2) + "…";

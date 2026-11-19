@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.SpecificationText.specText;
+
 import com.vjstb.ledscheme.model.PowerSupplyType;
 import com.vjstb.ledscheme.model.ReceiverCardInstance;
 import com.vjstb.ledscheme.model.ReceiverCardNumbering;
@@ -80,10 +82,10 @@ public final class ModularSpecCalc {
             }
         }
         List<Row> out = new ArrayList<>();
-        cards.forEach((label, n) -> out.add(new Row("Сигнал", CARDS, label, n)));
-        supplies.forEach((label, n) -> out.add(new Row("Питание", SUPPLIES, label, n)));
-        ribbons.forEach((label, n) -> out.add(new Row("Сигнал", RIBBONS, label, n)));
-        cables.forEach((label, n) -> out.add(new Row("Питание", CABLES, label, n)));
+        cards.forEach((label, n) -> out.add(new Row(specText("signal"), specText("receiverCards"), label, n)));
+        supplies.forEach((label, n) -> out.add(new Row(specText("power"), specText("powerSupplies"), label, n)));
+        ribbons.forEach((label, n) -> out.add(new Row(specText("signal"), specText("signalRibbonsModuleToCard"), label, n)));
+        cables.forEach((label, n) -> out.add(new Row(specText("power"), specText("powerCablesSupplyToModuleOrCard"), label, n)));
         return out;
     }
 
@@ -98,20 +100,20 @@ public final class ModularSpecCalc {
     }
 
     private static String modelName(String name) {
-        return name != null && !name.isBlank() ? name : "тип не указан";
+        return name != null && !name.isBlank() ? name : specText("unspecifiedType");
     }
 
     /** «К8» либо «К8, 600 мм»: длина шлейфа входит в наименование позиции — шлейфы разной длины заказывают отдельно. */
     private static String ribbonLabel(ReceiverCardType t) {
-        String base = "для карты «" + modelName(t != null ? t.getName() : null) + "»";
+        String base = specText("forCard") + modelName(t != null ? t.getName() : null) + "»";
         Double len = t != null ? t.getRibbonLengthMm() : null;
-        return len != null ? base + ", " + fmtMm(len) + " мм" : base;
+        return len != null ? base + ", " + fmtMm(len) + specText("millimeters") : base;
     }
 
     private static String cableLabel(PowerSupplyType t) {
-        String base = "от блока «" + modelName(t != null ? t.getName() : null) + "»";
+        String base = specText("fromSupply") + modelName(t != null ? t.getName() : null) + "»";
         Double len = t != null ? t.getCableLengthMm() : null;
-        return len != null ? base + ", " + fmtMm(len) + " мм" : base;
+        return len != null ? base + ", " + fmtMm(len) + specText("millimeters") : base;
     }
 
     private static String fmtMm(double mm) {

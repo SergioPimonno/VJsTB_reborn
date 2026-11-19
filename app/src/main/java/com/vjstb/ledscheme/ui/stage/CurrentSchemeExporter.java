@@ -133,7 +133,7 @@ public final class CurrentSchemeExporter {
         File target = withExtension(fc.getSelectedFile(), format.ext);
 
         try {
-            BufferedImage img = com.vjstb.ledscheme.ui.ExportRendering.run(profile, () -> renderer.render(dpiScale));
+            BufferedImage img = com.vjstb.ledscheme.ui.ExportRendering.run(settings, () -> renderer.render(dpiScale));
             SchemeImageWriter.write(img, target, format, dpi,
                     profile.getDocExportQuality());
         } catch (Exception ex) {

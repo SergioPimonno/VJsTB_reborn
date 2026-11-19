@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.SpecificationText.specText;
+
 import com.vjstb.ledscheme.model.EquipmentPreset;
 import com.vjstb.ledscheme.model.ProjectionSurface;
 import com.vjstb.ledscheme.model.SchemaCard;
@@ -47,8 +49,8 @@ public final class ProjectorSpecCalc {
             }
         }
         List<ModularSpecCalc.Row> out = new ArrayList<>();
-        projectors.forEach((label, n) -> out.add(new ModularSpecCalc.Row(SECTION, PROJECTORS, label, n)));
-        lenses.forEach((label, n) -> out.add(new ModularSpecCalc.Row(SECTION, LENSES, label, n)));
+        projectors.forEach((label, n) -> out.add(new ModularSpecCalc.Row(specText("projection"), specText("projectors"), label, n)));
+        lenses.forEach((label, n) -> out.add(new ModularSpecCalc.Row(specText("projection"), specText("projectorLenses"), label, n)));
         return out;
     }
 }

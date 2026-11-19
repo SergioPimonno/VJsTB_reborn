@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.SpecificationText.specText;
+
 import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
 
 import com.vjstb.ledscheme.model.CabinetInstance;
@@ -86,13 +88,13 @@ public final class ConnectionMapTables {
             for (String id : ReceiverCardChecks.check(screen, ws).modulesWithoutCard()) {
                 ScreenModules.Module m = sm.module(id);
                 if (m != null) {
-                    rows.add(new Object[]{screen.getName(), NO_CARD, null, null, null, null, m.row() + 1,
+                    rows.add(new Object[]{screen.getName(), specText("noCard"), null, null, null, null, m.row() + 1,
                             m.col() + 1});
                 }
             }
         }
-        return new Table("Приёмные карты", new String[]{"Экран", "Карта", "Модель", "Место карты", "Номер выхода",
-                "Обозначение на модуле", "Модуль: ряд", "Модуль: столбец"}, rows);
+        return new Table(specText("receiverCards"), new String[]{specText("screen"), specText("card"), specText("model"), specText("cardLocation"), specText("outputNumber"),
+                specText("moduleLabel"), specText("moduleRow"), specText("moduleColumn")}, rows);
     }
 
     /** Таблица блоков питания по модульным экранам {@code screens}. */
@@ -113,13 +115,13 @@ public final class ConnectionMapTables {
                     String cardName = cardNames.get(cf.cardId());
                     ScreenModules.Module host = card != null ? sm.module(UnitNames.placeOf(screen, card)) : null;
                     rows.add(new Object[]{screen.getName(), sup.name(), model, place,
-                            cf.dedicated() ? "К" : (Object) cf.output(), "карта " + (cardName != null ? cardName : "?"),
+                            cf.dedicated() ? specText("cardPrefix") : (Object) cf.output(), specText("cardLabelPrefix") + (cardName != null ? cardName : "?"),
                             host != null ? host.row() + 1 : null, host != null ? host.col() + 1 : null});
                 }
                 for (PowerSupplyLayout.ModuleFeed mf : sup.modules()) {
                     ScreenModules.Module m = sm.module(mf.moduleId());
                     if (m != null) {
-                        rows.add(new Object[]{screen.getName(), sup.name(), model, place, mf.output(), "модуль",
+                        rows.add(new Object[]{screen.getName(), sup.name(), model, place, mf.output(), specText("module"),
                                 m.row() + 1, m.col() + 1});
                     }
                 }
@@ -127,13 +129,13 @@ public final class ConnectionMapTables {
             for (String id : checks.modulesWithoutSupply()) {
                 ScreenModules.Module m = sm.module(id);
                 if (m != null) {
-                    rows.add(new Object[]{screen.getName(), NO_SUPPLY, null, null, null, "модуль", m.row() + 1,
+                    rows.add(new Object[]{screen.getName(), specText("noPower"), null, null, null, specText("module"), m.row() + 1,
                             m.col() + 1});
                 }
             }
         }
-        return new Table("Блоки питания", new String[]{"Экран", "Блок", "Модель", "Место блока", "Шлейф",
-                "Питает", "Ряд", "Столбец"}, rows);
+        return new Table(specText("powerSupplies"), new String[]{specText("screen"), specText("powerSupply"), specText("model"), specText("supplyLocation"), specText("ribbon"),
+                specText("feeds"), specText("row"), specText("column")}, rows);
     }
 
     private static String cardModel(Workspace ws, ReceiverCardInstance card) {
@@ -154,6 +156,6 @@ public final class ConnectionMapTables {
     /** «ряд 2, столбец 3» — ячейка с 1; пусто, если места нет. */
     private static String placeText(ScreenModules sm, String placeModuleId) {
         CabinetInstance c = sm.cabinet(placeModuleId);
-        return c != null ? "ряд " + (c.getRowIndex() + 1) + ", столбец " + (c.getColIndex() + 1) : "";
+        return c != null ? specText("rowPrefix") + (c.getRowIndex() + 1) + specText("columnPrefix") + (c.getColIndex() + 1) : "";
     }
 }

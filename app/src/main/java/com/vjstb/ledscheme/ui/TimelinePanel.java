@@ -94,7 +94,7 @@ public class TimelinePanel extends JPanel {
         toggleBtn.addActionListener(e -> setExpanded(!body.isVisible()));
         add(toggleBtn, BorderLayout.NORTH);
 
-        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 3));
+        JPanel bar = UiKit.wrappingRow(FlowLayout.LEFT, 8, 3);
         playBtn.addActionListener(e -> setPlaying(!playing));
         JButton stop = new JButton("■");
         stop.setToolTipText(UiText.get("sceneMediaUi", "timeline.stopHint"));
@@ -144,7 +144,14 @@ public class TimelinePanel extends JPanel {
 
     // ---- состояние ----
 
+    /** Раскрытием управляет внешняя панель, дорожки должны быть видны при её открытии. */
+    public void useDockHeader() {
+        toggleBtn.setVisible(false);
+        setExpanded(true);
+    }
+
     public void setExpanded(boolean expanded) {
+        if (!expanded && !toggleBtn.isVisible()) return;
         body.setVisible(expanded);
         toggleBtn.setText((expanded ? "▾ " : "▸ ") + UiText.get("sceneMediaUi", "timeline.title"));
         revalidate();

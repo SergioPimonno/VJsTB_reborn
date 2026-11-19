@@ -10,6 +10,16 @@ public class AppSettings {
     private String activeProfileId;
     private String interfaceLanguage = "ru";
     private boolean englishExportNames;
+    private String exportTextLanguage = "default";
+
+    /** Язык содержимого экспортируемых документов. «default» сохраняет обычный язык каждого экспортёра. */
+    public String getExportTextLanguage() {
+        return exportTextLanguage;
+    }
+
+    public void setExportTextLanguage(String language) {
+        exportTextLanguage = "ru".equals(language) || "en".equals(language) ? language : "default";
+    }
 
     public boolean isEnglishExportNames() {
         return englishExportNames;

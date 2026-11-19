@@ -75,6 +75,14 @@ final class StageVizWarningsBar extends JPanel {
         render();
     }
 
+    /** Внешняя панель управляет раскрытием. Внутри остаются счётчики и полный список. */
+    void useDockHeader() {
+        head.setVisible(false);
+        head.setEnabled(false);
+        open = true;
+        render();
+    }
+
     void setWarnings(List<Warning> next) {
         if (next.equals(warnings)) {
             return;

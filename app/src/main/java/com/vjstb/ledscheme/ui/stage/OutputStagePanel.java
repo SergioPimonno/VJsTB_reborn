@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui.stage;
 
+import com.vjstb.ledscheme.ui.DocumentText;
 import com.vjstb.ledscheme.i18n.UiText;
 
 import com.vjstb.ledscheme.model.CaseType;
@@ -81,7 +82,7 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
     public OutputStagePanel(AppModel model, com.vjstb.ledscheme.settings.SettingsManager settings) {
         this.model = model;
         this.settings = settings;
-        setLayout(new BorderLayout());
+        setLayout(new com.vjstb.ledscheme.ui.StageLayerLayout());
         add(new ContextBar(model, false), BorderLayout.NORTH);
         add(buildBody(), BorderLayout.CENTER);
         model.addListener(this::refreshFolderField);
@@ -149,6 +150,7 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         body.add(UiKit.vgap(10));
         JButton generate = new JButton(UiText.get("stageOutput", "package.create"));
         generate.setToolTipText(UiText.get("stageOutput", "package.tip"));
+        generate.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.CAPABILITY, "output.generate");
         generate.addActionListener(e -> runExport(selectedParts(), false));
         body.add(generate);
 
@@ -366,10 +368,14 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
      *  подвеса (без самих цепочек, см. комментарий у их получения в generate()). Не
      *  зависит от "текущей" сцены модели — используется и внутри пакета документации
      *  (generate()), и отдельной кнопкой «Сформировать сводку по проекту». */
-    private String buildProjectReport(Project project, boolean kw) {
+    String buildProjectReport(Project project, boolean kw) {
+        return UiText.withExportLanguage(settings.getSettings().getExportTextLanguage(), () -> projectReport(project, kw));
+    }
+
+    private String projectReport(Project project, boolean kw) {
         StringBuilder report = new StringBuilder();
-        report.append("Отчёт по проекту: ").append(project.getName()).append('\n');
-        report.append("Дата: ").append(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))).append("\n\n");
+        report.append(DocumentText.get("report.title")).append(project.getName()).append('\n');
+        report.append(DocumentText.get("report.date")).append(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))).append("\n\n");
 
         // --- итоги по проекту (сквозные по всем сценам) ---
         int totalScreens = 0;
@@ -405,32 +411,32 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
             }
         }
 
-        report.append("=== ИТОГО ПО ПРОЕКТУ ===\n");
-        report.append(String.format("Экранов: %d, сцен: %d, кабинетов: %d%n",
+        report.append(DocumentText.get("report.totals")).append('\n');
+        report.append(String.format(DocumentText.get("report.counts"),
                 totalScreens, project.getScenes().size(), totalCabinets));
-        report.append(String.format("Суммарная мощность: %s, суммарный вес: %s кг%n%n",
+        report.append(String.format(DocumentText.get("report.load"),
                 UiKit.fmtPower(totalPower, kw), UiKit.fmt(totalWeight)));
 
         for (Scene scene : project.getScenes()) {
             SceneStats ss = ScreenLogic.sceneStats(scene, model.getWorkspace());
-            report.append("Сцена: ").append(scene.getName()).append('\n');
-            report.append(String.format("  Экранов: %d, кабинетов: %d, мощность: %s, вес: %s кг%n",
+            report.append(DocumentText.get("report.scene")).append(scene.getName()).append('\n');
+            report.append(String.format(DocumentText.get("report.sceneCounts"),
                     ss.screenCount(), ss.totalCabinetCount(), UiKit.fmtPower(ss.totalPowerW(), kw),
                     UiKit.fmt(ss.totalWeightKg())));
 
             for (Screen scr : scene.getScreens()) {
                 CabinetType type = model.typeOf(scr);
                 ScreenStats st = ScreenLogic.stats(scr, type, model.getWorkspace());
-                report.append("  Экран «").append(scr.getName()).append("»\n");
-                report.append(String.format("    Кабинет: %s, сетка: %d×%d%n",
+                report.append(DocumentText.get("report.screen")).append(scr.getName()).append("»\n");
+                report.append(String.format(DocumentText.get("report.cabinet"),
                         type != null ? type.getName() : "—", scr.getCols(), scr.getRows()));
                 double[] physicalMm = ScreenLogic.physicalSizeMm(scr, type, model.getWorkspace());
-                report.append(String.format("    Разрешение: %d×%d px, физический размер: %s×%s мм%n",
+                report.append(String.format(DocumentText.get("report.size"),
                         st.resolutionWidthPx(), st.resolutionHeightPx(),
                         UiKit.fmt(physicalMm[0]), UiKit.fmt(physicalMm[1])));
-                report.append(String.format("    Мощность: %s, вес: %s кг%n",
+                report.append(String.format(DocumentText.get("report.screenLoad"),
                         UiKit.fmtPower(st.totalPowerW(), kw), UiKit.fmt(st.totalWeightKg())));
-                report.append(String.format("    Точек подвеса: %d%n", scr.getRiggingPointsCount()));
+                report.append(String.format(DocumentText.get("report.points"), scr.getRiggingPointsCount()));
                 report.append('\n');
             }
             report.append('\n');
@@ -498,6 +504,7 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
             return;
         }
         boolean english = settings.getSettings().isEnglishExportNames();
+        String textLanguage = settings.getSettings().getExportTextLanguage();
         File folder = resolveFolder();
         Map<Scene, String> sceneNames = exportNames(project.getScenes(), Scene::getName, english);
         // Качество схем (питание/сигнал/блок-схема/обзор сцены/экраны), НЕ масок — см.
@@ -664,7 +671,7 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                         if (doPower) {
                             progress.step(UiText.get("stageOutput", "progress.power", scene.getName(), scr.getName()));
                             BufferedImage powerImg = com.vjstb.ledscheme.ui.ExportRendering.run(
-                                    settings.activeProfile(), () -> SchemeRenderer.renderImage(scr, type, true, 120,
+                                    settings, () -> SchemeRenderer.renderImage(scr, type, true, 120,
                                             model.getWorkspace(), scrPowerChains, scrSignalChains, sceneControllers,
                                             kw, dpiScale));
                             writeScheme(powerImg, powerFolder, english
@@ -675,7 +682,7 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                         if (doSignal) {
                             progress.step(UiText.get("stageOutput", "progress.signal", scene.getName(), scr.getName()));
                             BufferedImage signalImg = com.vjstb.ledscheme.ui.ExportRendering.run(
-                                    settings.activeProfile(), () -> SchemeRenderer.renderImage(scr, type, false, 120,
+                                    settings, () -> SchemeRenderer.renderImage(scr, type, false, 120,
                                             model.getWorkspace(), scrPowerChains, scrSignalChains, sceneControllers,
                                             kw, dpiScale));
                             writeScheme(signalImg, signalFolder, english
@@ -697,7 +704,7 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                         if (!com.vjstb.ledscheme.service.MaskLimits.exceedsMax(maskImg.width(), maskImg.height())) {
                             File maskFile = new File(masksFolder, uniqueIfEnglish(screenNames.get(scr) + term(english, "_Маска_", "_Mask_")
                                     + maskImg.width() + "x" + maskImg.height(), maskNames, english) + ".png");
-                            progress.runInBackground(maskStep, p -> {
+                            progress.runInBackground(maskStep, textLanguage, p -> {
                                 maskImg.writePng(maskFile,
                                         com.vjstb.ledscheme.ui.MaskImage.defaultStripRows(maskImg.width()), p);
                                 return null;
@@ -724,7 +731,7 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                         overview.setScreenFilter(withChains);
                         overview.setDetailMode(true, power, false);
                         Dimension size = overview.getPreferredSize();
-                        BufferedImage img = com.vjstb.ledscheme.ui.ExportRendering.run(settings.activeProfile(),
+                        BufferedImage img = com.vjstb.ledscheme.ui.ExportRendering.run(settings,
                                 () -> overview.renderImage(size.width, size.height, dpiScale));
                         writeScheme(img, power ? powerFolder : signalFolder, term(english, "_Все экраны сцены", "_All Scene Screens"), docExportDpi);
                         jpegCount++;
@@ -756,7 +763,7 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                         model.selectSchemaSheet(sheet);
                         SchemaCanvasPanel schemaCanvas = new SchemaCanvasPanel(model, schemaMode, settings);
                         Dimension size = schemaCanvas.getPreferredSize();
-                        BufferedImage img = com.vjstb.ledscheme.ui.ExportRendering.run(settings.activeProfile(),
+                        BufferedImage img = com.vjstb.ledscheme.ui.ExportRendering.run(settings,
                                 () -> schemaCanvas.renderImageWithMargin(size.width, size.height, screensAsWiring,
                                         dpiScale));
                         String fileName = english
@@ -778,7 +785,7 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                         if (!com.vjstb.ledscheme.service.MaskLimits.exceedsMax(img.width(), img.height())) {
                             File canvasFile = new File(masksFolder, uniqueIfEnglish(term(english, "Канвас_", "Canvas_") + canvasNames.get(c)
                                     + "_" + img.width() + "x" + img.height(), maskNames, english) + ".png");
-                            progress.runInBackground(canvasStep, p -> {
+                            progress.runInBackground(canvasStep, textLanguage, p -> {
                                 img.writePng(canvasFile,
                                         com.vjstb.ledscheme.ui.MaskImage.defaultStripRows(img.width()), p);
                                 return null;
@@ -818,8 +825,8 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                         transportFolder.mkdirs();
                         final int machineNo = machineIndex;
                         BufferedImage transportImg = com.vjstb.ledscheme.ui.ExportRendering.run(
-                                settings.activeProfile(), () -> VehicleLoadSchemaImageWriter.render(vt, resolved,
-                                        "Машина " + machineNo, dpiScale));
+                                settings, () -> VehicleLoadSchemaImageWriter.render(vt, resolved,
+                                        DocumentText.get("vehicle.title") + machineNo, dpiScale));
                         writeScheme(transportImg, transportFolder,
                                 english ? sceneName + " Vehicle " + machineIndex
                                         : OutputPaths.sanitize(scene.getName() + " Машина " + machineIndex), docExportDpi);
@@ -835,7 +842,7 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                             model.getWorkspace(), settings.activeProfile().getReceiverCardNumbering(),
                             settings.activeProfile().getModuleNumberFormat(), sceneFolder, dpiScale,
                             (img, dir, baseName) -> writeScheme(img, dir, baseName, docExportDpi),
-                            progress::step, english);
+                            progress::step, english, textLanguage);
                 }
 
                 // Планер пультовой: каждая раскладка сцены — выбранные виды картинками и спецификация текстом, в подпапку
@@ -853,7 +860,7 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                             }
                             progress.step(UiText.get("stageOutput", "progress.controlRoom", scene.getName(), layout.getName(), view.fileTag()));
                             BufferedImage crImg = com.vjstb.ledscheme.ui.ExportRendering.run(
-                                    settings.activeProfile(),
+                                    settings,
                                     () -> com.vjstb.ledscheme.ui.room.ControlRoomExporter.render(model,
                                             scene.getName(), layout, view, dpiScale));
                             crFolder.mkdirs();
@@ -871,7 +878,8 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                             crFolder.mkdirs();
                             Files.writeString(new File(crFolder, OutputPaths.sanitize(layoutName + term(english, " Спецификация", " Specification"))
                                     + ".txt").toPath(),
-                                    com.vjstb.ledscheme.ui.room.ControlRoomExporter.specText(model, layout),
+                                    UiText.withExportLanguage(settings.getSettings().getExportTextLanguage(),
+                                            () -> com.vjstb.ledscheme.ui.room.ControlRoomExporter.specText(model, layout)),
                                     StandardCharsets.UTF_8);
                             controlRoomCount++;
                         }
@@ -882,7 +890,7 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                 if (doScreens && !scene.getScreens().isEmpty()) {
                     progress.step(UiText.get("stageOutput", "progress.screens", scene.getName()));
                     final ScreensExportOptions tableOptions = screensOptions;
-                    BufferedImage tableImg = com.vjstb.ledscheme.ui.ExportRendering.run(settings.activeProfile(),
+                    BufferedImage tableImg = com.vjstb.ledscheme.ui.ExportRendering.run(settings,
                             () -> SchemeRenderer.renderScreensOverviewImage(scene.getName(), model,
                                     scene.getScreens(), dpiScale, tableOptions.legend(), tableOptions.stats(),
                                     tableOptions.trusses(), tableOptions.trussLegend()));
@@ -934,7 +942,7 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                     }
                     presetsFolder.mkdirs();
                     // PNG пишутся потоково в фоне со своим окном прогресса и «Отменой» (решение D7)
-                    aeSet.writeAll(this, UiText.get("stageOutput", "progress.afterEffects", scene.getName()), presetsFolder);
+                    aeSet.writeAll(this, UiText.get("stageOutput", "progress.afterEffects", scene.getName()), presetsFolder, textLanguage);
                     for (ContentCanvas c : scene.getCanvases()) {
                         ContentCanvas assetCanvas = aeAssetCanvas(c, canvasNames.get(c), english);
                         String jsx = com.vjstb.ledscheme.ui.AfterEffectsJsxWriter.buildJsx(assetCanvas, assetScene, model,
@@ -1069,7 +1077,8 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
      *  {@code scene}, а оборудование и коммутация внутри неё разнесены по колонкам-схемам
      *  (агрегация — {@link com.vjstb.ledscheme.service.SceneSpecCalc}, без «Итого»). */
     Workbook buildEquipmentSpecWorkbook(Project project, Scene scene) {
-        return new SceneSpecWorkbook(model, settings).build(project, scene);
+        return UiText.withExportLanguage(settings.getSettings().getExportTextLanguage(),
+                () -> new SceneSpecWorkbook(model, settings).build(project, scene));
     }
 
     /** id экранов сцены, через которые проходит хотя бы одна непустая цепочка выбранного режима
@@ -1152,5 +1161,8 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
     @Override
     public String stageId() {
         return com.vjstb.ledscheme.ui.StageSwitcher.OUTPUT;
+    }
+    @Override public boolean isOptimizedDrawingEnabled() {
+        return !com.vjstb.ledscheme.ui.StageLayerLayout.hasLayers(this);
     }
 }

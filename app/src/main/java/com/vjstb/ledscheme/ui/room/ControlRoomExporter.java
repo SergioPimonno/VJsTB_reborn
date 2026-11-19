@@ -28,10 +28,10 @@ public final class ControlRoomExporter {
 
     /** Вид раскладки, который можно выгрузить в картинку. */
     public enum View {
-        RACKS_FRONT(UiText.get("room", "export.frontPanels"), UiText.get("room", "export.racks")),
-        RACKS_TOP(UiText.get("room", "export.rackDepth"), UiText.get("room", "export.racksTop")),
-        PLAN(UiText.get("room", "export.sitePlan"), UiText.get("room", "view.plan")),
-        ELEVATION(UiText.get("room", "export.elevation"), UiText.get("room", "export.front"));
+        RACKS_FRONT("export.frontPanels", "export.racks"),
+        RACKS_TOP("export.rackDepth", "export.racksTop"),
+        PLAN("export.sitePlan", "view.plan"),
+        ELEVATION("export.elevation", "export.front");
 
         private final String label;
         private final String fileTag;
@@ -43,12 +43,12 @@ public final class ControlRoomExporter {
 
         /** Название в диалоге выбора. */
         public String label() {
-            return label;
+            return UiText.get("room", label);
         }
 
         /** Короткая подпись для имени файла и заголовка картинки. */
         public String fileTag() {
-            return fileTag;
+            return UiText.get("room", fileTag);
         }
 
         /** Есть ли что рисовать: стойки — только если в раскладке есть башни. */

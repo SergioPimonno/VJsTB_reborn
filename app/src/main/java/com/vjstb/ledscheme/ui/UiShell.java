@@ -34,6 +34,9 @@ public interface UiShell {
         /** Общие команды приложения (те же, что в палитре Ctrl+K): оболочка может вывести их кнопками. */
         List<AppCommands.Command> commands();
 
+        /** Resolves against the current menu and the modules enabled at the instant of invocation. */
+        default javax.swing.JMenuItem availableThemeAction(String action) { return null; }
+
         /** Открывает палитру команд Ctrl+K. */
         void openPalette();
 

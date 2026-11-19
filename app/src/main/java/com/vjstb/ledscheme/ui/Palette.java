@@ -4,15 +4,15 @@ import com.vjstb.ledscheme.settings.UserProfile;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Цвета интерфейса и схемы. BG/PANEL/BORDER/TEXT/MUTED переключаются темой (тёмная/
- * светлая, см. {@link #applyTheme(boolean)}) — сами по себе не персонализируются
- * (нет отдельного пользовательского оверрайда, в отличие от акцента); PHASE1-3/
+ * светлая, см. {@link #applyTheme(boolean)}); PHASE1-3/
  * PHASE_NONE/ACCENT/SIGNAL — переопределяются пользовательским профилем через
  * {@link #applyProfile(UserProfile)} (палитра цветов цепочек питания/сигнала и
- * блоков, см. меню «Персонализация»). Обе оси независимы: тема и акцентные цвета
- * можно менять по отдельности.
+ * блоков, см. меню «Персонализация»). Импортированная тема задаёт поверх
+ * них фон, поверхность, текст и акцент на весь запуск.
  */
 public final class Palette {
 
@@ -70,6 +70,7 @@ public final class Palette {
     private static final Color DEFAULT_RECEIVER_CARD = new Color(0x639922);
 
     public static Color ACCENT = DEFAULT_ACCENT;
+    private static Color importedAccent;
     public static Color RECEIVER_CARD = DEFAULT_RECEIVER_CARD;
     public static Color PHASE_NONE = DEFAULT_PHASE_NONE;
     public static Color PHASE1 = DEFAULT_PHASE1;
@@ -90,6 +91,17 @@ public final class Palette {
         CELL_BG = BG;
         CELL_FILL = PANEL;
         CELL_BORDER = BORDER;
+    }
+
+    /** При запуске заданные цвета темы перекрывают профиль и палитру облика. */
+    public static void applyImportedColors(Map<String, String> colors) {
+        BG = Color.decode(colors.get("background"));
+        PANEL = Color.decode(colors.get("surface"));
+        TEXT = Color.decode(colors.get("text"));
+        importedAccent = Color.decode(colors.get("accent"));
+        ACCENT = importedAccent;
+        CELL_BG = BG;
+        CELL_FILL = PANEL;
     }
 
     /** Действие, выполняемое в особой теме (может бросать проверяемое исключение — рендер для экспорта). */
@@ -137,7 +149,7 @@ public final class Palette {
      *  цветом на контраст с фоном темы (docs/schema-ports-rework/PLAN.md, отзыв
      *  пользователя 2026-09-16: пустые гнёзда неразличимы на тёмном фоне). */
     public static boolean isDark() {
-        return BG.equals(DARK_BG);
+        return (299 * BG.getRed() + 587 * BG.getGreen() + 114 * BG.getBlue()) < 128_000;
     }
 
     public static Color phaseColor(int phase) {
@@ -187,7 +199,8 @@ public final class Palette {
 
     /** Переносит цвета из профиля (null-поля профиля — оставляют встроенное значение). */
     public static void applyProfile(UserProfile p) {
-        ACCENT = p.getAccentColor() != null ? new Color(p.getAccentColor()) : DEFAULT_ACCENT;
+        ACCENT = importedAccent != null ? importedAccent
+                : p.getAccentColor() != null ? new Color(p.getAccentColor()) : DEFAULT_ACCENT;
         RECEIVER_CARD = p.getReceiverCardColor() != null ? new Color(p.getReceiverCardColor())
                 : DEFAULT_RECEIVER_CARD;
         PHASE_NONE = p.getPhaseNoneColor() != null ? new Color(p.getPhaseNoneColor()) : DEFAULT_PHASE_NONE;

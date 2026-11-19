@@ -11,6 +11,7 @@ import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -24,23 +25,29 @@ import javax.swing.SwingUtilities;
  * «Параметры экспорта» этапа «Вывод»: формат схем (JPG/PNG/WebP/PDF), DPI, способ
  * отрисовки (оформление: как в Персонализации / экранный / печатный) и качество сжатия. Раньше на самом этапе был только выпадающий DPI; по запросу
  * пользователя всё вынесено сюда. Сохраняется в профиль (переживает перезапуск) по
- * «Сохранить»; «Отмена» ничего не меняет.
+ * «Сохранить»; языки имён файлов и содержимого документов сохраняются той же кнопкой в общих настройках.
+ * «Отмена» ничего не меняет.
  */
 public final class ExportSettingsDialog extends JDialog {
 
     private static final Integer[] DPI_CHOICES = {72, 150, 200, 300, 600};
+    private static final List<String> TEXT_LANGUAGES = List.of("default", "ru", "en");
 
     private final SettingsManager settings;
     private final JComboBox<SchemeImageWriter.Format> formatCombo =
             new JComboBox<>(SchemeImageWriter.Format.values());
     private final JComboBox<Integer> dpiCombo = new JComboBox<>(DPI_CHOICES);
+    private final JComboBox<String> filenameLanguage = new JComboBox<>(new String[]{
+            UiText.get("stageOutput", "filenameLanguage.original"), UiText.get("stageOutput", "filenameLanguage.english")
+    });
     private final JComboBox<ExportSchemaStyle> styleCombo = SettingsChoices.combo(ExportSchemaStyle.values());
+    private final JComboBox<String> textLanguage = new JComboBox<>();
     private final JSlider qualitySlider = new JSlider(10, 100);
     private final JLabel qualityValue = new JLabel();
     private final JLabel formatNote = new JLabel();
     private boolean saved;
 
-    private ExportSettingsDialog(Component owner, SettingsManager settings) {
+    ExportSettingsDialog(Component owner, SettingsManager settings) {
         super(SwingUtilities.getWindowAncestor(owner), UiText.get("stageOutput", "settings.open"), ModalityType.APPLICATION_MODAL);
         this.settings = settings;
         UserProfile p = settings.activeProfile();
@@ -48,6 +55,11 @@ public final class ExportSettingsDialog extends JDialog {
         formatCombo.setSelectedItem(SchemeImageWriter.Format.fromId(p.getDocExportFormat()));
         dpiCombo.setEditable(true);
         dpiCombo.setSelectedItem(p.getDocExportDpi());
+        filenameLanguage.setSelectedIndex(settings.getSettings().isEnglishExportNames() ? 1 : 0);
+        for (String language : TEXT_LANGUAGES) {
+            textLanguage.addItem(UiText.get("stageOutput", "textLanguage." + language));
+        }
+        textLanguage.setSelectedIndex(TEXT_LANGUAGES.indexOf(settings.getSettings().getExportTextLanguage()));
         dpiCombo.setToolTipText(UiText.get("stageOutput", "dpi.tip"));
         styleCombo.setSelectedItem(p.getExportSchemaStyle());
         styleCombo.setToolTipText(UiText.get("stageOutput", "style.tip"));
@@ -110,6 +122,29 @@ public final class ExportSettingsDialog extends JDialog {
 
         c.gridy = 5;
         c.gridx = 0;
+        JLabel filenameLabel = new JLabel(UiText.get("stageOutput", "filenameLanguage"));
+        filenameLabel.setLabelFor(filenameLanguage);
+        form.add(filenameLabel, c);
+        c.gridx = 1;
+        c.gridwidth = 2;
+        c.weightx = 1;
+        form.add(filenameLanguage, c);
+
+        c.gridy = 6;
+        c.gridx = 0;
+        c.gridwidth = 1;
+        c.weightx = 0;
+        JLabel textLanguageLabel = new JLabel(UiText.get("stageOutput", "textLanguage"));
+        textLanguageLabel.setLabelFor(textLanguage);
+        form.add(textLanguageLabel, c);
+        c.gridx = 1;
+        c.gridwidth = 2;
+        c.weightx = 1;
+        form.add(textLanguage, c);
+
+        c.gridy = 7;
+        c.gridx = 0;
+        c.weightx = 0;
         c.gridwidth = 3;
         JLabel masksNote = new JLabel(UiText.get("stageOutput", "formats.tip"));
         masksNote.setForeground(Palette.MUTED);
@@ -163,6 +198,14 @@ public final class ExportSettingsDialog extends JDialog {
         SchemeImageWriter.Format f = (SchemeImageWriter.Format) formatCombo.getSelectedItem();
         settings.setDocExportOptions(f.name(), dpi, qualitySlider.getValue());
         settings.setExportSchemaStyle((ExportSchemaStyle) styleCombo.getSelectedItem());
+        boolean englishNames = filenameLanguage.getSelectedIndex() == 1;
+        if (englishNames != settings.getSettings().isEnglishExportNames()) {
+            settings.setEnglishExportNames(englishNames);
+        }
+        String language = TEXT_LANGUAGES.get(textLanguage.getSelectedIndex());
+        if (!language.equals(settings.getSettings().getExportTextLanguage())) {
+            settings.setExportTextLanguage(language);
+        }
         saved = true;
         dispose();
     }

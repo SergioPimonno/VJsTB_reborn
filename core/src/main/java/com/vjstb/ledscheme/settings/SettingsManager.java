@@ -63,6 +63,11 @@ public class SettingsManager {
         persist();
     }
 
+    public void setExportTextLanguage(String language) {
+        settings.setExportTextLanguage(language);
+        persist();
+    }
+
     public void setInterfaceLanguage(String language) {
         settings.setInterfaceLanguage(language);
         persist();

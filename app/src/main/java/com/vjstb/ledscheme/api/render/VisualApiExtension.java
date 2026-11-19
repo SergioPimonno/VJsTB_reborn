@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.api.render;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.vjstb.ledscheme.api.*;
 import com.vjstb.ledscheme.model.*;
@@ -98,7 +99,7 @@ public final class VisualApiExtension implements ApiExtension {
                     Path root = ctx.runtime().settings().exportDirectory();
                     int w = side(p, "maxWidth", 2048), h = side(p, "maxHeight", 2048);
                     return (ApiWork) () -> ApiExports.write(root, List.of(), dir ->
-                            ImageIO.write(schemaImage(copy, p, w, h), "png", ApiExports.file(dir, "schema.png").toFile()));
+                            ImageIO.write(documentContent(() -> schemaImage(copy, p, w, h)), "png", ApiExports.file(dir, "schema.png").toFile()));
                 }));
         r.register(ApiOperation.op("export.screen.png", ApiScope.EXPORT).title("Экспорт картинки расключения")
                 .description("PNG расключения питания/сигнала или маски экрана, до 2048 px по стороне. Для нативной маски — export.mask.png.")
@@ -107,7 +108,7 @@ public final class VisualApiExtension implements ApiExtension {
                     Path root = ctx.runtime().settings().exportDirectory();
                     int w = side(p, "maxWidth", 2048), h = side(p, "maxHeight", 2048);
                     return (ApiWork) () -> ApiExports.write(root, List.of(), dir -> {
-                        ApiImage img = screenImage(copy, p, w, h);
+                        ApiImage img = documentContent(() -> screenImage(copy, p, w, h));
                         Files.write(ApiExports.file(dir, "screen.png"), Base64.getDecoder().decode(img.data()));
                     });
                 }));
@@ -165,6 +166,11 @@ public final class VisualApiExtension implements ApiExtension {
         if (v < 32 || v > MAX_PREVIEW_SIDE) throw ApiException.badRequest(field + " — от 32 до " + MAX_PREVIEW_SIDE);
         return v;
     }
+    /** Called on the transport worker rendering document content from the detached model. */
+    static <T, E extends Exception> T documentContent(UiText.Scoped<T, E> render) throws E {
+        return UiText.withExportLanguage(settings().getSettings().getExportTextLanguage(), render);
+    }
+
     private static SettingsManager settings() { return new SettingsManager(new SettingsStore()); }
     private static AppModel snapshot(AppModel model, JsonNode p) {
         String id = text(p, "sceneId");

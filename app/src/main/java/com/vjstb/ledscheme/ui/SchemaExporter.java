@@ -99,20 +99,25 @@ final class SchemaExporter {
     /** Запас под толщину линий и стрелки у самой границы содержимого, px. */
     static final double EXPORT_BOUNDS_SLACK = 6;
 
-    /** Реальные границы содержимого схемы в модельных координатах {@code {minX, minY, maxX, maxY}}: прямоугольник
-     *  {@code 0,0,width,height} (размер по блокам из {@link #getPreferredSize}) плюс блоки, ВСЕ точки маршрутов связей
-     *  и чипы подписей линий. Раньше размер считался только по блокам, и линии с подписями, уходящие за крайний блок,
-     *  обрезались по краю картинки (отзыв 2026-10-24: «размер схемы не учитывает линии с подписями»). */
+    /** Границы блоков, маршрутов и подписей в модельных координатах. Размер холста нужен лишь пустому листу:
+     *  при редактировании холст растёт с запасом для прокрутки, который не должен попадать в документ. */
     double[] exportContentBounds(int width, int height) {
-        double minX = 0;
-        double minY = 0;
-        double maxX = width;
-        double maxY = height;
+        double minX = Double.POSITIVE_INFINITY;
+        double minY = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY;
+        double maxY = Double.NEGATIVE_INFINITY;
         for (SchemaNode n : panel.nodes()) {
             minX = Math.min(minX, n.getX());
             minY = Math.min(minY, n.getY());
             maxX = Math.max(maxX, n.getX() + n.getWidth());
             maxY = Math.max(maxY, n.getY() + n.getHeight());
+            var bundleLabels = panel.exportBundleLabelBounds(n);
+            if (bundleLabels != null) {
+                minX = Math.min(minX, bundleLabels.getMinX() - EXPORT_BOUNDS_SLACK);
+                minY = Math.min(minY, bundleLabels.getMinY() - EXPORT_BOUNDS_SLACK);
+                maxX = Math.max(maxX, bundleLabels.getMaxX() + EXPORT_BOUNDS_SLACK);
+                maxY = Math.max(maxY, bundleLabels.getMaxY() + EXPORT_BOUNDS_SLACK);
+            }
         }
         for (SchemaEdge edge : panel.edges()) {
             List<double[]> pts = panel.routePoints(edge);
@@ -125,7 +130,7 @@ final class SchemaExporter {
                 }
             }
             String display = edge.displayLabel();
-            if (display != null && !display.isEmpty()) {
+            if (panel.visibleEdgeLabel(edge, display)) {
                 java.awt.Rectangle chip = panel.labelChipBounds(edge);
                 if (chip != null) {
                     minX = Math.min(minX, chip.x - EXPORT_BOUNDS_SLACK);
@@ -134,6 +139,9 @@ final class SchemaExporter {
                     maxY = Math.max(maxY, chip.y + chip.height + EXPORT_BOUNDS_SLACK);
                 }
             }
+        }
+        if (minX == Double.POSITIVE_INFINITY) {
+            return new double[]{0, 0, Math.max(1, width), Math.max(1, height)};
         }
         return new double[]{minX, minY, maxX, maxY};
     }
@@ -158,14 +166,13 @@ final class SchemaExporter {
         BufferedImage img = new BufferedImage(Math.max(1, (int) Math.round(imageW * dpiScale)),
                 Math.max(1, (int) Math.round(imageH * dpiScale)), BufferedImage.TYPE_INT_RGB);
         Graphics2D g2 = img.createGraphics();
-        g2.scale(dpiScale, dpiScale);
         panel.exporting = true;
         try {
-            if (offsetX != 0 || offsetY != 0 || imageW != width || imageH != height) {
-                g2.setColor(SchemaStyle.forPreset(panel.activePreset()).background);
-                g2.fillRect(0, 0, imageW, imageH);
-                g2.translate(offsetX, offsetY);
-            }
+            // При дробном DPI округление размера растра может дать лишний крайний пиксель.
+            g2.setColor(SchemaStyle.forPreset(panel.activePreset()).background);
+            g2.fillRect(0, 0, img.getWidth(), img.getHeight());
+            g2.scale(dpiScale, dpiScale);
+            g2.translate(offsetX, offsetY);
             panel.paint(g2, width, height, renderScreenWiring);
         } finally {
             panel.exporting = false;

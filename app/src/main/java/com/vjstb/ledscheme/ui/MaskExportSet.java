@@ -154,12 +154,16 @@ public final class MaskExportSet {
     /** Пишет все файлы набора в {@code folder} потоково ({@link MaskImage#writePng}) в фоне с
      *  окном прогресса. @return число записанных файлов; отмена — {@link java.util.concurrent.CancellationException} */
     public int writeAll(Component owner, String title, File folder) throws Exception {
+        return writeAll(owner, title, folder, "default");
+    }
+
+    public int writeAll(Component owner, String title, File folder, String textLanguage) throws Exception {
         try (ExportProgressDialog progress = new ExportProgressDialog(owner, title, entries.size())) {
             int written = 0;
             for (Entry e : entries) {
                 progress.step(e.filename());
                 File target = new File(folder, e.filename());
-                progress.runInBackground(e.filename(), p -> {
+                progress.runInBackground(e.filename(), textLanguage, p -> {
                     e.image().writePng(target, MaskImage.defaultStripRows(e.image().width()), p);
                     return null;
                 });

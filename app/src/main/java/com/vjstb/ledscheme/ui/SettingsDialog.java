@@ -4,6 +4,9 @@ import com.vjstb.ledscheme.i18n.UiText;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.vjstb.ledscheme.service.Modules;
 import com.vjstb.ledscheme.settings.SettingsManager;
+import com.vjstb.ledscheme.theme.ThemeStore;
+import com.vjstb.ledscheme.theme.ThemeLibrary;
+import com.vjstb.ledscheme.theme.BuiltInThemes;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -13,6 +16,11 @@ import java.awt.Font;
 import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -24,8 +32,10 @@ import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
@@ -37,6 +47,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.filechooser.FileNameExtensionFilter;
 
 /**
  * Единое окно «Настройки» (ветка {@code dev_settings}, {@code docs/dev-settings/PLAN.md}): вместо двух окон «Предпочтения»
@@ -56,6 +67,7 @@ import javax.swing.event.DocumentListener;
 public class SettingsDialog extends JDialog {
 
     private static SettingsDialog instance;
+    private boolean studioOpen;
 
     /** Окно в единственном экземпляре: открывает его меню и кнопки «логотип маски» и т.п.; {@code sectionId} — какой
      *  раздел показать ({@code null} — оставить текущий). */
@@ -108,6 +120,7 @@ public class SettingsDialog extends JDialog {
     private final List<Row> rows = new ArrayList<>();
 
     private final JTextField searchField = new JTextField();
+    private final javax.swing.JCheckBox englishNames = new javax.swing.JCheckBox();
     private final javax.swing.JComboBox<String> language = new javax.swing.JComboBox<>(new String[]{"Русский", "English"});
     private final JList<Section> nav = new JList<>();
     private final javax.swing.DefaultListModel<Section> navModel = new javax.swing.DefaultListModel<>();
@@ -308,8 +321,6 @@ public class SettingsDialog extends JDialog {
                 UiText.get("settingsDialog", "numbering.search"), prefs.receiverCardNumberingCombo, Modules.RECEIVERS);
 
         // ---- Экспорт и файлы ----
-        var englishNames = new javax.swing.JCheckBox();
-        englishNames.setSelected(settings.getSettings().isEnglishExportNames());
         englishNames.addActionListener(e -> settings.setEnglishExportNames(englishNames.isSelected()));
         plain(EXPORT, UiText.get("settingsDialog", "exportNames"), UiText.get("settingsDialog", "exportNames.hint"),
                 "d3 disguise ascii english latin английский транслитерация латиница", englishNames, null);
@@ -415,7 +426,7 @@ public class SettingsDialog extends JDialog {
             content.add(note(UiText.get("settingsDialog", "wiring.help")));
         }
         if (LOOK.equals(s.id())) {
-            content.add(shellRow());
+            content.add(importedThemeRow());
             JComponent appearance = look.appearanceContent();
             appearance.setAlignmentX(Component.LEFT_ALIGNMENT);
             content.add(appearance);
@@ -497,6 +508,10 @@ public class SettingsDialog extends JDialog {
 
     /** Строка настройки: подпись и серая подсказка слева, элемент справа. */
     private JComponent rowPanel(Row r, boolean tagMode) {
+        return rowPanel(r, tagMode, false);
+    }
+
+    private JComponent rowPanel(Row r, boolean tagMode, boolean controlsBelow) {
         JPanel row = new JPanel(new BorderLayout(16, 0));
         row.setOpaque(false);
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -519,7 +534,7 @@ public class SettingsDialog extends JDialog {
         row.add(text, BorderLayout.CENTER);
 
         JComponent ctl = controlOf(r);
-        if (ctl.getPreferredSize().width > 360) {
+        if (controlsBelow || ctl.getPreferredSize().width > 360) {
             // Широкий элемент (кнопки + длинный путь): справа он съедал всю ширину, и название с подсказкой схлопывались
             // в нитку («артефакт» у строки «Папка экспорта»). Такой элемент идёт ПОД текстом строки.
             JPanel below = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -538,21 +553,217 @@ public class SettingsDialog extends JDialog {
         return row;
     }
 
-    /** «Облик интерфейса»: классический, «Маршрут» или «Рабочие столы» (ветка avetb_visuals); применяется при запуске. */
-    private JComponent shellRow() {
-        javax.swing.JComboBox<UiShellKind> combo = new javax.swing.JComboBox<>(UiShellKind.values());
-        UiShellKind cur = UiShellKind.byId(settings.activeProfile().getUiShell());
-        combo.setSelectedItem(cur);
-        combo.addActionListener(e -> {
-            UiShellKind k = (UiShellKind) combo.getSelectedItem();
-            if (k != null && !k.id().equals(settings.activeProfile().getUiShell())) {
-                settings.setUiShell(k.id());
-                UiKit.promptRestartRequired(this, UiText.get("settingsDialog", "layout.restart", k.title()));
+    private JComponent importedThemeRow() {
+        return rowPanel(new Row(LOOK, libraryText("title"), libraryText("hint"), "", Kind.PLAIN,
+                new ThemeLibraryPanel(), null, null), false, true);
+    }
+
+    private static String libraryText(String key, Object... args) {
+        return args.length == 0 ? UiText.get("themeLibrary", key) : UiText.get("themeLibrary", key, args);
+    }
+
+    private record ThemeChoice(String id, String name, String suffix) {
+        @Override public String toString() { return name + suffix; }
+    }
+
+    private final class ThemeLibraryPanel extends JPanel {
+        private final javax.swing.JComboBox<ThemeChoice> choices = new javax.swing.JComboBox<>();
+        private final JButton startup = new JButton(libraryText("select"));
+        private final JButton edit = new JButton(libraryText("edit"));
+        private final JLabel status = new JLabel();
+        private String startupId;
+
+        ThemeLibraryPanel() {
+            setOpaque(false);
+            setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+            choices.setName("themeLibrary");
+            choices.setPrototypeDisplayValue(new ThemeChoice(null, "WWWWWWWWWWWWWWWW", ""));
+            choices.setRenderer((list, item, index, selected, focus) -> {
+                var renderer = new DefaultListCellRenderer();
+                renderer.getListCellRendererComponent(list, item, index, selected, focus);
+                if (item == null || item.suffix().isEmpty()) return renderer;
+                // Reserve room for the ID even when Swing clips a long theme name.
+                var cell = new JPanel(new BorderLayout());
+                cell.setBackground(renderer.getBackground());
+                cell.setBorder(renderer.getBorder());
+                renderer.setBorder(null);
+                renderer.setText(item.name());
+                JLabel suffix = new JLabel(item.suffix());
+                suffix.setForeground(renderer.getForeground());
+                suffix.setFont(renderer.getFont());
+                cell.add(renderer, BorderLayout.CENTER);
+                cell.add(suffix, BorderLayout.LINE_END);
+                cell.getAccessibleContext().setAccessibleName(item.toString());
+                return cell;
+            });
+            choices.getAccessibleContext().setAccessibleName(libraryText("title"));
+            choices.addActionListener(e -> {
+                updateActions();
+                if (selected()!=null && BuiltInThemes.NEW.equals(selected().id())) openEditor(true);
+            });
+            startup.addActionListener(e -> {
+                ThemeChoice choice = selected();
+                if (choice == null) return;
+                try {
+                    ThemeLibrary.select(choice.id());
+                    reload(choice.id());
+                } catch (IOException ex) {
+                    error(ex);
+                }
+            });
+            JPanel selection = line();
+            selection.add(choices);
+            selection.add(startup);
+            JButton library = new JButton(libraryText("browser"));
+            library.setName("openThemeLibrary");
+            library.addActionListener(e -> new ThemeBrowser(SettingsDialog.this,settings,this::reload).setVisible(true));
+            selection.add(library,0);
+            add(selection);
+            JPanel actions = line();
+            JButton importButton = new JButton(UiText.get("settingsDialog", "theme.import"));
+            importButton.addActionListener(e -> {
+                String imported = importTheme(SettingsDialog.this);
+                if (imported != null) reload(imported);
+            });
+            actions.add(importButton);
+            if (Modules.isEnabled(Modules.THEME_DESIGNER)) {
+                JButton copy = new JButton(libraryText("copy"));
+                copy.addActionListener(e -> openEditor(true));
+                edit.addActionListener(e -> openEditor(false));
+                actions.add(copy);
+                actions.add(edit);
             }
-        });
-        Row r = new Row(LOOK, UiText.get("settingsDialog", "layout"), UiText.get("settingsDialog", "layout.hint"), UiText.get("settingsDialog", "layout.search"), Kind.PLAIN, combo,
-                null, null);
-        return rowPanel(r, false);
+            add(actions);
+            status.setAlignmentX(Component.LEFT_ALIGNMENT);
+            add(status);
+            reload(null);
+        }
+
+        private JPanel line() {
+            JPanel line = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+            line.setOpaque(false);
+            line.setAlignmentX(Component.LEFT_ALIGNMENT);
+            return line;
+        }
+
+        private ThemeChoice selected() {
+            return (ThemeChoice) choices.getSelectedItem();
+        }
+
+        private void updateActions() {
+            ThemeChoice choice = selected();
+            edit.setEnabled(choice != null && choice.id() != null && !BuiltInThemes.contains(choice.id()) && !BuiltInThemes.NEW.equals(choice.id()));
+            startup.setEnabled(choice != null && !BuiltInThemes.NEW.equals(choice.id()) && !java.util.Objects.equals(startupId, choice.id()));
+        }
+
+        private void reload(String focusId) {
+            try {
+                var snapshot = ThemeLibrary.snapshot();
+                startupId = snapshot.selectedId();
+                if (startupId==null) startupId = "builtin-"+UiShellKind.byId(settings.activeProfile().getUiShell()).id();
+                String focus = focusId == null ? startupId : focusId;
+                var model = new javax.swing.DefaultComboBoxModel<ThemeChoice>();
+                String startupName = "";
+                var used = new java.util.HashSet<String>();
+                var duplicates = new java.util.HashSet<String>();
+                for(String id : BuiltInThemes.IDS) {
+                    var choice = new ThemeChoice(id,BuiltInThemes.load(id).name(),"");
+                    model.addElement(choice);
+                    used.add(choice.name());
+                    if (id.equals(focus)) model.setSelectedItem(choice);
+                    if (id.equals(startupId)) startupName=choice.name();
+                }
+                for (var entry : snapshot.entries()) {
+                    if (!used.add(entry.name())) duplicates.add(entry.name());
+                }
+                for (var entry : snapshot.entries()) {
+                    String suffix = "";
+                    if (duplicates.contains(entry.name())) {
+                        String id = entry.id();
+                        suffix = " [" + id.substring(id.length() - 8) + "]";
+                        if (!used.add(entry.name() + suffix)) {
+                            suffix = " [" + id + "]";
+                            while (!used.add(entry.name() + suffix)) suffix += "*";
+                        }
+                    }
+                    var item = new ThemeChoice(entry.id(), entry.name(), suffix);
+                    model.addElement(item);
+                    if (entry.id().equals(focus)) model.setSelectedItem(item);
+                    if (entry.id().equals(startupId)) startupName = item.toString();
+                }
+                if (Modules.isEnabled(Modules.THEME_DESIGNER)) model.addElement(new ThemeChoice(BuiltInThemes.NEW,ThemeStudioTools.t("new"),""));
+                choices.setModel(model);
+                status.setText(libraryText("startup", startupName));
+                updateActions();
+            } catch (IOException ex) {
+                status.setText(libraryText("error", ex.getLocalizedMessage()));
+                choices.removeAllItems();
+                updateActions();
+            }
+        }
+
+        private void openEditor(boolean copy) {
+            if (selected() == null) return;
+            try {
+                Window ancestor = SettingsDialog.this.getOwner();
+                while (ancestor != null && !(ancestor instanceof MainFrame)) ancestor = ancestor.getOwner();
+                MainFrame main = ancestor instanceof MainFrame f ? f : null;
+                if (studioOpen) return;
+                studioOpen = true;
+                try {
+                    launchStudio(main, selected().id(), copy, this::reload,
+                            () -> {
+                                studioOpen = false;
+                                if (selected() != null && BuiltInThemes.NEW.equals(selected().id())) reload(null);
+                            }, this::error);
+                } catch (IOException | RuntimeException ex) {
+                    studioOpen = false;
+                    throw ex;
+                }
+            } catch (IOException ex) {
+                error(ex);
+            }
+        }
+
+        private void error(IOException ex) {
+            JOptionPane.showMessageDialog(this, libraryText("error", ex.getLocalizedMessage()),
+                    libraryText("title"), JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    void launchStudio(MainFrame main, String id, boolean copy, java.util.function.Consumer<String> saved,
+                      Runnable closed, java.util.function.Consumer<IOException> failed) throws IOException {
+        ThemeStudioSession.launch(main,settings,id,copy,saved,closed,failed);
+    }
+
+    static String importTheme(Window owner) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle(UiText.get("settingsDialog", "theme.import"));
+        chooser.setFileFilter(new FileNameExtensionFilter(UiText.get("settingsDialog", "theme.filter"), "json"));
+        if (chooser.showOpenDialog(owner) != JFileChooser.APPROVE_OPTION) {
+            return null;
+        }
+        Path file = chooser.getSelectedFile().toPath();
+        try {
+            byte[] bytes;
+            try (var input = Files.newInputStream(file)) {
+                bytes = input.readNBytes(Math.toIntExact(ThemeStore.MAX_BYTES + 1L));
+            }
+            if (bytes.length > ThemeStore.MAX_BYTES) {
+                showThemeMessage(owner,"theme.tooLarge", JOptionPane.ERROR_MESSAGE, ThemeStore.MAX_BYTES);
+                return null;
+            }
+            String json = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+            return ThemeLibrary.save(null, json).id();
+        } catch (IOException ex) {
+            showThemeMessage(owner,"theme.importFailed", JOptionPane.ERROR_MESSAGE, ex.getLocalizedMessage());
+            return null;
+        }
+    }
+
+    private static void showThemeMessage(Window owner,String key, int type, Object... args) {
+        JOptionPane.showMessageDialog(owner, UiText.get("settingsDialog", key, args),
+                UiText.get("settingsDialog", "theme.title"), type);
     }
 
     private JComponent controlOf(Row r) {
@@ -628,6 +839,7 @@ public class SettingsDialog extends JDialog {
 
     private void updateFooter() {
         syncLanguageSelection();
+        englishNames.setSelected(settings.getSettings().isEnglishExportNames());
         footer.setText(UiText.get("settingsDialog", "profile.active", settings.activeProfile().getName()));
     }
 

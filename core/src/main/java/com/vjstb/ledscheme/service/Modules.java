@@ -32,6 +32,8 @@ public final class Modules {
     /** Генератор технических заданий на контент (.docx/.pdf, конструктор шаблона). */
     public static final String CONTENT_TZ = "content_tz";
 
+    public static final String THEME_DESIGNER = "theme_designer";
+
     /** Внешний API (локальный HTTP, MCP, headless) для ИИ-агентов, n8n и скриптов — {@code docs/external-api/PLAN.md}.
      *  Отдельный, но рекомендуемый модуль (решение 2026-11-16): установщик ставит его и в «Основном комплекте». */
     public static final String EXTERNAL_API = "external_api";
@@ -53,6 +55,7 @@ public final class Modules {
                 new Info(VEHICLE, UiText.get("moduleLabels", "module.transport"), UiText.get("moduleLabels", "module.transport.tip")),
                 new Info(CONTENT_PREVIEW, UiText.get("moduleLabels", "module.preview"), UiText.get("moduleLabels", "module.preview.tip")),
                 new Info(CONTENT_TZ, UiText.get("moduleLabels", "module.brief"), UiText.get("moduleLabels", "module.brief.tip")),
+                new Info(THEME_DESIGNER, UiText.get("moduleLabels", "module.themeDesigner"), UiText.get("moduleLabels", "module.themeDesigner.tip")),
                 new Info(AGENT_VISUALIZER, UiText.get("moduleLabels", "module.cursors"), UiText.get("moduleLabels", "module.cursors.tip")),
                 new Info(EXTERNAL_API, UiText.get("moduleLabels", "module.api"),
                         UiText.get("moduleLabels", "module.api.tip")));

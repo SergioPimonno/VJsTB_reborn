@@ -237,6 +237,23 @@ public final class UiKit {
         return Box.createVerticalStrut(px);
     }
 
+    /** Toolbar whose wrapped height follows the actual viewport width. */
+    public static JPanel wrappingRow(int align, int hgap, int vgap) {
+        JPanel row = new JPanel(new WrapLayout(align, hgap, vgap)) {
+            @Override public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+            @Override public void setBounds(int x, int y, int w, int h) {
+                boolean widthChanged = w != getWidth();
+                super.setBounds(x, y, w, h);
+                if (widthChanged) javax.swing.SwingUtilities.invokeLater(this::revalidate);
+            }
+        };
+        row.putClientProperty(ThemeElementCatalog.PLAIN_ROW, Boolean.TRUE);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return row;
+    }
+
     /**
      * Секция с заголовком для СТАТИЧНОГО содержимого (формы, кнопки, текст),
      * которое больше не меняется после вызова. Максимальная высота фиксируется
@@ -343,6 +360,15 @@ public final class UiKit {
         sp.setBorder(null);
         sp.getVerticalScrollBar().setUnitIncrement(16);
         return sp;
+    }
+
+    /** Preserve saved theme placements when adding scrolling around existing stage controls. */
+    public static JScrollPane scrollExistingPanel(JComponent content) {
+        JScrollPane scroll = widthTrackingScroll(content);
+        scroll.putClientProperty(ThemeElementCatalog.ORIGINAL_CONTENT, content);
+        JComponent holder = (JComponent) scroll.getViewport().getView();
+        holder.putClientProperty(ThemeElementCatalog.PLAIN_ROW, Boolean.TRUE);
+        return scroll;
     }
 
     /** HTML-подпись ячейки списка/дерева, переносимая по ширине {@code widthPx} (минимум 80 px); текст экранируется. */
@@ -481,6 +507,7 @@ public final class UiKit {
      *  запятой (иначе {@link #fmt}'s один знак стирал бы разницу вроде 1200 Вт vs
      *  1290 Вт, обе стали бы "1.2 кВт" или "1.3 кВт" в зависимости от округления). */
     public static String fmtPower(double watts, boolean kw) {
+        if (UiText.hasExportLanguage()) return displayPower(watts, kw);
         return powerValue(watts, kw) + (kw ? " кВт" : " Вт");
     }
 

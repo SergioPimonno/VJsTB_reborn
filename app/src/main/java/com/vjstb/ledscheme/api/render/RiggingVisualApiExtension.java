@@ -55,7 +55,7 @@ public final class RiggingVisualApiExtension implements ApiExtension {
                         if (!warnings.isEmpty() && !allow)
                             throw new ApiException(409, "rigging_warnings", String.join("; ", warnings)
                                     + ". Проверьте screen.rigging.get; для вывода требуется allowWarnings=true");
-                        var image = render(snapshot, dpi / 72.0, width, height, true);
+                        var image = VisualApiExtension.documentContent(() -> render(snapshot, dpi / 72.0, width, height, true));
                         double scale = Math.min((double) image.image().getWidth() / image.sourceWidth(),
                                 (double) image.image().getHeight() / image.sourceHeight());
                         if (scale < 1) warnings.add("Схема уменьшена до maxWidth/maxHeight; DPI печати скорректирован");

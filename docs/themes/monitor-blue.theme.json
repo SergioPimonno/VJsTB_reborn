@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "name": "Monitor Blue",
+  "shell": "classic",
+  "corners": "soft",
+  "panelOptions": {
+    "tree": {"fold": true, "hide": true, "slide": true, "start": "slide"},
+    "inspector": {"fold": true, "hide": true, "slide": true, "start": "open"},
+    "timeline": {"fold": true, "hide": true, "slide": false, "start": "open"},
+    "issues": {"fold": true, "hide": true, "slide": true, "start": "fold"}
+  },
+  "controls": {
+    "stage.setup": {
+      "label": {"ru": "Монтаж", "en": "Build"},
+      "description": {"ru": "Настроить состав экранов сцены", "en": "Configure the screens in the scene"},
+      "style": "accent"
+    }
+  },
+  "navigation": {
+    "position": "left",
+    "order": ["setup", "signal", "power", "masks", "scene3d", "output"]
+  },
+  "colors": {
+    "background": "#162332",
+    "surface": "#24364A",
+    "text": "#EAF3FA",
+    "accent": "#59C7DB"
+  },
+  "windows": [
+    {
+      "id": "operator",
+      "columns": 2,
+      "title": {
+        "ru": "Панель оператора",
+        "en": "Operator panel"
+      },
+      "buttons": [
+        {
+          "action": "vtiming",
+          "label": { "ru": "Рассчитать тайминг видео", "en": "Calculate video timing" }
+        },
+        {
+          "action": "planner",
+          "label": { "ru": "Разместить оборудование пультовой", "en": "Plan the control room" }
+        },
+        {
+          "action": "settings",
+          "label": {
+            "ru": "Настройки рабочего места",
+            "en": "Workstation settings"
+          }
+        },
+        {
+          "action": "guide",
+          "label": {
+            "ru": "Открыть руководство",
+            "en": "Open user guide"
+          }
+        },
+        {
+          "action": "about",
+          "label": {
+            "ru": "Сведения о версии",
+            "en": "Version information"
+          }
+        }
+      ]
+    }
+  ]
+}

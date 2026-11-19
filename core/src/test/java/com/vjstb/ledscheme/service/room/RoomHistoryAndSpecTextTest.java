@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -18,6 +20,17 @@ import org.junit.jupiter.api.Test;
 class RoomHistoryAndSpecTextTest {
 
     private static final RoomCatalog CAT = RoomPlanFixture.catalog();
+
+    @Test
+    void exportedControlRoomTextTranslatesLabelsAndKeepsEquipmentNames() throws Exception {
+        ControlRoomLayout layout = RoomPlanFixture.sample();
+        String text = UiText.withExportLanguage("en", () ->
+                RoomSpecText.of(layout, CAT, RoomPlanCalc.calc(layout, CAT)));
+        assertTrue(text.startsWith("CONTROL ROOM PLANNER · floor plan 7 × 4.5 m"), text);
+        assertTrue(text.contains("Totals:"), text);
+        assertTrue(text.contains("Коммутатор 24×1G"), text);
+        assertTrue(text.contains("Конвертер HDMI→SDI"), text);
+    }
 
     @Test
     void undoRestoresTheSameLayoutObjectAndRedoBringsTheChangeBack() {

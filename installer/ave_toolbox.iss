@@ -77,6 +77,8 @@ russian.AveContentPreview=Контент превью — таймлайн, сл
 english.AveContentPreview=Content preview — timeline, layers and mappings (downloads ffmpeg for video)
 russian.AveContentTz=ТЗ на контент — шаблоны, экспорт Word и PDF
 english.AveContentTz=Content brief — templates and Word/PDF export
+russian.AveThemeDesigner=Конструктор темы
+english.AveThemeDesigner=Theme designer
 russian.AveAgentVisualizer=Курсоры агентов (для работы нужен Внешний API)
 english.AveAgentVisualizer=Agent cursors (requires the External API)
 russian.AveExternalApi=Внешний API — ИИ-агенты, n8n, скрипты (локально, по токену)
@@ -110,6 +112,7 @@ Name: "planner"; Description: "{cm:AvePlanner}"; Types: full
 Name: "vehicle"; Description: "{cm:AveVehicle}"; Types: full
 Name: "content_preview"; Description: "{cm:AveContentPreview}"; Types: full
 Name: "content_tz"; Description: "{cm:AveContentTz}"; Types: full
+Name: "theme_designer"; Description: "{cm:AveThemeDesigner}"; Types: full
 Name: "agent_visualizer"; Description: "{cm:AveAgentVisualizer}"; Types: full
 
 Name: "external_api"; Description: "{cm:AveExternalApi}"; Types: full compact
@@ -162,7 +165,8 @@ var
 begin
   S := ModuleLine('scene3d', 'scene3d') + ModuleLine('structure', 'structure') + ModuleLine('receivers', 'receivers') +
        ModuleLine('planner', 'planner') + ModuleLine('vehicle', 'vehicle') + ModuleLine('content_preview', 'content_preview') +
-       ModuleLine('content_tz', 'content_tz') + ModuleLine('agent_visualizer', 'agent_visualizer') + ModuleLine('external_api', 'external_api');
+       ModuleLine('content_tz', 'content_tz') + ModuleLine('theme_designer', 'theme_designer') +
+       ModuleLine('agent_visualizer', 'agent_visualizer') + ModuleLine('external_api', 'external_api');
   if ActiveLanguage = 'english' then
     S := S + 'installer.language=en' + #13#10
   else
