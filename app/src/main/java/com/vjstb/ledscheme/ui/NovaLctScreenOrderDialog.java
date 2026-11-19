@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.service.NovaLctScreenOrder;
 import com.vjstb.ledscheme.service.NovaLctScreenOrder.Entry;
 
@@ -38,15 +39,15 @@ public final class NovaLctScreenOrderDialog extends JDialog {
     private final DefaultListModel<Entry> model = new DefaultListModel<>();
     private final JList<Entry> list = new JList<>(model);
     private final JLabel statusLabel = new JLabel(" ");
-    private final JButton upBtn = new JButton("↑ Выше");
-    private final JButton downBtn = new JButton("↓ Ниже");
-    private final JButton autoBtn = new JButton("Авто (по карте и порту)");
-    private final JButton okBtn = new JButton("Далее");
+    private final JButton upBtn = new JButton(UiText.get("exportDialogs", "order.up"));
+    private final JButton downBtn = new JButton(UiText.get("exportDialogs", "order.down"));
+    private final JButton autoBtn = new JButton(UiText.get("exportDialogs", "order.auto"));
+    private final JButton okBtn = new JButton(UiText.get("exportDialogs", "next"));
 
     private List<Entry> result;
 
     private NovaLctScreenOrderDialog(Window owner, List<Entry> entries) {
-        super(owner, "Порядок экранов NovaLCT (Screen1…Screen" + entries.size() + ")", ModalityType.APPLICATION_MODAL);
+        super(owner, UiText.get("exportDialogs", "order.title", entries.size()), ModalityType.APPLICATION_MODAL);
         for (Entry e : NovaLctScreenOrder.autoOrder(entries)) {
             model.addElement(e);
         }
@@ -59,8 +60,8 @@ public final class NovaLctScreenOrderDialog extends JDialog {
                                                             boolean isSelected, boolean hasFocus) {
                 super.getListCellRendererComponent(l, value, index, isSelected, hasFocus);
                 if (value instanceof Entry e) {
-                    setText("Screen" + (index + 1) + " — " + e.label() + (e.isComplex() ? "  [Complex]" : "")
-                            + "   (Sending Card " + (e.card() + 1) + ", порт " + (e.port() + 1) + ")");
+                    setText(UiText.get("exportDialogs", "order.item", index + 1, e.label(),
+                            e.isComplex() ? "  [Complex]" : "", e.card() + 1, e.port() + 1));
                 }
                 return this;
             }
@@ -83,13 +84,11 @@ public final class NovaLctScreenOrderDialog extends JDialog {
             result = currentOrder();
             dispose();
         });
-        JButton cancelBtn = new JButton("Отмена");
+        JButton cancelBtn = new JButton(UiText.get("exportDialogs", "cancel"));
         cancelBtn.addActionListener(e -> { result = null; dispose(); });
 
         JPanel hint = new JPanel(new BorderLayout());
-        hint.add(UiKit.muted("Экраны проекта на этом контроллере → номера Screen в NovaLCT. По умолчанию порядок"
-                + " по возрастанию Sending Card и порта. Если на одной карте экран с большим портом поставить"
-                + " раньше — NovaLCT отклонит файл (меняйте расключение)."), BorderLayout.CENTER);
+        hint.add(UiKit.muted(UiText.get("exportDialogs", "order.help")), BorderLayout.CENTER);
 
         JPanel side = new JPanel();
         side.setLayout(new java.awt.GridLayout(0, 1, 0, 4));

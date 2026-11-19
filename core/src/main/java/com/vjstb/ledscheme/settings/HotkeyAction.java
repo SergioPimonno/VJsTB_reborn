@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.settings;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.awt.event.KeyEvent;
 
 /**
@@ -9,28 +10,28 @@ import java.awt.event.KeyEvent;
  * не переназначал, ничего не изменилось).
  */
 public enum HotkeyAction {
-    UNDO("undo", "Отменить последнее действие", KeyCombo.ofKey(KeyEvent.VK_Z, true, false, false)),
-    FINISH_CHAIN("finishChain", "Завершить построение цепочки", KeyCombo.ofKey(KeyEvent.VK_ESCAPE, false, false, false)),
-    MOVE_UP("moveUp", "Курсор строящейся цепочки: вверх", KeyCombo.ofKey(KeyEvent.VK_UP, false, false, false)),
-    MOVE_DOWN("moveDown", "Курсор строящейся цепочки: вниз", KeyCombo.ofKey(KeyEvent.VK_DOWN, false, false, false)),
-    MOVE_LEFT("moveLeft", "Курсор строящейся цепочки: влево", KeyCombo.ofKey(KeyEvent.VK_LEFT, false, false, false)),
-    MOVE_RIGHT("moveRight", "Курсор строящейся цепочки: вправо", KeyCombo.ofKey(KeyEvent.VK_RIGHT, false, false, false)),
-    TOGGLE_HIDDEN("toggleHidden", "Скрыть/показать кабинет под курсором",
+    UNDO("undo", "hotkey.undo", KeyCombo.ofKey(KeyEvent.VK_Z, true, false, false)),
+    FINISH_CHAIN("finishChain", "hotkey.finish", KeyCombo.ofKey(KeyEvent.VK_ESCAPE, false, false, false)),
+    MOVE_UP("moveUp", "hotkey.up", KeyCombo.ofKey(KeyEvent.VK_UP, false, false, false)),
+    MOVE_DOWN("moveDown", "hotkey.down", KeyCombo.ofKey(KeyEvent.VK_DOWN, false, false, false)),
+    MOVE_LEFT("moveLeft", "hotkey.left", KeyCombo.ofKey(KeyEvent.VK_LEFT, false, false, false)),
+    MOVE_RIGHT("moveRight", "hotkey.right", KeyCombo.ofKey(KeyEvent.VK_RIGHT, false, false, false)),
+    TOGGLE_HIDDEN("toggleHidden", "hotkey.hide",
             KeyCombo.ofKey(KeyEvent.VK_DELETE, false, false, false)),
     TOGGLE_SCHEMA_INTERACTION("toggleSchemaInteraction",
-            "Общая схема: переключить инструмент «Перемещение»/«Соединение»",
+            "hotkey.diagram",
             KeyCombo.ofKey(KeyEvent.VK_SPACE, false, false, false)),
     TOGGLE_STRUCTURE_MODE("toggleStructureMode",
-            "3D-конструктив: переключить режим «Рамы»/«Раскладка»",
+            "hotkey.structure",
             KeyCombo.ofKey(KeyEvent.VK_SPACE, false, false, false));
 
     private final String id;
-    private final String label;
+    private final String labelKey;
     private final KeyCombo defaultCombo;
 
-    HotkeyAction(String id, String label, KeyCombo defaultCombo) {
+    HotkeyAction(String id, String labelKey, KeyCombo defaultCombo) {
         this.id = id;
-        this.label = label;
+        this.labelKey = labelKey;
         this.defaultCombo = defaultCombo;
     }
 
@@ -39,7 +40,7 @@ public enum HotkeyAction {
     }
 
     public String getLabel() {
-        return label;
+        return UiText.get("keyBindings", labelKey);
     }
 
     public KeyCombo getDefaultCombo() {

@@ -1,5 +1,9 @@
 package com.vjstb.ledscheme.ui.stage;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.CableLengthProfile;
 import com.vjstb.ledscheme.model.CableType;
@@ -167,11 +171,11 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         // числом при сборке — иначе при широком окне остаётся пустое место, а при
         // узком содержимое вылезает за край (Task #100, повторный баг-репорт).
         exportImportSection = (javax.swing.JComponent) UiKit.section(
-                "Экспорт / импорт личных библиотек",
+                UiText.get("libraryForms", "library.transferTitle"),
                 new com.vjstb.ledscheme.ui.LibraryExportImportPanel(model));
         cabinetsSection = buildLibrary();
         powerPresetsSection = buildEquipmentPresetSection(SchemaMode.POWER,
-                "Оборудование питания (пресеты для схемы)", powerPresetList, powerPresetScroll,
+                UiText.get("libraryForms", "library.powerPresets"), powerPresetList, powerPresetScroll,
                 powerCategoryList, powerCategoryScroll);
         signalEquipmentSection = buildSignalEquipmentSection();
         cableSection = buildCableLibrary();
@@ -310,15 +314,20 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
 
     // ---- библиотека кабинетов ----
 
+    private String cabinetDetails(CabinetType type) {
+        String company = type.getCompany();
+        String details = UiText.get("cabinetControls", "library.dimensions",
+                UiKit.fmt(type.getWidthMm()), UiKit.fmt(type.getHeightMm()),
+                Integer.toString(type.getResolutionWidth()), Integer.toString(type.getResolutionHeight()),
+                UiKit.displayPower(type.getPowerConsumptionW(), settings.activeProfile().isPowerUnitKw()),
+                UiKit.fmt(type.getWeightKg()));
+        return company == null || company.isEmpty() ? details : UiText.get("cabinetControls", "library.company", details, company);
+    }
+
     private JPanel buildLibrary() {
         libList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         libRenderer = new NamedRenderer<CabinetType>(
-                CabinetType::getName, ct ->
-                UiKit.fmt(ct.getWidthMm()) + "×" + UiKit.fmt(ct.getHeightMm()) + "мм · "
-                        + ct.getResolutionWidth() + "×" + ct.getResolutionHeight() + "px · "
-                        + UiKit.fmtPower(ct.getPowerConsumptionW(), settings.activeProfile().isPowerUnitKw())
-                        + " · " + UiKit.fmt(ct.getWeightKg()) + "кг"
-                        + (ct.getCompany() == null || ct.getCompany().isEmpty() ? "" : " · Компания: " + ct.getCompany()),
+                CabinetType::getName, this::cabinetDetails,
                 ct -> model.isSharedCabinetType(ct.getId()));
         libList.setCellRenderer(new CabinetPaletteCellRenderer());
         // Быстрый тумблер видимости в палитре прямо в строке списка (запрос
@@ -345,12 +354,12 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         });
 
         JPanel crud = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
-        JButton add = new JButton("Добавить");
+        JButton add = new JButton(libraryText("add"));
         add.addActionListener(e -> {
             CabinetType ct = new CabinetTypeDialog(topWindow(), model, null).showDialog();
             if (ct != null) tryRun(() -> model.addCabinetType(ct));
         });
-        JButton edit = new JButton("Изменить");
+        JButton edit = new JButton(libraryText("edit2"));
         edit.addActionListener(e -> {
             CabinetType sel = libList.getSelectedValue();
             if (sel == null) return;
@@ -359,20 +368,18 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         });
         Runnable deleteSelectedCabinetType = () -> {
             CabinetType sel = libList.getSelectedValue();
-            if (sel != null && confirm("Удалить кабинет из библиотеки?")) tryRun(() -> model.deleteCabinetType(sel.getId()));
+            if (sel != null && confirm(UiText.get("libraryForms", "library.deleteCabinet"))) tryRun(() -> model.deleteCabinetType(sel.getId()));
         };
-        JButton del = new JButton("Удалить");
+        JButton del = new JButton(libraryText("delete"));
         del.addActionListener(e -> deleteSelectedCabinetType.run());
         UiKit.bindDeleteKey(libList, deleteSelectedCabinetType);
-        JButton propose = new JButton("Предложить");
+        JButton propose = new JButton(libraryText("propose"));
         propose.addActionListener(e -> {
             CabinetType sel = libList.getSelectedValue();
             if (sel != null) ProposeDialog.show(topWindow(), settings, "CABINET", sel.getName(), sel);
         });
-        JButton copyEdit = new JButton("Скопировать и править");
-        copyEdit.setToolTipText("Создать личную копию общего кабинета и сразу открыть её на редактирование —"
-                + " оригинал не меняется; если вы вошли в аккаунт, эти же правки заодно предложатся как патч"
-                + " общего элемента.");
+        JButton copyEdit = new JButton(libraryText("copyAndEdit"));
+        copyEdit.setToolTipText(libraryText("makeAPersonalCopyOfTheShared"));
         copyEdit.addActionListener(e -> {
             CabinetType sel = libList.getSelectedValue();
             if (sel == null || !model.isSharedCabinetType(sel.getId())) return;
@@ -390,9 +397,8 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
                     CabinetType::getName);
             libList.setSelectedValue(result, true);
         });
-        JButton enableAllInPalette = new JButton("Показать все в палитре");
-        enableAllInPalette.setToolTipText("Включить видимость в палитре (меню выбора типа кабинета) сразу для всех"
-                + " личных типов — общие типы не трогает, ими управляет админ-консоль.");
+        JButton enableAllInPalette = new JButton(libraryText("showAllInPalette"));
+        enableAllInPalette.setToolTipText(libraryText("showAllPersonalCabinetTypesInThe"));
         enableAllInPalette.addActionListener(e -> tryRun(model::enableAllInPalette));
         crud.add(add);
         crud.add(edit);
@@ -400,7 +406,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         crud.add(propose);
         crud.add(copyEdit);
         crud.add(enableAllInPalette);
-        String sharedTip = "Общие элементы редактируются только через админ-консоль";
+        String sharedTip = UiText.get("libraryForms", "library.sharedHint");
         libList.addListSelectionListener(e -> {
             CabinetType sel = libList.getSelectedValue();
             boolean shared = sel != null && model.isSharedCabinetType(sel.getId());
@@ -412,7 +418,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
             del.setToolTipText(shared ? sharedTip : null);
             propose.setToolTipText(shared ? sharedTip : null);
         });
-        return (JPanel) UiKit.dynamicSection("Библиотека кабинетов", listSectionBody(libScroll, crud));
+        return (JPanel) UiKit.dynamicSection(libraryText("cabinetLibrary"), listSectionBody(libScroll, crud));
     }
 
     /** Оборачивает {@link #libRenderer} чекбоксом слева, отражающим {@code
@@ -428,7 +434,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         CabinetPaletteCellRenderer() {
             check.setOpaque(false);
             check.setFocusPainted(false);
-            check.setToolTipText("Показывать этот кабинет в меню выбора типа (радиалка/дропдаун) — палитра");
+            check.setToolTipText(libraryText("showThisCabinetInTheRadialOr"));
             row.setOpaque(true);
         }
 
@@ -469,7 +475,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
                     boolean isSelected, boolean cellHasFocus) {
                 super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                 if (value instanceof SchemaNodeType t) {
-                    setText(model.categoryLabel(t));
+                    setText(model.categoryDisplayLabel(t));
                 }
                 return this;
             }
@@ -501,15 +507,15 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
                 EquipmentPreset::getName,
                 p -> (p.getDescription() == null || p.getDescription().isEmpty() ? "" : p.getDescription() + " · ")
                         + (mode == SchemaMode.POWER
-                                ? "разъёмов: " + p.getPowerConnectors().size()
-                                : "карт: " + model.cardTemplatesOf(p).size() + seriesSuffix(p))
-                        + (p.getCompany() == null || p.getCompany().isEmpty() ? "" : " · Компания: " + p.getCompany()),
+                                ? UiText.get("libraryForms", "library.connectorCount", p.getPowerConnectors().size())
+                                : UiText.get("libraryForms", "library.cardCount", model.cardTemplatesOf(p).size()) + seriesSuffix(p))
+                        + (p.getCompany() == null || p.getCompany().isEmpty() ? "" : UiText.get("libraryForms", "library.company", p.getCompany())),
                 p -> model.isSharedEquipmentPreset(p.getId()));
         presetList.setCellRenderer(renderer);
         presetScroll.setMinimumSize(new Dimension(200, 120));
 
         JPanel crud = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
-        JButton add = new JButton("Добавить");
+        JButton add = new JButton(libraryText("add"));
         add.addActionListener(e -> {
             EquipmentPresetDialog.Result r = new EquipmentPresetDialog(topWindow(), model, null,
                     selectedOrFirstCategory(categoryList), mode).showDialog();
@@ -525,7 +531,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
                 });
             }
         });
-        JButton edit = new JButton("Изменить");
+        JButton edit = new JButton(libraryText("edit2"));
         edit.addActionListener(e -> {
             EquipmentPreset sel = presetList.getSelectedValue();
             if (sel == null) return;
@@ -542,16 +548,15 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
                 });
             }
         });
-        JButton cardsBtn = new JButton(mode == SchemaMode.POWER ? "Разъёмы" : "Карты");
+        JButton cardsBtn = new JButton(mode == SchemaMode.POWER ? libraryText("connectors") : libraryText("cards"));
         cardsBtn.addActionListener(e -> {
             EquipmentPreset sel = presetList.getSelectedValue();
             if (sel == null) return;
             boolean shared = model.isSharedEquipmentPreset(sel.getId());
             if (shared) {
-                Object[] options = {"Только просмотр", "Создать копию и править", "Отмена"};
-                int choice = JOptionPane.showOptionDialog(this, "«" + sel.getName() + "» — общий элемент."
-                        + " Открыть только для просмотра или сделать личную копию и править её?",
-                        "Общий элемент", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null,
+                Object[] options = {UiText.get("libraryForms", "library.viewOnly"), UiText.get("libraryForms", "library.editCopy"), UiText.get("libraryForms", "library.cancel")};
+                int choice = JOptionPane.showOptionDialog(this, UiText.get("libraryForms", "library.openShared", sel.getName()),
+                        libraryText("sharedItem"), JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null,
                         options, options[0]);
                 if (choice == 1) {
                     List<String> names = model.getEquipmentPresets().stream().map(EquipmentPreset::getName).toList();
@@ -562,7 +567,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
                     return;
                 }
             }
-            String dlgTitle = sel.getName().isEmpty() ? model.categoryLabel(sel.getCategory()) : sel.getName();
+            String dlgTitle = sel.getName().isEmpty() ? model.categoryDisplayLabel(sel.getCategory()) : sel.getName();
             if (mode == SchemaMode.POWER) {
                 PowerConnectorsConfigDialog dlg = new PowerConnectorsConfigDialog(topWindow(), dlgTitle,
                         PowerConnectorsConfigDialog.forPreset(model, sel), model, shared);
@@ -575,22 +580,20 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         });
         Runnable deleteSelectedPreset = () -> {
             EquipmentPreset sel = presetList.getSelectedValue();
-            if (sel != null && confirm("Удалить пресет «" + sel.getName() + "» из библиотеки?")) {
+            if (sel != null && confirm(UiText.get("libraryForms", "library.deletePreset", sel.getName()))) {
                 tryRun(() -> model.deleteEquipmentPreset(sel));
             }
         };
-        JButton del = new JButton("Удалить");
+        JButton del = new JButton(libraryText("delete"));
         del.addActionListener(e -> deleteSelectedPreset.run());
         UiKit.bindDeleteKey(presetList, deleteSelectedPreset);
-        JButton propose = new JButton("Предложить");
+        JButton propose = new JButton(libraryText("propose"));
         propose.addActionListener(e -> {
             EquipmentPreset sel = presetList.getSelectedValue();
             if (sel != null) ProposeDialog.show(topWindow(), settings, "EQUIPMENT", sel.getName(), sel);
         });
-        JButton copyEdit = new JButton("Скопировать и править");
-        copyEdit.setToolTipText("Создать личную копию общего пресета (включая разъёмы/карты) и сразу открыть её"
-                + " на редактирование — оригинал не меняется; если вы вошли в аккаунт, эти же правки заодно"
-                + " предложатся как патч общего элемента.");
+        JButton copyEdit = new JButton(libraryText("copyAndEdit"));
+        copyEdit.setToolTipText(libraryText("editAPersonalCopyOfThisPreset"));
         copyEdit.addActionListener(e -> {
             EquipmentPreset sel = presetList.getSelectedValue();
             if (sel == null || !model.isSharedEquipmentPreset(sel.getId())) return;
@@ -621,7 +624,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         crud.add(del);
         crud.add(propose);
         crud.add(copyEdit);
-        String presetSharedTip = "Общие элементы редактируются только через админ-консоль";
+        String presetSharedTip = UiText.get("libraryForms", "library.sharedHint");
         presetList.addListSelectionListener(e -> {
             EquipmentPreset sel = presetList.getSelectedValue();
             boolean shared = sel != null && model.isSharedEquipmentPreset(sel.getId());
@@ -632,7 +635,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
             copyEdit.setEnabled(shared);
             String tip = shared ? presetSharedTip : null;
             edit.setToolTipText(tip);
-            cardsBtn.setToolTipText(shared ? "Общий элемент — только просмотр" : null);
+            cardsBtn.setToolTipText(shared ? libraryText("sharedItemReadOnly") : null);
             del.setToolTipText(tip);
             propose.setToolTipText(tip);
         });
@@ -644,11 +647,11 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         });
 
         JPanel categoryPane = UiKit.vbox();
-        categoryPane.add(UiKit.muted("Категория"));
+        categoryPane.add(UiKit.muted(UiText.get("libraryForms", "library.category")));
         categoryPane.add(categoryScroll);
 
         JPanel presetsPane = UiKit.vbox();
-        presetsPane.add(UiKit.muted("Пресеты этой категории"));
+        presetsPane.add(UiKit.muted(UiText.get("libraryForms", "library.categoryPresets")));
         presetsPane.add(presetScroll);
         presetsPane.add(crud);
 
@@ -665,13 +668,13 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
     private JPanel buildCableLibrary() {
         cableList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         cableRenderer = new NamedRenderer<CableType>(
-                c -> (c.getMode() == SchemaMode.POWER ? "[Питание] " : "[Сигнал] ") + c.getLabel(),
-                c -> c.getFixedLengthM() != null ? UiKit.fmt(c.getFixedLengthM()) + " м (фиксированная длина)" : "",
+                c -> (c.getMode() == SchemaMode.POWER ? UiText.get("libraryForms", "library.powerTag") : UiText.get("libraryForms", "library.signalTag")) + c.getLabel(),
+                c -> c.getFixedLengthM() != null ? UiText.get("libraryForms", "library.fixedLength", UiKit.fmt(c.getFixedLengthM())) : "",
                 c -> model.isSharedCableType(c.getId()));
         cableList.setCellRenderer(cableRenderer);
 
         JPanel addRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
-        JButton add = new JButton("+ Добавить кабель");
+        JButton add = new JButton(libraryText("addCable"));
         add.addActionListener(e -> {
             com.vjstb.ledscheme.ui.CableTypeDialog dlg = new com.vjstb.ledscheme.ui.CableTypeDialog(topWindow(), model);
             String label = dlg.showDialog();
@@ -681,14 +684,14 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         });
         Runnable deleteSelectedCable = () -> {
             CableType sel = cableList.getSelectedValue();
-            if (sel != null && confirm("Удалить кабель «" + sel.getLabel() + "» из библиотеки?")) {
+            if (sel != null && confirm(UiText.get("libraryForms", "library.deleteCable", sel.getLabel()))) {
                 model.deleteCableType(sel);
             }
         };
-        JButton del = new JButton("Удалить");
+        JButton del = new JButton(libraryText("delete"));
         del.addActionListener(e -> deleteSelectedCable.run());
         UiKit.bindDeleteKey(cableList, deleteSelectedCable);
-        JButton propose = new JButton("Предложить");
+        JButton propose = new JButton(libraryText("propose"));
         propose.addActionListener(e -> {
             CableType sel = cableList.getSelectedValue();
             if (sel != null) ProposeDialog.show(topWindow(), settings, "CABLE", sel.getLabel(), sel);
@@ -696,7 +699,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         addRow.add(add);
         addRow.add(del);
         addRow.add(propose);
-        String cableSharedTip = "Общие элементы редактируются только через админ-консоль";
+        String cableSharedTip = UiText.get("libraryForms", "library.sharedHint");
         cableList.addListSelectionListener(e -> {
             CableType sel = cableList.getSelectedValue();
             boolean shared = sel != null && model.isSharedCableType(sel.getId());
@@ -706,7 +709,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
             del.setToolTipText(tip);
             propose.setToolTipText(tip);
         });
-        return (JPanel) UiKit.dynamicSection("Кабели", listSectionBody(cableScroll, addRow));
+        return (JPanel) UiKit.dynamicSection(libraryText("cables"), listSectionBody(cableScroll, addRow));
     }
 
     // ---- каталоги доступных длин катушек кабеля (для автоспецификации в "Выходных данных") ----
@@ -714,28 +717,29 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
     private JPanel buildCableLengthProfileLibrary() {
         cableLengthProfileList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         cableLengthProfileRenderer = new NamedRenderer<CableLengthProfile>(
-                p -> (p.getMode() == null ? "" : p.getMode() == SchemaMode.POWER ? "[Питание] " : "[Сигнал] ")
+                p -> (p.getMode() == null ? "" : p.getMode() == SchemaMode.POWER ? UiText.get("libraryForms", "library.powerTag") : UiText.get("libraryForms", "library.signalTag"))
                         + p.getName(),
                 p -> {
                     java.util.List<String> lens = new java.util.ArrayList<>();
                     for (Double len : p.getAvailableLengthsM()) {
                         lens.add(len == Math.floor(len) ? String.valueOf(len.intValue()) : String.valueOf(len));
                     }
-                    return String.join(", ", lens) + " м · запас " + (p.getMarginPercent() == Math.floor(p.getMarginPercent())
-                            ? String.valueOf((int) p.getMarginPercent()) : String.valueOf(p.getMarginPercent())) + "%";
+                    String margin = p.getMarginPercent() == Math.floor(p.getMarginPercent())
+                            ? String.valueOf((int) p.getMarginPercent()) : String.valueOf(p.getMarginPercent());
+                    return UiText.get("libraryForms", "library.lengths", String.join(", ", lens), margin);
                 },
                 p -> model.isSharedCableLengthProfile(p.getId()));
         cableLengthProfileList.setCellRenderer(cableLengthProfileRenderer);
 
         JPanel addRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
-        JButton add = new JButton("+ Добавить каталог");
+        JButton add = new JButton(libraryText("addCatalog"));
         add.addActionListener(e -> {
             CableLengthProfile created = new CableLengthProfileDialog(topWindow(), null).showDialog();
             if (created != null) {
                 tryRun(() -> model.addCableLengthProfile(created));
             }
         });
-        JButton edit = new JButton("Изменить");
+        JButton edit = new JButton(libraryText("edit2"));
         edit.addActionListener(e -> {
             CableLengthProfile sel = cableLengthProfileList.getSelectedValue();
             if (sel != null) {
@@ -747,22 +751,20 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         });
         Runnable deleteSelectedCableLengthProfile = () -> {
             CableLengthProfile sel = cableLengthProfileList.getSelectedValue();
-            if (sel != null && confirm("Удалить каталог длин «" + sel.getName() + "» из библиотеки?")) {
+            if (sel != null && confirm(UiText.get("libraryForms", "library.deleteLengthCatalog", sel.getName()))) {
                 model.deleteCableLengthProfile(sel.getId());
             }
         };
-        JButton del = new JButton("Удалить");
+        JButton del = new JButton(libraryText("delete"));
         del.addActionListener(e -> deleteSelectedCableLengthProfile.run());
         UiKit.bindDeleteKey(cableLengthProfileList, deleteSelectedCableLengthProfile);
-        JButton propose = new JButton("Предложить");
+        JButton propose = new JButton(libraryText("propose"));
         propose.addActionListener(e -> {
             CableLengthProfile sel = cableLengthProfileList.getSelectedValue();
             if (sel != null) ProposeDialog.show(topWindow(), settings, "CABLE_LENGTH_PROFILE", sel.getName(), sel);
         });
-        JButton copyEdit = new JButton("Скопировать и править");
-        copyEdit.setToolTipText("Создать личную копию общего каталога длин и сразу открыть её на редактирование —"
-                + " оригинал не меняется; если вы вошли в аккаунт, эти же правки заодно предложатся как патч"
-                + " общего элемента.");
+        JButton copyEdit = new JButton(libraryText("copyAndEdit"));
+        copyEdit.setToolTipText(libraryText("editAPersonalCopyOfTheShared"));
         copyEdit.addActionListener(e -> {
             CableLengthProfile sel = cableLengthProfileList.getSelectedValue();
             if (sel == null || !model.isSharedCableLengthProfile(sel.getId())) return;
@@ -785,7 +787,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         addRow.add(del);
         addRow.add(propose);
         addRow.add(copyEdit);
-        String cableLengthSharedTip = "Общие элементы редактируются только через админ-консоль";
+        String cableLengthSharedTip = UiText.get("libraryForms", "library.sharedHint");
         cableLengthProfileList.addListSelectionListener(e -> {
             CableLengthProfile sel = cableLengthProfileList.getSelectedValue();
             boolean shared = sel != null && model.isSharedCableLengthProfile(sel.getId());
@@ -798,7 +800,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
             del.setToolTipText(tip);
             propose.setToolTipText(tip);
         });
-        return (JPanel) UiKit.dynamicSection("Каталог длин кабелей", listSectionBody(cableLengthProfileScroll, addRow));
+        return (JPanel) UiKit.dynamicSection(libraryText("cableLengthCatalogs"), listSectionBody(cableLengthProfileScroll, addRow));
     }
 
     // ---- виды интерфейса (HDMI/DisplayPort/SDI/...) — общая справочная данные,
@@ -823,21 +825,22 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         interfaceTypeRenderer = new NamedRenderer<InterfaceType>(
                 InterfaceType::getName,
                 t -> (t.getVersions().isEmpty() ? "" : String.join(", ", t.getVersions()) + " · ")
-                        + "Роль по умолчанию: " + (t.getDefaultRole() == null ? "не задана" : t.getDefaultRole().getLabel()),
+                        + UiText.get("libraryForms", "library.defaultRole",
+                                t.getDefaultRole() == null ? UiText.get("libraryForms", "library.unset") : UiText.get("settingsChoices", "InterfaceRole." + t.getDefaultRole().name())),
                 t -> model.isSharedInterfaceType(t.getId()));
         interfaceTypeList.setCellRenderer(interfaceTypeRenderer);
 
         JPanel addRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
         Runnable deleteSelectedInterfaceType = () -> {
             InterfaceType sel = interfaceTypeList.getSelectedValue();
-            if (sel != null && confirm("Удалить вид интерфейса «" + sel.getName() + "» из личной библиотеки?")) {
+            if (sel != null && confirm(UiText.get("libraryForms", "library.deleteInterface", sel.getName()))) {
                 model.deleteInterfaceType(sel.getId());
             }
         };
-        JButton del = new JButton("Удалить");
+        JButton del = new JButton(libraryText("delete"));
         del.addActionListener(e -> deleteSelectedInterfaceType.run());
         UiKit.bindDeleteKey(interfaceTypeList, deleteSelectedInterfaceType);
-        JButton propose = new JButton("Предложить");
+        JButton propose = new JButton(libraryText("propose"));
         propose.addActionListener(e -> {
             InterfaceType sel = interfaceTypeList.getSelectedValue();
             if (sel != null) ProposeDialog.show(topWindow(), settings, "INTERFACE", sel.getName(), sel);
@@ -857,11 +860,11 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
             public java.awt.Component getListCellRendererComponent(JList<?> l, Object value, int index,
                     boolean isSelected, boolean cellHasFocus) {
                 super.getListCellRendererComponent(l, value, index, isSelected, cellHasFocus);
-                setText(value == null ? "не задана" : ((InterfaceRole) value).getLabel());
+                setText(value == null ? libraryText("notSet") : UiText.get("settingsChoices", "InterfaceRole." + ((InterfaceRole) value).name()));
                 return this;
             }
         });
-        JButton applyRole = new JButton("Применить роль");
+        JButton applyRole = new JButton(libraryText("applyRole"));
         applyRole.addActionListener(e -> {
             InterfaceType sel = interfaceTypeList.getSelectedValue();
             if (sel == null || model.isSharedInterfaceType(sel.getId())) {
@@ -869,12 +872,12 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
             }
             applyInterfaceTypeDefaultRole(sel, (InterfaceRole) defaultRoleCombo.getSelectedItem());
         });
-        addRow.add(new JLabel("Роль по умолчанию:"));
+        addRow.add(new JLabel(libraryText("defaultRole")));
         addRow.add(defaultRoleCombo);
         addRow.add(applyRole);
         addRow.add(del);
         addRow.add(propose);
-        String sharedTip = "Общие элементы редактируются только через админ-консоль";
+        String sharedTip = UiText.get("libraryForms", "library.sharedHint");
         interfaceTypeList.addListSelectionListener(e -> {
             InterfaceType sel = interfaceTypeList.getSelectedValue();
             boolean shared = sel != null && model.isSharedInterfaceType(sel.getId());
@@ -887,11 +890,11 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
             }
             String tip = shared ? sharedTip : null;
             del.setToolTipText(tip);
-            propose.setToolTipText(shared ? "Уже входит в общую библиотеку" : null);
+            propose.setToolTipText(shared ? libraryText("alreadyInTheSharedLibrary") : null);
             defaultRoleCombo.setToolTipText(tip);
             applyRole.setToolTipText(tip);
         });
-        return (JPanel) UiKit.dynamicSection("Виды интерфейса", listSectionBody(interfaceTypeScroll, addRow));
+        return (JPanel) UiKit.dynamicSection(libraryText("interfaceTypes"), listSectionBody(interfaceTypeScroll, addRow));
     }
 
     /** Проставляет роль по умолчанию НАПРЯМУЮ на объект вида интерфейса и сохраняет
@@ -928,20 +931,20 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         networkDeviceList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         networkDeviceRenderer = new NamedRenderer<NetworkDeviceType>(
                 NetworkDeviceType::getName,
-                t -> t.getCategory().getLabel() + " · " + Math.max(1, t.getEthernetPortCount()) + " сет. порт(ов)"
-                        + (t.getOpticalPortCount() > 0 ? " · " + t.getOpticalPortCount() + " опт. порт(ов)" : "")
+                t -> com.vjstb.ledscheme.service.NetworkDeviceLabels.categoryLabel(t.getCategory()) + " · " + UiText.get("libraryForms", "library.ethernetPorts", Math.max(1, t.getEthernetPortCount()))
+                        + (t.getOpticalPortCount() > 0 ? " · " + UiText.get("libraryForms", "library.opticalPorts", t.getOpticalPortCount()) : "")
                         + (t.getDescription() == null || t.getDescription().isEmpty() ? "" : " · " + t.getDescription())
-                        + (t.getCompany() == null || t.getCompany().isEmpty() ? "" : " · Компания: " + t.getCompany()),
+                        + (t.getCompany() == null || t.getCompany().isEmpty() ? "" : UiText.get("libraryForms", "library.company", t.getCompany())),
                 t -> model.isSharedNetworkDeviceType(t.getId()));
         networkDeviceList.setCellRenderer(networkDeviceRenderer);
 
         JPanel crud = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
-        JButton add = new JButton("Добавить");
+        JButton add = new JButton(libraryText("add"));
         add.addActionListener(e -> {
             NetworkDeviceType t = new NetworkDeviceTypeDialog(topWindow(), null).showDialog();
             if (t != null) tryRun(() -> model.addNetworkDeviceType(t));
         });
-        JButton edit = new JButton("Изменить");
+        JButton edit = new JButton(libraryText("edit2"));
         edit.addActionListener(e -> {
             NetworkDeviceType sel = networkDeviceList.getSelectedValue();
             if (sel == null) return;
@@ -950,22 +953,20 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         });
         Runnable deleteSelectedNetworkDeviceType = () -> {
             NetworkDeviceType sel = networkDeviceList.getSelectedValue();
-            if (sel != null && confirm("Удалить тип сетевого оборудования «" + sel.getName() + "» из библиотеки?")) {
+            if (sel != null && confirm(UiText.get("libraryForms", "library.deleteNetworkType", sel.getName()))) {
                 tryRun(() -> model.deleteNetworkDeviceType(sel.getId()));
             }
         };
-        JButton del = new JButton("Удалить");
+        JButton del = new JButton(libraryText("delete"));
         del.addActionListener(e -> deleteSelectedNetworkDeviceType.run());
         UiKit.bindDeleteKey(networkDeviceList, deleteSelectedNetworkDeviceType);
-        JButton propose = new JButton("Предложить");
+        JButton propose = new JButton(libraryText("propose"));
         propose.addActionListener(e -> {
             NetworkDeviceType sel = networkDeviceList.getSelectedValue();
             if (sel != null) ProposeDialog.show(topWindow(), settings, "NETWORK_DEVICE", sel.getName(), sel);
         });
-        JButton copyEdit = new JButton("Скопировать и править");
-        copyEdit.setToolTipText("Создать личную копию общего типа сетевого оборудования и сразу открыть её на"
-                + " редактирование — оригинал не меняется; если вы вошли в аккаунт, эти же правки заодно"
-                + " предложатся как патч общего элемента.");
+        JButton copyEdit = new JButton(libraryText("copyAndEdit"));
+        copyEdit.setToolTipText(libraryText("editAPersonalCopyOfTheShared2"));
         copyEdit.addActionListener(e -> {
             NetworkDeviceType sel = networkDeviceList.getSelectedValue();
             if (sel == null || !model.isSharedNetworkDeviceType(sel.getId())) return;
@@ -988,7 +989,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         crud.add(del);
         crud.add(propose);
         crud.add(copyEdit);
-        String sharedTip = "Общие элементы редактируются только через админ-консоль";
+        String sharedTip = UiText.get("libraryForms", "library.sharedHint");
         networkDeviceList.addListSelectionListener(e -> {
             NetworkDeviceType sel = networkDeviceList.getSelectedValue();
             boolean shared = sel != null && model.isSharedNetworkDeviceType(sel.getId());
@@ -1001,15 +1002,15 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
             del.setToolTipText(tip);
             propose.setToolTipText(tip);
         });
-        return (JPanel) UiKit.dynamicSection("Библиотека сетевого оборудования",
+        return (JPanel) UiKit.dynamicSection(libraryText("networkEquipmentLibrary"),
                 listSectionBody(networkDeviceScroll, crud));
     }
 
     // ---- приёмные карты и блоки питания модульных экранов (docs/receiver-cards/PLAN.md, раздел 8) ----
     //      Две секции по образцу сетевого оборудования: Добавить/Изменить/Удалить/Предложить/Скопировать и править.
 
-    private static String optionalPart(String label, Number v, String unit) {
-        return v == null ? "" : " · " + (label.isEmpty() ? "" : label + " ") + UiKit.fmt(v.doubleValue()) + unit;
+    private static String optionalPart(String key, Number value) {
+        return value == null ? "" : " · " + UiText.get("libraryForms", key, UiKit.fmt(value.doubleValue()));
     }
 
     private JPanel buildReceiverCardLibrary() {
@@ -1017,20 +1018,20 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         receiverCardRenderer = new NamedRenderer<ReceiverCardType>(
                 ReceiverCardType::getName,
                 t -> (t.getVendor() == null || t.getVendor().isEmpty() ? "" : t.getVendor() + " · ")
-                        + (t.getModuleOutputs() == null ? "выходы не указаны" : t.getModuleOutputs() + " вых.")
-                        + optionalPart("шлейф", t.getRibbonLengthMm(), " мм")
-                        + optionalPart("до", t.getMaxPixels(), " px")
-                        + (t.getCompany() == null || t.getCompany().isEmpty() ? "" : " · Компания: " + t.getCompany()),
+                        + (t.getModuleOutputs() == null ? UiText.get("libraryForms", "library.noOutputs") : UiText.get("libraryForms", "library.moduleOutputs", t.getModuleOutputs()))
+                        + optionalPart("library.ribbon", t.getRibbonLengthMm())
+                        + optionalPart("library.pixels", t.getMaxPixels())
+                        + (t.getCompany() == null || t.getCompany().isEmpty() ? "" : UiText.get("libraryForms", "library.company", t.getCompany())),
                 t -> model.isSharedReceiverCardType(t.getId()));
         receiverCardList.setCellRenderer(receiverCardRenderer);
 
         JPanel crud = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
-        JButton add = new JButton("Добавить");
+        JButton add = new JButton(libraryText("add"));
         add.addActionListener(e -> {
             ReceiverCardType t = new ReceiverCardTypeDialog(topWindow(), null).showDialog();
             if (t != null) tryRun(() -> model.addReceiverCardType(t));
         });
-        JButton edit = new JButton("Изменить");
+        JButton edit = new JButton(libraryText("edit2"));
         edit.addActionListener(e -> {
             ReceiverCardType sel = receiverCardList.getSelectedValue();
             if (sel == null) return;
@@ -1039,22 +1040,20 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         });
         Runnable deleteSelected = () -> {
             ReceiverCardType sel = receiverCardList.getSelectedValue();
-            if (sel != null && confirm("Удалить приёмную карту «" + sel.getName() + "» из библиотеки?")) {
+            if (sel != null && confirm(UiText.get("libraryForms", "library.deleteCard", sel.getName()))) {
                 tryRun(() -> model.deleteReceiverCardType(sel.getId()));
             }
         };
-        JButton del = new JButton("Удалить");
+        JButton del = new JButton(libraryText("delete"));
         del.addActionListener(e -> deleteSelected.run());
         UiKit.bindDeleteKey(receiverCardList, deleteSelected);
-        JButton propose = new JButton("Предложить");
+        JButton propose = new JButton(libraryText("propose"));
         propose.addActionListener(e -> {
             ReceiverCardType sel = receiverCardList.getSelectedValue();
             if (sel != null) ProposeDialog.show(topWindow(), settings, "RECEIVER_CARD", sel.getName(), sel);
         });
-        JButton copyEdit = new JButton("Скопировать и править");
-        copyEdit.setToolTipText("Создать личную копию общей приёмной карты и сразу открыть её на редактирование —"
-                + " оригинал не меняется; если вы вошли в аккаунт, эти же правки заодно предложатся как патч"
-                + " общего элемента.");
+        JButton copyEdit = new JButton(libraryText("copyAndEdit"));
+        copyEdit.setToolTipText(libraryText("editAPersonalCopyOfTheShared3"));
         copyEdit.addActionListener(e -> {
             ReceiverCardType sel = receiverCardList.getSelectedValue();
             if (sel == null || !model.isSharedReceiverCardType(sel.getId())) return;
@@ -1077,7 +1076,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         crud.add(del);
         crud.add(propose);
         crud.add(copyEdit);
-        String sharedTip = "Общие элементы редактируются только через админ-консоль";
+        String sharedTip = UiText.get("libraryForms", "library.sharedHint");
         receiverCardList.addListSelectionListener(e -> {
             ReceiverCardType sel = receiverCardList.getSelectedValue();
             boolean shared = sel != null && model.isSharedReceiverCardType(sel.getId());
@@ -1090,7 +1089,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
             del.setToolTipText(tip);
             propose.setToolTipText(tip);
         });
-        return (JPanel) UiKit.dynamicSection("Приёмные карты (модульные экраны)",
+        return (JPanel) UiKit.dynamicSection(libraryText("receivingCardsModularScreens"),
                 listSectionBody(receiverCardScroll, crud));
     }
 
@@ -1099,21 +1098,20 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         powerSupplyRenderer = new NamedRenderer<PowerSupplyType>(
                 PowerSupplyType::getName,
                 t -> (t.getVendor() == null || t.getVendor().isEmpty() ? "" : t.getVendor() + " · ")
-                        + (t.getOutputs() == null ? "шлейфы не указаны" : t.getOutputs() + (t.isCardOutput() ? "+К" : "")
-                        + " вых.")
-                        + optionalPart("", t.getRatedPowerW(), " Вт")
-                        + optionalPart("кабель", t.getCableLengthMm(), " мм")
-                        + (t.getCompany() == null || t.getCompany().isEmpty() ? "" : " · Компания: " + t.getCompany()),
+                        + (t.getOutputs() == null ? UiText.get("libraryForms", "library.noLeads") : UiText.get("libraryForms", t.isCardOutput() ? "library.supplyWithCard" : "library.supplyOutputs", t.getOutputs()))
+                        + optionalPart("library.watts", t.getRatedPowerW())
+                        + optionalPart("library.cable", t.getCableLengthMm())
+                        + (t.getCompany() == null || t.getCompany().isEmpty() ? "" : UiText.get("libraryForms", "library.company", t.getCompany())),
                 t -> model.isSharedPowerSupplyType(t.getId()));
         powerSupplyList.setCellRenderer(powerSupplyRenderer);
 
         JPanel crud = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
-        JButton add = new JButton("Добавить");
+        JButton add = new JButton(libraryText("add"));
         add.addActionListener(e -> {
             PowerSupplyType t = new PowerSupplyTypeDialog(topWindow(), null).showDialog();
             if (t != null) tryRun(() -> model.addPowerSupplyType(t));
         });
-        JButton edit = new JButton("Изменить");
+        JButton edit = new JButton(libraryText("edit2"));
         edit.addActionListener(e -> {
             PowerSupplyType sel = powerSupplyList.getSelectedValue();
             if (sel == null) return;
@@ -1122,22 +1120,20 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         });
         Runnable deleteSelected = () -> {
             PowerSupplyType sel = powerSupplyList.getSelectedValue();
-            if (sel != null && confirm("Удалить блок питания «" + sel.getName() + "» из библиотеки?")) {
+            if (sel != null && confirm(UiText.get("libraryForms", "library.deleteSupply", sel.getName()))) {
                 tryRun(() -> model.deletePowerSupplyType(sel.getId()));
             }
         };
-        JButton del = new JButton("Удалить");
+        JButton del = new JButton(libraryText("delete"));
         del.addActionListener(e -> deleteSelected.run());
         UiKit.bindDeleteKey(powerSupplyList, deleteSelected);
-        JButton propose = new JButton("Предложить");
+        JButton propose = new JButton(libraryText("propose"));
         propose.addActionListener(e -> {
             PowerSupplyType sel = powerSupplyList.getSelectedValue();
             if (sel != null) ProposeDialog.show(topWindow(), settings, "POWER_SUPPLY", sel.getName(), sel);
         });
-        JButton copyEdit = new JButton("Скопировать и править");
-        copyEdit.setToolTipText("Создать личную копию общего блока питания и сразу открыть её на редактирование —"
-                + " оригинал не меняется; если вы вошли в аккаунт, эти же правки заодно предложатся как патч"
-                + " общего элемента.");
+        JButton copyEdit = new JButton(libraryText("copyAndEdit"));
+        copyEdit.setToolTipText(libraryText("editAPersonalCopyOfTheShared4"));
         copyEdit.addActionListener(e -> {
             PowerSupplyType sel = powerSupplyList.getSelectedValue();
             if (sel == null || !model.isSharedPowerSupplyType(sel.getId())) return;
@@ -1160,7 +1156,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         crud.add(del);
         crud.add(propose);
         crud.add(copyEdit);
-        String sharedTip = "Общие элементы редактируются только через админ-консоль";
+        String sharedTip = UiText.get("libraryForms", "library.sharedHint");
         powerSupplyList.addListSelectionListener(e -> {
             PowerSupplyType sel = powerSupplyList.getSelectedValue();
             boolean shared = sel != null && model.isSharedPowerSupplyType(sel.getId());
@@ -1173,7 +1169,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
             del.setToolTipText(tip);
             propose.setToolTipText(tip);
         });
-        return (JPanel) UiKit.dynamicSection("Блоки питания (модульные экраны)",
+        return (JPanel) UiKit.dynamicSection(libraryText("powerSuppliesModularScreens"),
                 listSectionBody(powerSupplyScroll, crud));
     }
 
@@ -1190,9 +1186,9 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         powerConnectorPresetList.setCellRenderer(powerConnectorPresetRenderer);
 
         JPanel crud = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
-        JButton add = new JButton("+ Добавить разъём");
+        JButton add = new JButton(libraryText("addConnector2"));
         add.addActionListener(e -> {
-            String name = JOptionPane.showInputDialog(this, "Название разъёма:", "");
+            String name = JOptionPane.showInputDialog(this, libraryText("connectorName"), "");
             if (name != null && !name.trim().isEmpty()) {
                 tryRun(() -> {
                     PowerConnectorPreset p = model.addPowerConnectorPreset(name);
@@ -1200,22 +1196,22 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
                 });
             }
         });
-        JButton rename = new JButton("Переименовать");
+        JButton rename = new JButton(libraryText("rename"));
         rename.addActionListener(e -> {
             PowerConnectorPreset sel = powerConnectorPresetList.getSelectedValue();
             if (sel == null) return;
-            String name = JOptionPane.showInputDialog(this, "Название разъёма:", sel.getName());
+            String name = JOptionPane.showInputDialog(this, libraryText("connectorName"), sel.getName());
             if (name != null && !name.trim().isEmpty() && !name.trim().equals(sel.getName())) {
                 tryRun(() -> model.renamePowerConnectorPreset(sel, name));
             }
         });
         Runnable deleteSelectedPowerConnectorPreset = () -> {
             PowerConnectorPreset sel = powerConnectorPresetList.getSelectedValue();
-            if (sel != null && confirm("Удалить разъём «" + sel.getName() + "» из списка?")) {
+            if (sel != null && confirm(UiText.get("libraryForms", "library.deleteConnector", sel.getName()))) {
                 model.deletePowerConnectorPreset(sel);
             }
         };
-        JButton del = new JButton("Удалить");
+        JButton del = new JButton(libraryText("delete"));
         del.addActionListener(e -> deleteSelectedPowerConnectorPreset.run());
         UiKit.bindDeleteKey(powerConnectorPresetList, deleteSelectedPowerConnectorPreset);
         crud.add(add);
@@ -1226,7 +1222,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
             rename.setEnabled(has);
             del.setEnabled(has);
         });
-        return (JPanel) UiKit.dynamicSection("Разъёмы питания (список \"Тип разъёма\")",
+        return (JPanel) UiKit.dynamicSection(libraryText("powerConnectorsConnectorTypeList"),
                 listSectionBody(powerConnectorPresetScroll, crud));
     }
 
@@ -1245,20 +1241,20 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         signalPresetList.setCellRenderer(new NamedRenderer<EquipmentPreset>(
                 EquipmentPreset::getName,
                 p -> (p.getDescription() == null || p.getDescription().isEmpty() ? "" : p.getDescription() + " · ")
-                        + "карт: " + model.cardTemplatesOf(p).size() + seriesSuffix(p)
-                        + (p.getCompany() == null || p.getCompany().isEmpty() ? "" : " · Компания: " + p.getCompany()),
+                        + UiText.get("libraryForms", "library.cardCount", model.cardTemplatesOf(p).size()) + seriesSuffix(p)
+                        + (p.getCompany() == null || p.getCompany().isEmpty() ? "" : UiText.get("libraryForms", "library.company", p.getCompany())),
                 p -> model.isSharedEquipmentPreset(p.getId())));
         signalPresetScroll.setMinimumSize(new Dimension(180, 120));
 
         JPanel categoryPane = UiKit.vbox();
-        categoryPane.add(UiKit.muted("Категория"));
+        categoryPane.add(UiKit.muted(UiText.get("libraryForms", "library.category")));
         categoryPane.add(signalCategoryScroll);
 
         JPanel left = UiKit.vbox();
-        left.add(UiKit.muted("Тип оборудования этой категории"));
+        left.add(UiKit.muted(UiText.get("libraryForms", "library.categoryEquipment")));
         left.add(signalPresetScroll);
         JPanel leftCrud = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
-        JButton add = new JButton("Добавить");
+        JButton add = new JButton(libraryText("add"));
         add.addActionListener(e -> {
             EquipmentPresetDialog.Result r = new EquipmentPresetDialog(topWindow(), model, null,
                     selectedOrFirstCategory(signalCategoryList)).showDialog();
@@ -1274,7 +1270,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
                 });
             }
         });
-        JButton edit = new JButton("Изменить");
+        JButton edit = new JButton(libraryText("edit2"));
         edit.addActionListener(e -> {
             EquipmentPreset sel = signalPresetList.getSelectedValue();
             if (sel == null) return;
@@ -1293,22 +1289,20 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         });
         Runnable deleteSelectedSignalPreset = () -> {
             EquipmentPreset sel = signalPresetList.getSelectedValue();
-            if (sel != null && confirm("Удалить тип оборудования «" + sel.getName() + "» из библиотеки?")) {
+            if (sel != null && confirm(UiText.get("libraryForms", "library.deleteEquipment", sel.getName()))) {
                 tryRun(() -> model.deleteEquipmentPreset(sel));
             }
         };
-        JButton del = new JButton("Удалить");
+        JButton del = new JButton(libraryText("delete"));
         del.addActionListener(e -> deleteSelectedSignalPreset.run());
         UiKit.bindDeleteKey(signalPresetList, deleteSelectedSignalPreset);
-        JButton propose = new JButton("Предложить");
+        JButton propose = new JButton(libraryText("propose"));
         propose.addActionListener(e -> {
             EquipmentPreset sel = signalPresetList.getSelectedValue();
             if (sel != null) ProposeDialog.show(topWindow(), settings, "EQUIPMENT", sel.getName(), sel);
         });
-        JButton copyEdit = new JButton("Скопировать и править");
-        copyEdit.setToolTipText("Создать личную копию общего типа оборудования (включая карты) и сразу открыть"
-                + " её на редактирование — оригинал не меняется; если вы вошли в аккаунт, эти же правки заодно"
-                + " предложатся как патч общего элемента.");
+        JButton copyEdit = new JButton(libraryText("copyAndEdit"));
+        copyEdit.setToolTipText(libraryText("editAPersonalCopyOfTheShared5"));
         copyEdit.addActionListener(e -> {
             EquipmentPreset sel = signalPresetList.getSelectedValue();
             if (sel == null || !model.isSharedEquipmentPreset(sel.getId())) return;
@@ -1351,17 +1345,17 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         signalCardScroll.setMinimumSize(new Dimension(200, 120));
 
         JPanel right = UiKit.vbox();
-        right.add(UiKit.muted("Карты-шаблоны выбранного оборудования"));
+        right.add(UiKit.muted(UiText.get("libraryForms", "library.cardTemplates")));
         right.add(signalCardScroll);
         signalSeriesInfo.setForeground(com.vjstb.ledscheme.ui.Palette.MUTED);
         right.add(signalSeriesInfo);
         JPanel rightCrud = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
-        JButton cardAdd = new JButton("Добавить карту");
+        JButton cardAdd = new JButton(libraryText("addCard"));
         cardAdd.addActionListener(e -> {
             EquipmentPreset sel = signalPresetList.getSelectedValue();
             if (sel == null) {
-                JOptionPane.showMessageDialog(this, "Сначала выберите тип оборудования слева",
-                        "Карты", JOptionPane.INFORMATION_MESSAGE);
+                JOptionPane.showMessageDialog(this, libraryText("selectAnEquipmentTypeOnTheLeft"),
+                        libraryText("cards"), JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
             sel = editablePresetOrFork(sel, signalPresetList);
@@ -1370,12 +1364,11 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
                     CardsConfigDialog.forPreset(model, sel), model);
             dlg.setVisible(true);
         });
-        JButton cardCopy = new JButton("Копировать из");
+        JButton cardCopy = new JButton(libraryText("copyFrom"));
         cardCopy.addActionListener(e -> {
             EquipmentPreset picked = signalPresetList.getSelectedValue();
             if (picked == null) {
-                JOptionPane.showMessageDialog(this, "Сначала выберите тип оборудования слева (в него будут"
-                        + " скопированы карты)", "Копирование карт", JOptionPane.INFORMATION_MESSAGE);
+                JOptionPane.showMessageDialog(this, libraryText("selectTheEquipmentTypeOnTheLeft"), libraryText("copyCards"), JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
             copyCardsFromOtherEquipment(picked);
@@ -1384,13 +1377,12 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
             EquipmentPreset picked = signalPresetList.getSelectedValue();
             SchemaCard card = signalCardList.getSelectedValue();
             if (picked == null || card == null) {
-                JOptionPane.showMessageDialog(this, "Выберите карту-шаблон справа", "Карты",
+                JOptionPane.showMessageDialog(this, libraryText("selectACardTemplateOnTheRight"), libraryText("cards"),
                         JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
             if (model.isSeriesCard(picked, card.getId())) {
-                JOptionPane.showMessageDialog(this, "Карта «" + card.getName() + "» принадлежит серии и правится"
-                        + " только в админ-консоли (вид «EQUIPMENT_SERIES»).", "Карты",
+                JOptionPane.showMessageDialog(this, UiText.get("libraryForms", "library.seriesCard", card.getName()), libraryText("cards"),
                         JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
@@ -1401,7 +1393,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
             dlg.editCard(card.getId(), card.getName());
             dlg.setVisible(true);
         };
-        JButton cardEdit = new JButton("Изменить карту");
+        JButton cardEdit = new JButton(libraryText("editCard"));
         cardEdit.addActionListener(e -> editSelectedSignalCard.run());
         signalCardList.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
@@ -1417,32 +1409,29 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
             SchemaCard card = signalCardList.getSelectedValue();
             if (picked == null || card == null) return;
             if (model.isSeriesCard(picked, card.getId())) {
-                JOptionPane.showMessageDialog(this, "Карта «" + card.getName() + "» принадлежит серии и правится"
-                        + " только в админ-консоли (вид «EQUIPMENT_SERIES»).", "Карты",
+                JOptionPane.showMessageDialog(this, UiText.get("libraryForms", "library.seriesCard", card.getName()), libraryText("cards"),
                         JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
-            if (!confirm("Удалить карту-шаблон «" + card.getName() + "»?")) return;
+            if (!confirm(UiText.get("libraryForms", "library.deleteTemplate", card.getName()))) return;
             EquipmentPreset sel = editablePresetOrFork(picked, signalPresetList);
             if (sel == null) return;
             tryRun(() -> model.removeCardFromPreset(sel, card.getId()));
         };
-        JButton cardDel = new JButton("Удалить карту");
+        JButton cardDel = new JButton(libraryText("deleteCard"));
         cardDel.addActionListener(e -> deleteSelectedSignalCard.run());
         UiKit.bindDeleteKey(signalCardList, deleteSelectedSignalCard);
-        JButton defaultLoadoutBtn = new JButton("По умолчанию");
-        defaultLoadoutBtn.setToolTipText("Задать комплектацию, с которой будет стартовать сборка узла из этого"
-                + " пресета в общей схеме, вместо пустого списка каждый раз");
+        JButton defaultLoadoutBtn = new JButton(libraryText("default"));
+        defaultLoadoutBtn.setToolTipText(libraryText("chooseTheInitialCardsForNewBlocks"));
         defaultLoadoutBtn.addActionListener(e -> {
             EquipmentPreset sel = signalPresetList.getSelectedValue();
             if (sel == null) {
-                JOptionPane.showMessageDialog(this, "Сначала выберите тип оборудования слева",
-                        "Комплектация по умолчанию", JOptionPane.INFORMATION_MESSAGE);
+                JOptionPane.showMessageDialog(this, libraryText("selectAnEquipmentTypeOnTheLeft"),
+                        libraryText("defaultLoadout"), JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
             if (model.cardTemplatesOf(sel).isEmpty()) {
-                JOptionPane.showMessageDialog(this, "У этого оборудования ещё нет карт-шаблонов — сначала"
-                        + " добавьте хотя бы одну кнопкой «Добавить карту»", "Комплектация по умолчанию",
+                JOptionPane.showMessageDialog(this, libraryText("addAtLeastOneTemplateUsingAdd"), libraryText("defaultLoadout"),
                         JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
@@ -1450,7 +1439,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
             if (target == null) return;
             List<String> order = new AssembleCardsDialog(topWindow(), target, model.cardTemplatesOf(target),
                     target.getDefaultCardTemplateIds(),
-                    "Комплектация по умолчанию — " + target.getName(), "Сохранить по умолчанию").showDialog();
+                    UiText.get("libraryForms", "library.defaultConfiguration", target.getName()), UiText.get("libraryForms", "library.saveDefaults")).showDialog();
             if (order != null) {
                 tryRun(() -> model.setDefaultCardLoadout(target, order));
             }
@@ -1463,7 +1452,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         right.add(rightCrud);
         right.add(UiKit.vgap(6));
 
-        String signalPresetSharedTip = "Общие элементы редактируются только через админ-консоль";
+        String signalPresetSharedTip = UiText.get("libraryForms", "library.sharedHint");
         signalPresetList.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 refreshSignalCards();
@@ -1480,18 +1469,17 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
             cardDel.setEnabled(sel != null);
             defaultLoadoutBtn.setEnabled(sel != null);
             String tip = shared ? signalPresetSharedTip : null;
-            String forkTip = shared ? "Общий элемент — при правке будет создана личная копия" : null;
+            String forkTip = shared ? UiText.get("libraryForms", "library.createsCopy") : null;
             edit.setToolTipText(tip);
             del.setToolTipText(tip);
             propose.setToolTipText(tip);
             cardAdd.setToolTipText(forkTip);
-            cardEdit.setToolTipText(forkTip != null ? forkTip : "Открыть выбранную карту на редактирование (двойной клик по карте)");
+            cardEdit.setToolTipText(forkTip != null ? forkTip : libraryText("openTheSelectedCardForEditingOr"));
             cardCopy.setToolTipText(forkTip != null ? forkTip
-                    : "Скопировать карты-шаблоны из другого оборудования в выбранное");
+                    : libraryText("copyCardTemplatesFromOtherEquipmentTo"));
             cardDel.setToolTipText(forkTip);
             defaultLoadoutBtn.setToolTipText(forkTip != null ? forkTip
-                    : "Задать комплектацию, с которой будет стартовать сборка узла из этого"
-                            + " пресета в общей схеме, вместо пустого списка каждый раз");
+                    : libraryText("chooseTheInitialCardsForNewBlocks"));
         });
 
         JSplitPane presetsAndCards = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, right);
@@ -1508,7 +1496,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         // а BorderLayout/BoxLayout сами передают эту фактическую ширину вниз до
         // split, не требуя дублирующего предела здесь же.
 
-        return (JPanel) UiKit.dynamicSection("Оборудование сигнала (пресеты для схемы)", listSectionBody(split));
+        return (JPanel) UiKit.dynamicSection(libraryText("signalEquipmentDiagramPresets"), listSectionBody(split));
     }
 
     /** «Копировать из…»: диалог «оборудование-источник + какие карты», копии добавляются в {@code picked}
@@ -1521,8 +1509,8 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
             }
         }
         if (sources.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Нет другого оборудования с картами, откуда можно копировать",
-                    "Копирование карт", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, libraryText("noOtherEquipmentHasCardsToCopy"),
+                    libraryText("copyCards"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         JComboBox<EquipmentPreset> sourceBox = new JComboBox<>(sources.toArray(new EquipmentPreset[0]));
@@ -1553,15 +1541,15 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
 
         JPanel content = new JPanel(new java.awt.BorderLayout(4, 4));
         JPanel top = new JPanel(new java.awt.BorderLayout(4, 4));
-        top.add(new javax.swing.JLabel("Откуда:"), java.awt.BorderLayout.WEST);
+        top.add(new javax.swing.JLabel(libraryText("copyFrom2")), java.awt.BorderLayout.WEST);
         top.add(sourceBox, java.awt.BorderLayout.CENTER);
         content.add(top, java.awt.BorderLayout.NORTH);
         JScrollPane pickScroll = new JScrollPane(cardPick);
         pickScroll.setPreferredSize(new Dimension(420, 200));
         content.add(pickScroll, java.awt.BorderLayout.CENTER);
-        content.add(new javax.swing.JLabel("В «" + picked.getName() + "» (Ctrl/Shift — несколько карт):"),
+        content.add(new javax.swing.JLabel(UiText.get("libraryForms", "library.cardDestination", picked.getName())),
                 java.awt.BorderLayout.SOUTH);
-        if (JOptionPane.showConfirmDialog(this, content, "Копировать карты из другого оборудования",
+        if (JOptionPane.showConfirmDialog(this, content, libraryText("copyCardsFromOtherEquipment"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
             return;
         }
@@ -1579,7 +1567,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
     /** « · серия X» в строке списка пресетов (серия задана и есть в локальной библиотеке). */
     private String seriesSuffix(EquipmentPreset p) {
         com.vjstb.ledscheme.model.EquipmentSeries s = model.seriesOf(p);
-        return s == null ? "" : " · серия " + s.getName();
+        return s == null ? "" : UiText.get("libraryForms", "library.seriesSuffix", s.getName());
     }
 
     /** Строка под списком карт: серия модели и её лимиты входных/выходных карт (запрос 2026-10-02). */
@@ -1594,19 +1582,18 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         }
         StringBuilder sb = new StringBuilder();
         if (series == null && sel.getSeriesId() != null) {
-            sb.append("Серия модели не найдена в локальной библиотеке — обновите библиотеку с сервера");
+            sb.append(UiText.get("libraryForms", "library.missingSeries"));
         }
         if (series != null) {
-            sb.append("Серия «").append(series.getName()).append("» (карты серии правятся в админ-консоли)");
+            sb.append(UiText.get("libraryForms", "library.series", series.getName()));
         }
         if (sel.getMaxInputCards() != null || sel.getMaxOutputCards() != null) {
             if (sb.length() > 0) {
                 sb.append(" · ");
             }
-            sb.append("лимит: входных ")
-                    .append(sel.getMaxInputCards() == null ? "∞" : sel.getMaxInputCards())
-                    .append(", выходных ")
-                    .append(sel.getMaxOutputCards() == null ? "∞" : sel.getMaxOutputCards());
+            sb.append(UiText.get("libraryForms", "library.seriesLimits",
+                    sel.getMaxInputCards() == null ? "∞" : sel.getMaxInputCards().toString(),
+                    sel.getMaxOutputCards() == null ? "∞" : sel.getMaxOutputCards().toString()));
         }
         return sb.toString();
     }
@@ -1724,7 +1711,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
     }
 
     private boolean confirm(String msg) {
-        return JOptionPane.showConfirmDialog(this, msg, "Подтверждение", JOptionPane.OK_CANCEL_OPTION)
+        return JOptionPane.showConfirmDialog(this, msg, libraryText("confirm"), JOptionPane.OK_CANCEL_OPTION)
                 == JOptionPane.OK_OPTION;
     }
 
@@ -1738,10 +1725,10 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         for (String n : existingNames) {
             taken.add(n.toLowerCase());
         }
-        String candidate = baseName + " (копия)";
+        String candidate = UiText.get("libraryForms", "library.copyName", baseName);
         int n = 2;
         while (taken.contains(candidate.toLowerCase())) {
-            candidate = baseName + " (копия " + n + ")";
+            candidate = UiText.get("libraryForms", "library.numberedCopy", baseName, n);
             n++;
         }
         return candidate;
@@ -1796,9 +1783,8 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         if (!model.isSharedEquipmentPreset(preset.getId())) {
             return preset;
         }
-        int r = JOptionPane.showConfirmDialog(this, "«" + preset.getName() + "» — общий элемент, его нельзя править"
-                + " напрямую.\nСоздать личную копию и править её? Оригинал не изменится.",
-                "Общий элемент", JOptionPane.OK_CANCEL_OPTION);
+        int r = JOptionPane.showConfirmDialog(this, UiText.get("libraryForms", "library.confirmCopy", preset.getName()),
+                libraryText("sharedItem"), JOptionPane.OK_CANCEL_OPTION);
         if (r != JOptionPane.OK_OPTION) {
             return null;
         }
@@ -1828,7 +1814,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         try {
             r.run();
         } catch (RuntimeException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), libraryText("error"), JOptionPane.ERROR_MESSAGE);
         }
     }
 

@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -57,11 +59,7 @@ public final class NovaLctScreenOrder {
                 Entry a = ordered.get(i);
                 Entry b = ordered.get(j);
                 if (a.card() == b.card() && a.port() > b.port()) {
-                    return "«" + a.label() + "» (Screen" + (i + 1) + ", порт " + (a.port() + 1)
-                            + ") не может идти раньше «" + b.label() + "» (Screen" + (j + 1) + ", порт "
-                            + (b.port() + 1) + ") — на одной Sending Card " + (a.card() + 1)
-                            + " экран с большим номером порта не должен получать меньший номер Screen,"
-                            + " иначе NovaLCT отклонит файл. Измените расключение портов.";
+                    return modelMessage("nova.screenOrder", a.label(), (i + 1), (a.port() + 1), b.label(), (j + 1), (b.port() + 1), (a.card() + 1));
                 }
             }
         }
@@ -74,10 +72,7 @@ public final class NovaLctScreenOrder {
         for (int i = 0; i < ordered.size(); i++) {
             for (int j = i + 1; j < ordered.size(); j++) {
                 if (ordered.get(i).card() > ordered.get(j).card()) {
-                    return "Порядок идёт не по возрастанию Sending Card («" + ordered.get(i).label()
-                            + "» на карте " + (ordered.get(i).card() + 1) + " раньше «" + ordered.get(j).label()
-                            + "» на карте " + (ordered.get(j).card() + 1)
-                            + "). Такой порядок реальной загрузкой в NovaLCT не проверялся — проверьте файл.";
+                    return modelMessage("nova.senderOrder", ordered.get(i).label(), (ordered.get(i).card() + 1), ordered.get(j).label(), (ordered.get(j).card() + 1));
                 }
             }
         }

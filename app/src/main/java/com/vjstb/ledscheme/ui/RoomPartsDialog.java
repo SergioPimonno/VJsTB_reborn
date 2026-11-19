@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.PhysicalPart;
 import com.vjstb.ledscheme.service.room.RoomPart;
 import com.vjstb.ledscheme.service.room.RoomShape;
@@ -49,11 +50,11 @@ public final class RoomPartsDialog extends JDialog {
     private static final Map<String, double[]> PRESETS = new LinkedHashMap<>();
 
     static {
-        PRESETS.put("Панель", new double[] {1470, 70, 850, 0, 0, 900});
-        PRESETS.put("Колонна", new double[] {100, 100, 840, 0, 0, 60});
-        PRESETS.put("Основание", new double[] {600, 600, 60, 0, 0, 0});
-        PRESETS.put("Короб", new double[] {600, 400, 400, 0, 0, 0});
-        PRESETS.put("Ножка", new double[] {60, 60, 120, 0, 0, 0});
+        PRESETS.put(UiText.get("room", "part.panel"), new double[] {1470, 70, 850, 0, 0, 900});
+        PRESETS.put(UiText.get("room", "part.column"), new double[] {100, 100, 840, 0, 0, 60});
+        PRESETS.put(UiText.get("room", "part.base"), new double[] {600, 600, 60, 0, 0, 0});
+        PRESETS.put(UiText.get("room", "part.box"), new double[] {600, 400, 400, 0, 0, 0});
+        PRESETS.put(UiText.get("room", "part.leg"), new double[] {60, 60, 120, 0, 0, 0});
     }
 
     private final List<PhysicalPart> parts = new ArrayList<>();
@@ -73,7 +74,7 @@ public final class RoomPartsDialog extends JDialog {
     private List<PhysicalPart> result;
 
     private RoomPartsDialog(Window owner, List<PhysicalPart> start, PhysicalPart seed, boolean rackNote) {
-        super(owner, "Блоки формы", ModalityType.APPLICATION_MODAL);
+        super(owner, UiText.get("room", "parts.title"), ModalityType.APPLICATION_MODAL);
         if (start != null && !start.isEmpty()) {
             for (PhysicalPart p : start) {
                 parts.add(p.copy());
@@ -97,9 +98,9 @@ public final class RoomPartsDialog extends JDialog {
             b.addActionListener(e -> addPreset(key));
             add.add(b);
         }
-        JButton dup = new JButton("Дублировать");
+        JButton dup = new JButton(UiText.get("room", "duplicate"));
         dup.addActionListener(e -> duplicate());
-        JButton del = new JButton("Убрать");
+        JButton del = new JButton(UiText.get("room", "remove"));
         del.addActionListener(e -> remove());
         add.add(dup);
         add.add(del);
@@ -110,21 +111,21 @@ public final class RoomPartsDialog extends JDialog {
         left.setPreferredSize(new Dimension(250, 360));
 
         JPanel fields = new JPanel(new GridLayout(0, 2, 8, 4));
-        fields.add(new JLabel("Название блока"));
+        fields.add(new JLabel(UiText.get("room", "part.name")));
         fields.add(nameField);
-        fields.add(new JLabel("Ширина, мм"));
+        fields.add(new JLabel(UiText.get("room", "widthMm")));
         fields.add(widthSp);
-        fields.add(new JLabel("Глубина, мм"));
+        fields.add(new JLabel(UiText.get("room", "depthMm")));
         fields.add(depthSp);
-        fields.add(new JLabel("Высота, мм"));
+        fields.add(new JLabel(UiText.get("room", "heightMm")));
         fields.add(heightSp);
-        fields.add(new JLabel("Сдвиг вправо, мм"));
+        fields.add(new JLabel(UiText.get("room", "part.right")));
         fields.add(xSp);
-        fields.add(new JLabel("Сдвиг к лицу, мм"));
+        fields.add(new JLabel(UiText.get("room", "part.front")));
         fields.add(ySp);
-        fields.add(new JLabel("Над полом, мм"));
+        fields.add(new JLabel(UiText.get("room", "part.floor")));
         fields.add(zSp);
-        fields.add(new JLabel("Вес блока, кг"));
+        fields.add(new JLabel(UiText.get("room", "part.weight")));
         fields.add(kgSp);
 
         JPanel right = new JPanel(new BorderLayout(0, 8));
@@ -132,28 +133,27 @@ public final class RoomPartsDialog extends JDialog {
         right.add(preview, BorderLayout.CENTER);
         right.add(total, BorderLayout.SOUTH);
 
-        JButton ok = new JButton("Сохранить");
+        JButton ok = new JButton(UiText.get("room", "save"));
         ok.addActionListener(e -> {
             result = new ArrayList<>(parts);
             dispose();
         });
-        JButton one = new JButton("Одной коробкой");
-        one.setToolTipText("Убрать блоки: позиция снова одна коробка по общим размерам");
+        JButton one = new JButton(UiText.get("room", "part.single"));
+        one.setToolTipText(UiText.get("room", "part.singleTip"));
         one.addActionListener(e -> {
             result = new ArrayList<>();
             dispose();
         });
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(UiText.get("room", "cancel"));
         cancel.addActionListener(e -> dispose());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         buttons.add(one);
         buttons.add(ok);
         buttons.add(cancel);
 
-        String note = "Блок — прямоугольная коробка. Общий габарит и вес позиции считаются по всем блокам; центр позиции — центр "
-                + "габарита. Низ блока над полом — «Над полом» (подвес, ножки, колонна над основанием).";
+        String note = UiText.get("room", "part.hint");
         if (rackNote) {
-            note += " У позиции «В стойку» форма в стойке не рисуется — блоки пригодятся, если переключить «Отдельно».";
+            note += UiText.get("room", "part.rackHint");
         }
         JPanel content = new JPanel(new BorderLayout(12, 8));
         content.setBorder(BorderFactory.createEmptyBorder(12, 14, 10, 14));
@@ -225,7 +225,7 @@ public final class RoomPartsDialog extends JDialog {
     }
 
     private static String label(PhysicalPart p) {
-        String n = p.getName() == null || p.getName().isBlank() ? "Блок" : p.getName();
+        String n = p.getName() == null || p.getName().isBlank() ? UiText.get("room", "part") : p.getName();
         return n + "  ·  " + Math.round(p.getWidthMm()) + "×" + Math.round(p.getDepthMm()) + "×" + Math.round(p.getHeightMm());
     }
 
@@ -312,9 +312,10 @@ public final class RoomPartsDialog extends JDialog {
         List<RoomPart> shape = RoomShape.fromModel(parts);
         double[] bb = RoomShape.bbox(shape);
         double kg = RoomShape.totalKg(shape);
-        total.setText(parts.isEmpty() ? "Блоков нет — позиция будет одной коробкой по общим размерам."
-                : "Габарит: " + Math.round(bb[0] * 10) + "×" + Math.round(bb[1] * 10) + "×" + Math.round(bb[2] * 10) + " мм"
-                        + (kg > 0 ? " · вес блоков " + (Math.round(kg * 10) / 10.0) + " кг" : "") + " · блоков: " + parts.size());
+        total.setText(parts.isEmpty() ? UiText.get("room", "parts.none")
+                : UiText.get("room", "parts.total",
+                        Math.round(bb[0] * 10), Math.round(bb[1] * 10), Math.round(bb[2] * 10), (kg > 0 ? UiText.get("room", "parts.weightDetail",
+                                (Math.round(kg * 10) / 10.0)) : ""), parts.size()));
         preview.set(parts, list.getSelectedIndex());
     }
 
@@ -352,8 +353,8 @@ public final class RoomPartsDialog extends JDialog {
             paintView(g, th, 0, half, bb, true);
             paintView(g, th, half, getWidth() - half, bb, false);
             g.setColor(th.muted);
-            g.drawString("Спереди", 8, 14);
-            g.drawString("Сверху", half + 8, 14);
+            g.drawString(UiText.get("room", "front"), 8, 14);
+            g.drawString(UiText.get("room", "top"), half + 8, 14);
             g.setColor(th.grid);
             g.drawLine(half, 0, half, getHeight());
             g.dispose();

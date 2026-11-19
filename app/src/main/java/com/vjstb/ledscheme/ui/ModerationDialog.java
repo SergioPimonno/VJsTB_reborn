@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vjstb.ledscheme.settings.SettingsManager;
@@ -37,23 +39,23 @@ public class ModerationDialog extends JDialog {
     private final JList<ProposalClient.ProposalDto> list = new JList<>(listModel);
     private final JLabel status = new JLabel(" ");
     private final JTextField note = new JTextField();
-    private final JButton approve = new JButton("Одобрить");
-    private final JButton reject = new JButton("Отклонить");
+    private final JButton approve = new JButton(libraryText("approve"));
+    private final JButton reject = new JButton(libraryText("reject"));
     private final SettingsManager settings;
 
     public static void show(Window owner, SettingsManager settings) {
         String role = settings.getSettings().getAuthRole();
         if (!"MODERATOR".equals(role) && !"ADMIN".equals(role)) {
             JOptionPane.showMessageDialog(owner,
-                    "Нужна роль модератора/админа. Войдите под соответствующим аккаунтом (Настройки → Аккаунт…).",
-                    "Недостаточно прав", JOptionPane.INFORMATION_MESSAGE);
+                    libraryText("signInWithAModeratorOrAdministrator"),
+                    libraryText("insufficientPermissions"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         new ModerationDialog(owner, settings).setVisible(true);
     }
 
     private ModerationDialog(Window owner, SettingsManager settings) {
-        super(owner, "Модерация предложений", ModalityType.APPLICATION_MODAL);
+        super(owner, libraryText("reviewProposals"), ModalityType.APPLICATION_MODAL);
         this.settings = settings;
 
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -69,7 +71,7 @@ public class ModerationDialog extends JDialog {
         bottom.setLayout(new BoxLayout(bottom, BoxLayout.Y_AXIS));
 
         JPanel noteRow = new JPanel(new BorderLayout(6, 0));
-        noteRow.add(new JLabel("Комментарий модератора:"), BorderLayout.WEST);
+        noteRow.add(new JLabel(libraryText("moderatorComment")), BorderLayout.WEST);
         noteRow.add(note, BorderLayout.CENTER);
         bottom.add(noteRow);
         bottom.add(Box.createVerticalStrut(6));
@@ -79,7 +81,7 @@ public class ModerationDialog extends JDialog {
         bottom.add(status);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(libraryText("close"));
         close.addActionListener(e -> dispose());
         approve.setEnabled(false);
         reject.setEnabled(false);
@@ -105,25 +107,25 @@ public class ModerationDialog extends JDialog {
     }
 
     private String summaryLine(ProposalClient.ProposalDto p) {
-        return "[" + p.libraryItemKind() + "] " + nameFromDraft(p.draftJson()) + " — автор: " + p.authorUserId();
+        return libraryText("proposal.author", p.libraryItemKind(), nameFromDraft(p.draftJson()), p.authorUserId());
     }
 
     private String detailLine(ProposalClient.ProposalDto p) {
-        return "Обоснование: " + p.justification();
+        return libraryText("proposal.justification", p.justification());
     }
 
     private String nameFromDraft(String draftJson) {
         try {
             JsonNode node = new ObjectMapper().readTree(draftJson);
             JsonNode name = node.get("name");
-            return name != null && !name.isNull() ? name.asText() : "(без имени)";
+            return name != null && !name.isNull() ? name.asText() : libraryText("proposal.unnamed");
         } catch (Exception malformedDraftJson) {
-            return "(без имени)";
+            return libraryText("proposal.unnamed");
         }
     }
 
     private void loadPending() {
-        status.setText("Загрузка…");
+        status.setText(libraryText("loading"));
         String token = settings.getSettings().getAuthToken();
         new SwingWorker<List<ProposalClient.ProposalDto>, Void>() {
             @Override
@@ -137,9 +139,9 @@ public class ModerationDialog extends JDialog {
                     List<ProposalClient.ProposalDto> items = get();
                     listModel.clear();
                     items.forEach(listModel::addElement);
-                    status.setText(items.isEmpty() ? "Нет предложений на рассмотрении." : " ");
+                    status.setText(items.isEmpty() ? libraryText("noProposalsAwaitingReview") : " ");
                 } catch (Exception ex) {
-                    status.setText(rootMessage(ex));
+                    status.setText(UiKit.errorMessage(ex));
                 }
             }
         }.execute();
@@ -152,7 +154,7 @@ public class ModerationDialog extends JDialog {
         }
         approve.setEnabled(false);
         reject.setEnabled(false);
-        status.setText(approved ? "Одобрение…" : "Отклонение…");
+        status.setText(approved ? libraryText("approving") : libraryText("rejecting"));
         String token = settings.getSettings().getAuthToken();
         String noteText = note.getText().trim();
         new SwingWorker<ProposalClient.ProposalDto, Void>() {
@@ -169,21 +171,13 @@ public class ModerationDialog extends JDialog {
                     get();
                     listModel.removeElement(selected);
                     note.setText("");
-                    status.setText(approved ? "Одобрено." : "Отклонено.");
+                    status.setText(approved ? libraryText("approved") : libraryText("rejected"));
                 } catch (Exception ex) {
-                    status.setText(rootMessage(ex));
+                    status.setText(UiKit.errorMessage(ex));
                     approve.setEnabled(true);
                     reject.setEnabled(true);
                 }
             }
         }.execute();
-    }
-
-    private static String rootMessage(Throwable ex) {
-        Throwable t = ex;
-        while (t.getCause() != null) {
-            t = t.getCause();
-        }
-        return t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
     }
 }

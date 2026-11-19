@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.tz;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.TzBlock;
 
 import com.vjstb.ledscheme.model.ContentCanvas;
@@ -126,13 +127,13 @@ public final class SceneTzDataSource implements TzDataSource {
     public BufferedImage preview3d(String cameraName, boolean content, double timeSec, int widthPx) {
         TzShotProvider p = TzShotProvider.Registry.current();
         if (p == null) {
-            addWarning("Превью 3D-сцены недоступно: модуль «3D-сцена» выключен.");
+            addWarning(UiText.get("sceneMediaUi", "briefPreview.disabled"));
             return null;
         }
         try {
             return p.render(cameraName, content, timeSec, widthPx, Math.max(1, widthPx * 9 / 16));
         } catch (RuntimeException e) {
-            addWarning("Превью 3D-сцены не построено: " + e.getMessage());
+            addWarning(UiText.get("sceneMediaUi", "briefPreview.failed", e.getMessage()));
             return null;
         }
     }

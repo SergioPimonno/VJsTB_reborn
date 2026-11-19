@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.CardPort;
@@ -364,7 +366,7 @@ final class ClassicSchemaRenderer {
             } else {
                 int hintY = rects.isEmpty() ? y + CLASSIC_PORT_ROWS_TOP_OFFSET
                         : rects.get(rects.size() - 1).dotY() + CLASSIC_CONNECTOR_DOT_D + CLASSIC_CONNECTOR_ROW_H;
-                g2.drawString("+" + remaining + " ещё…", x + 10, hintY);
+                g2.drawString(UiText.get("stageDetails", "node.more", remaining), x + 10, hintY);
             }
         }
     }
@@ -460,7 +462,7 @@ final class ClassicSchemaRenderer {
         if (ns.isEmpty() && es.isEmpty()) {
             g2.setColor(panel.style.mutedText);
             g2.setFont(panel.getFont().deriveFont(14f));
-            String msg = "Схема пока пуста. Добавьте узлы оборудования справа.";
+            String msg = UiText.get("stageDetails", "diagram.empty");
             g2.drawString(msg, SchemaCanvasPanel.MARGIN, SchemaCanvasPanel.MARGIN + 20);
             return;
         }
@@ -538,7 +540,7 @@ final class ClassicSchemaRenderer {
                 g2.setStroke(new BasicStroke(1f));
                 g2.drawRoundRect(chip.x, chip.y, chip.width, chip.height, 8, 8);
                 g2.setColor(hasLabel || selected ? panel.style.labelChipText : panel.style.labelChipTextEmpty);
-                String text = hasLabel ? display : "+ подпись";
+                String text = hasLabel ? display : UiText.get("stageDetails", "label.add");
                 Font edgeLabelFont = panel.edgeFont(edge);
                 g2.setFont(edgeLabelFont);
                 g2.drawString(text, chip.x + 7, chip.y + chip.height - g2.getFontMetrics().getDescent() - 2);
@@ -602,7 +604,7 @@ final class ClassicSchemaRenderer {
 
             String title = n.getType() == SchemaNodeType.SCREEN ? panel.resolveScreenLabel(n) : n.getLabel();
             if (title == null || title.isEmpty()) {
-                title = panel.model.categoryLabel(n.getType());
+                title = panel.model.categoryDisplayLabel(n.getType());
             }
             title = panel.withConverterModeTag(n, panel.withControllerLegendTag(n, title));
             g2.setColor(panel.style.titleText);
@@ -640,7 +642,7 @@ final class ClassicSchemaRenderer {
             } else if (!portsOfClassic(n).isEmpty()) {
                 drawConnectorRowsClassic(g2, n, portsOfClassic(n), (int) n.getX(), (int) n.getY(), nw, nh);
             } else {
-                panel.drawClipped(g2, panel.model.categoryLabel(n.getType()), (int) n.getX() + 8, (int) n.getY() + 38, nw - 16);
+                panel.drawClipped(g2, panel.model.categoryDisplayLabel(n.getType()), (int) n.getX() + 8, (int) n.getY() + 38, nw - 16);
             }
 
             panel.paintLoadBadge(g2, n, nodeLoad);

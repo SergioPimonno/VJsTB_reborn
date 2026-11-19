@@ -61,8 +61,8 @@ public final class ApiActivity {
             }
             e = new Entry(); agents.put(key(caller), e);
         }
-        e.name = caller.name() == null ? "Агент" : caller.name().replaceAll("[\\p{Cntrl}]", " ");
-        if (e.name.length() > 80) e.name = e.name.substring(0, 80);
+        e.name = caller.name() == null ? null : caller.name().replaceAll("[\\p{Cntrl}]", " ");
+        if (e.name != null && e.name.length() > 80) e.name = e.name.substring(0, 80);
         e.touched = now;
         return e;
     }
@@ -113,8 +113,13 @@ public final class ApiActivity {
         changed();
     }
     public synchronized List<Agent> snapshot() { return snapshot(null); }
+    /** Only a missing token name receives the local UI caption. A user can name a token "Агент". */
+    public synchronized List<Agent> snapshotForDisplay(String unnamedAgent) { return snapshot(null, unnamedAgent); }
     /** Agents may inspect their own presence; only the local UI sees all connected agents. */
     public synchronized List<Agent> snapshot(ApiCaller caller) {
+        return snapshot(caller, "Агент");
+    }
+    private List<Agent> snapshot(ApiCaller caller, String unnamedAgent) {
         long now = nanos.getAsLong();
         List<Agent> out = new ArrayList<>();
         for (var pair : agents.entrySet()) {
@@ -125,7 +130,7 @@ public final class ApiActivity {
             long age = elapsed(now, e.reported);
             Signal signal = e.state == null ? null : new Signal(e.state, e.summary, e.percent, e.target, age, e.ttl,
                     !Set.of("DONE", "ERROR").contains(e.state) && age > e.ttl);
-            out.add(new Agent(e.id, e.name, view(current, now), view(e.last, now), signal, e.calls.size()));
+            out.add(new Agent(e.id, e.name == null ? unnamedAgent : e.name, view(current, now), view(e.last, now), signal, e.calls.size()));
         }
         return List.copyOf(out);
     }

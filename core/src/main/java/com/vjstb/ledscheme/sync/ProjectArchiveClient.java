@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.sync;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
@@ -53,7 +54,7 @@ public class ProjectArchiveClient {
         private final int currentRevision;
 
         ProjectConflictException(int currentRevision) {
-            super("Проект уже изменён кем-то другим — текущая ревизия " + currentRevision);
+            super(UiText.get("clientErrors", "cloud.revisionConflict", Integer.toString(currentRevision)));
             this.currentRevision = currentRevision;
         }
 
@@ -144,7 +145,7 @@ public class ProjectArchiveClient {
             throw new ProjectConflictException(extractCurrentRevision(response.body()));
         }
         if (response.statusCode() / 100 != 2) {
-            throw new AuthClient.AuthException(response.statusCode(), extractMessage(response.body()));
+            throw new AuthClient.AuthException(response.statusCode(), AuthClient.extractMessage(response.body()));
         }
     }
 
@@ -155,20 +156,6 @@ public class ProjectArchiveClient {
             return value == null ? -1 : Integer.parseInt(value.toString());
         } catch (Exception malformedBody) {
             return -1;
-        }
-    }
-
-    private static String extractMessage(String errorBody) {
-        try {
-            Map<?, ?> parsed = MAPPER.readValue(errorBody, Map.class);
-            Object message = parsed.get("message");
-            if (message != null && !message.toString().isBlank()) {
-                return message.toString();
-            }
-            Object error = parsed.get("error");
-            return error != null ? error.toString() : "неизвестная ошибка";
-        } catch (Exception malformedErrorBody) {
-            return "неизвестная ошибка";
         }
     }
 }

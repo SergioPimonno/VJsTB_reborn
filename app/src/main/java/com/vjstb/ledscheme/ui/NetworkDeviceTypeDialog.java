@@ -1,11 +1,14 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.NetworkDeviceCategory;
 import com.vjstb.ledscheme.model.NetworkDeviceType;
+import com.vjstb.ledscheme.service.NetworkDeviceLabels;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Window;
 import javax.swing.BorderFactory;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -37,8 +40,11 @@ public class NetworkDeviceTypeDialog extends JDialog {
     private NetworkDeviceType result;
 
     public NetworkDeviceTypeDialog(Window owner, NetworkDeviceType existing) {
-        super(owner, existing == null ? "Новый тип сетевого оборудования" : "Редактирование типа оборудования",
+        super(owner, existing == null ? UiText.get("network", "type.new") : UiText.get("network", "type.edit"),
                 ModalityType.APPLICATION_MODAL);
+        DefaultListCellRenderer categoryRenderer = new DefaultListCellRenderer();
+        categoryCombo.setRenderer((list, value, index, selected, focus) -> categoryRenderer.getListCellRendererComponent(
+                list, NetworkDeviceLabels.categoryLabel(value), index, selected, focus));
         existingId = existing != null ? existing.getId() : null;
         if (existing != null) {
             nameField.setText(existing.getName());
@@ -54,17 +60,17 @@ public class NetworkDeviceTypeDialog extends JDialog {
 
         JPanel top = new JPanel();
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
-        top.add(row("Название", nameField));
-        top.add(row("Категория", categoryCombo));
-        top.add(row("Число сетевых портов (Ethernet)", ethernetPortCountSpinner));
-        top.add(row("Число оптических портов", opticalPortCountSpinner));
-        top.add(row("Описание", descriptionField));
-        top.add(row("Производитель", companyField));
+        top.add(row(UiText.get("network", "name"), nameField));
+        top.add(row(UiText.get("network", "category"), categoryCombo));
+        top.add(row(UiText.get("network", "type.ethernet"), ethernetPortCountSpinner));
+        top.add(row(UiText.get("network", "type.fiber"), opticalPortCountSpinner));
+        top.add(row(UiText.get("network", "description"), descriptionField));
+        top.add(row(UiText.get("network", "manufacturer"), companyField));
         content.add(top, BorderLayout.NORTH);
 
-        JButton ok = new JButton("Сохранить");
+        JButton ok = new JButton(UiText.get("network", "save"));
         ok.addActionListener(e -> onOk());
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(UiText.get("network", "cancel"));
         cancel.addActionListener(e -> {
             result = null;
             dispose();
@@ -103,7 +109,7 @@ public class NetworkDeviceTypeDialog extends JDialog {
     private void onOk() {
         String name = nameField.getText().trim();
         if (name.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Укажите название типа оборудования", "Проверка данных",
+            JOptionPane.showMessageDialog(this, UiText.get("network", "type.nameRequired"), UiText.get("network", "validation"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }

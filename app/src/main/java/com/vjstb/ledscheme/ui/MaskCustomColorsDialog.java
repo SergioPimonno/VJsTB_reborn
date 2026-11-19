@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.settings.SettingsManager;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -36,7 +37,7 @@ public final class MaskCustomColorsDialog {
                                SettingsManager settings) {
         Color[] colors = {initialA, initialB};
         JDialog dlg = new JDialog(SwingUtilities.getWindowAncestor(owner),
-                "Свои цвета маски — " + screenName, JDialog.ModalityType.APPLICATION_MODAL);
+                UiText.get("sceneMediaUi", "maskColors.title", screenName), JDialog.ModalityType.APPLICATION_MODAL);
 
         JPanel preview = new JPanel() {
             @Override
@@ -65,7 +66,7 @@ public final class MaskCustomColorsDialog {
             buttons[i] = b;
             b.setPreferredSize(new Dimension(170, 28));
             b.addActionListener(e -> {
-                Color picked = UiKit.showColorChooser(dlg, idx == 0 ? "Цвет 1" : "Цвет 2", colors[idx],
+                Color picked = UiKit.showColorChooser(dlg, idx == 0 ? UiText.get("sceneMediaUi", "maskColors.first") : UiText.get("sceneMediaUi", "maskColors.second"), colors[idx],
                         settings, RecentColorsChooserPanel.Channel.MASKS);
                 if (picked != null) {
                     colors[idx] = new Color(picked.getRGB() & 0xFFFFFF);
@@ -88,13 +89,13 @@ public final class MaskCustomColorsDialog {
             result[0] = new Color[]{colors[0], colors[1]};
             dlg.dispose();
         });
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(UiText.get("sceneMediaUi", "maskColors.cancel"));
         cancel.addActionListener(e -> dlg.dispose());
         JPanel buttonRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 8));
         buttonRow.add(cancel);
         buttonRow.add(ok);
 
-        JLabel hint = new JLabel("Клетки кабинетов маски чередуют Цвет 1 и Цвет 2.");
+        JLabel hint = new JLabel(UiText.get("sceneMediaUi", "maskColors.hint"));
         hint.setForeground(Palette.MUTED);
         hint.setBorder(BorderFactory.createEmptyBorder(8, 12, 0, 12));
 
@@ -111,7 +112,7 @@ public final class MaskCustomColorsDialog {
     }
 
     private static void refreshSwatch(JButton b, int idx, Color c) {
-        b.setText((idx == 0 ? "Цвет 1  " : "Цвет 2  ") + hex(c));
+        b.setText(UiText.get("sceneMediaUi", "maskColors.swatch", idx + 1, hex(c)));
         b.setBackground(c);
         b.setOpaque(true);
         b.setForeground(luminance(c) > 140 ? Color.BLACK : Color.WHITE);

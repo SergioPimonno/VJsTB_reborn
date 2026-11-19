@@ -17,19 +17,19 @@ import javax.swing.event.DocumentListener;
  * SDI/Ethernet/...), затем версия — из СОБСТВЕННОГО списка версий этого вида
  * (см. {@link InterfaceType}, справочник — этап «Библиотеки»/админский режим).
  * Виды без версий (например XLR/BNC) используются одним названием без версии.
- * "Другое (свой текст)…" — сентинел для всего, что вне справочника, включая
+ * «Другое (свой текст)…» — отдельный пункт для всего, что вне справочника, включая
  * уже сохранённые ранее произвольные строки — без него старые данные, не
  * совпавшие ни с одним видом/версией, были бы не показать/не отредактировать.
  */
 public class InterfaceTypeVersionPicker extends JPanel {
 
-    private static final String CUSTOM = "Другое (свой текст)…";
+    private static final LibraryFormChoice CUSTOM = new LibraryFormChoice("interfacePicker.custom");
     private static final String CARD_VERSION = "version";
     private static final String CARD_CUSTOM = "custom";
     private static final String CARD_NONE = "none";
 
     private final AppModel model;
-    private final JComboBox<String> familyCombo = new JComboBox<>();
+    private final JComboBox<Object> familyCombo = new JComboBox<>();
     private final JComboBox<String> versionCombo = new JComboBox<>();
     private final JTextField customField = new JTextField();
     private final CardLayout versionCards = new CardLayout();
@@ -123,8 +123,7 @@ public class InterfaceTypeVersionPicker extends JPanel {
     public void setValue(String label) {
         String value = label == null ? "" : label;
         for (int i = 0; i < familyCombo.getItemCount(); i++) {
-            String name = familyCombo.getItemAt(i);
-            if (CUSTOM.equals(name)) {
+            if (!(familyCombo.getItemAt(i) instanceof String name)) {
                 continue;
             }
             InterfaceType t = model.interfaceTypeByName(name);

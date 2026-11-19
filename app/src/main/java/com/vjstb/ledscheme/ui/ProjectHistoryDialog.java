@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vjstb.ledscheme.model.Project;
@@ -50,7 +52,7 @@ public class ProjectHistoryDialog extends JDialog {
 
     ProjectHistoryDialog(Window owner, ProjectArchiveClient client, String token, String cloudProjectId,
                           String projectName, AppModel model, Runnable onChanged) {
-        super(owner, "История версий — " + projectName, ModalityType.APPLICATION_MODAL);
+        super(owner, libraryText("history.title", projectName), ModalityType.APPLICATION_MODAL);
         this.client = client;
         this.token = token;
         this.cloudProjectId = cloudProjectId;
@@ -62,7 +64,8 @@ public class ProjectHistoryDialog extends JDialog {
 
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setCellRenderer(new NamedRenderer<ProjectArchiveClient.VersionSummaryDto>(
-                d -> "Ревизия " + d.revision(), d -> "сохранил: " + d.savedByUsername() + " · " + d.savedAt()));
+                d -> libraryText("history.revision", d.revision()),
+                d -> libraryText("history.savedBy", d.savedByUsername(), d.savedAt())));
         JScrollPane listScroll = new JScrollPane(list);
         listScroll.setPreferredSize(new Dimension(420, 260));
         content.add(listScroll, BorderLayout.CENTER);
@@ -71,13 +74,13 @@ public class ProjectHistoryDialog extends JDialog {
         status.setForeground(Palette.MUTED);
         bottom.add(status, BorderLayout.WEST);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 4));
-        JButton downloadVersion = new JButton("Скачать как копию");
+        JButton downloadVersion = new JButton(libraryText("downloadAsACopy"));
         downloadVersion.addActionListener(e -> downloadSelected());
         buttons.add(downloadVersion);
-        JButton restore = new JButton("Восстановить как текущую");
+        JButton restore = new JButton(libraryText("restoreAsCurrent"));
         restore.addActionListener(e -> restoreSelected());
         buttons.add(restore);
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(libraryText("close"));
         close.addActionListener(e -> dispose());
         buttons.add(close);
         bottom.add(buttons, BorderLayout.EAST);
@@ -91,7 +94,7 @@ public class ProjectHistoryDialog extends JDialog {
     }
 
     private void load() {
-        status.setText("Загрузка…");
+        status.setText(libraryText("loading"));
         new SwingWorker<List<ProjectArchiveClient.VersionSummaryDto>, Void>() {
             @Override
             protected List<ProjectArchiveClient.VersionSummaryDto> doInBackground() throws Exception {
@@ -104,9 +107,9 @@ public class ProjectHistoryDialog extends JDialog {
                     List<ProjectArchiveClient.VersionSummaryDto> items = get();
                     listModel.clear();
                     items.forEach(listModel::addElement);
-                    status.setText(items.isEmpty() ? "Истории пока нет." : " ");
+                    status.setText(items.isEmpty() ? libraryText("noVersionHistoryYet") : " ");
                 } catch (Exception ex) {
-                    status.setText(CloudProjectsDialog.rootMessage(ex));
+                    status.setText(UiKit.errorMessage(ex));
                 }
             }
         }.execute();
@@ -118,10 +121,10 @@ public class ProjectHistoryDialog extends JDialog {
     private void downloadSelected() {
         ProjectArchiveClient.VersionSummaryDto selected = list.getSelectedValue();
         if (selected == null) {
-            status.setText("Выберите версию в списке.");
+            status.setText(libraryText("selectAVersionFromTheList"));
             return;
         }
-        status.setText("Скачивание…");
+        status.setText(libraryText("downloading"));
         new SwingWorker<Project, Void>() {
             @Override
             protected Project doInBackground() throws Exception {
@@ -136,10 +139,9 @@ public class ProjectHistoryDialog extends JDialog {
             protected void done() {
                 try {
                     Project imported = model.importProject(get());
-                    status.setText("Скачано как новая копия «" + imported.getName() + "» (ревизия "
-                            + selected.revision() + ").");
+                    status.setText(libraryText("history.downloaded", imported.getName(), selected.revision()));
                 } catch (Exception ex) {
-                    status.setText(CloudProjectsDialog.rootMessage(ex));
+                    status.setText(UiKit.errorMessage(ex));
                 }
             }
         }.execute();
@@ -148,17 +150,16 @@ public class ProjectHistoryDialog extends JDialog {
     private void restoreSelected() {
         ProjectArchiveClient.VersionSummaryDto selected = list.getSelectedValue();
         if (selected == null) {
-            status.setText("Выберите версию в списке.");
+            status.setText(libraryText("selectAVersionFromTheList"));
             return;
         }
         int confirm = JOptionPane.showConfirmDialog(this,
-                "Сделать ревизию " + selected.revision() + " новой текущей версией проекта в облаке?\n"
-                        + "Ничего не удаляется — это добавит ещё одну запись в историю с этим содержимым.",
-                "Восстановление версии", JOptionPane.YES_NO_OPTION);
+                libraryText("history.restore", selected.revision()),
+                libraryText("restoreVersion"), JOptionPane.YES_NO_OPTION);
         if (confirm != JOptionPane.YES_OPTION) {
             return;
         }
-        status.setText("Восстановление…");
+        status.setText(libraryText("restoring"));
         new SwingWorker<ProjectArchiveClient.ProjectDto, Void>() {
             @Override
             protected ProjectArchiveClient.ProjectDto doInBackground() throws Exception {
@@ -169,11 +170,11 @@ public class ProjectHistoryDialog extends JDialog {
             protected void done() {
                 try {
                     ProjectArchiveClient.ProjectDto restored = get();
-                    status.setText("Восстановлено как ревизия " + restored.revision() + ".");
+                    status.setText(libraryText("history.restored", restored.revision()));
                     onChanged.run();
                     load();
                 } catch (Exception ex) {
-                    status.setText(CloudProjectsDialog.rootMessage(ex));
+                    status.setText(UiKit.errorMessage(ex));
                 }
             }
         }.execute();

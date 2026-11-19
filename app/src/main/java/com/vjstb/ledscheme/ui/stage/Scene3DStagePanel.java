@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui.stage;
 
+import com.vjstb.ledscheme.i18n.UiText;
+import com.vjstb.ledscheme.ui.OutputPaths;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Scene;
 import com.vjstb.ledscheme.model.Screen;
@@ -71,10 +73,10 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
     private final JSpinner ySpin = metersSpinner(-20, 200);
     private final JSpinner zSpin = metersSpinner(-200, 200);
     private final JSpinner yawSpin = new JSpinner(new SpinnerNumberModel(0.0, -180.0, 180.0, 5.0));
-    private final JCheckBox visibleCheck = new JCheckBox("Показывать экран");
-    private final JCheckBox maskCheck = new JCheckBox("Маска сверху (иначе кабинеты)");
-    private final JCheckBox contentCheck = new JCheckBox("Контент слоёв (вместо кабинетов)");
-    private final JCheckBox labelsCheck = new JCheckBox("Подписи экранов");
+    private final JCheckBox visibleCheck = new JCheckBox(UiText.get("sceneMediaUi", "scene.showScreen"));
+    private final JCheckBox maskCheck = new JCheckBox(UiText.get("sceneMediaUi", "scene.overlay"));
+    private final JCheckBox contentCheck = new JCheckBox(UiText.get("sceneMediaUi", "scene.layers"));
+    private final JCheckBox labelsCheck = new JCheckBox(UiText.get("sceneMediaUi", "scene.labels"));
     /** Момент таймлайна для кадров контента, секунды (воспроизведение — следующая волна). */
     private double contentTimeSec;
     private final JComboBox<StageVizCamera> cameraCombo = new JComboBox<>();
@@ -211,14 +213,14 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         layoutRow.add(layoutCombo, BorderLayout.CENTER);
         JPanel layoutBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
         JButton add = new JButton("+");
-        add.setToolTipText("Новая раскладка");
+        add.setToolTipText(UiText.get("sceneMediaUi", "scene.newLayout"));
         add.addActionListener(e -> onAddLayout());
-        JButton rename = new JButton("Имя");
+        JButton rename = new JButton(UiText.get("sceneMediaUi", "scene.rename"));
         rename.addActionListener(e -> onRenameLayout());
-        JButton dup = new JButton("Копия");
+        JButton dup = new JButton(UiText.get("sceneMediaUi", "scene.duplicate"));
         dup.addActionListener(e -> onDuplicateLayout());
         JButton del = new JButton("✕");
-        del.setToolTipText("Удалить раскладку");
+        del.setToolTipText(UiText.get("sceneMediaUi", "scene.deleteLayout"));
         del.addActionListener(e -> onDeleteLayout());
         layoutBtns.add(add);
         layoutBtns.add(rename);
@@ -227,7 +229,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         JPanel layoutBox = UiKit.vbox();
         layoutBox.add(layoutRow);
         layoutBox.add(layoutBtns);
-        side.add(UiKit.section("Раскладка 3D-сцены", layoutBox));
+        side.add(UiKit.section(UiText.get("sceneMediaUi", "scene.layout"), layoutBox));
 
         screenList.setCellRenderer(new DefaultListCellRenderer() {
             @Override
@@ -235,7 +237,8 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
                 Screen s = (Screen) value;
                 StageVizLayout l = currentLayout();
                 StageVizPlacement p = l != null ? l.placementFor(s.getId()) : null;
-                String text = s.getName() + (p != null && !p.isVisible() ? "  (скрыт)" : "");
+                String text = p != null && !p.isVisible()
+                        ? UiText.get("sceneMediaUi", "scene.hidden", s.getName()) : s.getName();
                 return super.getListCellRendererComponent(list, text, index, sel, focus);
             }
         });
@@ -247,16 +250,16 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         });
         JScrollPane listScroll = new JScrollPane(screenList);
         listScroll.setPreferredSize(new Dimension(260, 130));
-        side.add(UiKit.section("Экраны проекта", listScroll));
+        side.add(UiKit.section(UiText.get("sceneMediaUi", "scene.screens"), listScroll));
 
         JPanel pos = UiKit.vbox();
-        pos.add(UiKit.formRow("X, м", xSpin));
-        pos.add(UiKit.formRow("Высота низа, м", ySpin));
-        pos.add(UiKit.formRow("Глубина Z, м", zSpin));
-        pos.add(UiKit.formRow("Поворот, °", yawSpin));
+        pos.add(UiKit.formRow(UiText.get("sceneMediaUi", "scene.x"), xSpin));
+        pos.add(UiKit.formRow(UiText.get("sceneMediaUi", "scene.bottomHeight"), ySpin));
+        pos.add(UiKit.formRow(UiText.get("sceneMediaUi", "scene.depth"), zSpin));
+        pos.add(UiKit.formRow(UiText.get("sceneMediaUi", "scene.yaw"), yawSpin));
         pos.add(visibleCheck);
-        JButton params = new JButton("Параметры экрана");
-        params.setToolTipText("Открыть инспектор параметров выбранного экрана (как в «Сетапе»)");
+        JButton params = new JButton(UiText.get("sceneMediaUi", "scene.screenSettings"));
+        params.setToolTipText(UiText.get("sceneMediaUi", "scene.screenSettingsHint"));
         params.addActionListener(e -> {
             // выбор мог прийти из 3D-вида (а не из списка) — берём по id выбранного, а не по выделению в списке
             Scene scene = model.getCurrentScene();
@@ -270,7 +273,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
             }
         });
         pos.add(params);
-        side.add(UiKit.section("Положение выбранного экрана", pos));
+        side.add(UiKit.section(UiText.get("sceneMediaUi", "scene.position"), pos));
         for (JSpinner sp : new JSpinner[]{xSpin, ySpin, zSpin, yawSpin}) {
             sp.addChangeListener(e -> onPlacementSpinner());
         }
@@ -283,27 +286,27 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         maskCheck.addActionListener(e -> onViewFlags());
         contentCheck.addActionListener(e -> onViewFlags());
         labelsCheck.addActionListener(e -> onViewFlags());
-        side.add(UiKit.section("Вид", view));
-        JButton mappingsBtn = new JButton("Маппинги");
-        mappingsBtn.setToolTipText("Отдельное окно: создание и правка маппингов (какой участок контента показывает каждый экран)");
+        side.add(UiKit.section(UiText.get("sceneMediaUi", "scene.view"), view));
+        JButton mappingsBtn = new JButton(UiText.get("sceneMediaUi", "scene.mappings"));
+        mappingsBtn.setToolTipText(UiText.get("sceneMediaUi", "scene.mappingsHint"));
         mappingsBtn.addActionListener(e -> {
             if (mappingDialog == null) {
                 mappingDialog = new com.vjstb.ledscheme.ui.MappingEditorDialog(SwingUtilities.getWindowAncestor(this), model, settings);
             }
             mappingDialog.open(null);
         });
-        mappingsSection = UiKit.section("Маппинги контента", mappingsBtn);
+        mappingsSection = UiKit.section(UiText.get("sceneMediaUi", "scene.contentMappings"), mappingsBtn);
         side.add(mappingsSection);
 
         JPanel cams = UiKit.vbox();
         cams.add(cameraCombo);
         JPanel camBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
-        JButton saveCam = new JButton("Сохранить ракурс");
+        JButton saveCam = new JButton(UiText.get("sceneMediaUi", "scene.saveView"));
         saveCam.addActionListener(e -> onSaveCamera());
         JButton delCam = new JButton("✕");
-        delCam.setToolTipText("Удалить ракурс");
+        delCam.setToolTipText(UiText.get("sceneMediaUi", "scene.deleteView"));
         delCam.addActionListener(e -> onDeleteCamera());
-        JButton frame = new JButton("Показать всё");
+        JButton frame = new JButton(UiText.get("sceneMediaUi", "scene.frameAll"));
         frame.addActionListener(e -> viewer.frameAll());
         camBtns.add(saveCam);
         camBtns.add(delCam);
@@ -318,10 +321,10 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
             @Override
             public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean sel, boolean focus) {
                 return super.getListCellRendererComponent(list,
-                        value instanceof StageVizCamera c ? c.getName() : "Сохранённые ракурсы…", index, sel, focus);
+                        value instanceof StageVizCamera c ? c.getName() : UiText.get("sceneMediaUi", "scene.savedViews"), index, sel, focus);
             }
         });
-        side.add(UiKit.section("Ракурсы", cams));
+        side.add(UiKit.section(UiText.get("sceneMediaUi", "scene.views"), cams));
 
         JPanel render = UiKit.vbox();
         JPanel size = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
@@ -331,14 +334,14 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         size.add(new JLabel("px"));
         render.add(size);
         JPanel rb = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
-        JButton one = new JButton("Рендер текущего вида");
+        JButton one = new JButton(UiText.get("sceneMediaUi", "scene.renderView"));
         one.addActionListener(e -> onRender(false));
-        JButton all = new JButton("Все ракурсы");
+        JButton all = new JButton(UiText.get("sceneMediaUi", "scene.allViews"));
         all.addActionListener(e -> onRender(true));
         rb.add(one);
         rb.add(all);
         render.add(rb);
-        side.add(UiKit.section("Рендер превью в PNG", render));
+        side.add(UiKit.section(UiText.get("sceneMediaUi", "scene.renderPng"), render));
 
         statusLabel.setForeground(com.vjstb.ledscheme.ui.Palette.MUTED);
         side.add(statusLabel);
@@ -386,11 +389,11 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         Runnable job = () -> {
             StageVizLayout l = currentLayout();
             if (l == null) {
-                err[0] = new IllegalStateException("в сцене нет раскладки 3D — откройте этап «3D-сцена»");
+                err[0] = new IllegalStateException(UiText.get("sceneMediaUi", "scene.missingLayout"));
                 return;
             }
             if (l.getPlacements().isEmpty() && !model.getCurrentScene().getScreens().isEmpty()) {
-                err[0] = new IllegalStateException("расстановка экранов в 3D ещё не создана — один раз откройте этап «3D-сцена»");
+                err[0] = new IllegalStateException(UiText.get("sceneMediaUi", "scene.missingPositions"));
                 return;
             }
             boolean oldContent = l.isContentMode();
@@ -427,7 +430,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
                 SwingUtilities.invokeAndWait(job);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                throw new IllegalStateException("Рендер прерван");
+                throw new IllegalStateException(UiText.get("sceneMediaUi", "scene.renderInterrupted"));
             } catch (java.lang.reflect.InvocationTargetException e) {
                 throw new IllegalStateException(e.getCause() != null ? e.getCause().getMessage() : e.getMessage());
             }
@@ -467,7 +470,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         }
         Scene scene = model.getCurrentScene();
         if (scene == null) {
-            statusLabel.setText("Выберите сцену в разделе «Сетап»");
+            statusLabel.setText(UiText.get("sceneMediaUi", "scene.selectScene"));
             viewer.reload();
             return;
         }
@@ -623,7 +626,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         }
         if (!spinnerEditOpen) {
             spinnerEditOpen = true;
-            model.stageVizBeforeEdit("Положение экрана в 3D-сцене");
+            model.stageVizBeforeEdit(UiText.get("sceneMediaUi", "scene.editPosition"));
         }
         spinnerEditTimer.setRepeats(false);
         spinnerEditTimer.restart();
@@ -690,7 +693,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         if (l == null) {
             return;
         }
-        String name = JOptionPane.showInputDialog(this, "Название раскладки", l.getName());
+        String name = JOptionPane.showInputDialog(this, UiText.get("sceneMediaUi", "scene.layoutName"), l.getName());
         if (name != null) {
             model.renameStageVizLayout(l, name);
             refreshAndSelect(l);
@@ -706,8 +709,8 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
 
     private void onDeleteLayout() {
         StageVizLayout l = currentLayout();
-        if (l == null || JOptionPane.showConfirmDialog(this, "Удалить раскладку «" + l.getName() + "»?",
-                "Удаление", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
+        if (l == null || JOptionPane.showConfirmDialog(this, UiText.get("sceneMediaUi", "scene.confirmDelete", l.getName()),
+                UiText.get("sceneMediaUi", "scene.deleteTitle"), JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
             return;
         }
         model.deleteStageVizLayout(l);
@@ -731,7 +734,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         if (l == null || !viewer.isAvailable()) {
             return;
         }
-        String name = JOptionPane.showInputDialog(this, "Название ракурса", "Ракурс " + (l.getCameras().size() + 1));
+        String name = JOptionPane.showInputDialog(this, UiText.get("sceneMediaUi", "scene.viewName"), UiText.get("sceneMediaUi", "scene.defaultViewName", l.getCameras().size() + 1));
         if (name == null || name.isBlank()) {
             return;
         }
@@ -763,22 +766,23 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
             return;
         }
         if (!viewer.isAvailable()) {
-            JOptionPane.showMessageDialog(this, "3D недоступно на этой системе — рендер невозможен.");
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "scene.unavailable"));
             return;
         }
         int w = ((Number) renderW.getValue()).intValue();
         int h = ((Number) renderH.getValue()).intValue();
+        boolean english = settings != null && settings.getSettings().isEnglishExportNames();
         JFileChooser fc = new JFileChooser();
         if (allCameras) {
             if (l.getCameras().isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Нет сохранённых ракурсов — сохраните хотя бы один.");
+                JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "scene.noViews"));
                 return;
             }
             fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-            fc.setDialogTitle("Папка для превью сцены");
+            fc.setDialogTitle(UiText.get("sceneMediaUi", "scene.previewFolder"));
         } else {
-            fc.setSelectedFile(new File(safeName(l.getName()) + ".png"));
-            fc.setDialogTitle("Сохранить превью сцены");
+            fc.setSelectedFile(new File(previewName(l.getName(), english) + ".png"));
+            fc.setDialogTitle(UiText.get("sceneMediaUi", "scene.savePreview"));
         }
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
             return;
@@ -786,21 +790,28 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
         try {
             if (allCameras) {
+                java.util.Set<String> used = new java.util.HashSet<>();
+                String layoutName = previewName(l.getName(), english);
                 for (StageVizCamera c : l.getCameras()) {
+                    String base = layoutName + " - " + previewName(c.getName(), english);
+                    String candidate = base;
+                    for (int i = 2; !used.add(candidate.toLowerCase(java.util.Locale.ROOT)); i++) {
+                        candidate = base + " " + i;
+                    }
                     write(viewer.renderImage(c, w, h), new File(fc.getSelectedFile(),
-                            safeName(l.getName()) + " - " + safeName(c.getName()) + ".png"));
+                            candidate + ".png"));
                 }
-                statusLabel.setText("Готово: " + l.getCameras().size() + " файл(ов) в " + fc.getSelectedFile());
+                statusLabel.setText(UiText.get("sceneMediaUi", "scene.renderedAll", l.getCameras().size(), fc.getSelectedFile()));
             } else {
                 File f = fc.getSelectedFile();
                 if (!f.getName().toLowerCase().endsWith(".png")) {
                     f = new File(f.getPath() + ".png");
                 }
                 write(viewer.renderImage(viewer.getCamera(), w, h), f);
-                statusLabel.setText("Сохранено: " + f);
+                statusLabel.setText(UiText.get("sceneMediaUi", "scene.saved", f));
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Не удалось отрисовать: " + ex.getMessage(), "Рендер",
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "scene.renderFailed", ex.getMessage()), UiText.get("sceneMediaUi", "scene.render"),
                     JOptionPane.ERROR_MESSAGE);
         } finally {
             setCursor(java.awt.Cursor.getDefaultCursor());
@@ -814,9 +825,9 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         ImageIO.write(img, "png", f);
     }
 
-    private static String safeName(String s) {
-        String n = s == null ? "" : s.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
-        return n.isEmpty() ? "3D-сцена" : n;
+    private static String previewName(String name, boolean english) {
+        return name == null || name.isBlank() ? OutputPaths.term(english, "3D-сцена", "3D scene")
+                : OutputPaths.name(name, english);
     }
 
     private static JSpinner metersSpinner(double min, double max) {

@@ -58,6 +58,16 @@ public class SettingsManager {
         return settings;
     }
 
+    public void setEnglishExportNames(boolean enabled) {
+        settings.setEnglishExportNames(enabled);
+        persist();
+    }
+
+    public void setInterfaceLanguage(String language) {
+        settings.setInterfaceLanguage(language);
+        persist();
+    }
+
     public UserProfile activeProfile() {
         for (UserProfile p : settings.getProfiles()) {
             if (p.getId().equals(settings.getActiveProfileId())) {

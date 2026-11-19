@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.CardPort;
@@ -279,7 +281,7 @@ final class SchemaInteractionController extends MouseAdapter {
                                 panel.onChanged.run();
                             } catch (RuntimeException ex) {
                                 JOptionPane.showMessageDialog(panel.dialogOwner(), ex.getMessage(),
-                                        "Ошибка", JOptionPane.ERROR_MESSAGE);
+                                        UiText.get("blockDiagram", "error"), JOptionPane.ERROR_MESSAGE);
                             }
                             panel.connectPendingId = null;
                             panel.connectPendingPortId = null;
@@ -309,7 +311,7 @@ final class SchemaInteractionController extends MouseAdapter {
                                     ? panel.directionError(fromNode, fromPort, socketHit.node(), toPort) : null;
                             if (capError != null || dirError != null) {
                                 JOptionPane.showMessageDialog(panel.dialogOwner(), capError != null ? capError : dirError,
-                                        "Ошибка", JOptionPane.ERROR_MESSAGE);
+                                        UiText.get("blockDiagram", "error"), JOptionPane.ERROR_MESSAGE);
                             } else {
                                 try {
                                     panel.model.addSchemaEdge(panel.mode, panel.connectPendingId, panel.connectPendingPortId,
@@ -319,7 +321,7 @@ final class SchemaInteractionController extends MouseAdapter {
                                     panel.onChanged.run();
                                 } catch (RuntimeException ex) {
                                     JOptionPane.showMessageDialog(panel.dialogOwner(), ex.getMessage(),
-                                            "Ошибка", JOptionPane.ERROR_MESSAGE);
+                                            UiText.get("blockDiagram", "error"), JOptionPane.ERROR_MESSAGE);
                                 }
                             }
                             panel.connectPendingId = null;
@@ -348,7 +350,7 @@ final class SchemaInteractionController extends MouseAdapter {
                                     panel.settings.activeProfile().getNewEdgeRouteMode());
                         } catch (RuntimeException ex) {
                             JOptionPane.showMessageDialog(panel.dialogOwner(), ex.getMessage(),
-                                    "Ошибка", JOptionPane.ERROR_MESSAGE);
+                                    UiText.get("blockDiagram", "error"), JOptionPane.ERROR_MESSAGE);
                         }
                         panel.connectPendingId = null;
                         panel.connectPendingPortId = null;

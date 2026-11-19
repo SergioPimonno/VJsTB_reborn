@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;
@@ -53,8 +55,8 @@ final class LabelEditDialog {
         body.add(new JLabel(prompt), BorderLayout.NORTH);
         body.add(field, BorderLayout.CENTER);
 
-        JToggleButton pin = new JToggleButton("Закрепить");
-        pin.setToolTipText("Запомнить положение этого окна: оно будет открываться на том же месте, пока вы не снимете закрепление");
+        JToggleButton pin = new JToggleButton(UiText.get("stageDetails", "pin"));
+        pin.setToolTipText(UiText.get("stageDetails", "pin.tip"));
         boolean pinned = false;
         Point saved = null;
         try {
@@ -67,7 +69,7 @@ final class LabelEditDialog {
         }
         pin.setSelected(pinned && saved != null);
         JButton ok = new JButton("OK");
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(UiText.get("stageDetails", "cancel"));
         ok.addActionListener(e -> {
             result[0] = field.getText();
             dlg.dispose();

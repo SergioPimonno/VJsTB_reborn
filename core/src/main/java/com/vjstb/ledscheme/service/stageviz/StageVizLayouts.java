@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.stageviz;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vjstb.ledscheme.model.Scene;
@@ -28,7 +29,7 @@ public final class StageVizLayouts {
 
     public static StageVizLayout create(Scene scene, String name) {
         StageVizLayout l = new StageVizLayout(
-                uniqueName(scene, name, "3D-сцена " + (scene.getStageVizLayouts().size() + 1), null));
+                uniqueName(scene, name, UiText.get("sceneMedia", "layout.defaultName", scene.getStageVizLayouts().size() + 1), null));
         scene.getStageVizLayouts().add(l);
         reindex(scene);
         return l;
@@ -45,13 +46,13 @@ public final class StageVizLayouts {
         try {
             StageVizLayout copy = MAPPER.readValue(MAPPER.writeValueAsString(source), StageVizLayout.class);
             copy.setId(UUID.randomUUID().toString());
-            copy.setName(uniqueName(scene, source.getName() + " (копия)", source.getName() + " (копия)", null));
+            copy.setName(uniqueName(scene, UiText.get("sceneMedia", "layout.copyName", source.getName()), UiText.get("sceneMedia", "layout.copyName", source.getName()), null));
             List<StageVizLayout> list = scene.getStageVizLayouts();
             list.add(Math.min(Math.max(0, list.indexOf(source)) + 1, list.size()), copy);
             reindex(scene);
             return copy;
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Не удалось скопировать раскладку 3D-сцены", e);
+            throw new IllegalStateException(UiText.get("sceneMedia", "layout.copyFailed"), e);
         }
     }
 

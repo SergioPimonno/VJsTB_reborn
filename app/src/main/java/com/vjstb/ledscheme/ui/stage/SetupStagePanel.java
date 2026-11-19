@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui.stage;
 
+import com.vjstb.ledscheme.i18n.UiText;
+import com.vjstb.ledscheme.ui.OutputPaths;
+
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Project;
 import com.vjstb.ledscheme.model.ProjectionSurface;
@@ -79,16 +82,16 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     private final JButton addNodeBtn = new JButton();
     /** «+ Поверхность» — проекционная плоскость (поверхность под проектор, не экран) в текущей сцене; см. {@link
      *  #addSurface}. */
-    private final JButton addSurfaceBtn = new JButton("+ Поверхность");
-    private final JButton arrangeScreensBtn = new JButton("Расставить экраны без наложения");
-    private final JButton exportScreensOverviewBtn = new JButton("Экспорт таблицы экранов");
-    private final JButton deleteNodeBtn = new JButton("✕ Удалить");
+    private final JButton addSurfaceBtn = new JButton(UiText.get("stageSetup", "surface.addShort"));
+    private final JButton arrangeScreensBtn = new JButton(UiText.get("stageSetup", "screen.arrange"));
+    private final JButton exportScreensOverviewBtn = new JButton(UiText.get("stageSetup", "screen.export"));
+    private final JButton deleteNodeBtn = new JButton(UiText.get("stageSetup", "delete.selected"));
     /** Кнопка «+ Проект» на плашке над деревом (в отличие от контекстной {@link
      *  #addNodeBtn} всегда создаёт именно проект). */
-    private final JButton addProjectBtn = new JButton("+ Проект");
+    private final JButton addProjectBtn = new JButton(UiText.get("stageSetup", "project.addShort"));
     /** «Удалить проект» на плашке над деревом — только ТЕКУЩИЙ проект; удаление
      *  выделенных в дереве сцен/экранов/групп — нижняя {@link #deleteNodeBtn}. */
-    private final JButton deleteProjectBtn = new JButton("✕ Удалить проект");
+    private final JButton deleteProjectBtn = new JButton(UiText.get("stageSetup", "project.deleteShort"));
     /** «Особое» выделение дерева, которое модель выразить не может: несколько
      *  узлов (Shift/Ctrl+клик) или выделенная группа. Пусто — выделение
      *  определяется моделью (текущий проект/сцена/экран), см. {@link
@@ -109,8 +112,8 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     /** Панель группового редактирования кабинетов (ветка вариантов управления), {@code null} — выключено. */
     private javax.swing.JComponent selectionToolbar;
     private com.vjstb.ledscheme.ui.CabinetSelectionEditor selectionEditor;
-    private final JButton calcRiggingBtn = new JButton("Рассчитать точки подвеса");
-    private final JButton alignCabinetsBtn = new JButton("Выровнять кабинеты по сетке");
+    private final JButton calcRiggingBtn = new JButton(UiText.get("stageSetup", "rigging.calculate"));
+    private final JButton alignCabinetsBtn = new JButton(UiText.get("stageSetup", "cabinet.align"));
 
     // Явное число колонок (а не пустой конструктор) — предпочтительная ширина поля
     // тогда предсказуема и небольшая; иначе GridLayout(0,2) в узком окне раздувал
@@ -146,13 +149,13 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     /** Пусто — длина фермы не переопределена, действует авто (см. TrussCalc#suggestTrussLengthMm). */
     private final JTextField pRiggingTrussLength = new JTextField(10);
     private final javax.swing.JCheckBox pRiggingTrussSymmetric =
-            new javax.swing.JCheckBox("Равномерный отступ от краёв экрана", true);
+            new javax.swing.JCheckBox(UiText.get("stageSetup", "truss.center"), true);
     /** Действует только когда {@link #pRiggingTrussSymmetric} снят. */
     private final JTextField pRiggingTrussManualOffset = new JTextField(10);
     private final JTextField pRiggingTrussNotes = new JTextField(10);
-    private final JButton calcTrussBtn = new JButton("Рассчитать фермы");
-    private final JButton buildTrussSpecBtn = new JButton("Собрать спецификацию");
-    private final JButton buildTrussSpecSceneBtn = new JButton("Собрать спецификацию для сцены");
+    private final JButton calcTrussBtn = new JButton(UiText.get("stageSetup", "truss.calculate"));
+    private final JButton buildTrussSpecBtn = new JButton(UiText.get("stageSetup", "spec.build"));
+    private final JButton buildTrussSpecSceneBtn = new JButton(UiText.get("stageSetup", "spec.scene"));
 
     private final JComboBox<Integer> pRefreshHz = new JComboBox<>(new Integer[]{50, 60, 120, 144, 240});
     private final JComboBox<Integer> pBitDepth = new JComboBox<>(new Integer[]{8, 10, 12});
@@ -165,8 +168,8 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     // спиннеры лишь дублировали то же самое числом и путались с ним при повторном расчёте.
     // Кнопка теперь строит только СТАРТОВУЮ сетку по формулам-подсказкам (см.
     // calculateStructure) -- отсюда и новое название.
-    private final JButton calcStructureBtn = new JButton("Предварительный расчёт конструктива");
-    private final JButton buildStructureSpecBtn = new JButton("Собрать спецификацию");
+    private final JButton calcStructureBtn = new JButton(UiText.get("stageSetup", "structure.calculate"));
+    private final JButton buildStructureSpecBtn = new JButton(UiText.get("stageSetup", "spec.build"));
     private final JSpinner pStructureTowerHeight = new JSpinner(new SpinnerNumberModel(3000.0, 0.0, 50_000.0, 100.0));
     /** «Вынос базы под балласт, мм» — заменил бывший «Шаг башен» (2026-08-19, тот ни на что не
      *  влиял в итоговой ведомости материалов, см. StructureCalc.DEFAULT_TOWER_SPACING_MM):
@@ -191,8 +194,8 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     // ---- изогнутые экраны (запрос 2026-10-01, service.StructureCurveMath) ----
     // Форма экрана и раздельные башни. Как и остальные поля блока, сохраняются в Screen по
     // «Предварительному расчёту»; подсказка ниже пересчитывается сразу при правке полей.
-    private static final String CURVE_BY_RADIUS = "радиусом, мм";
-    private static final String CURVE_BY_ANGLE = "углом между кабинетами, °";
+    private static final String CURVE_BY_RADIUS = UiText.get("stageSetup", "curve.byRadius");
+    private static final String CURVE_BY_ANGLE = UiText.get("stageSetup", "curve.byAngle");
     private final JComboBox<com.vjstb.ledscheme.model.ScreenCurveType> pStructureCurveType =
             new JComboBox<>(com.vjstb.ledscheme.model.ScreenCurveType.values());
     private final JComboBox<String> pStructureCurveMode = new JComboBox<>(new String[]{CURVE_BY_RADIUS, CURVE_BY_ANGLE});
@@ -204,10 +207,10 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     /** Режим, в котором сейчас показано {@link #pStructureCurveValue} — чтобы при смене способа
      *  ввода пересчитать уже введённое число, а не потерять его. */
     private String shownCurveMode = CURVE_BY_RADIUS;
-    private final JButton toggle3DBtn = new JButton("Показать 3D");
+    private final JButton toggle3DBtn = new JButton(UiText.get("stageSetup", "structure.show3d"));
     /** Спецификация конструктива ГРУППЫ экранов (запрос 2026-10-22): видна, пока текущий экран входит в
      *  группу из нескольких экранов с монтажом «конструктив». */
-    private final JButton groupSpecBtn = new JButton("Спецификация группы");
+    private final JButton groupSpecBtn = new JButton(UiText.get("stageSetup", "spec.group"));
     /** Отдельное всплывающее окно (не встроенная панель — баг-репорт "вынеси в отдельное
      *  окно, как калькулятор видеотайминга", см. {@code ui.Structure3DDialog}), ленивое —
      *  GL-контекст создаётся только по первому нажатию {@link #toggle3DBtn}. {@code null} —
@@ -226,8 +229,8 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             com.vjstb.ledscheme.service.FloorCalc.DEFAULT_TEETH_PER_CABINET,
             com.vjstb.ledscheme.service.FloorCalc.MIN_TEETH_PER_CABINET,
             com.vjstb.ledscheme.service.FloorCalc.MAX_TEETH_PER_CABINET, 1));
-    private final JButton calcFloorBtn = new JButton("Рассчитать пол");
-    private final JButton showFloorPlanBtn = new JButton("Показать план");
+    private final JButton calcFloorBtn = new JButton(UiText.get("stageSetup", "floor.calculate"));
+    private final JButton showFloorPlanBtn = new JButton(UiText.get("stageSetup", "floor.plan"));
     private JPanel floorCard;
     private JButton floorQuickBtn;
     /** Открытое окно плана пола (2D/3D, запрос 2026-10-01) — см. {@link #openFloorPlanDialog}. */
@@ -357,7 +360,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         // {@link #buildScreenParams}.
         buildScreenParams();
         surfacePanel = new SurfaceInspectorPanel(model, settings);
-        surfaceCard = wrapAsInspectorCard("Параметры поверхности", surfacePanel);
+        surfaceCard = wrapAsInspectorCard(UiText.get("stageSetup", "surface.settings"), surfacePanel);
         JPanel left = buildNav();
         navPanel = left;
 
@@ -476,12 +479,11 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         // Плашка над деревом: «+ Проект» создаёт именно проект (в отличие от
         // нижние кнопки работают с выделением в дереве (сцены/экраны/группы).
         // клавиша Delete.
-        addProjectBtn.setToolTipText("Создать новый проект.");
+        addProjectBtn.setToolTipText(UiText.get("stageSetup", "project.addTip"));
         addProjectBtn.addActionListener(e -> addProject());
-        deleteProjectBtn.setToolTipText("Удалить текущий проект со всеми сценами и экранами.");
+        deleteProjectBtn.setToolTipText(UiText.get("stageSetup", "project.deleteTip"));
         deleteProjectBtn.addActionListener(e -> deleteCurrentProject());
-        deleteNodeBtn.setToolTipText("Удалить выделенное в дереве (сцену/экраны/группу) со всем содержимым."
-                + " Группа удаляется вместе со всеми её экранами.");
+        deleteNodeBtn.setToolTipText(UiText.get("stageSetup", "tree.deleteTip"));
         deleteNodeBtn.addActionListener(e -> deleteSelectedNodes());
         java.awt.Insets compact = new java.awt.Insets(2, 8, 2, 8);
         addProjectBtn.setMargin(compact);
@@ -496,21 +498,18 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         toolbar.add(addNodeBtn);
 
         toolbar.add(UiKit.vgap());
-        addSurfaceBtn.setToolTipText("Добавить в текущую сцену проекционную плоскость — поверхность под проектор"
-                + " (по умолчанию 1 × 1 м, 1080 × 1080 px): размеры, разрешение и проекторы задаются в инспекторе,"
-                + " отсюда же берётся маска. Это не экран и не кабинет — питания и сигнала у неё нет.");
+        addSurfaceBtn.setToolTipText(UiText.get("stageSetup", "surface.addTip"));
         addSurfaceBtn.addActionListener(e -> addSurface());
         toolbar.add(addSurfaceBtn);
 
         toolbar.add(UiKit.vgap());
         arrangeScreensBtn.setToolTipText(
-                "Перестроит X/Y всех экранов сцены в ряд, чтобы они не перекрывались на «Визуализации»");
+                UiText.get("stageSetup", "screen.arrangeTip"));
         arrangeScreensBtn.addActionListener(e -> model.autoArrangeScreensInScene());
         toolbar.add(arrangeScreensBtn);
 
         toolbar.add(UiKit.vgap());
-        exportScreensOverviewBtn.setToolTipText("Картинка со всеми экранами сцены (пронумерованы) и таблицей ниже:"
-                + " номер, габариты, разрешение, вес, тип монтажа.");
+        exportScreensOverviewBtn.setToolTipText(UiText.get("stageSetup", "screen.exportTip"));
         exportScreensOverviewBtn.addActionListener(e -> exportScreensOverview());
         toolbar.add(exportScreensOverviewBtn);
 
@@ -518,17 +517,14 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         toolbar.add(deleteNodeBtn);
 
         toolbar.add(UiKit.vgap());
-        JLabel hint = UiKit.muted("<html>Параметры экрана — в инспекторе справа,"
-                + " кнопка «Параметры экрана…» в «Прериг сцены».<br>Shift/Ctrl+клик — выделить несколько"
-                + " экранов, ПКМ — группы и действия, Ctrl+D — дублировать, Ctrl+C/Ctrl+V — копировать/вставить,"
-                + " Esc — снять выделение.</html>");
+        JLabel hint = UiKit.muted(UiText.get("stageSetup", "tree.help"));
         toolbar.add(hint);
 
         JPanel body = new JPanel(new BorderLayout());
         body.add(topBar, BorderLayout.NORTH);
         body.add(treeScroll, BorderLayout.CENTER);
         body.add(toolbar, BorderLayout.SOUTH);
-        return (JPanel) UiKit.dynamicSection("Дерево проекта", body);
+        return (JPanel) UiKit.dynamicSection(UiText.get("stageSetup", "tree.title"), body);
     }
 
     // ---- выделение в дереве ----
@@ -690,12 +686,12 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     private void addSurface() {
         Scene scene = model.getCurrentScene();
         if (scene == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите или создайте сцену", "Нет сцены",
+            JOptionPane.showMessageDialog(this, UiText.get("stageSetup", "scene.select"), UiText.get("stageSetup", "scene.missing"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
         try {
-            ProjectionSurface s = model.runBatch("Новая проекционная плоскость", () -> {
+            ProjectionSurface s = model.runBatch(UiText.get("stageSetup", "surface.new"), () -> {
                 ProjectionSurface created = model.addProjectionSurface("");
                 double x = freeXRightOfPlan(scene, created);
                 if (x > created.getPosXMm()) {
@@ -705,7 +701,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             });
             selectSurface(s);
         } catch (RuntimeException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("stageSetup", "error"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -951,24 +947,24 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         } else if (!selectedSurfaces().isEmpty()) {
             addSurfaceMenuItems(menu, selectedSurfaces());
         } else if (atObj instanceof Scene) {
-            menu.add(menuItem("+ Добавить экран", this::addScreen));
-            menu.add(menuItem("+ Добавить поверхность", this::addSurface));
+            menu.add(menuItem(UiText.get("stageSetup", "screen.add"), this::addScreen));
+            menu.add(menuItem(UiText.get("stageSetup", "surface.add"), this::addSurface));
             javax.swing.JMenuItem paste = menuItem(pasteLabel(), java.awt.event.KeyEvent.VK_V,
                 this::pasteScreensFromClipboard);
             paste.setEnabled(!screenClipboard.isEmpty());
             menu.add(paste);
             menu.addSeparator();
-            menu.add(menuItem("Удалить сцену", this::deleteSelectedNodes));
+            menu.add(menuItem(UiText.get("stageSetup", "scene.delete"), this::deleteSelectedNodes));
         } else if (atObj instanceof Project) {
-            menu.add(menuItem("+ Добавить сцену", this::addContextualNode));
+            menu.add(menuItem(UiText.get("stageSetup", "scene.add"), this::addContextualNode));
             menu.addSeparator();
-            menu.add(menuItem("Удалить проект", this::deleteSelectedNodes));
+            menu.add(menuItem(UiText.get("stageSetup", "project.delete"), this::deleteSelectedNodes));
         }
         return menu;
     }
 
     private String pasteLabel() {
-        return "Вставить" + (screenClipboard.isEmpty() ? "" : " (" + screenClipboard.size() + ")");
+        return UiText.get("stageSetup", "paste", (screenClipboard.isEmpty() ? "" : " (" + screenClipboard.size() + ")"));
     }
 
     private static javax.swing.JMenuItem menuItem(String text, Runnable action) {
@@ -988,15 +984,15 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
 
     private void addGroupMenuItems(javax.swing.JPopupMenu menu, Scene scene, List<ScreenGroup> groups) {
         if (groups.size() == 1) {
-            menu.add(menuItem("Переименовать", () -> renameGroup(groups.get(0))));
+            menu.add(menuItem(UiText.get("stageSetup", "rename"), () -> renameGroup(groups.get(0))));
         }
         // Цвет группы = метка всех её экранов (см. AppModel#setGroupColor)
-        javax.swing.JMenu colorMenu = new javax.swing.JMenu("Цвет группы");
+        javax.swing.JMenu colorMenu = new javax.swing.JMenu(UiText.get("stageSetup", "group.color"));
         ScreenTagColor current = groups.get(0).getTagColor();
         boolean sameColor = groups.stream().allMatch(g -> g.getTagColor() == groups.get(0).getTagColor());
         javax.swing.ButtonGroup bg = new javax.swing.ButtonGroup();
         for (ScreenTagColor c : ScreenTagColor.values()) {
-            javax.swing.JRadioButtonMenuItem item = new javax.swing.JRadioButtonMenuItem(c.getLabel(),
+            javax.swing.JRadioButtonMenuItem item = new javax.swing.JRadioButtonMenuItem(c.toString(),
                     new TagDotIcon(c.color()), sameColor && c == current);
             item.addActionListener(e -> {
                 for (ScreenGroup g : groups) {
@@ -1008,22 +1004,22 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         }
         menu.add(colorMenu);
         boolean allCollapsed = groups.stream().allMatch(ScreenGroup::isCollapsed);
-        menu.add(menuItem(allCollapsed ? "Развернуть" : "Свернуть", () -> setSelectedGroupsExpanded(allCollapsed)));
+        menu.add(menuItem(allCollapsed ? UiText.get("stageSetup", "expand") : UiText.get("stageSetup", "collapse"), () -> setSelectedGroupsExpanded(allCollapsed)));
         menu.addSeparator();
         addClipboardMenuItems(menu);
         menu.addSeparator();
-        menu.add(menuItem("Разгруппировать", () -> model.dissolveGroups(scene, groups)));
-        menu.add(menuItem(groups.size() == 1 ? "Удалить группу с экранами" : "Удалить группы с экранами",
+        menu.add(menuItem(UiText.get("stageSetup", "group.ungroup"), () -> model.dissolveGroups(scene, groups)));
+        menu.add(menuItem(groups.size() == 1 ? UiText.get("stageSetup", "group.delete") : UiText.get("stageSetup", "group.deleteSeveral"),
                 this::deleteSelectedNodes));
     }
 
     private void addScreenMenuItems(javax.swing.JPopupMenu menu, Scene scene, List<Screen> screens) {
         if (screens.size() >= 2) {
-            menu.add(menuItem("Объединить в группу", () -> createGroupFrom(scene, screens)));
+            menu.add(menuItem(UiText.get("stageSetup", "group.create"), () -> createGroupFrom(scene, screens)));
         }
         // «Добавить в группу ▸» — список уже созданных групп сцены (кроме тех, где
         // ВСЕ выделенные экраны и так состоят) + «Новая группа…»
-        javax.swing.JMenu addTo = new javax.swing.JMenu("Добавить в группу");
+        javax.swing.JMenu addTo = new javax.swing.JMenu(UiText.get("stageSetup", "group.addTo"));
         for (ScreenGroup g : scene.getScreenGroups()) {
             boolean alreadyAll = screens.stream().allMatch(s -> g.getId().equals(s.getGroupId()));
             if (alreadyAll) {
@@ -1036,17 +1032,17 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         if (addTo.getItemCount() > 0) {
             addTo.addSeparator();
         }
-        addTo.add(menuItem("Новая группа", () -> createGroupFrom(scene, screens)));
+        addTo.add(menuItem(UiText.get("stageSetup", "group.new"), () -> createGroupFrom(scene, screens)));
         menu.add(addTo);
         if (screens.stream().anyMatch(s -> scene.groupOf(s) != null)) {
-            menu.add(menuItem("Разгруппировать", () -> model.ungroupScreens(scene, screens)));
+            menu.add(menuItem(UiText.get("stageSetup", "group.ungroup"), () -> model.ungroupScreens(scene, screens)));
         }
         menu.addSeparator();
         addClipboardMenuItems(menu);
         menu.addSeparator();
-        menu.add(menuItem(screens.size() == 1 ? "Преобразовать в поверхность"
-                : "Преобразовать в поверхности (" + screens.size() + ")…", () -> convertScreensToSurfaces(screens)));
-        menu.add(menuItem(screens.size() == 1 ? "Удалить экран" : "Удалить экраны (" + screens.size() + ")",
+        menu.add(menuItem(screens.size() == 1 ? UiText.get("stageSetup", "surface.convert")
+                : UiText.get("stageSetup", "surface.convertMany", screens.size()), () -> convertScreensToSurfaces(screens)));
+        menu.add(menuItem(screens.size() == 1 ? UiText.get("stageSetup", "screen.delete") : UiText.get("stageSetup", "screen.deleteMany", screens.size()),
                 this::deleteSelectedNodes));
     }
 
@@ -1056,14 +1052,11 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         if (scene == null || scene != model.getCurrentScene() || screens.isEmpty()) {
             return;
         }
-        String what = screens.size() == 1 ? "экран «" + screens.get(0).getName() + "»"
-                : screens.size() + " экранов";
+        String what = screens.size() == 1 ? UiText.get("stageSetup", "screen.named", screens.get(0).getName())
+                : UiText.get("stageSetup", "screen.count", screens.size());
         int ok = JOptionPane.showConfirmDialog(this,
-                "Преобразовать " + what + " в проекционную плоскость?\n\n"
-                + "Размер и разрешение берутся по занятой части сетки, маска, цвета и размещения на канвасах и в 3D"
-                + " сохраняются.\nПропадут цепочки питания и сигнала, приёмные карты, блоки питания, подвес/конструктив"
-                + " и узлы схемы\nэтого экрана. Отменить можно через «Отменить».",
-                "Экран → поверхность", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+                UiText.get("stageSetup", "surface.convertPrompt", what),
+                UiText.get("stageSetup", "surface.convertTitle"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) {
             return;
         }
@@ -1076,7 +1069,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     /** «Поверхность → экран»: диалог выбора кабинета/сетки (сетка подбирается под размер поверхности). */
     private void convertSurfaceToScreen(ProjectionSurface s) {
         if (model.getCabinetTypes().isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Сначала добавьте кабинет в библиотеку", "Нет кабинета",
+            JOptionPane.showMessageDialog(this, UiText.get("stageSetup", "cabinet.addFirst"), UiText.get("stageSetup", "cabinet.none"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -1101,17 +1094,17 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     private void addSurfaceMenuItems(javax.swing.JPopupMenu menu, List<ProjectionSurface> surfaces) {
         if (surfaces.size() == 1) {
             ProjectionSurface s = surfaces.get(0);
-            menu.add(menuItem("Копия", () -> duplicateSelectedSurfaces()));
-            menu.add(menuItem("Переименовать", () -> renameSurface(s)));
-            menu.add(menuItem("Преобразовать в экран", () -> convertSurfaceToScreen(s)));
+            menu.add(menuItem(UiText.get("stageSetup", "copy.name"), () -> duplicateSelectedSurfaces()));
+            menu.add(menuItem(UiText.get("stageSetup", "rename"), () -> renameSurface(s)));
+            menu.add(menuItem(UiText.get("stageSetup", "screen.convert"), () -> convertSurfaceToScreen(s)));
             menu.addSeparator();
         }
         boolean allHidden = surfaces.stream().allMatch(ProjectionSurface::isHiddenInSetup);
-        menu.add(menuItem(allHidden ? "Показать на плане" : "Скрыть на плане",
+        menu.add(menuItem(allHidden ? UiText.get("stageSetup", "plan.show") : UiText.get("stageSetup", "plan.hide"),
                 () -> model.setSurfacesHiddenInSetup(selectionScene(), surfaces, !allHidden)));
         addSurfaceGroupingItems(menu, selectionScene(), surfaces);
         menu.addSeparator();
-        menu.add(menuItem(surfaces.size() == 1 ? "Удалить" : "Удалить поверхности (" + surfaces.size() + ")",
+        menu.add(menuItem(surfaces.size() == 1 ? UiText.get("stageSetup", "delete") : UiText.get("stageSetup", "surface.deleteMany", surfaces.size()),
                 this::deleteSelectedNodes));
     }
 
@@ -1123,9 +1116,9 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         }
         menu.addSeparator();
         if (surfaces.size() >= 2) {
-            menu.add(menuItem("Объединить в группу", () -> createSurfaceGroupFrom(scene, surfaces)));
+            menu.add(menuItem(UiText.get("stageSetup", "group.create"), () -> createSurfaceGroupFrom(scene, surfaces)));
         }
-        javax.swing.JMenu addTo = new javax.swing.JMenu("Добавить в группу");
+        javax.swing.JMenu addTo = new javax.swing.JMenu(UiText.get("stageSetup", "group.addTo"));
         for (SurfaceGroup g : scene.getSurfaceGroups()) {
             boolean alreadyAll = surfaces.stream().allMatch(s -> g.getId().equals(s.getGroupId()));
             if (alreadyAll) {
@@ -1139,28 +1132,28 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         if (addTo.getItemCount() > 0) {
             addTo.addSeparator();
         }
-        addTo.add(menuItem("Новая группа", () -> createSurfaceGroupFrom(scene, surfaces)));
+        addTo.add(menuItem(UiText.get("stageSetup", "group.new"), () -> createSurfaceGroupFrom(scene, surfaces)));
         menu.add(addTo);
         if (surfaces.stream().anyMatch(s -> s.getGroupId() != null)) {
-            menu.add(menuItem("Разгруппировать", () -> model.ungroupSurfaces(scene, surfaces)));
+            menu.add(menuItem(UiText.get("stageSetup", "group.ungroup"), () -> model.ungroupSurfaces(scene, surfaces)));
         }
     }
 
     private void addSurfaceGroupMenuItems(javax.swing.JPopupMenu menu, Scene scene, List<SurfaceGroup> groups) {
         if (groups.size() == 1) {
             SurfaceGroup g = groups.get(0);
-            menu.add(menuItem("Переименовать", () -> {
-                String name = JOptionPane.showInputDialog(this, "Название группы:", g.getName());
+            menu.add(menuItem(UiText.get("stageSetup", "rename"), () -> {
+                String name = JOptionPane.showInputDialog(this, UiText.get("stageSetup", "group.name"), g.getName());
                 if (name != null && !name.trim().isEmpty() && !name.trim().equals(g.getName())) {
                     model.renameSurfaceGroup(g, name.trim());
                 }
             }));
         }
-        javax.swing.JMenu colorMenu = new javax.swing.JMenu("Цвет группы");
+        javax.swing.JMenu colorMenu = new javax.swing.JMenu(UiText.get("stageSetup", "group.color"));
         boolean same = groups.stream().allMatch(g -> g.getTagColor() == groups.get(0).getTagColor());
         javax.swing.ButtonGroup bg = new javax.swing.ButtonGroup();
         for (ScreenTagColor c : ScreenTagColor.values()) {
-            javax.swing.JRadioButtonMenuItem item = new javax.swing.JRadioButtonMenuItem(c.getLabel(),
+            javax.swing.JRadioButtonMenuItem item = new javax.swing.JRadioButtonMenuItem(c.toString(),
                     new TagDotIcon(c.color()), same && c == groups.get(0).getTagColor());
             item.addActionListener(e -> {
                 for (SurfaceGroup g : groups) {
@@ -1172,7 +1165,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         }
         menu.add(colorMenu);
         boolean allCollapsed = groups.stream().allMatch(SurfaceGroup::isCollapsed);
-        menu.add(menuItem(allCollapsed ? "Развернуть" : "Свернуть", () -> {
+        menu.add(menuItem(allCollapsed ? UiText.get("stageSetup", "expand") : UiText.get("stageSetup", "collapse"), () -> {
             TreePath[] paths = navTree.getSelectionPaths();
             if (paths != null) {
                 for (TreePath p : paths) {
@@ -1188,17 +1181,17 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         }));
         List<ProjectionSurface> members = selectedSurfaces();
         boolean allHidden = members.stream().allMatch(ProjectionSurface::isHiddenInSetup);
-        menu.add(menuItem(allHidden ? "Показать на плане" : "Скрыть на плане",
+        menu.add(menuItem(allHidden ? UiText.get("stageSetup", "plan.show") : UiText.get("stageSetup", "plan.hide"),
                 () -> model.setSurfacesHiddenInSetup(scene, members, !allHidden)));
         menu.addSeparator();
-        menu.add(menuItem("Разгруппировать", () -> model.dissolveSurfaceGroups(scene, groups)));
-        menu.add(menuItem(groups.size() == 1 ? "Удалить группу с плоскостями" : "Удалить группы с плоскостями",
+        menu.add(menuItem(UiText.get("stageSetup", "group.ungroup"), () -> model.dissolveSurfaceGroups(scene, groups)));
+        menu.add(menuItem(groups.size() == 1 ? UiText.get("stageSetup", "surfaceGroup.delete") : UiText.get("stageSetup", "surfaceGroup.deleteSeveral"),
                 this::deleteSelectedNodes));
     }
 
     private void createSurfaceGroupFrom(Scene scene, List<ProjectionSurface> surfaces) {
         int n = scene.getSurfaceGroups().size() + 1;
-        String name = JOptionPane.showInputDialog(this, "Название группы плоскостей:", "Плоскости " + n);
+        String name = JOptionPane.showInputDialog(this, UiText.get("stageSetup", "surfaceGroup.name"), UiText.get("stageSetup", "surfaceGroup.default", n));
         if (name == null || name.trim().isEmpty()) {
             return;
         }
@@ -1210,7 +1203,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     }
 
     private void renameSurface(ProjectionSurface s) {
-        String name = JOptionPane.showInputDialog(this, "Название поверхности:", s.getName());
+        String name = JOptionPane.showInputDialog(this, UiText.get("stageSetup", "surface.name"), s.getName());
         if (name != null && !name.trim().isEmpty() && !name.trim().equals(s.getName())) {
             tryRun(() -> model.renameProjectionSurface(s, name.trim()));
         }
@@ -1236,8 +1229,8 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     }
 
     private void addClipboardMenuItems(javax.swing.JPopupMenu menu) {
-        menu.add(menuItem("Дублировать", java.awt.event.KeyEvent.VK_D, this::duplicateSelectedScreens));
-        menu.add(menuItem("Копировать", java.awt.event.KeyEvent.VK_C, this::copySelectedScreens));
+        menu.add(menuItem(UiText.get("stageSetup", "duplicate"), java.awt.event.KeyEvent.VK_D, this::duplicateSelectedScreens));
+        menu.add(menuItem(UiText.get("stageSetup", "copy"), java.awt.event.KeyEvent.VK_C, this::copySelectedScreens));
         javax.swing.JMenuItem paste = menuItem(pasteLabel(), java.awt.event.KeyEvent.VK_V,
                 this::pasteScreensFromClipboard);
         paste.setEnabled(!screenClipboard.isEmpty());
@@ -1264,10 +1257,10 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
      *  создаёт группу и оставляет её выделенной в дереве. */
     private void createGroupFrom(Scene scene, List<Screen> screens) {
         int n = scene.getScreenGroups().size() + 1;
-        while (groupNameTaken(scene, "Группа " + n)) {
+        while (groupNameTaken(scene, UiText.get("stageSetup", "group.default", n))) {
             n++;
         }
-        String name = JOptionPane.showInputDialog(this, "Название группы:", "Группа " + n);
+        String name = JOptionPane.showInputDialog(this, UiText.get("stageSetup", "group.name"), UiText.get("stageSetup", "group.default", n));
         if (name == null || name.trim().isEmpty()) {
             return;
         }
@@ -1288,7 +1281,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     }
 
     private void renameGroup(ScreenGroup g) {
-        String name = JOptionPane.showInputDialog(this, "Название группы:", g.getName());
+        String name = JOptionPane.showInputDialog(this, UiText.get("stageSetup", "group.name"), g.getName());
         if (name != null && !name.trim().isEmpty() && !name.trim().equals(g.getName())) {
             model.renameGroup(g, name.trim());
         }
@@ -1311,8 +1304,8 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             return;
         }
         if (model.getCurrentProject() != null) {
-            String suggested = "Сцена " + (model.getCurrentProject().getScenes().size() + 1);
-            String name = JOptionPane.showInputDialog(this, "Название сцены:", suggested);
+            String suggested = UiText.get("stageSetup", "scene.default", (model.getCurrentProject().getScenes().size() + 1));
+            String name = JOptionPane.showInputDialog(this, UiText.get("stageSetup", "scene.name"), suggested);
             if (name != null && !name.trim().isEmpty()) {
                 model.selectScene(model.addScene(name.trim()));
             }
@@ -1325,15 +1318,15 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
      *  какой узел выделен. */
     private void deleteCurrentProject() {
         Project p = model.getCurrentProject();
-        if (p != null && confirm("Удалить проект «" + p.getName() + "» со всеми сценами и экранами?")) {
+        if (p != null && confirm(UiText.get("stageSetup", "project.deleteNamed", p.getName()))) {
             model.deleteProject(p);
         }
     }
 
     /** Кнопка «+ Проект» над деревом — всегда новый проект, независимо от выбора. */
     private void addProject() {
-        String suggested = "Проект " + (model.getProjects().size() + 1);
-        String name = JOptionPane.showInputDialog(this, "Название проекта:", suggested);
+        String suggested = UiText.get("stageSetup", "project.default", (model.getProjects().size() + 1));
+        String name = JOptionPane.showInputDialog(this, UiText.get("stageSetup", "project.name"), suggested);
         if (name != null && !name.trim().isEmpty()) {
             model.selectProject(model.addProject(name.trim()));
         }
@@ -1350,8 +1343,8 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         }
         List<Screen> screens = scene.getScreens();
         if (screens.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "На сцене нет экранов — нечего экспортировать",
-                    "Список пуст", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("stageSetup", "screen.exportEmpty"),
+                    UiText.get("stageSetup", "list.empty"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         // Что печатать (легенда кабинетов, статистика, фермы, легенда ферм) — общий диалог с этапом
@@ -1360,8 +1353,8 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         if (chosen == null) {
             return;
         }
-        com.vjstb.ledscheme.ui.stage.CurrentSchemeExporter.export(this, model, settings,
-                scene.getName() + " — экраны",
+        CurrentSchemeExporter.export(this, model, settings,
+                scene.getName() + OutputPaths.term(settings.getSettings().isEnglishExportNames(), " — экраны", " - screens"),
                 dpiScale -> com.vjstb.ledscheme.ui.SchemeRenderer.renderScreensOverviewImage(
                         scene.getName(), model, screens, dpiScale, chosen.legend(), chosen.stats(),
                         chosen.trusses(), chosen.trussLegend()));
@@ -1378,10 +1371,10 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         if (paths.length == 1) {
             Object obj = userObj(paths[0]);
             if (obj instanceof Project p) {
-                if (confirm("Удалить проект со всеми сценами и экранами?")) model.deleteProject(p);
+                if (confirm(UiText.get("stageSetup", "project.deletePrompt"))) model.deleteProject(p);
                 return;
             } else if (obj instanceof Scene s) {
-                if (confirm("Удалить сцену со всеми экранами?")) model.deleteScene(s);
+                if (confirm(UiText.get("stageSetup", "scene.deletePrompt"))) model.deleteScene(s);
                 return;
             }
         }
@@ -1394,19 +1387,19 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         }
         String msg;
         if (screens.isEmpty()) {
-            msg = surfaces.size() == 1 ? "Удалить поверхность «" + surfaces.get(0).getName() + "»?"
-                    : "Удалить выбранные поверхности (" + surfaces.size() + ")?";
+            msg = surfaces.size() == 1 ? UiText.get("stageSetup", "surface.deleteNamed", surfaces.get(0).getName())
+                    : UiText.get("stageSetup", "surface.deleteSelected", surfaces.size());
         } else if (!groups.isEmpty()) {
-            msg = (groups.size() == 1 ? "Удалить группу «" + groups.get(0).getName() + "»"
-                    : "Удалить группы (" + groups.size() + ")")
-                    + " вместе со всеми её экранами (" + screens.size() + ")? Это действие нельзя отменить.";
+            msg = UiText.get("stageSetup", "group.deletePrompt",
+                    (groups.size() == 1 ? UiText.get("stageSetup", "group.deleteNamed", groups.get(0).getName())
+                    : UiText.get("stageSetup", "group.deleteCount", groups.size())), screens.size());
         } else if (screens.size() == 1) {
-            msg = "Удалить экран «" + screens.get(0).getName() + "»?";
+            msg = UiText.get("stageSetup", "screen.deleteNamed", screens.get(0).getName());
         } else {
-            msg = "Удалить выбранные экраны (" + screens.size() + ")?";
+            msg = UiText.get("stageSetup", "screen.deleteSelected", screens.size());
         }
         if (!screens.isEmpty() && !surfaces.isEmpty()) {
-            msg += " Вместе с ними будут удалены выбранные поверхности (" + surfaces.size() + ").";
+            msg += UiText.get("stageSetup", "surface.alsoDeleted", surfaces.size());
         }
         if (confirm(msg)) {
             navSel.clear();
@@ -1417,7 +1410,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                 model.deleteProjectionSurface(surfaces.get(0));
             } else {
                 // несколько поверхностей и/или экраны вместе с поверхностями — одной записью отмены
-                model.runBatch("Удаление выбранного", () -> {
+                model.runBatch(UiText.get("stageSetup", "tree.deleteTitle"), () -> {
                     if (!screens.isEmpty()) {
                         model.deleteScreens(screens);
                     }
@@ -1571,14 +1564,14 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
 
     private void addScreen() {
         if (model.getCabinetTypes().isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Сначала добавьте кабинет в библиотеку", "Нет кабинета",
+            JOptionPane.showMessageDialog(this, UiText.get("stageSetup", "cabinet.addFirst"), UiText.get("stageSetup", "cabinet.none"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
         int n = model.getCurrentScene() != null ? model.getCurrentScene().getScreens().size() + 1 : 1;
         double[] pos = model.suggestedNextPosition(model.getCabinetTypes().get(0).getId(), 3);
         com.vjstb.ledscheme.ui.NewScreenDialog dialog = new com.vjstb.ledscheme.ui.NewScreenDialog(
-                javax.swing.SwingUtilities.getWindowAncestor(this), model, model.getCabinetTypes(), "Экран " + n,
+                javax.swing.SwingUtilities.getWindowAncestor(this), model, model.getCabinetTypes(), UiText.get("stageSetup", "screen.default", n),
                 pos[0], pos[1], model.getCurrentScene() != null ? model.getCurrentScene().getScreenDefaults() : null);
         com.vjstb.ledscheme.ui.NewScreenDialog.Result r = dialog.showDialog();
         if (r == null) {
@@ -1589,7 +1582,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                     r.mountType());
             model.selectScreen(s);
         } catch (RuntimeException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("stageSetup", "error"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -1598,10 +1591,10 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     private JPanel buildPrerig() {
         JPanel stats = UiKit.vbox();
         prerigStats = stats;
-        stats.add(statRow("Экранов", prerigScreens));
-        stats.add(statRow("Кабинетов", prerigCabinets));
-        stats.add(statRow("Мощность сцены", prerigPower));
-        stats.add(statRow("Вес сцены", prerigWeight));
+        stats.add(statRow(UiText.get("stageSetup", "stats.screens"), prerigScreens));
+        stats.add(statRow(UiText.get("stageSetup", "stats.cabinets"), prerigCabinets));
+        stats.add(statRow(UiText.get("stageSetup", "stats.power"), prerigPower));
+        stats.add(statRow(UiText.get("stageSetup", "stats.weight"), prerigWeight));
         stats.add(UiKit.vgap());
 
         // v3.0: быстрый доступ к панелям уровней подвеса/конструктива — раньше это
@@ -1616,20 +1609,17 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         // «Параметры экрана…» — первой, в отличие от «Подвес…»/«Конструктив…» видна
         // ВСЕГДА, пока выбран экран (не зависит от способа монтажа), см.
         // applyMountTypeVisibility.
-        screenParamsQuickBtn = new JButton("Параметры экрана");
-        screenParamsQuickBtn.setToolTipText("Название, кабинет, сетка колонн/строк, положение X/Y, способ монтажа,"
-                + " метка зоны, герцовка контента и глубина цвета выбранного экрана.");
+        screenParamsQuickBtn = new JButton(UiText.get("stageSetup", "screen.properties"));
+        screenParamsQuickBtn.setToolTipText(UiText.get("stageSetup", "screen.propertiesTip"));
         screenParamsQuickBtn.addActionListener(e -> showInspector("screen"));
-        riggingQuickBtn = new JButton("Подвес");
-        riggingQuickBtn.setToolTipText("Лебёдки (модель/WLL, точки, запас прочности) и ферма (тип/длина/отступы)"
-                + " одного экрана вместе — то же самое открывается кликом по ферме/точкам над экраном на холсте.");
+        riggingQuickBtn = new JButton(UiText.get("stageSetup", "rigging"));
+        riggingQuickBtn.setToolTipText(UiText.get("stageSetup", "rigging.tip"));
         riggingQuickBtn.addActionListener(e -> showInspector("rigging"));
-        structureQuickBtn = new JButton("Конструктив");
-        structureQuickBtn.setToolTipText("Наземный конструктив (башня/рама/балласт) выбранного экрана.");
+        structureQuickBtn = new JButton(UiText.get("stageSetup", "structure"));
+        structureQuickBtn.setToolTipText(UiText.get("stageSetup", "structure.tip"));
         structureQuickBtn.addActionListener(e -> showInspector("structure"));
-        floorQuickBtn = new JButton("Пол");
-        floorQuickBtn.setToolTipText("Напольный каркас (рамы плашмя на ножках, стаканы, болты, зубы) выбранного"
-                + " напольного экрана.");
+        floorQuickBtn = new JButton(UiText.get("stageSetup", "floor"));
+        floorQuickBtn.setToolTipText(UiText.get("stageSetup", "floor.tip"));
         floorQuickBtn.addActionListener(e -> showInspector("floor"));
         JPanel quickButtonsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         quickButtonsRow.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
@@ -1641,12 +1631,8 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         // ПРАВЕЕ трёх кнопок выше (запрос пользователя), чтобы визуально читаться
         // отдельно от них: те правят выбранный экран, эта — стартовые значения
         // ДЛЯ БУДУЩИХ экранов сцены.
-        defaultsQuickBtn = new JButton("Параметры по умолчанию");
-        defaultsQuickBtn.setToolTipText("Стартовые значения (тип кабинета, способ монтажа, герцовка, глубина"
-                + " цвета, цвет маски/метки зоны, ключевые параметры подвеса и конструктива) для НОВЫХ экранов"
-                + " ЭТОЙ сцены — задаются один раз для сцены, вместо того чтобы выставлять их руками на каждом"
-                + " экране. Уже существующих экранов не касается; правки, сделанные вручную после создания"
-                + " экрана, этими значениями повторно не перезаписываются.");
+        defaultsQuickBtn = new JButton(UiText.get("stageSetup", "defaults"));
+        defaultsQuickBtn.setToolTipText(UiText.get("stageSetup", "defaults.tip"));
         defaultsQuickBtn.addActionListener(e -> showInspector("defaults"));
         JPanel quickButtonsWrap = new JPanel(new BorderLayout());
         quickButtonsWrap.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
@@ -1668,9 +1654,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         prerigPreview.setCompact(true);
         prerigPreview.setPreferredSize(new Dimension(10, 220));
         prerigPreview.setBorder(BorderFactory.createLineBorder(Palette.BORDER));
-        prerigPreview.setToolTipText("Перетаскивание экрана — переместить; Shift во время перетаскивания —"
-                + " прилипание к краям соседних экранов. Средняя кнопка мыши — панорамирование."
-                + " Ctrl+колесо — масштаб.");
+        prerigPreview.setToolTipText(UiText.get("stageSetup", "canvas.moveTip"));
         // Клик по ферме/точкам над экраном на холсте — та же точка входа, что и
         // кнопка «Подвес…» выше; клик выбирает ещё и сам экран (см.
         // SceneCanvasPanel#rigLevelAt — отдельный экран сцены может быть не текущим),
@@ -1690,8 +1674,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         // виден только прямоугольник экрана целиком, кабинеты внутри не различить и
         // не кликнуть).
         javax.swing.JCheckBox showCabinetsCheck = new javax.swing.JCheckBox(
-                "Кабинеты по отдельности (можно двигать каждый, Shift — прилипание к соседям,"
-                        + " Ctrl+колесо — масштаб)");
+                UiText.get("stageSetup", "canvas.cabinetsTip"));
         showCabinetsCheck.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         cabinetsCheck = showCabinetsCheck;
 
@@ -1708,9 +1691,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         // умолчанию выключен.
         alignCabinetsBtn.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         alignCabinetsBtn.setVisible(false);
-        alignCabinetsBtn.setToolTipText("Сбросить свободное смещение всех кабинетов текущего экрана обратно на"
-                + " номинальную сетку — в частности, возвращает экспорт в NovaLCT к обычной"
-                + " (Standard) раскладке, если он ушёл в Complex из-за случайно сдвинутого кабинета.");
+        alignCabinetsBtn.setToolTipText(UiText.get("stageSetup", "cabinet.alignTip"));
         alignCabinetsBtn.addActionListener(e -> {
             Screen scr = model.getCurrentScreen();
             if (scr == null) {
@@ -1765,7 +1746,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         };
         resizeGrip.setOpaque(false);
         resizeGrip.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.SE_RESIZE_CURSOR));
-        resizeGrip.setToolTipText("Потяните, чтобы изменить размер панели.");
+        resizeGrip.setToolTipText(UiText.get("stageSetup", "panel.resize"));
         resizeGrip.setVisible(false);
         prerigLayered.add(resizeGrip, javax.swing.JLayeredPane.PALETTE_LAYER + 1);
         wireCardResize();
@@ -1792,9 +1773,8 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         canvasFooter.add(showCabinetsCheck);
         canvasFooter.add(UiKit.vgap(4));
         canvasFooter.add(alignCabinetsBtn);
-        JButton fitViewBtn = new JButton("Вписать");
-        fitViewBtn.setToolTipText("Показать всю сцену в окне. Масштаб обзора не пересчитывается сам при переносе и добавлении"
-                + " экранов — только по этой кнопке, при смене сцены и когда что-то удалено.");
+        JButton fitViewBtn = new JButton(UiText.get("stageSetup", "fit"));
+        fitViewBtn.setToolTipText(UiText.get("stageSetup", "fit.tip"));
         fitViewBtn.addActionListener(e -> prerigPreview.fitView());
         canvasFooter.add(UiKit.vgap(4));
         canvasFooter.add(fitViewBtn);
@@ -1841,12 +1821,12 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         }
 
         riggingFieldsPanel = UiKit.vbox();
-        riggingFieldsPanel.add(UiKit.formRow("Точек подвеса", pRiggingPoints));
+        riggingFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "rigging.points"), pRiggingPoints));
         MathFields.enableExpressions(pRiggingPoints);
         riggingFieldsPanel.add(UiKit.vgap());
-        riggingFieldsPanel.add(UiKit.formRow("Заметки по подвесу", pRiggingNotes));
+        riggingFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "rigging.notes"), pRiggingNotes));
         riggingFieldsPanel.add(UiKit.vgap());
-        riggingFieldsPanel.add(UiKit.formRow("Мин. коэфф. запаса прочности оборудования", pRiggingSafetyFactor));
+        riggingFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "rigging.safetyFactor"), pRiggingSafetyFactor));
         riggingFieldsPanel.add(UiKit.vgap());
         pRiggingHoistType.setRenderer(new javax.swing.DefaultListCellRenderer() {
             @Override
@@ -1854,29 +1834,25 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                     boolean isSelected, boolean cellHasFocus) {
                 java.awt.Component c = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                 if (value == null) {
-                    setText("Ввести вручную…");
+                    setText(UiText.get("stageSetup", "manual.entry"));
                 } else if (value instanceof com.vjstb.ledscheme.model.HoistType h) {
-                    setText(h.getName() + " — WLL " + UiKit.fmt(h.getWllKg()) + " кг");
+                    setText(UiText.get("stageSetup", "hoist.wllSummary", h.getName(), UiKit.fmt(h.getWllKg())));
                 }
                 return c;
             }
         });
-        pRiggingHoistType.setToolTipText("Модель лебёдки/тали из общей библиотеки — грузоподъёмность (WLL) берётся"
-                + " из паспортного значения записи. «Ввести вручную…» — использовать поле ниже.");
+        pRiggingHoistType.setToolTipText(UiText.get("stageSetup", "hoist.tip"));
         pRiggingHoistType.addActionListener(e -> {
             if (refreshing) return;
             pRiggingHoistCapacity.setEnabled(pRiggingHoistType.getSelectedItem() == null);
         });
-        riggingFieldsPanel.add(UiKit.formRow("Модель лебёдки (библиотека)", pRiggingHoistType));
+        riggingFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "hoist.model"), pRiggingHoistType));
         riggingFieldsPanel.add(UiKit.vgap());
-        pRiggingHoistCapacity.setToolTipText("Грузоподъёмность (WLL) выбранной лебёдки/тали, кг — одна модель на"
-                + " все точки этого экрана. Пусто — не проверять превышение, только показать нагрузку."
-                + " Игнорируется, если выше выбрана модель из библиотеки.");
-        riggingFieldsPanel.add(UiKit.formRow("Грузоподъёмность лебёдки, кг (вручную)", pRiggingHoistCapacity));
+        pRiggingHoistCapacity.setToolTipText(UiText.get("stageSetup", "hoist.wllTip"));
+        riggingFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "hoist.wll"), pRiggingHoistCapacity));
         riggingFieldsPanel.add(UiKit.vgap());
 
-        calcRiggingBtn.setToolTipText("Способ монтажа задаётся в «Параметры экрана». Точки подвеса считаются от"
-                + " краёв РЕАЛЬНОЙ фермы (см. блок «Ферма подвеса» ниже), не от ширины экрана.");
+        calcRiggingBtn.setToolTipText(UiText.get("stageSetup", "rigging.mountTip"));
         calcRiggingBtn.addActionListener(e -> calculateRiggingPoints());
         riggingFieldsPanel.add(calcRiggingBtn);
 
@@ -1887,119 +1863,81 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                     boolean isSelected, boolean cellHasFocus) {
                 java.awt.Component c = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                 if (value == null) {
-                    setText("Не выбрано");
+                    setText(UiText.get("stageSetup", "none"));
                 } else if (value instanceof com.vjstb.ledscheme.model.TrussProfile t) {
-                    setText(t.getName() + " — " + t.getAvailableLengthsM().size() + " длин");
+                    setText(UiText.get("stageSetup", "truss.lengthOptions", t.getName(), t.getAvailableLengthsM().size()));
                 }
                 return c;
             }
         });
-        pRiggingTrussProfile.setToolTipText("Типоразмерный ряд фермы из общей библиотеки (список доступных длин"
-                + " сегментов) — комплект под целевую длину подбирается минимальным числом кусков.");
-        trussFieldsPanel.add(UiKit.formRow("Тип фермы (библиотека)", pRiggingTrussProfile));
+        pRiggingTrussProfile.setToolTipText(UiText.get("stageSetup", "truss.typeTip"));
+        trussFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "truss.type"), pRiggingTrussProfile));
         trussFieldsPanel.add(UiKit.vgap());
-        pRiggingTrussLength.setToolTipText("Целевая длина фермы, мм — пусто означает авто (равна физической"
-                + " ширине экрана). Определяет и комплект сегментов, и расстановку точек подвеса.");
-        trussFieldsPanel.add(UiKit.formRow("Длина фермы, мм (переопределение)", pRiggingTrussLength));
+        pRiggingTrussLength.setToolTipText(UiText.get("stageSetup", "truss.lengthTip"));
+        trussFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "truss.length"), pRiggingTrussLength));
         trussFieldsPanel.add(UiKit.vgap());
-        pRiggingTrussSymmetric.setToolTipText("Свес фермы за края экрана (или недостача, если ферма короче)"
-                + " делится поровну между левым и правым краем.");
+        pRiggingTrussSymmetric.setToolTipText(UiText.get("stageSetup", "truss.centerTip"));
         pRiggingTrussSymmetric.addActionListener(e ->
                 pRiggingTrussManualOffset.setEnabled(!pRiggingTrussSymmetric.isSelected()));
         trussFieldsPanel.add(pRiggingTrussSymmetric);
         trussFieldsPanel.add(UiKit.vgap());
-        pRiggingTrussManualOffset.setToolTipText("Ручной отступ левого края фермы от левого края экрана, мм —"
-                + " положительное значение = ферма нависает левее края экрана. Действует, только если снят"
-                + " флажок «Равномерный отступ» выше.");
-        trussFieldsPanel.add(UiKit.formRow("Отступ фермы слева, мм (вручную)", pRiggingTrussManualOffset));
+        pRiggingTrussManualOffset.setToolTipText(UiText.get("stageSetup", "truss.offsetTip"));
+        trussFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "truss.offset"), pRiggingTrussManualOffset));
         trussFieldsPanel.add(UiKit.vgap());
-        trussFieldsPanel.add(UiKit.formRow("Заметки по ферме", pRiggingTrussNotes));
+        trussFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "truss.notes"), pRiggingTrussNotes));
         trussFieldsPanel.add(UiKit.vgap());
-        calcTrussBtn.setToolTipText("Считает и сохраняет целевую длину/отступы фермы + комплект сегментов."
-                + " Точки подвеса пересчитываются от неё при следующем нажатии «" + calcRiggingBtn.getText() + "».");
+        calcTrussBtn.setToolTipText(UiText.get("stageSetup", "truss.calculateTip", calcRiggingBtn.getText()));
         calcTrussBtn.addActionListener(e -> calculateTruss());
         trussFieldsPanel.add(calcTrussBtn);
         trussFieldsPanel.add(UiKit.vgap());
-        buildTrussSpecBtn.setToolTipText("Считает спецификацию (комплект сегментов + крепёж стыков — пальцы,"
-                + " шпильки, бобышки) фермы по текущим сохранённым параметрам. Тот же список автоматически"
-                + " попадает в общую спецификацию проекта (лист «Фермы», этап «Вывод»).");
+        buildTrussSpecBtn.setToolTipText(UiText.get("stageSetup", "truss.specTip"));
         buildTrussSpecBtn.addActionListener(e -> buildTrussSpec());
         trussFieldsPanel.add(buildTrussSpecBtn);
-        buildTrussSpecSceneBtn.setToolTipText("Считает спецификацию фермы сразу по ВСЕМ экранам текущей сцены"
-                + " (не только по выбранному) и суммирует комплект сегментов — тот же расчёт, что лист «Фермы»"
-                + " на этапе «Вывод», но только для этой сцены и прямо здесь.");
+        buildTrussSpecSceneBtn.setToolTipText(UiText.get("stageSetup", "truss.sceneTip"));
         buildTrussSpecSceneBtn.addActionListener(e -> buildTrussSpecForScene());
         trussFieldsPanel.add(buildTrussSpecSceneBtn);
 
         structureFieldsPanel = UiKit.vbox();
-        pStructureTowerHeight.setToolTipText("Автоматически подставляется равной собственной высоте экрана при"
-                + " выборе экрана — башня строится вплотную под весь экран. Можно переопределить вручную; если"
-                + " указанное значение выше высоты экрана, «Рассчитать конструктив» покажет предупреждение.");
-        structureFieldsPanel.add(UiKit.formRow("Высота башни, мм", pStructureTowerHeight));
+        pStructureTowerHeight.setToolTipText(UiText.get("stageSetup", "structure.heightTip"));
+        structureFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "structure.height"), pStructureTowerHeight));
         structureFieldsPanel.add(UiKit.vgap());
-        pStructureBaseExtension.setToolTipText("<html>Полная глубина базы под балласт (ВКЛЮЧАЯ обязательный модуль"
-                + " под самой башней, не сверх него) — площадь опоры/рычаг устойчивости. Формулой не считается"
-                + " («аппаратно не получается его просчитывать эффективно») — вводится вручную по месту.<br>"
-                + "База собирается из тех же рам, лежащих плашмя, модулями по ширине рамы (500 мм): глубина"
-                + " округляется ВВЕРХ до целого модуля (1 + ⌈(вынос − 500) / 500⌉ секций) и не бывает меньше"
-                + " глубины самой башни (передний + задний ряд = 1000 мм) — под каждой вертикальной рамой"
-                + " всегда есть рама основания.</html>");
-        structureFieldsPanel.add(UiKit.formRow("Вынос базы под балласт, мм", pStructureBaseExtension));
+        pStructureBaseExtension.setToolTipText(UiText.get("stageSetup", "structure.baseTip"));
+        structureFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "structure.base"), pStructureBaseExtension));
         structureFieldsPanel.add(UiKit.vgap());
-        pStructurePeremychkaInterval.setToolTipText("<html>Шаг авто-расстановки перемычек по высоте (по умолчанию"
-                + " 1500 мм): «Предварительный расчёт»<br>ставит перемычку на каждые 1500, 3000, … мм — на ближайшую"
-                + " перекладину вертикальной рамы.<br>Руками перемычку можно поставить на ЛЮБУЮ перекладину (низ/"
-                + "середина/верх каждой рамы) в 3D: Ctrl+клик по призраку.<br>Смена интервала перестраивает"
-                + " перемычки заново (ручная расстановка перемычек сбрасывается).</html>");
-        structureFieldsPanel.add(UiKit.formRow("Интервал перемычек, мм", pStructurePeremychkaInterval));
+        pStructurePeremychkaInterval.setToolTipText(UiText.get("stageSetup", "structure.braceTip"));
+        structureFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "structure.braceInterval"), pStructurePeremychkaInterval));
         structureFieldsPanel.add(UiKit.vgap());
         buildStructureCurveRows();
 
         setStructureFrameRenderer(pStructureFrameType);
         setStructureFrameRenderer(pStructureCupType);
         setStructureFrameRenderer(pStructureBallastType);
-        structureFieldsPanel.add(UiKit.formRow("Тип рамы (библиотека)", pStructureFrameType));
+        structureFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "structure.frameType"), pStructureFrameType));
         structureFieldsPanel.add(UiKit.vgap());
-        structureFieldsPanel.add(UiKit.formRow("Тип стакана (библиотека)", pStructureCupType));
+        structureFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "structure.couplerType"), pStructureCupType));
         structureFieldsPanel.add(UiKit.vgap());
-        structureFieldsPanel.add(UiKit.formRow("Тип контейнера балласта (библиотека)", pStructureBallastType));
+        structureFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "structure.ballastType"), pStructureBallastType));
         structureFieldsPanel.add(UiKit.vgap());
-        pStructureBallastRatio.setToolTipText("Требуемый вес балласта = вес отгружаемого экрана × этот"
-                + " коэффициент. Раньше было жёстко 1:1 (1.0) — теперь редактируемо, реалистичнее около 0.6"
-                + " (6:10).");
-        structureFieldsPanel.add(UiKit.formRow("Коэфф. отгруз/масса экрана", pStructureBallastRatio));
+        pStructureBallastRatio.setToolTipText(UiText.get("stageSetup", "structure.ballastTip"));
+        structureFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "structure.ballastFactor"), pStructureBallastRatio));
         structureFieldsPanel.add(UiKit.vgap());
-        pStructureScreenElevation.setToolTipText("Высота нижнего края экрана над землёй, мм — 0 = экран стоит на"
-                + " земле. Влияет только на отображение в 3D (виден зазор между истинной землёй и приподнятым"
-                + " экраном), НЕ на проверку высоты башни относительно высоты экрана.");
-        structureFieldsPanel.add(UiKit.formRow("Подъём экрана от земли, мм", pStructureScreenElevation));
+        pStructureScreenElevation.setToolTipText(UiText.get("stageSetup", "structure.elevationTip"));
+        structureFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "structure.elevation"), pStructureScreenElevation));
         structureFieldsPanel.add(UiKit.vgap());
-        structureFieldsPanel.add(UiKit.formRow("Заметки по конструктиву", pStructureNotes));
+        structureFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "structure.notes"), pStructureNotes));
         structureFieldsPanel.add(UiKit.vgap());
 
-        calcStructureBtn.setToolTipText("Строит СТАРТОВУЮ сетку конструктива по формулам-подсказкам (число башен/"
-                + "сегментов/перемычек/секций выноса) — дальнейшая точная расстановка (добавить/убрать отдельную"
-                + " раму, перемычку, секцию) правится кликами прямо в 3D-превью, эта кнопка лишь задаёт разумную"
-                + " отправную точку. Способ монтажа задаётся в «Параметры экрана». Требует независимой инженерной"
-                + " перепроверки перед монтажом — см. STRUCTURE_CALC_NOTES.md.");
+        calcStructureBtn.setToolTipText(UiText.get("stageSetup", "structure.calculateTip"));
         calcStructureBtn.addActionListener(e -> calculateStructure());
         structureFieldsPanel.add(calcStructureBtn);
         structureFieldsPanel.add(UiKit.vgap());
 
-        buildStructureSpecBtn.setToolTipText("Считает спецификацию (ведомость материалов) конструктива по РЕАЛЬНО"
-                + " расставленным в 3D деталям — рамы/перемычки/базовые секции/стаканы/болты/балласт. Тот же"
-                + " список автоматически попадает в общую спецификацию проекта (лист «Конструктив», этап"
-                + " «Вывод»), нажимать её отдельно для этого не обязательно — кнопка нужна, чтобы свериться"
-                + " по текущему экрану сразу здесь.");
+        buildStructureSpecBtn.setToolTipText(UiText.get("stageSetup", "structure.specTip"));
         buildStructureSpecBtn.addActionListener(e -> buildStructureSpec());
         structureFieldsPanel.add(buildStructureSpecBtn);
         structureFieldsPanel.add(UiKit.vgap());
 
-        toggle3DBtn.setToolTipText("Открыть/закрыть отдельное окно с 3D-превью конструктива — клик по"
-                + " существующей детали убирает её; добавление — ТОЛЬКО с зажатым Ctrl (без Ctrl \"призраки\""
-                + " не показываются и не кликаются, это и есть основной способ детальной правки, см. подсказку"
-                + " у «" + calcStructureBtn.getText() + "»). Требует OpenGL, на некоторых системах может быть"
-                + " недоступно -- тогда вместо картинки покажется сообщение.");
+        toggle3DBtn.setToolTipText(UiText.get("stageSetup", "structure.previewTip", calcStructureBtn.getText()));
         toggle3DBtn.addActionListener(e -> {
             if (structure3DDialog != null && structure3DDialog.isShowing()) {
                 structure3DDialog.dispose();
@@ -2011,16 +1949,14 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             structure3DDialog.addWindowListener(new java.awt.event.WindowAdapter() {
                 @Override
                 public void windowClosed(java.awt.event.WindowEvent e) {
-                    toggle3DBtn.setText("Показать 3D");
+                    toggle3DBtn.setText(UiText.get("stageSetup", "structure.show3d"));
                 }
             });
             structure3DDialog.setVisible(true);
-            toggle3DBtn.setText("Скрыть 3D");
+            toggle3DBtn.setText(UiText.get("stageSetup", "structure.hide3d"));
         });
         structureFieldsPanel.add(toggle3DBtn);
-        groupSpecBtn.setToolTipText("<html>Экран входит в группу, и у всех её экранов монтаж «конструктив» — конструктив"
-                + " собирается для группы целиком:<br>3D-окно показывает все экраны группы в общем плане (углы между"
-                + " ними, ручная расстановка башен), эта кнопка — сводная спецификация.</html>");
+        groupSpecBtn.setToolTipText(UiText.get("stageSetup", "structure.groupTip"));
         groupSpecBtn.setVisible(false); // покажется, когда у выбранного экрана есть группа с конструктивом
         groupSpecBtn.addActionListener(e -> buildGroupStructureSpec());
         structureFieldsPanel.add(UiKit.vgap());
@@ -2031,15 +1967,15 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         JPanel riggingCombined = UiKit.vbox();
         riggingCombined.add(riggingFieldsPanel);
         riggingCombined.add(UiKit.vgap(14));
-        riggingCombined.add(new JLabel("Ферма подвеса"));
+        riggingCombined.add(new JLabel(UiText.get("stageSetup", "truss")));
         riggingCombined.add(UiKit.vgap());
         riggingCombined.add(trussFieldsPanel);
-        riggingCard = wrapAsInspectorCard("Подвес", riggingCombined);
-        structureCard = wrapAsInspectorCard("Конструктив", structureFieldsPanel);
-        floorCard = wrapAsInspectorCard("Напольный каркас", buildFloorFieldsPanel());
+        riggingCard = wrapAsInspectorCard(UiText.get("stageSetup", "rigging"), riggingCombined);
+        structureCard = wrapAsInspectorCard(UiText.get("stageSetup", "structure"), structureFieldsPanel);
+        floorCard = wrapAsInspectorCard(UiText.get("stageSetup", "floor.frame"), buildFloorFieldsPanel());
         buildScreenDefaultsCard();
 
-        return (JPanel) UiKit.dynamicSection("Прериг сцены", canvasArea);
+        return (JPanel) UiKit.dynamicSection(UiText.get("stageSetup", "scene.preRig"), canvasArea);
     }
 
     private static final int DOCK_ZONE_PX = 64;
@@ -2072,18 +2008,18 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                 BorderFactory.createMatteBorder(0, 0, 1, 0, Palette.BORDER),
                 BorderFactory.createEmptyBorder(4, 8, 4, 4)));
         head.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.MOVE_CURSOR));
-        head.setToolTipText("Перетащите к правому краю холста, чтобы закрепить панель колонкой.");
+        head.setToolTipText(UiText.get("stageSetup", "panel.dockTip"));
         JLabel titleLbl = new JLabel(title);
         titleLbl.setFont(titleLbl.getFont().deriveFont(java.awt.Font.BOLD));
         JButton undockBtn = new JButton(undockIcon());
         undockBtn.setMargin(new java.awt.Insets(0, 4, 0, 4));
-        undockBtn.setToolTipText("Открепить — сделать плавающим окном");
+        undockBtn.setToolTipText(UiText.get("stageSetup", "panel.undock"));
         undockBtn.setVisible(inspectorDocked);
         undockBtn.addActionListener(e -> undockCurrentInspector());
         card.putClientProperty(UNDOCK_BTN_KEY, undockBtn);
         JButton closeBtn = new JButton("✕");
         closeBtn.setMargin(new java.awt.Insets(0, 4, 0, 4));
-        closeBtn.setToolTipText("Закрыть панель");
+        closeBtn.setToolTipText(UiText.get("stageSetup", "panel.close"));
         closeBtn.addActionListener(e -> hideInspector());
         JPanel headButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
         headButtons.setOpaque(false);
@@ -2160,14 +2096,14 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     public void showSurfaceParamsDialog(java.awt.Window owner, ProjectionSurface s) {
         if (surfaceParamsDialog == null) {
             surfaceDialogPanel = new SurfaceInspectorPanel(model, settings);
-            surfaceParamsDialog = new javax.swing.JDialog(owner, "Параметры поверхности", java.awt.Dialog.ModalityType.MODELESS);
+            surfaceParamsDialog = new javax.swing.JDialog(owner, UiText.get("stageSetup", "surface.settings"), java.awt.Dialog.ModalityType.MODELESS);
             surfaceParamsDialog.setDefaultCloseOperation(javax.swing.WindowConstants.HIDE_ON_CLOSE);
             surfaceParamsDialog.getContentPane().add(new javax.swing.JScrollPane(surfaceDialogPanel), BorderLayout.CENTER);
             surfaceParamsDialog.setSize(380, 720);
             surfaceParamsDialog.setLocationRelativeTo(owner);
         }
         surfaceDialogPanel.setSurface(s);
-        surfaceParamsDialog.setTitle("Параметры поверхности — " + s.getName());
+        surfaceParamsDialog.setTitle(UiText.get("stageSetup", "surface.title", s.getName()));
         surfaceParamsDialog.setVisible(true);
         surfaceParamsDialog.toFront();
     }
@@ -2179,7 +2115,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         hideInspector();
         setUndockButtonVisible(screenCard, false);
         if (screenParamsDialog == null) {
-            screenParamsDialog = new javax.swing.JDialog(owner, "Параметры экрана", java.awt.Dialog.ModalityType.MODELESS);
+            screenParamsDialog = new javax.swing.JDialog(owner, UiText.get("stageSetup", "screen.properties"), java.awt.Dialog.ModalityType.MODELESS);
             screenParamsDialog.setDefaultCloseOperation(javax.swing.WindowConstants.HIDE_ON_CLOSE);
             screenParamsDialog.setSize(360, 680);
             screenParamsDialog.setLocationRelativeTo(owner);
@@ -2187,7 +2123,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         screenParamsDialog.getContentPane().removeAll();
         screenParamsDialog.getContentPane().add(screenCard, BorderLayout.CENTER);
         Screen cur = model.getCurrentScreen();
-        screenParamsDialog.setTitle("Параметры экрана" + (cur != null ? " — " + cur.getName() : ""));
+        screenParamsDialog.setTitle(UiText.get("stageSetup", "screen.title", (cur != null ? " — " + cur.getName() : "")));
         screenParamsDialog.revalidate();
         screenParamsDialog.setVisible(true);
         screenParamsDialog.toFront();
@@ -2577,45 +2513,46 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         com.vjstb.ledscheme.service.TrussCalc.Result trussGeom = com.vjstb.ledscheme.service.TrussCalc.compute(
                 preview, model.typeOf(scr), model.getWorkspace());
         StringBuilder loadMsg = new StringBuilder();
-        loadMsg.append(String.format("Точек подвеса: %d%n", suggested));
-        loadMsg.append(String.format("Ферма: длина %.0f мм, отступы слева/справа %.0f/%.0f мм%n",
+        loadMsg.append(String.format(UiText.get("stageSetup", "rigging.result.points"), suggested));
+        loadMsg.append(String.format(UiText.get("stageSetup", "rigging.result.truss"),
                 trussGeom.targetLengthMm(), trussGeom.leftOffsetMm(), trussGeom.rightOffsetMm()));
         boolean trussWarn = trussGeom.shorterThanScreenWarning();
         if (trussWarn) {
-            loadMsg.append("ВНИМАНИЕ: ферма короче ширины экрана — не перекрывает его целиком!\n");
+            loadMsg.append(UiText.get("stageSetup", "rigging.result.shortTruss"));
         }
-        loadMsg.append(String.format("Вес кабинетов: %.1f кг, с наценкой на крепёж (+%d%%): %.1f кг%n",
+        loadMsg.append(String.format(UiText.get("stageSetup", "rigging.result.weight"),
                 result.totalCabinetWeightKg(), (int) Math.round(com.vjstb.ledscheme.service.RiggingCalc.HARDWARE_ALLOWANCE * 100),
                 result.totalWeightWithHardwareKg()));
-        loadMsg.append(String.format("Требуемая min WLL на точку: %.1f кг (мин. коэфф. запаса оборудования %.1f:1)%n",
+        loadMsg.append(String.format(UiText.get("stageSetup", "rigging.result.wll"),
                 result.requiredWllPerPointKg(), safetyFactor));
         boolean anyOver = false;
         for (com.vjstb.ledscheme.service.RiggingCalc.PointLoad p : result.points()) {
-            loadMsg.append(String.format("  Точка %d: %.1f кг%s%n", p.index() + 1, p.loadKg(),
-                    p.overCapacity() ? " — ПРЕВЫШЕНИЕ грузоподъёмности лебёдки!" : ""));
+            loadMsg.append(String.format(UiText.get("stageSetup", "rigging.result.point"), p.index() + 1, p.loadKg(),
+                    p.overCapacity() ? UiText.get("stageSetup", "rigging.result.overload") : ""));
             anyOver |= p.overCapacity();
         }
 
         try {
-            java.io.File sceneFolder = com.vjstb.ledscheme.ui.OutputPaths.defaultFolder(
+            boolean english = settings.getSettings().isEnglishExportNames();
+            java.io.File sceneFolder = OutputPaths.defaultFolder(
                     model.getCurrentProject(), model.getCurrentScene(), settings);
             // Отдельная подпапка, а не флат в корень сцены -- баг-репорт: схема риггинга
             // оказывалась единственным файлом прямо в папке сцены, наравне с подпапками
             // "Сила"/"Сигнал"/"Маски"/"Транспорт" из пакета документации (см.
             // OutputStagePanel.generate()) вместо того, чтобы собираться так же, как они.
-            java.io.File folder = new java.io.File(sceneFolder, "Риггинг");
+            java.io.File folder = new java.io.File(sceneFolder, OutputPaths.term(english, "Риггинг", "Rigging"));
             folder.mkdirs();
             java.io.File out = new java.io.File(folder,
-                    "rigging_" + com.vjstb.ledscheme.ui.OutputPaths.sanitize(scr.getName()) + ".png");
+                    "rigging_" + OutputPaths.name(scr.getName(), english) + ".png");
             java.awt.image.BufferedImage img = com.vjstb.ledscheme.ui.ExportRendering.run(settings.activeProfile(),
                     () -> com.vjstb.ledscheme.ui.RiggingSchemaImageWriter.render(
                             scr, model.typeOf(scr), result, trussGeom));
             javax.imageio.ImageIO.write(img, "png", out);
-            loadMsg.append("\nСхема сохранена: ").append(out.getAbsolutePath());
-            JOptionPane.showMessageDialog(this, loadMsg.toString(), "Готово",
+            loadMsg.append(UiText.get("stageSetup", "rigging.saved")).append(out.getAbsolutePath());
+            JOptionPane.showMessageDialog(this, loadMsg.toString(), UiText.get("stageSetup", "done"),
                     (anyOver || trussWarn) ? JOptionPane.WARNING_MESSAGE : JOptionPane.INFORMATION_MESSAGE);
         } catch (java.io.IOException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка сохранения", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("stageSetup", "save.error"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -2646,29 +2583,28 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                 scr, model.typeOf(scr), model.getWorkspace());
         boolean warn = result.shorterThanScreenWarning();
         StringBuilder msg = new StringBuilder();
-        msg.append(String.format("Целевая длина фермы: %.0f мм%n", result.targetLengthMm()));
-        msg.append(String.format("Отступы слева/справа: %.0f/%.0f мм%n", result.leftOffsetMm(), result.rightOffsetMm()));
+        msg.append(String.format(UiText.get("stageSetup", "truss.result.length"), result.targetLengthMm()));
+        msg.append(String.format(UiText.get("stageSetup", "truss.result.offsets"), result.leftOffsetMm(), result.rightOffsetMm()));
         if (warn) {
-            msg.append("ВНИМАНИЕ: ферма короче ширины экрана — не перекрывает его целиком!\n");
+            msg.append(UiText.get("stageSetup", "rigging.result.shortTruss"));
         }
         if (result.profileMissing()) {
-            msg.append("Тип фермы не выбран — комплект сегментов не посчитан.");
+            msg.append(UiText.get("stageSetup", "truss.noType"));
         } else if (result.catalogEmpty()) {
-            msg.append("В библиотечном профиле фермы нет ни одной длины — комплект сегментов не посчитан.");
+            msg.append(UiText.get("stageSetup", "truss.noLengths"));
             warn = true;
         } else {
-            msg.append(String.format("%nСегментов: %d, стыков: %d%n",
+            msg.append(String.format(UiText.get("stageSetup", "truss.result.count"),
                     result.totalPieceCount(), result.jointCount()));
             for (com.vjstb.ledscheme.service.CableSpecCalc.Piece p : result.pieces()) {
-                msg.append(String.format("  %.2f м × %d%n", p.lengthM(), p.count()));
+                msg.append(String.format(UiText.get("stageSetup", "truss.result.segment"), p.lengthM(), p.count()));
             }
-            msg.append(String.format("Крепёж на стыках — пальцев: %d, шпилек: %d (добираются отдельно);"
-                    + " бобышек: %d (обычно уже установлены в торцах фермы, отдельно не закупаются)%n",
+            msg.append(String.format(UiText.get("stageSetup", "truss.result.hardware"),
                     result.pinCount(), result.clipCount(), result.spigotCount()));
-            msg.append("\nТочки подвеса теперь пересчитываются от этой фермы — нажмите «")
-                    .append(calcRiggingBtn.getText()).append("», чтобы обновить их расстановку.");
+            msg.append(UiText.get("stageSetup", "truss.pointsAction"))
+                    .append(calcRiggingBtn.getText()).append(UiText.get("stageSetup", "truss.pointsActionEnd"));
         }
-        JOptionPane.showMessageDialog(this, msg.toString(), "Ферма подвеса",
+        JOptionPane.showMessageDialog(this, msg.toString(), UiText.get("stageSetup", "truss"),
                 warn ? JOptionPane.WARNING_MESSAGE : JOptionPane.INFORMATION_MESSAGE);
     }
 
@@ -2685,29 +2621,29 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         com.vjstb.ledscheme.service.TrussCalc.Result result = com.vjstb.ledscheme.service.TrussCalc.compute(
                 scr, model.typeOf(scr), model.getWorkspace());
         StringBuilder msg = new StringBuilder();
-        msg.append("Спецификация фермы — экран «").append(scr.getName()).append("»\n\n");
-        msg.append(String.format("Целевая длина: %.0f мм, отступы слева/справа: %.0f/%.0f мм%n",
+        msg.append(UiText.get("stageSetup", "truss.screenSpec")).append(scr.getName()).append("»\n\n");
+        msg.append(String.format(UiText.get("stageSetup", "truss.specDimensions"),
                 result.targetLengthMm(), result.leftOffsetMm(), result.rightOffsetMm()));
         if (result.shorterThanScreenWarning()) {
-            msg.append("ВНИМАНИЕ: ферма короче ширины экрана.\n");
+            msg.append(UiText.get("stageSetup", "truss.warnLength"));
         }
         if (result.profileMissing()) {
-            msg.append("\nТип фермы не выбран.");
+            msg.append(UiText.get("stageSetup", "truss.specNoType"));
         } else if (result.catalogEmpty()) {
-            msg.append("\nВ библиотечном профиле фермы нет ни одной длины.");
+            msg.append(UiText.get("stageSetup", "truss.specNoLengths"));
         } else {
-            msg.append(String.format("%nСегментов: %d, стыков: %d%n", result.totalPieceCount(), result.jointCount()));
+            msg.append(String.format(UiText.get("stageSetup", "truss.result.count"), result.totalPieceCount(), result.jointCount()));
             for (com.vjstb.ledscheme.service.CableSpecCalc.Piece p : result.pieces()) {
-                msg.append(String.format("  %.2f м × %d%n", p.lengthM(), p.count()));
+                msg.append(String.format(UiText.get("stageSetup", "truss.result.segment"), p.lengthM(), p.count()));
             }
-            msg.append(String.format("Пальцев: %d, шпилек: %d — добираются отдельно%n",
+            msg.append(String.format(UiText.get("stageSetup", "truss.specPins"),
                     result.pinCount(), result.clipCount()));
-            msg.append(String.format("Бобышек: %d — обычно уже в комплекте фермы, отдельно не закупаются%n",
+            msg.append(String.format(UiText.get("stageSetup", "truss.specSpigots"),
                     result.spigotCount()));
-            msg.append("\nЭтот же список войдёт в общую спецификацию проекта (лист «Фермы») на этапе «Вывод».");
+            msg.append(UiText.get("stageSetup", "truss.specOutput"));
         }
-        msg.append("\nТребует независимой инженерной перепроверки перед монтажом — см. RIGGING_CALC_NOTES.md.");
-        JOptionPane.showMessageDialog(this, msg.toString(), "Спецификация фермы", JOptionPane.INFORMATION_MESSAGE);
+        msg.append(UiText.get("stageSetup", "truss.engineering"));
+        JOptionPane.showMessageDialog(this, msg.toString(), UiText.get("stageSetup", "truss.specTitle"), JOptionPane.INFORMATION_MESSAGE);
     }
 
     /** Та же спецификация фермы, что {@link #buildTrussSpec()}, но по ВСЕМ экранам ТЕКУЩЕЙ
@@ -2740,11 +2676,11 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                     scr, model.typeOf(scr), model.getWorkspace());
             screensCounted++;
             if (result.shorterThanScreenWarning()) {
-                warnings.append("  «").append(scr.getName()).append("» — ферма короче ширины экрана\n");
+                warnings.append("  «").append(scr.getName()).append(UiText.get("stageSetup", "truss.shortSuffix"));
             }
             if (result.catalogEmpty()) {
                 warnings.append("  «").append(scr.getName())
-                        .append("» — в библиотечном профиле нет ни одной длины, комплект не учтён\n");
+                        .append(UiText.get("stageSetup", "truss.missingLengthsSuffix"));
                 continue;
             }
             totalPins += result.pinCount();
@@ -2752,7 +2688,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             totalSpigots += result.spigotCount();
             com.vjstb.ledscheme.model.TrussProfile profile =
                     model.getWorkspace().trussProfileById(scr.getRiggingTrussProfileId());
-            String profileName = profile != null ? profile.getName() : "(запись удалена)";
+            String profileName = profile != null ? profile.getName() : UiText.get("stageSetup", "entry.deleted");
             java.util.TreeMap<Double, Integer> byLength =
                     kitTotals.computeIfAbsent(profileName, k -> new java.util.TreeMap<>());
             for (com.vjstb.ledscheme.service.CableSpecCalc.Piece p : result.pieces()) {
@@ -2761,37 +2697,37 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         }
 
         StringBuilder msg = new StringBuilder();
-        msg.append("Спецификация фермы — сцена «").append(scene.getName()).append("»\n\n");
+        msg.append(UiText.get("stageSetup", "truss.sceneSpec")).append(scene.getName()).append("»\n\n");
         if (screensCounted == 0) {
-            msg.append("Нет экранов с фермой подвеса (mountType = RIGGED + выбранный тип фермы).");
-            JOptionPane.showMessageDialog(this, msg.toString(), "Спецификация фермы (сцена)",
+            msg.append(UiText.get("stageSetup", "truss.noScreens"));
+            JOptionPane.showMessageDialog(this, msg.toString(), UiText.get("stageSetup", "truss.sceneSpecTitle"),
                     JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        msg.append(String.format("Экранов с фермой: %d%n", screensCounted));
+        msg.append(String.format(UiText.get("stageSetup", "truss.screens"), screensCounted));
         if (kitTotals.isEmpty()) {
-            msg.append("Комплект сегментов не посчитан ни для одного экрана.\n");
+            msg.append(UiText.get("stageSetup", "truss.noSegmentSets"));
         } else {
             int totalPieces = kitTotals.values().stream()
                     .flatMap(m -> m.values().stream()).mapToInt(Integer::intValue).sum();
-            msg.append(String.format("Сегментов всего: %d%n", totalPieces));
-            msg.append(String.format("Пальцев всего: %d, шпилек всего: %d — добираются отдельно%n",
+            msg.append(String.format(UiText.get("stageSetup", "truss.totalSegments"), totalPieces));
+            msg.append(String.format(UiText.get("stageSetup", "truss.totalPins"),
                     totalPins, totalClips));
-            msg.append(String.format("Бобышек всего: %d — обычно уже в комплекте фермы, отдельно не закупаются%n",
+            msg.append(String.format(UiText.get("stageSetup", "truss.totalSpigots"),
                     totalSpigots));
             for (var typeEntry : kitTotals.entrySet()) {
                 msg.append("  ").append(typeEntry.getKey()).append(":\n");
                 for (var entry : typeEntry.getValue().entrySet()) {
-                    msg.append(String.format("    %.2f м × %d%n", entry.getKey(), entry.getValue()));
+                    msg.append(String.format(UiText.get("stageSetup", "truss.segmentDetail"), entry.getKey(), entry.getValue()));
                 }
             }
         }
         if (warnings.length() > 0) {
-            msg.append("\nВНИМАНИЕ:\n").append(warnings);
+            msg.append(UiText.get("stageSetup", "warning.heading")).append(warnings);
         }
-        msg.append("\nТот же набор войдёт в общую спецификацию проекта (лист «Фермы») на этапе «Вывод».");
-        msg.append("\nТребует независимой инженерной перепроверки перед монтажом — см. RIGGING_CALC_NOTES.md.");
-        JOptionPane.showMessageDialog(this, msg.toString(), "Спецификация фермы (сцена)",
+        msg.append(UiText.get("stageSetup", "truss.sceneOutput"));
+        msg.append(UiText.get("stageSetup", "truss.engineering"));
+        JOptionPane.showMessageDialog(this, msg.toString(), UiText.get("stageSetup", "truss.sceneSpecTitle"),
                 warnings.length() > 0 ? JOptionPane.WARNING_MESSAGE : JOptionPane.INFORMATION_MESSAGE);
     }
 
@@ -2875,7 +2811,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                     boolean isSelected, boolean cellHasFocus) {
                 java.awt.Component c = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                 if (value == null) {
-                    setText("Не выбрано");
+                    setText(UiText.get("stageSetup", "none"));
                 } else if (value instanceof com.vjstb.ledscheme.model.StructureFrameType t) {
                     setText(t.getName());
                 }
@@ -2931,28 +2867,20 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         pStructureTowerGap.setName("structureTowerGap");
         pStructureSeparateTowers.setName("structureSeparateTowers");
         structureCurveHint.setName("structureCurveHint");
-        pStructureCurveType.setToolTipText("<html>Изгиб экрана по горизонтали (по вертикали экран всегда прямой)."
-                + "<br>Вогнутый — центр кривизны со стороны зрителя, выпуклый — за экраном. Изогнутый экран"
-                + " строится раздельными башнями (по 2 столба) с зазором не меньше 500 мм, каждая башня"
-                + " повёрнута по дуге. Кабинеты, маски, сигнал и питание изгибом не затрагиваются.</html>");
-        pStructureCurveMode.setToolTipText("Как задан изгиб: радиусом лицевой поверхности или углом между"
-                + " соседними кабинетами (R = w / (2·sin(θ/2))). Хранится радиус, показывается то, что вводили.");
-        pStructureCurveValue.setToolTipText("Радиус к ЛИЦЕВОЙ поверхности экрана, мм, или угол между соседними"
-                + " кабинетами, градусы — см. «Изгиб задан».");
-        pStructureTowerGap.setToolTipText("<html>Зазор между раздельными башнями, мм (по тыльной поверхности экрана)."
-                + "<br>Прямой экран: 0 — башни стеной с общими столбами (как раньше), от 500 — раздельные башни."
-                + "<br>Изогнутый экран: всегда раздельные башни, зазор не меньше 500 мм.</html>");
-        pStructureSeparateTowers.setToolTipText("Число раздельных башен (каждая — 2 столба, перемычки и основание"
-                + " между ними). 0 — авто: сколько помещается вдоль экрана с заданным зазором.");
-        structureFieldsPanel.add(UiKit.formRow("Форма экрана", pStructureCurveType));
+        pStructureCurveType.setToolTipText(UiText.get("stageSetup", "curve.shapeTip"));
+        pStructureCurveMode.setToolTipText(UiText.get("stageSetup", "curve.modeTip"));
+        pStructureCurveValue.setToolTipText(UiText.get("stageSetup", "curve.valueTip"));
+        pStructureTowerGap.setToolTipText(UiText.get("stageSetup", "curve.gapTip"));
+        pStructureSeparateTowers.setToolTipText(UiText.get("stageSetup", "curve.towersTip"));
+        structureFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "curve.shape"), pStructureCurveType));
         structureFieldsPanel.add(UiKit.vgap());
-        structureFieldsPanel.add(UiKit.formRow("Изгиб задан", pStructureCurveMode));
+        structureFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "curve.mode"), pStructureCurveMode));
         structureFieldsPanel.add(UiKit.vgap());
-        structureFieldsPanel.add(UiKit.formRow("Радиус / угол", pStructureCurveValue));
+        structureFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "curve.value"), pStructureCurveValue));
         structureFieldsPanel.add(UiKit.vgap());
-        structureFieldsPanel.add(UiKit.formRow("Зазор между башнями, мм", pStructureTowerGap));
+        structureFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "curve.gap"), pStructureTowerGap));
         structureFieldsPanel.add(UiKit.vgap());
-        structureFieldsPanel.add(UiKit.formRow("Число башен (0 — авто)", pStructureSeparateTowers));
+        structureFieldsPanel.add(UiKit.formRow(UiText.get("stageSetup", "curve.towers"), pStructureSeparateTowers));
         structureFieldsPanel.add(UiKit.vgap());
         structureCurveHint.setForeground(Palette.MUTED);
         structureCurveHint.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -3054,7 +2982,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         boolean warn = !result.groupWarnings().isEmpty() || !result.total().curveWarnings().isEmpty();
         JOptionPane.showMessageDialog(this,
                 com.vjstb.ledscheme.service.StructureGroupCalc.specText(group != null ? group.getName() : "", screens,
-                        result), "Спецификация конструктива группы",
+                        result), UiText.get("stageSetup", "structure.groupSpec"),
                 warn ? JOptionPane.WARNING_MESSAGE : JOptionPane.INFORMATION_MESSAGE);
     }
 
@@ -3081,8 +3009,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             return "";
         }
         if (!com.vjstb.ledscheme.service.StructureCurveMath.separateTowers(curveType, rawGap)) {
-            return "<html><body style='margin:0'><div style='width:200px'>Прямой экран без зазора: башни стоят стеной с общими"
-                    + " столбами (перемычки и основание между всеми соседними столбами).</div></html>";
+            return UiText.get("stageSetup", "curve.straightInfo");
         }
         CabinetType type = model.typeOf(scr);
         Screen preview = scr.copy();
@@ -3109,15 +3036,14 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         com.vjstb.ledscheme.service.StructureCurveMath.TowerSpec t = report.setup().tower();
         StringBuilder sb = new StringBuilder("<html><body style='margin:0'><div style='width:200px'>");
         if (c.curved()) {
-            sb.append(String.format("R = %.0f мм, угол между кабинетами %.2f°, дуга %.1f°, хорда %.0f мм,"
-                            + " стрела прогиба %.0f мм.<br>", c.radiusMm(), Math.toDegrees(c.cabinetAngleRad()),
+            sb.append(String.format(UiText.get("stageSetup", "curve.dimensions"), c.radiusMm(), Math.toDegrees(c.cabinetAngleRad()),
                     Math.toDegrees(c.arcAngleRad()), c.chordMm(), c.sagittaMm()));
         }
         int userCount = ((Number) pStructureSeparateTowers.getValue()).intValue();
-        sb.append(String.format("Башен: %d%s (по 2 столба), ширина башни %.0f мм, глубина %.0f мм, зазор %.0f мм",
-                report.setup().towerCount(), userCount > 0 ? "" : " (авто)", t.outerWidthMm(), t.depthMm(), gap));
+        sb.append(String.format(UiText.get("stageSetup", "curve.towerSummary"),
+                report.setup().towerCount(), userCount > 0 ? "" : UiText.get("stageSetup", "auto.suffix"), t.outerWidthMm(), t.depthMm(), gap));
         if (rawGap < gap) {
-            sb.append(String.format(" (введено %.0f — меньше минимума)", rawGap));
+            sb.append(String.format(UiText.get("stageSetup", "curve.belowMinimum"), rawGap));
         }
         sb.append('.');
         for (String w : report.warnings()) {
@@ -3206,31 +3132,26 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         int baseSections = com.vjstb.ledscheme.service.StructureCalc.CORE_BASE_SECTION_COUNT
                 + scr.getStructureExtendedBaseSections();
         String towersText = separate
-                ? String.format("%d раздельных башен (%d столбов, зазор %.0f мм, %s экран)", towers / 2, towers,
-                        towerGap, curveType.getLabel().toLowerCase())
-                : towers + " башен";
-        msg.append(String.format("Стартовая сетка построена: %s, %d сегментов переднего ряда, %d заднего,"
-                + " %d уровней перемычек, вынос базы %.0f мм (база: %d секц. = %.0f мм в глубину).%n", towersText,
+                ? String.format(UiText.get("stageSetup", "structure.separateTowers"), towers / 2, towers,
+                        towerGap, curveType.toString().toLowerCase(UiText.locale()))
+                : UiText.get("stageSetup", "structure.towerCount", towers);
+        msg.append(String.format(UiText.get("stageSetup", "structure.initialSummary"), towersText,
                 vertical, backRowSegments, peremychkaLevels, baseExtensionMm, baseSections,
                 baseSections * (frameType != null && frameType.getWidthMm() != null && frameType.getWidthMm() > 0
                         ? frameType.getWidthMm() : com.vjstb.ledscheme.service.StructureCalc.DEFAULT_FRAME_WIDTH_MM)));
-        msg.append("Дальнейшая точная расстановка (добавить/убрать раму, перемычку, секцию) — кликами в"
-                + " 3D-превью. Итоговую ведомость материалов смотрите через «" + buildStructureSpecBtn.getText()
-                + "» после того, как закончите правки.");
+        msg.append(UiText.get("stageSetup", "structure.editResult", buildStructureSpecBtn.getText()));
         if (warnSafe) {
-            msg.append(String.format("%n%nВНИМАНИЕ: высота башни %.0f мм превышает безопасный предел %.0f мм —"
-                            + " конструктив такой высоты без отдельного инженерного расчёта не строим!%n",
+            msg.append(String.format(UiText.get("stageSetup", "structure.heightLimit"),
                     result.totalTowerHeightMm(), com.vjstb.ledscheme.service.StructureCalc.MAX_SAFE_TOWER_HEIGHT_MM));
         }
         if (warnScreen) {
-            msg.append(String.format("%n%nВНИМАНИЕ: высота башни %.0f мм превышает высоту экрана %.0f мм —"
-                    + " башня должна быть не выше экрана!%n", result.totalTowerHeightMm(), screenHeightMm));
+            msg.append(String.format(UiText.get("stageSetup", "structure.heightWarning"), result.totalTowerHeightMm(), screenHeightMm));
         }
         for (String w : result.curveWarnings()) {
-            msg.append(String.format("%n%nВНИМАНИЕ: %s", w));
+            msg.append(String.format(UiText.get("stageSetup", "structure.warning"), w));
         }
         boolean warnCurve = !result.curveWarnings().isEmpty();
-        JOptionPane.showMessageDialog(this, msg.toString(), "Стартовая сетка построена",
+        JOptionPane.showMessageDialog(this, msg.toString(), UiText.get("stageSetup", "structure.initialReady"),
                 (warnSafe || warnScreen || warnCurve) ? JOptionPane.WARNING_MESSAGE : JOptionPane.INFORMATION_MESSAGE);
     }
 
@@ -3253,29 +3174,29 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         // тип, см. StructureCalc.Result#totalFrameCount javadoc), не три отдельные строки,
         // порядок — рамы/стаканы/болты/отгрузы.
         StringBuilder msg = new StringBuilder();
-        msg.append("Спецификация конструктива — экран «").append(scr.getName()).append("»\n\n");
-        msg.append(String.format("Рам: %d (из них вертикальных %d, перемычек %d, секций базы %d)%n",
+        msg.append(UiText.get("stageSetup", "structure.screenSpec")).append(scr.getName()).append("»\n\n");
+        msg.append(String.format(UiText.get("stageSetup", "structure.frameCounts"),
                 result.totalFrameCount(), result.verticalFrameCount(), result.peremychkaCount(),
                 result.baseFrameCount()));
-        msg.append(String.format("Стаканов: %d%n", result.cupCount()));
-        msg.append(String.format("Болтов: %d%n", result.boltCount()));
+        msg.append(String.format(UiText.get("stageSetup", "structure.couplers"), result.cupCount()));
+        msg.append(String.format(UiText.get("stageSetup", "structure.bolts"), result.boltCount()));
         int tieContacts = com.vjstb.ledscheme.service.StructureLayoutMath.tieContacts(java.util.List.of(scr),
                 model::typeOf, model.getWorkspace());
         if (tieContacts > 0) {
-            msg.append(String.format("Стяжек между встык стоящими башнями: %d (%d стыков)%n",
+            msg.append(String.format(UiText.get("stageSetup", "structure.ties"),
                     com.vjstb.ledscheme.service.StructureLayoutMath.tieCount(java.util.List.of(scr), model::typeOf,
                             model.getWorkspace()), tieContacts));
         }
         if (result.requiredBallastKg() > 0) {
-            msg.append(String.format("Отгрузов: %d (≈%.1f кг балласта)%n",
+            msg.append(String.format(UiText.get("stageSetup", "structure.ballastCount"),
                     result.ballastContainerCount(), result.requiredBallastKg()));
         }
         for (String w : result.curveWarnings()) {
-            msg.append("\nВНИМАНИЕ: ").append(w).append('\n');
+            msg.append(UiText.get("stageSetup", "warning.prefix")).append(w).append('\n');
         }
-        msg.append("\nЭтот же список войдёт в общую спецификацию проекта (лист «Конструктив») на этапе «Вывод».");
-        msg.append("\nТребует независимой инженерной перепроверки перед монтажом — см. STRUCTURE_CALC_NOTES.md.");
-        JOptionPane.showMessageDialog(this, msg.toString(), "Спецификация конструктива",
+        msg.append(UiText.get("stageSetup", "structure.specOutput"));
+        msg.append(UiText.get("stageSetup", "structure.engineering"));
+        JOptionPane.showMessageDialog(this, msg.toString(), UiText.get("stageSetup", "structure.specTitle"),
                 JOptionPane.INFORMATION_MESSAGE);
     }
 
@@ -3292,29 +3213,20 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         JPanel p = UiKit.vbox();
         setStructureFrameRenderer(pFloorFrameType);
         setStructureFrameRenderer(pFloorCupType);
-        pFloorFrameType.setToolTipText("Рама из общей библиотеки конструктива (та же, что у наземного"
-                + " конструктива) — кладётся плашмя: длинная сторона вдоль ширины экрана. «Не выбрано» — размеры"
-                + " по умолчанию 950×500 мм, вес рам в нагрузке не учитывается.");
-        p.add(UiKit.formRow("Рама (библиотека)", pFloorFrameType));
+        pFloorFrameType.setToolTipText(UiText.get("stageSetup", "floor.frameTip"));
+        p.add(UiKit.formRow(UiText.get("stageSetup", "floor.frameType"), pFloorFrameType));
         p.add(UiKit.vgap());
-        pFloorCupType.setToolTipText("Стакан на стыках коротких сторон рам — добавляет зазор между рамами (берётся"
-                + " из высоты стакана в библиотеке, иначе 50 мм).");
-        p.add(UiKit.formRow("Стакан (библиотека)", pFloorCupType));
+        pFloorCupType.setToolTipText(UiText.get("stageSetup", "floor.couplerTip"));
+        p.add(UiKit.formRow(UiText.get("stageSetup", "floor.couplerType"), pFloorCupType));
         p.add(UiKit.vgap());
-        pFloorTeeth.setToolTipText("Сколько «зубов» (фиксаторов кабинета к раме) ставится на один кабинет, 2–4."
-                + " Считаются только кабинеты, под которыми есть рама.");
-        p.add(UiKit.formRow("Зубов на кабинет", pFloorTeeth));
+        pFloorTeeth.setToolTipText(UiText.get("stageSetup", "floor.clipsTip"));
+        p.add(UiKit.formRow(UiText.get("stageSetup", "floor.clips"), pFloorTeeth));
         p.add(UiKit.vgap());
-        calcFloorBtn.setToolTipText("Сохраняет выбор рамы/стакана/зубов и считает каркас пола: рамы, стаканы, болты,"
-                + " ножки, зубы, кабинеты без опоры, среднюю нагрузку кг/м². Тот же список попадает в спецификацию"
-                + " сцены (лист «Напольный каркас» и «Общий список», этап «Вывод»).");
+        calcFloorBtn.setToolTipText(UiText.get("stageSetup", "floor.calculateTip"));
         calcFloorBtn.addActionListener(e -> calculateFloor());
         p.add(calcFloorBtn);
         p.add(UiKit.vgap());
-        showFloorPlanBtn.setToolTipText("<html>План пола: «2D схема» сверху (рамы, стаканы, кабинеты без опоры —"
-                + " оранжевым) или «3D редактор» (выбор запоминается).<br>В 3D: клик по раме — убрать её, Ctrl+клик"
-                + " по зелёному призраку — вернуть/добавить, Ctrl+Z — отменить. Расчёт и спецификация"
-                + " пересчитываются сразу.</html>");
+        showFloorPlanBtn.setToolTipText(UiText.get("stageSetup", "floor.planTip"));
         showFloorPlanBtn.addActionListener(e -> showFloorPlan());
         p.add(showFloorPlanBtn);
         return p;
@@ -3332,9 +3244,9 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         CabinetType type = model.typeOf(scr);
         com.vjstb.ledscheme.service.FloorCalc.Result result =
                 com.vjstb.ledscheme.service.FloorCalc.compute(scr, type, model.getWorkspace());
-        Object[] options = {"Показать план", "Закрыть"};
+        Object[] options = {UiText.get("stageSetup", "floor.plan"), UiText.get("stageSetup", "close")};
         int choice = JOptionPane.showOptionDialog(this,
-                com.vjstb.ledscheme.ui.FloorPlanDialog.summaryText(scr.getName(), result), "Расчёт пола",
+                com.vjstb.ledscheme.ui.FloorPlanDialog.summaryText(scr.getName(), result), UiText.get("stageSetup", "floor.title"),
                 JOptionPane.DEFAULT_OPTION,
                 result.warnings().isEmpty() ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE,
                 null, options, options[0]);
@@ -3387,23 +3299,23 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         // вместо GridLayout(0,2), который заставлял обе колонки быть шириной самого
         // широкого элемента сетки (в т.ч. длинных подписей) и просто обрезал их,
         // не умея сжиматься в узком окне.
-        body.add(UiKit.formRow("Название", pName));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "name"), pName));
         body.add(UiKit.vgap());
-        body.add(UiKit.formRow("Кабинет", pType));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "cabinet"), pType));
         body.add(UiKit.vgap());
-        body.add(UiKit.formRow("Колонны", pCols));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "columns"), pCols));
         MathFields.enableExpressions(pCols);
         body.add(UiKit.vgap());
-        body.add(UiKit.formRow("Строки", pRows));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "rows"), pRows));
         MathFields.enableExpressions(pRows);
 
         body.add(UiKit.vgap(10));
-        body.add(UiKit.formRow("X (мм)", pX));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "x"), pX));
         body.add(UiKit.vgap());
-        body.add(UiKit.formRow("Y (мм)", pY));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "y"), pY));
 
         body.add(UiKit.vgap(10));
-        body.add(UiKit.formRow("Способ монтажа", pMountType));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "mount"), pMountType));
         // Точки подвеса/заметки и авторасчёт переехали в прериг сцены (там же, где
         // сводка по весу и мини-превью раскладки) — тип монтажа остаётся здесь.
         pMountType.addActionListener(e -> {
@@ -3454,33 +3366,31 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                 return c;
             }
         });
-        pTagColor.setToolTipText("Чисто визуальная тонировка заливки экрана на схеме прерига — для группировки"
-                + " по зоне/площадке на глаз, ни на что не влияет.");
+        pTagColor.setToolTipText(UiText.get("stageSetup", "zone.tip"));
         pTagColor.addActionListener(e -> {
             if (refreshing) return;
             Screen scr = model.getCurrentScreen();
             if (scr == null) return;
             model.setScreenTagColor(scr, (com.vjstb.ledscheme.model.ScreenTagColor) pTagColor.getSelectedItem());
         });
-        body.add(UiKit.formRow("Метка (цвет зоны)", pTagColor));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "zone.label"), pTagColor));
 
         body.add(UiKit.vgap(10));
-        body.add(UiKit.formRow("Герцовка контента", pRefreshHz));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "content.refresh"), pRefreshHz));
         body.add(UiKit.vgap());
-        body.add(UiKit.formRow("Глубина цвета, бит", pBitDepth));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "content.depth"), pBitDepth));
         body.add(UiKit.vgap());
 
         body.add(UiKit.vgap(10));
         pScreenNotes.setLineWrap(true);
         pScreenNotes.setWrapStyleWord(true);
-        pScreenNotes.setToolTipText("Свободные заметки к этому экрану — видны всегда, независимо от способа"
-                + " монтажа (в отличие от заметок по подвесу/конструктиву в соответствующих карточках).");
-        body.add(UiKit.formRow("Примечания", new JScrollPane(pScreenNotes)));
+        pScreenNotes.setToolTipText(UiText.get("stageSetup", "screen.notesTip"));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "notes"), new JScrollPane(pScreenNotes)));
         body.add(UiKit.vgap());
 
         // Единая кнопка «Применить» вместо 4 разных — несколько похожих кнопок
         // подряд только путали (какая из них что именно сохраняет).
-        JButton apply = new JButton("Применить настройки экрана");
+        JButton apply = new JButton(UiText.get("stageSetup", "screen.apply"));
         apply.addActionListener(e -> {
             Screen scr = model.getCurrentScreen();
             CabinetType type = (CabinetType) pType.getSelectedItem();
@@ -3498,20 +3408,20 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                         (Integer) pBitDepth.getSelectedItem());
                 model.updateScreenNotes(scr, pScreenNotes.getText());
             } catch (RuntimeException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("stageSetup", "error"), JOptionPane.ERROR_MESSAGE);
             }
         });
         body.add(UiKit.vgap());
         body.add(apply);
 
-        JButton del = new JButton("Удалить экран");
+        JButton del = new JButton(UiText.get("stageSetup", "screen.delete"));
         del.addActionListener(e -> {
             Screen scr = model.getCurrentScreen();
-            if (scr != null && confirm("Удалить экран?")) model.deleteScreen(scr);
+            if (scr != null && confirm(UiText.get("stageSetup", "screen.deletePrompt"))) model.deleteScreen(scr);
         });
         body.add(UiKit.vgap());
         body.add(del);
-        screenCard = wrapAsInspectorCard("Параметры экрана", body);
+        screenCard = wrapAsInspectorCard(UiText.get("stageSetup", "screen.properties"), body);
     }
 
     /** Карточка «Параметры по умолчанию» (см. model.ScreenDefaults, class-javadoc
@@ -3525,9 +3435,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
      *  AppModel#updateScreenDefaults}. */
     private void buildScreenDefaultsCard() {
         JPanel body = UiKit.vbox();
-        body.add(new JLabel("<html>Стартовые значения для НОВЫХ экранов этой сцены — не трогают уже"
-                + " существующие экраны, и правки, сделанные вручную после создания экрана, повторным"
-                + " сохранением этих значений не перезаписываются.</html>"));
+        body.add(new JLabel(UiText.get("stageSetup", "defaults.help")));
         body.add(UiKit.vgap(10));
 
         dCabinetType.setRenderer(new javax.swing.DefaultListCellRenderer() {
@@ -3536,14 +3444,14 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                     boolean isSelected, boolean cellHasFocus) {
                 java.awt.Component c = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                 if (value == null) {
-                    setText("Не задано (первый в библиотеке)");
+                    setText(UiText.get("stageSetup", "defaults.firstCabinet"));
                 } else if (value instanceof CabinetType ct) {
                     setText(ct.getName());
                 }
                 return c;
             }
         });
-        body.add(UiKit.formRow("Тип кабинета", dCabinetType));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "cabinet.type"), dCabinetType));
         body.add(UiKit.vgap());
 
         // Пустые комбобоксы (см. javadoc над полями) — модель с ведущим null
@@ -3556,15 +3464,15 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         }
         dMountType.setModel(mtModel);
         dMountType.setRenderer(notSetRenderer());
-        body.add(UiKit.formRow("Способ монтажа", dMountType));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "mount"), dMountType));
         body.add(UiKit.vgap());
 
         dRefreshHz.setRenderer(notSetRenderer());
-        body.add(UiKit.formRow("Герцовка контента", dRefreshHz));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "content.refresh"), dRefreshHz));
         body.add(UiKit.vgap());
 
         dBitDepth.setRenderer(notSetRenderer());
-        body.add(UiKit.formRow("Глубина цвета, бит", dBitDepth));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "content.depth"), dBitDepth));
         body.add(UiKit.vgap(10));
 
         DefaultComboBoxModel<com.vjstb.ledscheme.model.MaskColorPreset> bgModel = new DefaultComboBoxModel<>();
@@ -3578,7 +3486,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         }
         dBackground.setModel(bgModel);
         dBackground.setRenderer(notSetRenderer());
-        body.add(UiKit.formRow("Цвет маски", dBackground));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "mask.color"), dBackground));
         body.add(UiKit.vgap());
 
         DefaultComboBoxModel<com.vjstb.ledscheme.model.ScreenTagColor> tagModel = new DefaultComboBoxModel<>();
@@ -3588,13 +3496,13 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         }
         dTagColor.setModel(tagModel);
         dTagColor.setRenderer(notSetRenderer());
-        body.add(UiKit.formRow("Метка (цвет зоны)", dTagColor));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "zone.label"), dTagColor));
         body.add(UiKit.vgap(10));
 
-        body.add(new JLabel("Подвес"));
+        body.add(new JLabel(UiText.get("stageSetup", "rigging")));
         body.add(UiKit.vgap());
-        dRiggingSafetyFactor.setToolTipText("Пусто — не задано, используется обычный дефолт (5.0).");
-        body.add(UiKit.formRow("Запас прочности подвеса", dRiggingSafetyFactor));
+        dRiggingSafetyFactor.setToolTipText(UiText.get("stageSetup", "defaults.safetyTip"));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "defaults.safety"), dRiggingSafetyFactor));
         body.add(UiKit.vgap());
         dRiggingHoistType.setRenderer(new javax.swing.DefaultListCellRenderer() {
             @Override
@@ -3602,14 +3510,14 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                     boolean isSelected, boolean cellHasFocus) {
                 java.awt.Component c = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                 if (value == null) {
-                    setText("Не задано");
+                    setText(UiText.get("stageSetup", "unset"));
                 } else if (value instanceof com.vjstb.ledscheme.model.HoistType h) {
-                    setText(h.getName() + " — WLL " + UiKit.fmt(h.getWllKg()) + " кг");
+                    setText(UiText.get("stageSetup", "hoist.wllSummary", h.getName(), UiKit.fmt(h.getWllKg())));
                 }
                 return c;
             }
         });
-        body.add(UiKit.formRow("Модель лебёдки (библиотека)", dRiggingHoistType));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "hoist.model"), dRiggingHoistType));
         body.add(UiKit.vgap());
         dRiggingTrussProfile.setRenderer(new javax.swing.DefaultListCellRenderer() {
             @Override
@@ -3617,38 +3525,38 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                     boolean isSelected, boolean cellHasFocus) {
                 java.awt.Component c = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                 if (value == null) {
-                    setText("Не задано");
+                    setText(UiText.get("stageSetup", "unset"));
                 } else if (value instanceof com.vjstb.ledscheme.model.TrussProfile t) {
-                    setText(t.getName() + " — " + t.getAvailableLengthsM().size() + " длин");
+                    setText(UiText.get("stageSetup", "truss.lengthOptions", t.getName(), t.getAvailableLengthsM().size()));
                 }
                 return c;
             }
         });
-        body.add(UiKit.formRow("Тип фермы (библиотека)", dRiggingTrussProfile));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "truss.type"), dRiggingTrussProfile));
         body.add(UiKit.vgap(10));
 
-        body.add(new JLabel("Конструктив"));
+        body.add(new JLabel(UiText.get("stageSetup", "structure")));
         body.add(UiKit.vgap());
-        dStructureTowerHeight.setToolTipText("Пусто — не задано, используется обычный дефолт (3000 мм).");
-        body.add(UiKit.formRow("Высота башни, мм", dStructureTowerHeight));
+        dStructureTowerHeight.setToolTipText(UiText.get("stageSetup", "defaults.heightTip"));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "structure.height"), dStructureTowerHeight));
         body.add(UiKit.vgap());
-        dStructureBaseExtension.setToolTipText("Пусто — не задано, используется обычный дефолт (500 мм).");
-        body.add(UiKit.formRow("Вынос базы под балласт, мм", dStructureBaseExtension));
+        dStructureBaseExtension.setToolTipText(UiText.get("stageSetup", "defaults.baseTip"));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "structure.base"), dStructureBaseExtension));
         body.add(UiKit.vgap());
-        dStructureBallastRatio.setToolTipText("Пусто — не задано, используется обычный дефолт (0.6).");
-        body.add(UiKit.formRow("Коэфф. отгруз/масса экрана", dStructureBallastRatio));
+        dStructureBallastRatio.setToolTipText(UiText.get("stageSetup", "defaults.ballastTip"));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "structure.ballastFactor"), dStructureBallastRatio));
         body.add(UiKit.vgap());
         setStructureFrameRenderer(dStructureFrameType);
         setStructureFrameRenderer(dStructureCupType);
         setStructureFrameRenderer(dStructureBallastType);
-        body.add(UiKit.formRow("Тип рамы (библиотека)", dStructureFrameType));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "structure.frameType"), dStructureFrameType));
         body.add(UiKit.vgap());
-        body.add(UiKit.formRow("Тип стакана (библиотека)", dStructureCupType));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "structure.couplerType"), dStructureCupType));
         body.add(UiKit.vgap());
-        body.add(UiKit.formRow("Тип контейнера балласта (библиотека)", dStructureBallastType));
+        body.add(UiKit.formRow(UiText.get("stageSetup", "structure.ballastType"), dStructureBallastType));
         body.add(UiKit.vgap());
 
-        JButton apply = new JButton("Сохранить параметры по умолчанию");
+        JButton apply = new JButton(UiText.get("stageSetup", "defaults.save"));
         apply.addActionListener(e -> {
             Scene scene = model.getCurrentScene();
             if (scene == null) return;
@@ -3677,7 +3585,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         });
         body.add(apply);
 
-        defaultsCard = wrapAsInspectorCard("Параметры по умолчанию", body);
+        defaultsCard = wrapAsInspectorCard(UiText.get("stageSetup", "defaults"), body);
     }
 
     /** Общий рендерер "null → «Не задано»" для комбобоксов, где непустое значение уже
@@ -3693,7 +3601,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                     boolean isSelected, boolean cellHasFocus) {
                 java.awt.Component c = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                 if (value == null) {
-                    setText("Не задано");
+                    setText(UiText.get("stageSetup", "unset"));
                 }
                 return c;
             }
@@ -3869,14 +3777,14 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         com.vjstb.ledscheme.model.Scene scene = model.getCurrentScene();
         Screen cur = model.getCurrentScreen();
         // «Проекты и сцены» всегда первая кнопка слева
-        JButton tree = chip("Проекты и сцены", false, null, "layers");
+        JButton tree = chip(UiText.get("stageSetup", "tree.projects"), false, null, "layers");
         tree.addActionListener(e -> navPopup.show(tree, 0, tree.getHeight() + 2));
         chipsBar.add(tree);
         if (scene != null) {
             for (Screen s : scene.getScreens()) {
                 chipsBar.add(chip(s.getName(), s == cur, () -> model.selectScreen(s), "grid"));
             }
-            chipsBar.add(chip("Экран", false, this::addScreen, "plus"));
+            chipsBar.add(chip(UiText.get("stageSetup", "screen"), false, this::addScreen, "plus"));
         }
         chipsBar.revalidate();
         chipsBar.repaint();
@@ -3948,8 +3856,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                 populateTrussProfileCombo(scr.getRiggingTrussProfileId());
                 pRiggingTrussLength.setText(scr.getRiggingTrussLengthMm() != null
                         ? UiKit.fmt(scr.getRiggingTrussLengthMm()) : "");
-                pRiggingTrussLength.setToolTipText(String.format("Целевая длина фермы, мм — пусто означает авто"
-                        + " (сейчас %.0f мм, физическая ширина экрана).",
+                pRiggingTrussLength.setToolTipText(String.format(UiText.get("stageSetup", "truss.currentLength"),
                         com.vjstb.ledscheme.service.TrussCalc.suggestTrussLengthMm(scr, model.typeOf(scr),
                         model.getWorkspace())));
                 pRiggingTrussSymmetric.setSelected(scr.isRiggingTrussSymmetricOffset());
@@ -4024,8 +3931,8 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         if (s == null) return;
         prerigScreens.setText(String.valueOf(s.screenCount()));
         prerigCabinets.setText(s.totalCabinetCount() + cabinetBreakdownSuffix(s));
-        prerigPower.setText(UiKit.fmtPower(s.totalPowerW(), settings.activeProfile().isPowerUnitKw()));
-        prerigWeight.setText(UiKit.fmt(s.totalWeightKg()) + " кг");
+        prerigPower.setText(UiKit.displayPower(s.totalPowerW(), settings.activeProfile().isPowerUnitKw()));
+        prerigWeight.setText(UiText.get("stageSetup", "kg", UiKit.fmt(s.totalWeightKg())));
     }
 
     /** «(Base: 96, Heavy: 32)» — по одному типу на позицию, нулевые (их и не должно
@@ -4238,14 +4145,14 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         }
 
         if (model.getCurrentScene() != null) {
-            addNodeBtn.setText("+ Добавить экран");
-            addNodeBtn.setToolTipText("Открыть диалог добавления экрана в текущую сцену.");
+            addNodeBtn.setText(UiText.get("stageSetup", "screen.add"));
+            addNodeBtn.setToolTipText(UiText.get("stageSetup", "screen.addTip"));
         } else if (model.getCurrentProject() != null) {
-            addNodeBtn.setText("+ Добавить сцену");
-            addNodeBtn.setToolTipText("Добавить сцену в текущий проект.");
+            addNodeBtn.setText(UiText.get("stageSetup", "scene.add"));
+            addNodeBtn.setToolTipText(UiText.get("stageSetup", "scene.addTip"));
         } else {
-            addNodeBtn.setText("+ Добавить проект");
-            addNodeBtn.setToolTipText("Создать новый проект.");
+            addNodeBtn.setText(UiText.get("stageSetup", "project.add"));
+            addNodeBtn.setToolTipText(UiText.get("stageSetup", "project.addTip"));
         }
         addSurfaceBtn.setEnabled(model.getCurrentScene() != null);
         arrangeScreensBtn.setEnabled(model.getCurrentScene() != null);
@@ -4420,20 +4327,20 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             DefaultMutableTreeNode node = value instanceof DefaultMutableTreeNode n ? n : null;
             Object obj = node != null ? node.getUserObject() : null;
             if (obj instanceof Project p) {
-                setText(navTreeText(Palette.MUTED, p.getName(), p.getScenes().size() + " сцен"));
+                setText(navTreeText(Palette.MUTED, p.getName(), UiText.get("stageSetup", "tree.sceneCount", p.getScenes().size())));
             } else if (obj instanceof Scene s) {
-                setText(navTreeText(Palette.MUTED, s.getName(), s.getScreens().size() + " экранов"
-                        + (s.getProjectionSurfaces().isEmpty() ? ""
-                        : " · " + s.getProjectionSurfaces().size() + " пл.")));
+                setText(navTreeText(Palette.MUTED, s.getName(), UiText.get("stageSetup", "tree.screenCount", s.getScreens().size(),
+                        (s.getProjectionSurfaces().isEmpty() ? ""
+                        : UiText.get("stageSetup", "tree.surfaceCount", s.getProjectionSurfaces().size())))));
             } else if (obj instanceof ProjectionSurface ps) {
                 setText(navTreeText(Palette.MUTED, ps.getName(), SurfaceInspectorPanel.nodeMeta(ps)
-                        + (ps.isHiddenInSetup() ? " · скрыта на плане" : "")));
+                        + (ps.isHiddenInSetup() ? UiText.get("stageSetup", "tree.hidden") : "")));
                 setIcon(new SurfaceDotIcon(ps.getTagColor().color()));
             } else if (obj instanceof SurfaceGroup sg) {
-                setText(navTreeText(Palette.MUTED, sg.getName(), "группа плоскостей · " + node.getChildCount() + " пл."));
+                setText(navTreeText(Palette.MUTED, sg.getName(), UiText.get("stageSetup", "tree.surfaceGroup", node.getChildCount())));
                 setIcon(new SurfaceGroupIcon(sg.getTagColor().color()));
             } else if (obj instanceof ScreenGroup g) {
-                setText(navTreeText(Palette.MUTED, g.getName(), "группа · " + node.getChildCount() + " экранов"));
+                setText(navTreeText(Palette.MUTED, g.getName(), UiText.get("stageSetup", "tree.screenGroup", node.getChildCount())));
                 setIcon(new TagDotIcon(g.getTagColor().color()));
             } else if (obj instanceof Screen scr) {
                 CabinetType ct = model.typeOf(scr);
@@ -4468,7 +4375,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     }
 
     private boolean confirm(String msg) {
-        return JOptionPane.showConfirmDialog(this, msg, "Подтверждение", JOptionPane.OK_CANCEL_OPTION)
+        return JOptionPane.showConfirmDialog(this, msg, UiText.get("stageSetup", "confirm"), JOptionPane.OK_CANCEL_OPTION)
                 == JOptionPane.OK_OPTION;
     }
 
@@ -4476,7 +4383,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         try {
             r.run();
         } catch (RuntimeException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("stageSetup", "error"), JOptionPane.ERROR_MESSAGE);
         }
     }
 

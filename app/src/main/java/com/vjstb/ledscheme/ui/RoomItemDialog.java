@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CaseType;
 import com.vjstb.ledscheme.model.PhysicalSpec;
 import com.vjstb.ledscheme.model.RoomEquipmentType;
@@ -67,13 +68,13 @@ final class RoomItemDialog extends JDialog {
         t.setKind(kind);
         switch (kind) {
             case DECK -> {
-                t.setName("Станок 2×1 м");
+                t.setName(UiText.get("room", "default.deck"));
                 t.setWidthMm(2000.0);
                 t.setDepthMm(1000.0);
                 t.setHeightMm(400.0);
             }
             case MONITOR -> {
-                t.setName("Монитор 27″");
+                t.setName(UiText.get("room", "default.monitor"));
                 t.setWidthMm(610.0);
                 t.setDepthMm(220.0);
                 t.setHeightMm(480.0);
@@ -82,7 +83,7 @@ final class RoomItemDialog extends JDialog {
                 t.setPowerW(35.0);
             }
             default -> {
-                t.setName("Стол 180×60");
+                t.setName(UiText.get("room", "default.table"));
                 t.setRole(RoomFurnitureType.Role.TABLE);
                 t.setWidthMm(1800.0);
                 t.setDepthMm(600.0);
@@ -123,16 +124,15 @@ final class RoomItemDialog extends JDialog {
         this.creating = creating;
 
         JPanel head = new JPanel(new GridLayout(0, 2, 8, 6));
-        head.add(new JLabel("Название"));
+        head.add(new JLabel(UiText.get("room", "name")));
         head.add(nameField);
         JPanel body = new JPanel(new BorderLayout(0, 10));
         body.add(head, BorderLayout.NORTH);
-        String intro = "Пустое поле — «не указано»: позиция будет выделена цветом в списке, пока не заполнено всё нужное. "
-                + "Размеры — в миллиметрах.";
+        String intro = UiText.get("room", "item.fieldsTip");
         if (equipment != null) {
-            head.add(new JLabel("Производитель"));
+            head.add(new JLabel(UiText.get("room", "manufacturer")));
             head.add(companyField);
-            head.add(new JLabel("Категория (группа в списке)"));
+            head.add(new JLabel(UiText.get("room", "item.categoryGroup")));
             head.add(categoryBox);
             nameField.setText(equipment.getName());
             companyField.setText(equipment.getCompany());
@@ -141,7 +141,7 @@ final class RoomItemDialog extends JDialog {
                 categoryBox.addItem(c);
             }
             categoryBox.setSelectedItem(equipment.getCategory() != null && !equipment.getCategory().isBlank()
-                    ? equipment.getCategory() : "Прочее оборудование");
+                    ? equipment.getCategory() : UiText.get("roomService", "group.CUSTOM"));
             PhysicalSpec p = equipment.getPhysical();
             if (p == null) {
                 p = new PhysicalSpec();
@@ -160,34 +160,34 @@ final class RoomItemDialog extends JDialog {
             outerHeightField.setText(rackCase.getHeightMm() > 0 ? trim(rackCase.getHeightMm()) : "");
             caseWeightField.setText(rackCase.getWeightKg() > 0 ? trim(rackCase.getWeightKg()) : "");
             JPanel grid = new JPanel(new GridLayout(0, 2, 8, 6));
-            grid.add(new JLabel("Высота рэка, U"));
+            grid.add(new JLabel(UiText.get("room", "case.rackHeightU")));
             grid.add(unitsField);
-            grid.add(new JLabel("Внутренняя глубина, мм"));
+            grid.add(new JLabel(UiText.get("room", "case.innerDepthMm")));
             grid.add(innerDepthField);
-            grid.add(new JLabel("Наружная ширина, мм"));
+            grid.add(new JLabel(UiText.get("room", "outerWidthMm")));
             grid.add(outerWidthField);
-            grid.add(new JLabel("Наружная глубина, мм"));
+            grid.add(new JLabel(UiText.get("room", "outerDepthMm")));
             grid.add(outerDepthField);
-            grid.add(new JLabel("Наружная высота, мм"));
+            grid.add(new JLabel(UiText.get("room", "outerHeightMm")));
             grid.add(outerHeightField);
-            grid.add(new JLabel("Вес пустого кофра, кг"));
+            grid.add(new JLabel(UiText.get("room", "case.emptyWeight")));
             grid.add(caseWeightField);
-            JButton calc = new JButton("Рассчитать наружные размеры");
-            calc.setToolTipText("Наружная высота = высота юнитов + 160 мм на рамы и крышки, глубина = внутренняя + 170 мм, "
-                    + "ширина 600 мм — приблизительно, поправьте по паспорту кофра");
+            JButton calc = new JButton(UiText.get("room", "case.calculate"));
+            calc.setToolTipText(UiText.get("room", "case.calculateTip"));
             calc.addActionListener(e -> estimateOuter());
             JPanel wrap = new JPanel(new BorderLayout(0, 6));
             wrap.add(grid, BorderLayout.CENTER);
             wrap.add(calc, BorderLayout.SOUTH);
             body.add(wrap, BorderLayout.CENTER);
-            intro = "Рэк-кофр: высота в юнитах и внутренняя глубина определяют, что в него встанет; наружные размеры нужны "
-                    + "для места на плане и для перевозки. Размеры — в миллиметрах.";
+            intro = UiText.get("room", "case.dimensionsTip");
         } else {
-            head.add(new JLabel("Вид"));
+            localizeOptions(kindBox, "kind.");
+            localizeOptions(roleBox, "role.");
+            head.add(new JLabel(UiText.get("room", "kind")));
             head.add(kindBox);
-            head.add(new JLabel("Роль (стол держит башни и мониторы)"));
+            head.add(new JLabel(UiText.get("room", "role")));
             head.add(roleBox);
-            head.add(new JLabel("Диагональ, дюймы (для монитора)"));
+            head.add(new JLabel(UiText.get("room", "diagonal")));
             head.add(diagonalField);
             nameField.setText(furniture.getName());
             kindBox.setSelectedItem(furniture.getKind());
@@ -197,8 +197,8 @@ final class RoomItemDialog extends JDialog {
             body.add(furniturePanel, BorderLayout.CENTER);
         }
 
-        JButton save = new JButton("Сохранить");
-        JButton cancel = new JButton("Отмена");
+        JButton save = new JButton(UiText.get("room", "save"));
+        JButton cancel = new JButton(UiText.get("room", "cancel"));
         save.addActionListener(e -> save());
         cancel.addActionListener(e -> dispose());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
@@ -208,7 +208,7 @@ final class RoomItemDialog extends JDialog {
         JPanel content = new JPanel(new BorderLayout(0, 10));
         content.setBorder(BorderFactory.createEmptyBorder(14, 16, 12, 16));
         content.add(UiKit.muted(UiKit.wrapHtml(intro + (creating
-                ? " Позиция сохранится в вашей библиотеке; предложить её на сервер можно кнопкой «Предложить…»." : ""))),
+                ? UiText.get("room", "item.personalTip") : ""))),
                 BorderLayout.NORTH);
         content.add(body, BorderLayout.CENTER);
         content.add(buttons, BorderLayout.SOUTH);
@@ -220,9 +220,16 @@ final class RoomItemDialog extends JDialog {
         setLocationRelativeTo(owner);
     }
 
+    private static <E extends Enum<E>> void localizeOptions(JComboBox<E> box, String prefix) {
+        javax.swing.DefaultListCellRenderer renderer = new javax.swing.DefaultListCellRenderer();
+        box.setRenderer((list, value, index, selected, focus) -> renderer.getListCellRendererComponent(
+                list, value == null ? "" : UiText.get("room", prefix + value.name()), index, selected, focus));
+    }
+
     private static String title(RoomEquipmentType equipment, CaseType rackCase, boolean creating) {
-        String what = equipment != null ? "блок / оборудование" : rackCase != null ? "рэк-кофр" : "мебель / станок / монитор";
-        return (creating ? "Новая позиция: " : "Позиция: ") + what;
+        String what = UiText.get("room", equipment != null ? "item.equipment"
+                : rackCase != null ? "item.rackCase" : "item.furniture");
+        return UiText.get("room", creating ? "item.title.new" : "item.title.edit", what);
     }
 
     private String categoryText() {
@@ -238,7 +245,7 @@ final class RoomItemDialog extends JDialog {
         String t = f.getText().trim().replace(',', '.');
         if (t.isEmpty()) {
             if (required) {
-                throw new IllegalArgumentException(what + ": укажите значение");
+                throw new IllegalArgumentException(UiText.get("room", "valueRequired", what));
             }
             return null;
         }
@@ -246,32 +253,32 @@ final class RoomItemDialog extends JDialog {
         try {
             v = Double.parseDouble(t);
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(what + ": «" + f.getText().trim() + "» — не число");
+            throw new IllegalArgumentException(UiText.get("room", "invalidNumber", what, f.getText().trim()));
         }
         if (v < 0 || (required && v == 0)) {
-            throw new IllegalArgumentException(what + ": число должно быть больше нуля");
+            throw new IllegalArgumentException(UiText.get("room", "positive", what));
         }
         return v;
     }
 
     private void estimateOuter() {
         try {
-            double u = number(unitsField, "Высота рэка", true);
-            double d = number(innerDepthField, "Внутренняя глубина", true);
+            double u = number(unitsField, UiText.get("room", "rackHeight"), true);
+            double d = number(innerDepthField, UiText.get("room", "innerDepth"), true);
             outerHeightField.setText(trim(Math.round(u * 44.45 + 160)));
             outerDepthField.setText(trim(d + 170));
             if (outerWidthField.getText().trim().isEmpty()) {
                 outerWidthField.setText("600");
             }
         } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Рэк-кофр", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("room", "rackCase"), JOptionPane.WARNING_MESSAGE);
         }
     }
 
     private void save() {
         String name = nameField.getText().trim();
         if (name.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Укажите название.", "Позиция", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("room", "nameRequired"), UiText.get("room", "item"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         try {
@@ -307,23 +314,23 @@ final class RoomItemDialog extends JDialog {
                 }
             }
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this, "Диагональ: «" + diagonalField.getText().trim() + "» — не число",
-                    "Позиция", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("room", "diagonal.invalid", diagonalField.getText().trim()),
+                    UiText.get("room", "item"), JOptionPane.WARNING_MESSAGE);
             return;
         } catch (RuntimeException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Не удалось сохранить", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("room", "saveFailed"), JOptionPane.ERROR_MESSAGE);
             return;
         }
         dispose();
     }
 
     private void saveCase(String name) {
-        int units = (int) Math.round(number(unitsField, "Высота рэка", true));
-        double inner = number(innerDepthField, "Внутренняя глубина", true);
-        double w = number(outerWidthField, "Наружная ширина", true);
-        double d = number(outerDepthField, "Наружная глубина", true);
-        double h = number(outerHeightField, "Наружная высота", true);
-        Double kg = number(caseWeightField, "Вес", false);
+        int units = (int) Math.round(number(unitsField, UiText.get("room", "rackHeight"), true));
+        double inner = number(innerDepthField, UiText.get("room", "innerDepth"), true);
+        double w = number(outerWidthField, UiText.get("room", "outerWidth"), true);
+        double d = number(outerDepthField, UiText.get("room", "outerDepth"), true);
+        double h = number(outerHeightField, UiText.get("room", "outerHeight"), true);
+        Double kg = number(caseWeightField, UiText.get("room", "weight"), false);
         rackCase.setName(name);
         rackCase.setWidthMm(w);
         rackCase.setLengthMm(d);

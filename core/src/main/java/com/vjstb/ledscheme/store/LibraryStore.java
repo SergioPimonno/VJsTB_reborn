@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.store;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -51,7 +52,7 @@ public class LibraryStore {
         try {
             return mapper.readValue(libraryFile, Library.class);
         } catch (IOException e) {
-            throw new RuntimeException("Не удалось загрузить библиотеку из " + libraryFile + ": " + e.getMessage(), e);
+            throw new RuntimeException(UiText.get("clientErrors", "library.load", libraryFile, e.getMessage()), e);
         }
     }
 
@@ -62,7 +63,7 @@ public class LibraryStore {
         try {
             File dir = libraryFile.getParentFile();
             if (dir != null && !dir.exists() && !dir.mkdirs()) {
-                throw new IOException("не удалось создать каталог " + dir);
+                throw new IOException(UiText.get("clientErrors", "file.createDirectory", dir));
             }
             File tmp = new File(dir, libraryFile.getName() + ".tmp");
             mapper.writeValue(tmp, library);
@@ -75,7 +76,7 @@ public class LibraryStore {
                         java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (IOException e) {
-            throw new RuntimeException("Не удалось сохранить библиотеку в " + libraryFile + ": " + e.getMessage(), e);
+            throw new RuntimeException(UiText.get("clientErrors", "library.save", libraryFile, e.getMessage()), e);
         }
     }
 
@@ -114,9 +115,10 @@ public class LibraryStore {
             // Library.serverCustomEquipmentCategories/serverEquipmentCategoryLabels);
             // старое локальное значение конфликтовало бы с ней при первом же синке.
             return library;
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(UiText.get("clientErrors", "library.migrate", legacyWorkspaceFile, e.getMessage()), e);
         } catch (IOException e) {
-            throw new RuntimeException("Не удалось мигрировать библиотеку из " + legacyWorkspaceFile + ": "
-                    + e.getMessage(), e);
+            throw new RuntimeException(UiText.get("clientErrors", "library.migrate", legacyWorkspaceFile, e.getMessage()), e);
         }
     }
 

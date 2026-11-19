@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vjstb.ledscheme.model.Project;
@@ -65,16 +67,15 @@ public class CloudProjectsDialog extends JDialog {
     public static void show(Window owner, AppModel model, SettingsManager settings) {
         if (settings.getSettings().getAuthToken() == null) {
             JOptionPane.showMessageDialog(owner,
-                    "Нужен вход в аккаунт — облачные проекты видны только вошедшим коллегам"
-                            + " (Настройки → Аккаунт…).",
-                    "Требуется вход", JOptionPane.INFORMATION_MESSAGE);
+                    libraryText("signInUnderSettingsAccountToAccess"),
+                    libraryText("signInRequired"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         new CloudProjectsDialog(owner, model, settings).setVisible(true);
     }
 
     private CloudProjectsDialog(Window owner, AppModel model, SettingsManager settings) {
-        super(owner, "Облачные проекты", ModalityType.APPLICATION_MODAL);
+        super(owner, libraryText("cloudProjects"), ModalityType.APPLICATION_MODAL);
         this.model = model;
         this.settings = settings;
         this.client = new ProjectArchiveClient(LibrarySyncClient.resolveBaseUrl(settings));
@@ -83,7 +84,7 @@ public class CloudProjectsDialog extends JDialog {
         content.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
 
         JPanel left = new JPanel(new BorderLayout(4, 4));
-        left.add(new JLabel("Локальные проекты"), BorderLayout.NORTH);
+        left.add(new JLabel(libraryText("localProjects")), BorderLayout.NORTH);
         localList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         localList.setCellRenderer(new NamedRenderer<Project>(this::localTitle, this::localMeta));
         for (Project p : model.getProjects()) {
@@ -94,19 +95,19 @@ public class CloudProjectsDialog extends JDialog {
         left.add(localScroll, BorderLayout.CENTER);
 
         JPanel right = new JPanel(new BorderLayout(4, 4));
-        right.add(new JLabel("Проекты команды"), BorderLayout.NORTH);
+        right.add(new JLabel(libraryText("teamProjects")), BorderLayout.NORTH);
         cloudList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         cloudList.setCellRenderer(new NamedRenderer<ProjectArchiveClient.ProjectSummaryDto>(
-                d -> d.name() + " (ревизия " + d.revision() + ")",
-                d -> "автор: " + d.ownerUsername() + " · обновлён: " + d.updatedAt()));
+                d -> libraryText("cloud.revision", d.name(), d.revision()),
+                d -> libraryText("cloud.by", d.ownerUsername(), d.updatedAt())));
         JScrollPane cloudScroll = new JScrollPane(cloudList);
         cloudScroll.setPreferredSize(new Dimension(260, 260));
         right.add(cloudScroll, BorderLayout.CENTER);
         JPanel rightButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
-        JButton refreshCloud = new JButton("Обновить список");
+        JButton refreshCloud = new JButton(libraryText("refreshList"));
         refreshCloud.addActionListener(e -> refreshCloud());
         rightButtons.add(refreshCloud);
-        JButton history = new JButton("История версий");
+        JButton history = new JButton(libraryText("versionHistory"));
         history.addActionListener(e -> showHistory());
         rightButtons.add(history);
         right.add(rightButtons, BorderLayout.SOUTH);
@@ -114,13 +115,12 @@ public class CloudProjectsDialog extends JDialog {
         JPanel mid = new JPanel();
         mid.setLayout(new BoxLayout(mid, BoxLayout.Y_AXIS));
         mid.add(Box.createVerticalGlue());
-        JButton upload = new JButton("Сохранить в облако →");
-        upload.setToolTipText("Новый проект — создаёт запись в облаке; уже привязанный — обновляет,"
-                + " если никто не сохранил более новую версию с момента скачивания");
+        JButton upload = new JButton(libraryText("saveToCloud"));
+        upload.setToolTipText(libraryText("uploadANewProjectOrUpdateIts"));
         upload.addActionListener(e -> upload());
         mid.add(upload);
         mid.add(Box.createVerticalStrut(8));
-        JButton download = new JButton("← Скачать копию");
+        JButton download = new JButton(libraryText("downloadACopy"));
         download.addActionListener(e -> download());
         mid.add(download);
         mid.add(Box.createVerticalGlue());
@@ -135,9 +135,9 @@ public class CloudProjectsDialog extends JDialog {
         status.setForeground(Palette.MUTED);
         bottom.add(status, BorderLayout.WEST);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton deleteCloud = new JButton("Удалить из облака");
+        JButton deleteCloud = new JButton(libraryText("deleteFromCloud"));
         deleteCloud.addActionListener(e -> deleteCloud());
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(libraryText("close"));
         close.addActionListener(e -> dispose());
         buttons.add(deleteCloud);
         buttons.add(close);
@@ -160,19 +160,19 @@ public class CloudProjectsDialog extends JDialog {
     }
 
     private String localMeta(Project p) {
-        String base = "сцен: " + p.getScenes().size();
+        String base = libraryText("cloud.scenes", p.getScenes().size());
         if (p.getCloudId() == null) {
-            return base + " · не в облаке";
+            return libraryText("cloud.local", base);
         }
         ProjectArchiveClient.ProjectSummaryDto cloud = cloudById.get(p.getCloudId());
         if (cloud != null && p.getCloudRevision() != null && cloud.revision() > p.getCloudRevision()) {
-            return base + " · в облаке (доступна новая версия " + cloud.revision() + ")";
+            return libraryText("cloud.newVersion", base, cloud.revision());
         }
-        return base + " · в облаке, ревизия " + p.getCloudRevision();
+        return libraryText("cloud.current", base, p.getCloudRevision());
     }
 
     private void refreshCloud() {
-        status.setText("Загрузка списка…");
+        status.setText(libraryText("loadingProjects"));
         new SwingWorker<List<ProjectArchiveClient.ProjectSummaryDto>, Void>() {
             @Override
             protected List<ProjectArchiveClient.ProjectSummaryDto> doInBackground() throws Exception {
@@ -189,10 +189,10 @@ public class CloudProjectsDialog extends JDialog {
                         cloudModel.addElement(d);
                         cloudById.put(d.id(), d);
                     }
-                    status.setText(items.isEmpty() ? "В облаке пока нет проектов." : " ");
+                    status.setText(items.isEmpty() ? libraryText("thereAreNoProjectsInTheCloud") : " ");
                     localList.repaint();
                 } catch (Exception ex) {
-                    status.setText(rootMessage(ex));
+                    status.setText(UiKit.errorMessage(ex));
                 }
             }
         }.execute();
@@ -201,19 +201,19 @@ public class CloudProjectsDialog extends JDialog {
     private void upload() {
         Project selected = localList.getSelectedValue();
         if (selected == null) {
-            status.setText("Выберите локальный проект слева.");
+            status.setText(libraryText("selectTheLocalProjectOnTheLeft"));
             return;
         }
         String json;
         try {
             json = MAPPER.writeValueAsString(selected);
         } catch (Exception ex) {
-            status.setText("Не удалось сериализовать проект: " + rootMessage(ex));
+            status.setText(libraryText("cloud.serialize", UiKit.errorMessage(ex)));
             return;
         }
         boolean isUpdate = selected.getCloudId() != null;
         String name = selected.getName();
-        status.setText(isUpdate ? "Сохранение…" : "Загрузка…");
+        status.setText(isUpdate ? libraryText("saving") : libraryText("loading"));
         new SwingWorker<ProjectArchiveClient.ProjectDto, Void>() {
             @Override
             protected ProjectArchiveClient.ProjectDto doInBackground() throws Exception {
@@ -231,14 +231,14 @@ public class CloudProjectsDialog extends JDialog {
                     } else {
                         model.linkProjectToCloud(selected, saved.id(), saved.revision());
                     }
-                    status.setText("Сохранено в облако (ревизия " + saved.revision() + ").");
+                    status.setText(libraryText("cloud.saved", saved.revision()));
                     localList.repaint();
                     refreshCloud();
                 } catch (Exception ex) {
                     if (unwrapConflict(ex) instanceof ProjectArchiveClient.ProjectConflictException conflict) {
                         handleConflict(selected, conflict);
                     } else {
-                        status.setText(rootMessage(ex));
+                        status.setText(UiKit.errorMessage(ex));
                     }
                 }
             }
@@ -250,14 +250,10 @@ public class CloudProjectsDialog extends JDialog {
      *  "всё равно перезаписать" намеренно нет — иначе контроль версий не был бы
      *  принудительным. */
     private void handleConflict(Project local, ProjectArchiveClient.ProjectConflictException conflict) {
-        status.setText("Отклонено: в облаке уже ревизия " + conflict.currentRevision()
-                + ", ваша копия основана на более старой.");
+        status.setText(libraryText("cloud.conflict", conflict.currentRevision()));
         int choice = JOptionPane.showConfirmDialog(this,
-                "Кто-то уже сохранил более новую версию «" + local.getName() + "» (ревизия "
-                        + conflict.currentRevision() + ") с тех пор, как вы её скачали.\n\n"
-                        + "Сохранить поверх нельзя — так вы стёрли бы чужие правки. Скачать актуальную"
-                        + " версию как отдельную локальную копию, чтобы перенести свои изменения вручную?",
-                "Конфликт версий", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                libraryText("cloud.conflictPrompt", local.getName(), conflict.currentRevision()),
+                libraryText("versionConflict"), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (choice == JOptionPane.YES_OPTION) {
             downloadById(local.getCloudId());
         }
@@ -266,14 +262,14 @@ public class CloudProjectsDialog extends JDialog {
     private void download() {
         ProjectArchiveClient.ProjectSummaryDto selected = cloudList.getSelectedValue();
         if (selected == null) {
-            status.setText("Выберите облачный проект справа.");
+            status.setText(libraryText("selectACloudProjectOnTheRight"));
             return;
         }
         downloadById(selected.id());
     }
 
     private void downloadById(String cloudId) {
-        status.setText("Скачивание…");
+        status.setText(libraryText("downloading"));
         new SwingWorker<Project, Void>() {
             @Override
             protected Project doInBackground() throws Exception {
@@ -289,9 +285,9 @@ public class CloudProjectsDialog extends JDialog {
                 try {
                     Project imported = model.importProject(get());
                     localModel.addElement(imported);
-                    status.setText("Скачано как новая копия «" + imported.getName() + "».");
+                    status.setText(libraryText("cloud.downloaded", imported.getName()));
                 } catch (Exception ex) {
-                    status.setText(rootMessage(ex));
+                    status.setText(UiKit.errorMessage(ex));
                 }
             }
         }.execute();
@@ -300,7 +296,7 @@ public class CloudProjectsDialog extends JDialog {
     private void showHistory() {
         ProjectArchiveClient.ProjectSummaryDto selected = cloudList.getSelectedValue();
         if (selected == null) {
-            status.setText("Выберите облачный проект справа.");
+            status.setText(libraryText("selectACloudProjectOnTheRight"));
             return;
         }
         new ProjectHistoryDialog(this, client, token(), selected.id(), selected.name(), model,
@@ -310,17 +306,16 @@ public class CloudProjectsDialog extends JDialog {
     private void deleteCloud() {
         ProjectArchiveClient.ProjectSummaryDto selected = cloudList.getSelectedValue();
         if (selected == null) {
-            status.setText("Выберите облачный проект справа.");
+            status.setText(libraryText("selectACloudProjectOnTheRight"));
             return;
         }
         int confirm = JOptionPane.showConfirmDialog(this,
-                "Удалить «" + selected.name() + "» из облака вместе со всей историей версий?"
-                        + " Локальные копии не пострадают.\nУдалить может только автор или админ.",
-                "Подтверждение", JOptionPane.YES_NO_OPTION);
+                libraryText("cloud.remove", selected.name()),
+                libraryText("confirm"), JOptionPane.YES_NO_OPTION);
         if (confirm != JOptionPane.YES_OPTION) {
             return;
         }
-        status.setText("Удаление…");
+        status.setText(libraryText("deleting"));
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() throws Exception {
@@ -332,10 +327,10 @@ public class CloudProjectsDialog extends JDialog {
             protected void done() {
                 try {
                     get();
-                    status.setText("Удалено из облака.");
+                    status.setText(libraryText("deletedFromCloud"));
                     refreshCloud();
                 } catch (Exception ex) {
-                    status.setText(rootMessage(ex));
+                    status.setText(UiKit.errorMessage(ex));
                 }
             }
         }.execute();
@@ -350,13 +345,5 @@ public class CloudProjectsDialog extends JDialog {
             t = t.getCause();
         }
         return ex;
-    }
-
-    static String rootMessage(Throwable ex) {
-        Throwable t = ex;
-        while (t.getCause() != null) {
-            t = t.getCause();
-        }
-        return t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
     }
 }

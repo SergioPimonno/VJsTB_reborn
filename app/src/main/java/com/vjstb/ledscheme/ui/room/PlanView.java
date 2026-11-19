@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ControlRoomLayout;
 import com.vjstb.ledscheme.model.RoomFurniture;
 import com.vjstb.ledscheme.model.RoomLooseItem;
@@ -159,7 +160,7 @@ final class PlanView {
         g.setColor(theme.stage);
         g.fill(new Rectangle2D.Double(0, -40, rw, 40));
         g.setColor(theme.stageInk);
-        centered(g, base, "СЦЕНА", rw / 2, -14, 15, true);
+        centered(g, base, UiText.get("room", "stage"), rw / 2, -14, 15, true);
 
         List<RoomBounds> all = session.calc().bounds();
         // станки: на полу, затем станки-столы
@@ -207,11 +208,11 @@ final class PlanView {
         }
         // размеры площадки и масштабная линейка
         g.setColor(theme.muted);
-        centered(g, base, RoomUnits.num(rw, 0) + " см", rw / 2, rd + 28, 13, false);
+        centered(g, base, UiText.get("room", "length.cm", RoomUnits.num(rw, 0)), rw / 2, rd + 28, 13, false);
         AffineTransform keep = g.getTransform();
         g.translate(-16, rd / 2);
         g.rotate(-Math.PI / 2);
-        centered(g, base, RoomUnits.num(rd, 0) + " см", 0, 0, 13, false);
+        centered(g, base, UiText.get("room", "length.cm", RoomUnits.num(rd, 0)), 0, 0, 13, false);
         g.setTransform(keep);
         g.setColor(theme.ink);
         g.setStroke(new BasicStroke(px(2)));
@@ -219,7 +220,7 @@ final class PlanView {
         g.draw(new Line2D.Double(0, rd + 37, 0, rd + 47));
         g.draw(new Line2D.Double(100, rd + 37, 100, rd + 47));
         g.setFont(base.deriveFont(13f));
-        g.drawString("1 м", 110, (float) (rd + 46));
+        g.drawString(UiText.get("room", "scale.meter"), 110, (float) (rd + 46));
     }
 
     private void paintDeck(Graphics2D g, Font base, RoomBounds b) {

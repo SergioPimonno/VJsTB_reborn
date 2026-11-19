@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -42,7 +43,7 @@ final class SyncButton extends JButton {
                 return base.getIconHeight();
             }
         });
-        setToolTipText("Синхронизировать общую библиотеку с сервером");
+        setToolTipText(UiText.get("mainMenus", "sync.library.tip"));
         setFocusable(false);
         putClientProperty("JButton.buttonType", "toolBarButton");
         setMaximumSize(getPreferredSize());

@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
 /**
  * Простой вычислитель арифметических выражений (+ - * / скобки, унарный минус,
  * дробные числа с точкой ИЛИ запятой) — используется в числовых полях вроде
@@ -43,7 +45,7 @@ public final class MathExpr {
     public static double eval(String text) {
         Double v = tryEval(text);
         if (v == null) {
-            throw new NumberFormatException("Не удалось разобрать выражение: " + text);
+            throw new NumberFormatException(libraryText("expression.parse", text));
         }
         return v;
     }
@@ -76,7 +78,7 @@ public final class MathExpr {
                 pos++;
                 double d = parseFactor();
                 if (d == 0) {
-                    throw new ArithmeticException("Деление на ноль");
+                    throw new ArithmeticException(libraryText("expression.zero"));
                 }
                 v /= d;
             } else {
@@ -101,7 +103,7 @@ public final class MathExpr {
             double v = parseExpr();
             skipSpaces();
             if (!peek(')')) {
-                throw new IllegalArgumentException("Не хватает закрывающей скобки");
+                throw new IllegalArgumentException(libraryText("expression.paren"));
             }
             pos++;
             return v;
@@ -116,7 +118,7 @@ public final class MathExpr {
             pos++;
         }
         if (start == pos) {
-            throw new IllegalArgumentException("Ожидалось число на позиции " + pos);
+            throw new IllegalArgumentException(libraryText("expression.number", pos));
         }
         return Double.parseDouble(s.substring(start, pos));
     }

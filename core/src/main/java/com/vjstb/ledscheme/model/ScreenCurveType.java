@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.model;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 /**
  * Форма экрана в плане для НАЗЕМНОГО конструктива (запрос пользователя 2026-10-01): изгиб
  * только по горизонтали (вокруг вертикальной оси), по вертикали экран всегда прямой.
@@ -36,6 +38,6 @@ public enum ScreenCurveType {
 
     @Override
     public String toString() {
-        return label;
+        return UiText.get("stageModel", "curve." + name());
     }
 }

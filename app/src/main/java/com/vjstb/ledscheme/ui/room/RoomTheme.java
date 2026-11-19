@@ -188,14 +188,14 @@ public final class RoomTheme {
      */
     public Color categoryColor(RoomItemSpec s) {
         String t = ((s.category() == null ? "" : s.category()) + " " + s.name()).toLowerCase(java.util.Locale.ROOT);
-        if (has(t, "питан", "pdu", "ибп", "ups", "розет", "силов")) {
+        if (has(t, "питан", "pdu", "ибп", "ups", "розет", "силов", "power")) {
             return pwr;
         }
-        if (has(t, "сеть", "коммутатор", "свитч", "switch", "роутер", "патч", "оптич", "ethernet")) {
+        if (has(t, "сеть", "коммутатор", "свитч", "switch", "роутер", "патч", "оптич", "ethernet", "network", "router", "fiber")) {
             return net;
         }
         if (has(t, "процессор", "контроллер", "видео", "сервер", "конвертер", "микшер", "мультивьюер", "hdmi", "sdi",
-                "led", "медиа")) {
+                "led", "медиа", "media", "video", "controller", "converter", "server", "processor", "mixer", "multiviewer")) {
             return video;
         }
         return misc;

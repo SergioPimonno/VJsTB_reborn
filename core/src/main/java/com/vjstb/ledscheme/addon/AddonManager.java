@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.addon;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.service.AppModel;
 import java.io.IOException;
 import java.net.URL;
@@ -79,19 +80,34 @@ public final class AddonManager implements AutoCloseable {
         AddonManager manager = new AddonManager();
         if (!Files.exists(directory)) return manager;
         if (!Files.isDirectory(directory)) {
-            manager.problem(directory, "Путь надстроек не является каталогом");
+            manager.problem(directory, UiText.get("addonUpdates", "addon.directory"));
             return manager;
         }
         try (var files = Files.list(directory)) {
             for (Path jar : files.filter(Files::isRegularFile)
                     .filter(p -> p.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".jar"))
                     .sorted().toList()) {
-                manager.loadJar(jar.toAbsolutePath().normalize(), hosts, disabled);
+                manager.loadJar(installedPayload(jar).toAbsolutePath().normalize(), hosts, disabled);
             }
         } catch (IOException | SecurityException failure) {
             manager.problem(directory, failure.getMessage());
         }
         return manager;
+    }
+
+    /** Windows can keep a running add-on locked across a second launch. The installer stages a
+     * complete replacement beside it; both launches then select the same version. */
+    private static Path installedPayload(Path jar) {
+        Path pending = jar.resolveSibling(jar.getFileName() + ".pending");
+        if (Files.isRegularFile(pending)) {
+            try {
+                Files.move(pending, jar, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException locked) {
+                if (Files.isRegularFile(pending)) return pending;
+            }
+        }
+        return jar;
     }
 
     private void loadJar(Path jar, Function<String, AddonHost> hosts, Set<String> disabled) {
@@ -101,28 +117,29 @@ public final class AddonManager implements AutoCloseable {
         try {
             loader = new ProviderClassLoader(jar.toUri().toURL());
             var providers = ServiceLoader.load(AveAddon.class, loader).stream().toList();
-            if (providers.size() != 1) throw new IllegalArgumentException("В JAR должна быть ровно одна надстройка AveAddon");
+            if (providers.size() != 1) throw new IllegalArgumentException(UiText.get("addonUpdates", "addon.providerCount"));
             var provider = providers.getFirst();
             if (provider.type().getClassLoader() != loader)
-                throw new IllegalArgumentException("Класс надстройки должен находиться в устанавливаемом JAR");
+                throw new IllegalArgumentException(UiText.get("addonUpdates", "addon.providerLocation"));
             addon = provider.get();
             String id = addon.id();
             if (id == null || !id.matches("[a-z][a-z0-9_-]{0,63}"))
-                throw new IllegalArgumentException("Некорректный идентификатор надстройки");
+                throw new IllegalArgumentException(UiText.get("addonUpdates", "addon.invalidId"));
             if (disabled.contains(id)) return;
             if (addon.apiVersion() != AveAddon.API_VERSION)
-                throw new IllegalArgumentException("Несовместимый API надстройки " + addon.apiVersion()
-                        + "; приложение поддерживает " + AveAddon.API_VERSION);
+                throw new IllegalArgumentException(UiText.get("addonUpdates", "addon.apiVersion",
+                        addon.apiVersion(), AveAddon.API_VERSION));
             if (addon.title() == null || addon.title().isBlank())
-                throw new IllegalArgumentException("У надстройки нет названия");
+                throw new IllegalArgumentException(UiText.get("addonUpdates", "addon.noTitle"));
             if (installed.stream().anyMatch(a -> a.id().equals(id)))
-                throw new IllegalArgumentException("Надстройка с идентификатором " + id + " уже установлена");
+                throw new IllegalArgumentException(UiText.get("addonUpdates", "addon.duplicateId", id));
             addon.initialize(hosts.apply(id));
             List<AddonOperation> offered = List.copyOf(addon.operations());
             Set<String> names = new HashSet<>();
             operations.forEach(op -> names.add(op.operation().name()));
             for (AddonOperation op : offered) {
-                if (!names.add(op.name())) throw new IllegalArgumentException("Повтор операции " + op.name());
+                if (!names.add(op.name())) throw new IllegalArgumentException(UiText.get("addonUpdates", "addon.duplicateOperation",
+                        op.name()));
             }
             installed.add(new InstalledAddon(id, addon.title(), addon, jar));
             offered.forEach(op -> operations.add(new RegisteredOperation(id, op)));
@@ -141,7 +158,7 @@ public final class AddonManager implements AutoCloseable {
     private void problem(Path file, String reason) {
         String message = file.getFileName() + ": " + reason;
         problems.add(message);
-        LOG.warning("Надстройка не загружена: " + message);
+        LOG.warning(UiText.get("addonUpdates", "addon.loadFailed", message));
     }
 
     public List<InstalledAddon> installed() { return closed ? List.of() : List.copyOf(installed); }
@@ -158,7 +175,7 @@ public final class AddonManager implements AutoCloseable {
     private static void closeProvider(AveAddon addon) {
         if (addon == null) return;
         try { addon.close(); }
-        catch (Exception | LinkageError failure) { LOG.log(Level.WARNING, "Не удалось закрыть надстройку", failure); }
+        catch (Exception | LinkageError failure) { LOG.log(Level.WARNING, UiText.get("addonUpdates", "addon.closeFailed"), failure); }
     }
 
     /** Only this installed JAR may declare a provider; parent SDK classes stay shared. */

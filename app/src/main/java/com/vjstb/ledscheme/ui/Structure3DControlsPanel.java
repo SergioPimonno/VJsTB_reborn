@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+import static com.vjstb.ledscheme.ui.StructureText.structureText;
+
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.model.ScreenCurveType;
@@ -73,15 +76,13 @@ public class Structure3DControlsPanel extends JPanel {
         gapSlider.setName("structure3dGap");
         towersSlider.setName("structure3dTowers");
         statusLabel.setName("structure3dStatus");
-        shapeCombo.setToolTipText("Форма экрана (как «Форма экрана» в «Сетапе»). Изогнутый экран строится"
-                + " раздельными башнями; смена стена ↔ раздельные башни строит сетку заново.");
-        radiusSlider.setToolTipText("Радиус лицевой поверхности экрана, 2,5…30 м, шаг 0,5 м");
-        gapSlider.setToolTipText("<html>Зазор между башнями, шаг 500 мм. Прямой экран: 0 — стена с общими"
-                + " столбами.<br>Изогнутый: не меньше 500 мм.</html>");
-        towersSlider.setToolTipText("Число раздельных башен (каждая — 2 столба). 0 — авто.");
+        shapeCombo.setToolTipText(libraryText("chooseTheScreenShapeAsInSetup"));
+        radiusSlider.setToolTipText(libraryText("frontFaceRadius2530M"));
+        gapSlider.setToolTipText(libraryText("towerSpacingIn500MmStepsFor"));
+        towersSlider.setToolTipText(libraryText("numberOfSeparateTowersEachWithTwo"));
 
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        JPanel shapeBox = column(new JLabel("Форма экрана"), shapeCombo);
+        JPanel shapeBox = column(new JLabel(libraryText("screenShape")), shapeCombo);
         row.add(shapeBox);
         row.add(column(radiusLabel, radiusSlider));
         row.add(column(gapLabel, gapSlider));
@@ -186,10 +187,10 @@ public class Structure3DControlsPanel extends JPanel {
                 radiusSlider.setEnabled(false);
                 gapSlider.setEnabled(false);
                 towersSlider.setEnabled(false);
-                radiusLabel.setText("Радиус");
-                gapLabel.setText("Зазор между башнями");
-                towersLabel.setText("Число башен");
-                statusLabel.setText(s == null ? "Экран не выбран." : "Ползунки — только для наземного конструктива.");
+                radiusLabel.setText(libraryText("radius"));
+                gapLabel.setText(libraryText("towerSpacing"));
+                towersLabel.setText(libraryText("towerCount"));
+                statusLabel.setText(s == null ? libraryText("selectAScreen") : libraryText("slidersAreAvailableOnlyForGroundSupport"));
                 return;
             }
             if (s.isStructureManualLayout()) {
@@ -199,11 +200,11 @@ public class Structure3DControlsPanel extends JPanel {
                 radiusSlider.setEnabled(false);
                 gapSlider.setEnabled(false);
                 towersSlider.setEnabled(false);
-                radiusLabel.setText("Радиус");
-                gapLabel.setText("Зазор между башнями");
-                towersLabel.setText("Число башен: " + s.getStructureTowerPlacements().size() + " (вручную)");
+                radiusLabel.setText(libraryText("radius"));
+                gapLabel.setText(libraryText("towerSpacing"));
+                towersLabel.setText(structureText("count.manual", s.getStructureTowerPlacements().size()));
                 List<String> manualWarnings = controller.warnings();
-                statusLabel.setText(manualWarnings.isEmpty() ? "Башни расставлены вручную (панель «Раскладка»)."
+                statusLabel.setText(manualWarnings.isEmpty() ? libraryText("towersHaveBeenPositionedManuallyInLayout")
                         : "<html><div style='width:" + STATUS_WIDTH_PX + "px'>⚠ "
                         + String.join("<br>⚠ ", manualWarnings) + "</div></html>");
                 return;

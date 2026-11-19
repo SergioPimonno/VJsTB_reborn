@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.model;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.TzBlock.Column;
 import com.vjstb.ledscheme.model.TzBlock.Source;
 import com.vjstb.ledscheme.model.TzBlock.Type;
@@ -18,7 +19,7 @@ import java.util.UUID;
 public class TzTemplate {
 
     private String id = UUID.randomUUID().toString();
-    private String name = "Новый шаблон ТЗ";
+    private String name = UiText.get("sceneMedia", "briefTemplate.new");
     private String fontName = "Arial";
     private String accentColor = "1F4E79";
     private String logoPath;
@@ -59,7 +60,7 @@ public class TzTemplate {
     }
 
     public void setName(String name) {
-        this.name = name == null || name.isBlank() ? "Шаблон ТЗ" : name.trim();
+        this.name = name == null || name.isBlank() ? UiText.get("sceneMedia", "briefTemplate.unnamed") : name.trim();
     }
 
     public String getFontName() {
@@ -138,72 +139,58 @@ public class TzTemplate {
     /** Базовый шаблон: структура и тексты ТЗ ХХС; всё, что у заказчиков отличается, вынесено в переменные. */
     public static TzTemplate defaultTemplate() {
         TzTemplate t = new TzTemplate();
-        t.setName("ТЗ на видеоконтент (как ХХС)");
-        t.variables.put("codec", "Hap (если нет alpha-канала); Hap Alpha (если есть alpha-канал)");
+        t.setName(UiText.get("sceneMedia", "briefTemplate.sample"));
+        t.variables.put("codec", UiText.get("sceneMedia", "briefTemplate.codec"));
         t.variables.put("container", "QT .mov, normal quality, {fps} fps, square pixel (1,0), progressive scan");
         t.variables.put("fps", "25");
         t.variables.put("still", ".png; .jpeg, RGB, 72 dpi");
-        t.variables.put("audio", ".wav, uncompressed stereo, 16 bit, 48 kHz; дорожка, если есть, вшита в видеофайл");
-        t.variables.put("deadlineFinal", "24 часа");
-        t.variables.put("deadlineFixes", "4 часа");
+        t.variables.put("audio", UiText.get("sceneMedia", "briefTemplate.audio"));
+        t.variables.put("deadlineFinal", UiText.get("sceneMedia", "briefTemplate.finalDeadline"));
+        t.variables.put("deadlineFixes", UiText.get("sceneMedia", "briefTemplate.revisionDeadline"));
 
-        TzBlock title = heading("Техническое задание на производство видеоконтента", 1);
+        TzBlock title = heading(UiText.get("sceneMedia", "briefTemplate.title"), 1);
         t.blocks.add(title);
 
         // превью 3D-сцены в начале (маски на экранах; режим и ракурс меняются в блоке)
         TzBlock shot = new TzBlock(Type.IMAGE);
         shot.setImage(TzBlock.Image.PREVIEW_3D);
         shot.setPreviewContent(false);
-        shot.setTitle("Сцена в 3D");
+        shot.setTitle(UiText.get("sceneMedia", "briefTemplate.scene"));
         t.blocks.add(shot);
 
-        t.blocks.add(heading("Отображающие поверхности", 2));
-        t.blocks.add(table("Экраны", Source.SCREENS));
-        t.blocks.add(table("Канвасы", Source.CANVASES));
-        t.blocks.add(table("Проекция", Source.SURFACES));
-        t.blocks.add(text("Маски для всех поверхностей находятся в архиве с данным техническим заданием.", false));
+        t.blocks.add(heading(UiText.get("sceneMedia", "briefTemplate.surfaces"), 2));
+        t.blocks.add(table(UiText.get("sceneMedia", "briefTemplate.screens"), Source.SCREENS));
+        t.blocks.add(table(UiText.get("sceneMedia", "briefTemplate.canvases"), Source.CANVASES));
+        t.blocks.add(table(UiText.get("sceneMedia", "briefTemplate.projection"), Source.SURFACES));
+        t.blocks.add(text(UiText.get("sceneMedia", "briefTemplate.maskLocation"), false));
 
         // подписанные картинки каждого объекта; любой блок можно отключить («Включён в документ»)
-        t.blocks.add(maskImages("Маска экрана", Source.SCREENS));
-        t.blocks.add(maskImages("Канвас", Source.CANVASES));
-        t.blocks.add(maskImages("Проекционная поверхность", Source.SURFACES));
+        t.blocks.add(maskImages(UiText.get("sceneMedia", "briefTemplate.screenMask"), Source.SCREENS));
+        t.blocks.add(maskImages(UiText.get("sceneMedia", "briefTemplate.canvas"), Source.CANVASES));
+        t.blocks.add(maskImages(UiText.get("sceneMedia", "briefTemplate.surface"), Source.SURFACES));
         TzBlock plan = new TzBlock(Type.IMAGE);
         plan.setImage(TzBlock.Image.CANVAS_PLAN);
-        plan.setTitle("Раскладка канвасов");
+        plan.setTitle(UiText.get("sceneMedia", "briefTemplate.canvasPlan"));
         plan.setEnabled(false);
         t.blocks.add(plan);
 
         TzBlock spec = new TzBlock(Type.KEY_VALUE);
-        spec.setTitle("Видео и звук");
-        spec.setText("Кодек={codec}\nКонтейнер={container}\nСтатичные файлы={still}\nАудио={audio}");
+        spec.setTitle(UiText.get("sceneMedia", "briefTemplate.media"));
+        spec.setText(UiText.get("sceneMedia", "briefTemplate.mediaSpecs"));
         t.blocks.add(spec);
-        t.blocks.add(text("Для достижения наилучшего результата следует избегать малоконтрастные изображения в тёмной "
-                + "цветовой гамме.", false));
+        t.blocks.add(text(UiText.get("sceneMedia", "briefTemplate.contrast"), false));
 
-        t.blocks.add(heading("Общие требования к файлам", 2));
-        t.blocks.add(text("Все файлы должны быть предоставлены на USB 3.0 HDD или Flash накопителе, отформатированном в "
-                + "файловую систему NTFS или exFAT.\n"
-                + "Ссылки на файлообменные ресурсы не принимаются.\n"
-                + "Все файлы должны быть сгруппированы по папкам в соответствии с названиями эпизодов.\n"
-                + "Если один и тот же видеофайл используется одновременно на нескольких поверхностях, это необходимо "
-                + "обозначить в имени файла (см. «Структура названия файлов»).\n"
-                + "Контент не должен представлять из себя модель для сборки (один файл для сцены).\n"
-                + "Финальные версии контента должны быть предоставлены не позднее чем за {deadlineFinal} до начала "
-                + "мероприятия.\n"
-                + "Внесение правок и предоставление обновлённых версий допускается не позднее чем за {deadlineFixes} "
-                + "до начала мероприятия.", true));
+        t.blocks.add(heading(UiText.get("sceneMedia", "briefTemplate.requirements"), 2));
+        t.blocks.add(text(UiText.get("sceneMedia", "briefTemplate.delivery"), true));
 
         TzBlock naming = new TzBlock(Type.FILE_NAMING);
-        naming.setTitle("Структура названия файлов");
+        naming.setTitle(UiText.get("sceneMedia", "briefTemplate.naming"));
         naming.setText("###_Name_Surface_V###.mov");
         naming.setNotes(new ArrayList<>(List.of(
-                "### — трёхзначный порядковый номер файла.",
-                "Name — краткое название сцены. Имя должно оставаться неизменным при смене версий и желательно "
-                        + "совпадать с названием в техническом сценарии мероприятия (intro, loop и т.д.).",
-                "Surface — название поверхности, для которой предназначен файл (см. таблицы выше). Если файл "
-                        + "предназначен для нескольких поверхностей, можно указать диапазон по нумерации, например "
-                        + "001_intro_vw_v003.mov.",
-                "V### — трёхзначный номер версии файла; номер версии всегда в конце имени.")));
+                UiText.get("sceneMedia", "briefTemplate.numberRule"),
+                UiText.get("sceneMedia", "briefTemplate.nameRule"),
+                UiText.get("sceneMedia", "briefTemplate.surfaceRule"),
+                UiText.get("sceneMedia", "briefTemplate.versionRule"))));
         t.blocks.add(naming);
         return t;
     }

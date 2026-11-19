@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CanvasPlacement;
 import com.vjstb.ledscheme.model.ContentCanvas;
 import com.vjstb.ledscheme.model.Scene;
@@ -7,6 +8,7 @@ import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.service.MaskGeometry;
 import com.vjstb.ledscheme.service.MaskLimits;
+import java.util.function.Function;
 
 /**
  * Генератор .jsx (ExtendScript) для Adobe After Effects — по прямому запросу пользователя:
@@ -41,20 +43,31 @@ public final class AfterEffectsJsxWriter {
     private static final double DEFAULT_FRAME_RATE = 25.0;
 
     public static String buildJsx(ContentCanvas canvas, Scene scene, AppModel model, String sceneNameSanitized) {
+        return buildJsx(canvas, scene, model, sceneNameSanitized, false);
+    }
+
+    public static String buildJsx(ContentCanvas canvas, Scene scene, AppModel model, String sceneNameSanitized, boolean english) {
+        return buildJsx(canvas, scene, model, sceneNameSanitized, canvas.getName(), Screen::getName, english);
+    }
+
+    /** The direct batch exporter supplies the same allocated names to PNG writers and JSX. */
+    public static String buildJsx(ContentCanvas canvas, Scene scene, AppModel model, String sceneNameSanitized,
+                                  String canvasName, Function<Screen, String> screenName, boolean english) {
         StringBuilder sb = new StringBuilder();
-        sb.append("// AVE_ToolBox -- шаблон композиции для After Effects\n");
-        sb.append("// Сцена: ").append(jsComment(scene.getName())).append(", канвас: ")
-                .append(jsComment(canvas.getName())).append("\n");
-        sb.append("// PNG-файлы ищутся РЯДОМ с этим .jsx-файлом.\n");
+        sb.append("// ").append(UiText.get("sceneMediaUi", "jsx.header")).append('\n');
+        sb.append("// ").append(jsComment(UiText.get("sceneMediaUi", "jsx.scene",
+                scene.getName(), canvas.getName()))).append('\n');
+        sb.append("// ").append(UiText.get("sceneMediaUi", "jsx.pngLocation")).append('\n');
         sb.append("(function () {\n");
-        sb.append("    app.beginUndoGroup(\"Импорт AVE_ToolBox -- ").append(js(canvas.getName()))
+        sb.append("    app.beginUndoGroup(\"").append(js(UiText.get("sceneMediaUi", "jsx.undo", canvas.getName())))
                 .append("\");\n");
         sb.append("    if (!app.project) app.newProject();\n");
         sb.append("    var scriptFolder = new File($.fileName).parent;\n");
         sb.append("    function importPng(filename) {\n");
         sb.append("        var f = new File(scriptFolder.fsName + \"/\" + filename);\n");
         sb.append("        if (!f.exists) {\n");
-        sb.append("            alert(\"Файл не найден рядом со скриптом: \" + filename);\n");
+        sb.append("            alert(\"").append(js(UiText.get("sceneMediaUi", "jsx.missingPng")))
+                .append("\" + filename);\n");
         sb.append("            return null;\n");
         sb.append("        }\n");
         sb.append("        return app.project.importFile(new ImportOptions(f));\n");
@@ -67,7 +80,7 @@ public final class AfterEffectsJsxWriter {
         // не приходилось открывать свойства слоя/композиции в AE, чтобы узнать габариты.
         int cw = canvas.getWidthPx();
         int ch = canvas.getHeightPx();
-        String compName = canvas.getName() + "_" + cw + "x" + ch;
+        String compName = (english ? OutputPaths.name(canvasName, true) : canvasName) + "_" + cw + "x" + ch;
         sb.append("    var comp = app.project.items.addComp(\"").append(js(compName)).append("\", ")
                 .append(cw).append(", ").append(ch).append(", 1.0, DUR, FPS);\n");
         sb.append("    comp.layers.addSolid([0, 0, 0], \"Background\", ").append(cw).append(", ").append(ch)
@@ -92,13 +105,13 @@ public final class AfterEffectsJsxWriter {
             if (MaskLimits.exceedsMax(w, h)) {
                 // 2026-09-30 (решение D7): маска больше 30000 px не экспортируется (это и предел
                 // композиции AE -- addComp такого размера упал бы), скрипт на неё не ссылается.
-                sb.append("    // ").append(jsComment(scr.getName())).append(": маска ").append(w).append("x").append(h)
-                        .append(" больше ").append(MaskLimits.MAX_SIDE_PX)
-                        .append(" px -- не экспортирована (предел After Effects)\n");
+                sb.append("    // ").append(jsComment(UiText.get("sceneMediaUi", "jsx.skipped",
+                        scr.getName(), w, h, MaskLimits.MAX_SIDE_PX))).append('\n');
                 continue;
             }
-            String filename = maskFilename(sceneNameSanitized, scr, w, h);
-            String name = scr.getName() + "_" + w + "x" + h;
+            String assetName = screenName.apply(scr);
+            String filename = maskFilenameForName(sceneNameSanitized, assetName, w, h, english);
+            String name = (english ? OutputPaths.name(assetName, true) : assetName) + "_" + w + "x" + h;
             String v = safeVarName(scr.getId());
             sb.append("    // ").append(jsComment(name)).append(" @ ").append(pl.getX()).append(",")
                     .append(pl.getY()).append("\n");
@@ -118,8 +131,8 @@ public final class AfterEffectsJsxWriter {
         // Справочные слои поверх экранов -- guide-слои: видны в AE, но не попадают в
         // рендер (пользователь выбрал это вместо обычных слоёв, как у pixl, чтобы маска
         // пустот и подписи не испортили финальный контент).
-        appendGuideLayer(sb, "gap", gapMaskFilename(sceneNameSanitized, canvas));
-        appendGuideLayer(sb, "overlay", overlayFilename(sceneNameSanitized, canvas));
+        appendGuideLayer(sb, "gap", gapMaskFilename(sceneNameSanitized, canvas, canvasName, english));
+        appendGuideLayer(sb, "overlay", overlayFilename(sceneNameSanitized, canvas, canvasName, english));
 
         sb.append("    comp.openInViewer();\n");
         sb.append("    app.endUndoGroup();\n");
@@ -140,14 +153,36 @@ public final class AfterEffectsJsxWriter {
     /** PNG «пустот» канваса (чёрное вне кабинетов, прозрачное над ними) -- см.
      *  {@link PixelGridRenderer#renderCanvasGapMask}. */
     public static String gapMaskFilename(String sceneNameSanitized, ContentCanvas canvas) {
-        return sceneNameSanitized + "_" + OutputPaths.sanitize(canvas.getName()) + "_Пустоты_"
+        return gapMaskFilename(sceneNameSanitized, canvas, false);
+    }
+
+    public static String gapMaskFilename(String sceneNameSanitized, ContentCanvas canvas, boolean english) {
+        return gapMaskFilename(sceneNameSanitized, canvas, canvas.getName(), english);
+    }
+
+    public static String gapMaskFilename(String sceneNameSanitized, ContentCanvas canvas, String canvasName,
+                                         boolean english) {
+        return (english ? OutputPaths.name(sceneNameSanitized, true) : sceneNameSanitized)
+                + "_" + OutputPaths.name(canvasName, english) + "_"
+                + OutputPaths.term(english, "Пустоты", "Gaps") + "_"
                 + canvas.getWidthPx() + "x" + canvas.getHeightPx() + ".png";
     }
 
     /** PNG-оверлей с рамками и координатами экранов -- см.
      *  {@link PixelGridRenderer#renderCanvasOverlay}. */
     public static String overlayFilename(String sceneNameSanitized, ContentCanvas canvas) {
-        return sceneNameSanitized + "_" + OutputPaths.sanitize(canvas.getName()) + "_Разметка_"
+        return overlayFilename(sceneNameSanitized, canvas, false);
+    }
+
+    public static String overlayFilename(String sceneNameSanitized, ContentCanvas canvas, boolean english) {
+        return overlayFilename(sceneNameSanitized, canvas, canvas.getName(), english);
+    }
+
+    public static String overlayFilename(String sceneNameSanitized, ContentCanvas canvas, String canvasName,
+                                         boolean english) {
+        return (english ? OutputPaths.name(sceneNameSanitized, true) : sceneNameSanitized)
+                + "_" + OutputPaths.name(canvasName, english) + "_"
+                + OutputPaths.term(english, "Разметка", "Layout") + "_"
                 + canvas.getWidthPx() + "x" + canvas.getHeightPx() + ".png";
     }
 
@@ -155,7 +190,18 @@ public final class AfterEffectsJsxWriter {
      *  «Экспорт масок» ({@code VisualizationStagePanel#exportMasks}), иначе .jsx не найдёт
      *  файл, если пользователь уже экспортировал маски отдельно в ту же папку. */
     public static String maskFilename(String sceneNameSanitized, Screen scr, int widthPx, int heightPx) {
-        return sceneNameSanitized + "_" + OutputPaths.sanitize(scr.getName()) + "_Маска_" + widthPx + "x" + heightPx
+        return maskFilename(sceneNameSanitized, scr, widthPx, heightPx, false);
+    }
+
+    public static String maskFilename(String sceneNameSanitized, Screen scr, int widthPx, int heightPx, boolean english) {
+        return maskFilenameForName(sceneNameSanitized, scr.getName(), widthPx, heightPx, english);
+    }
+
+    public static String maskFilenameForName(String sceneNameSanitized, String screenName, int widthPx, int heightPx,
+                                      boolean english) {
+        return (english ? OutputPaths.name(sceneNameSanitized, true) : sceneNameSanitized)
+                + "_" + OutputPaths.name(screenName, english) + "_"
+                + OutputPaths.term(english, "Маска", "Mask") + "_" + widthPx + "x" + heightPx
                 + ".png";
     }
 

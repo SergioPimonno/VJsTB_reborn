@@ -2,6 +2,7 @@ package com.vjstb.ledscheme.sync;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.vjstb.ledscheme.i18n.UiText;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -76,7 +77,7 @@ public class CabinetConfigClient {
 
     private void checkOk(HttpResponse<String> response) throws IOException {
         if (response.statusCode() != 200) {
-            throw new IOException("Сервер вернул код " + response.statusCode());
+            throw new IOException(UiText.get("libraryForms", "config.serverStatus", response.statusCode()));
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.content;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -7,7 +8,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 import javax.imageio.ImageIO;
 
@@ -88,17 +88,16 @@ public final class VideoContentSource implements ContentSource {
         if (!done.isFile()) {
             FfmpegTool tool = FfmpegTool.locate();
             if (tool == null) {
-                throw new IOException("Для видео нужен ffmpeg: он ставится установщиком вместе с модулем «Контент превью». "
-                        + "Вручную — положите ffmpeg и ffprobe в папку ~/.led-scheme/ffmpeg/ или добавьте их в PATH");
+                throw new IOException(UiText.get("sceneMedia", "video.ffmpegNeeded"));
             }
             double duration = tool.durationSec(video);
             if (duration > MAX_DURATION_SEC + 0.5) {
-                throw new IOException(String.format(Locale.ROOT, "Видео длиннее %d с (%.1f с) — это превью, обрежьте файл",
+                throw new IOException(UiText.get("sceneMedia", "video.tooLong",
                         (int) MAX_DURATION_SEC, duration));
             }
             deleteTree(dir);
             if (!dir.mkdirs() && !dir.isDirectory()) {
-                throw new IOException("Не удалось создать каталог кеша " + dir);
+                throw new IOException(UiText.get("sceneMedia", "video.cacheDirectory", dir));
             }
             // частота — из файла (стандарт 25/50, бывает 30/60 и 29.97/59.94); неизвестна — 25
             String fraction = tool.frameRateFraction(video);
@@ -114,7 +113,7 @@ public final class VideoContentSource implements ContentSource {
             String[] names = dir.list((d, n) -> n.endsWith(".jpg"));
             int n = names != null ? names.length : 0;
             if (n == 0) {
-                throw new IOException("ffmpeg не выдал ни одного кадра: " + video.getName());
+                throw new IOException(UiText.get("sceneMedia", "video.noFrames", video.getName()));
             }
             Files.writeString(done.toPath(), n + " " + fraction, StandardCharsets.UTF_8);
         }
@@ -123,7 +122,7 @@ public final class VideoContentSource implements ContentSource {
         double fps = FfmpegTool.fractionValue(meta[1]);
         BufferedImage first = ImageIO.read(new File(dir, frameName(0)));
         if (first == null) {
-            throw new IOException("Кеш кадров повреждён: " + dir);
+            throw new IOException(UiText.get("sceneMedia", "video.damagedCache", dir));
         }
         return new VideoContentSource(dir, n, fps, first.getWidth(), first.getHeight());
     }

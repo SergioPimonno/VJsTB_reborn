@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CableLengthProfile;
 import com.vjstb.ledscheme.model.CableType;
 import com.vjstb.ledscheme.model.PowerConnectorType;
@@ -106,7 +107,7 @@ public class WireLabelDialog extends JDialog {
     public WireLabelDialog(Window owner, AppModel model, SettingsManager settings, SchemaMode mode, SchemaEdge edge,
                             Set<PowerConnectorType> connectorHints, String lockedConnectorType, Integer maxCount,
                             String maxCountReason, boolean enforceCap, boolean forceSingleCable) {
-        super(owner, "Подпись связи (коммутация)", ModalityType.APPLICATION_MODAL);
+        super(owner, UiText.get("exportDialogs", "wire.title"), ModalityType.APPLICATION_MODAL);
         this.model = model;
         this.settings = settings;
         this.mode = mode;
@@ -146,9 +147,9 @@ public class WireLabelDialog extends JDialog {
 
         JPanel form = new JPanel(new GridLayout(0, 2, 8, 6));
         form.setBorder(BorderFactory.createEmptyBorder(14, 14, 6, 14));
-        form.add(new JLabel("Количество линий"));
+        form.add(new JLabel(UiText.get("exportDialogs", "wire.count")));
         form.add(countSpinner);
-        form.add(new JLabel(locked ? "Тип (по разъёму гнезда)" : "Тип"));
+        form.add(new JLabel(locked ? UiText.get("exportDialogs", "wire.socketType") : UiText.get("exportDialogs", "wire.type")));
         form.add(typeCombo);
         // Раньше поле показывалось только для питания (у сигнала обычно короткие
         // патч-кабели, длина не важна для спецификации) — но теперь у сигнала тоже
@@ -156,7 +157,7 @@ public class WireLabelDialog extends JDialog {
         // MMF LC/SC на десятки-сотни метров между МХ/CVT), для которых длина как раз
         // критична, а задать её было негде (баг-репорт). Показываем всегда,
         // необязательно — короткие сигнальные кабели просто оставляют поле пустым.
-        form.add(new JLabel("Метраж, м (необязательно)"));
+        form.add(new JLabel(UiText.get("exportDialogs", "wire.length")));
         form.add(lengthField);
 
         if (!forceSingleCable && edge.getWireCount() != null) {
@@ -177,16 +178,18 @@ public class WireLabelDialog extends JDialog {
         }
 
         if (forceSingleCable) {
-            JLabel singleHint = new JLabel("<html>Каждый разъём нарисован отдельным гнездом (см. Персонализация —"
-                    + " «показывать каждый разъём карты отдельным гнездом») — эта линия всегда одна.</html>");
+            JLabel singleHint = new JLabel(UiText.get("exportDialogs", "wire.single"));
             singleHint.setForeground(Palette.MUTED);
             form.add(new JLabel());
             form.add(singleHint);
         } else if (maxCount != null) {
-            String text = "Максимум линий на этом гнезде: " + maxCount
-                    + (maxCountReason != null ? " (ограничивает: " + maxCountReason + ")" : "")
-                    + (enforceCap ? "" : " — защита от дурака выключена, ограничение не применяется");
-            JLabel capHint = new JLabel("<html>" + text + "</html>");
+            String text = maxCountReason == null
+                    ? UiText.get("exportDialogs", "wire.limit", maxCount)
+                    : UiText.get("exportDialogs", "wire.limitReason", maxCount, maxCountReason);
+            if (!enforceCap) {
+                text = UiText.get("exportDialogs", "wire.limitDisabled", text);
+            }
+            JLabel capHint = new JLabel("<html>" + text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") + "</html>");
             capHint.setForeground(Palette.MUTED);
             form.add(new JLabel());
             form.add(capHint);
@@ -195,8 +198,7 @@ public class WireLabelDialog extends JDialog {
             // Экран смешивает несколько типов кабинетов (переопределение по ячейке) —
             // список кабелей объединяет варианты под все типы сразу, уточняем это,
             // иначе непонятно, почему в списке сразу и PowerCon-, и TRUEcon-варианты.
-            JLabel mixHint = new JLabel("<html>Экран использует несколько типов кабинетов — уточните тип"
-                    + " кабеля вручную.</html>");
+            JLabel mixHint = new JLabel(UiText.get("exportDialogs", "wire.mixed"));
             mixHint.setForeground(Palette.MUTED);
             form.add(new JLabel());
             form.add(mixHint);
@@ -219,24 +221,22 @@ public class WireLabelDialog extends JDialog {
 
         preview.setForeground(Palette.ACCENT);
 
-        JButton ok = new JButton("Сохранить");
+        JButton ok = new JButton(UiText.get("exportDialogs", "save"));
         ok.addActionListener(e -> onOk());
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(UiText.get("exportDialogs", "cancel"));
         cancel.addActionListener(e -> dispose());
-        JButton clear = new JButton("Очистить подпись");
+        JButton clear = new JButton(UiText.get("exportDialogs", "wire.clear"));
         clear.addActionListener(e -> {
             confirmed = true;
             clearRequested = true;
             dispose();
         });
-        JButton saveAsAdapter = new JButton("💾 Как переходник");
-        saveAsAdapter.setToolTipText("Разъёмы на концах разные — сохранить в библиотеку переходников"
-                + " (см. class-javadoc CableType), появится в списке в следующий раз");
+        JButton saveAsAdapter = new JButton(UiText.get("exportDialogs", "wire.saveAdapter"));
+        saveAsAdapter.setToolTipText(UiText.get("exportDialogs", "wire.saveAdapter.tip"));
         saveAsAdapter.addActionListener(e -> registerAsAdapter());
         saveAsAdapter.setEnabled(model != null);
-        JButton saveAsLengthProfile = new JButton("💾 Как каталог длин");
-        saveAsLengthProfile.setToolTipText("Однородный кабель (одинаковый разъём на обоих концах) — сохранить"
-                + " в каталог длин, чтобы для него считалась сплайсовка в спецификации");
+        JButton saveAsLengthProfile = new JButton(UiText.get("exportDialogs", "wire.saveLength"));
+        saveAsLengthProfile.setToolTipText(UiText.get("exportDialogs", "wire.saveLength.tip"));
         saveAsLengthProfile.addActionListener(e -> registerAsLengthProfile());
         saveAsLengthProfile.setEnabled(model != null);
 
@@ -252,7 +252,7 @@ public class WireLabelDialog extends JDialog {
         content.add(form);
         JPanel previewRow = new JPanel(new BorderLayout());
         previewRow.setBorder(BorderFactory.createEmptyBorder(0, 14, 8, 14));
-        previewRow.add(new JLabel("Подпись: "), BorderLayout.WEST);
+        previewRow.add(new JLabel(UiText.get("exportDialogs", "wire.preview")), BorderLayout.WEST);
         previewRow.add(preview, BorderLayout.CENTER);
         content.add(previewRow);
         content.add(buttons);
@@ -412,8 +412,8 @@ public class WireLabelDialog extends JDialog {
             return;
         }
         CableType saved = model.addCableType(dlg.getMode(), label, dlg.getFixedLengthM());
-        JOptionPane.showMessageDialog(this, "Сохранено в библиотеку переходников: " + label,
-                "Библиотека кабелей", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(this, UiText.get("exportDialogs", "wire.adapterSaved", label),
+                UiText.get("exportDialogs", "wire.library"), JOptionPane.INFORMATION_MESSAGE);
         offerToPropose("CABLE", saved.getLabel(), saved);
     }
 
@@ -433,11 +433,11 @@ public class WireLabelDialog extends JDialog {
         try {
             model.addCableLengthProfile(created);
         } catch (RuntimeException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Проверка данных", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("exportDialogs", "validation"), JOptionPane.WARNING_MESSAGE);
             return;
         }
-        JOptionPane.showMessageDialog(this, "Сохранено в каталог длин: " + created.getName(),
-                "Каталог длин кабелей", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(this, UiText.get("exportDialogs", "wire.lengthSaved", created.getName()),
+                UiText.get("exportDialogs", "wire.catalog"), JOptionPane.INFORMATION_MESSAGE);
         offerToPropose("CABLE_LENGTH_PROFILE", created.getName(), created);
     }
 
@@ -460,7 +460,7 @@ public class WireLabelDialog extends JDialog {
         sb.append(count).append('×').append(type.isEmpty() ? "…" : type);
         Double len = parseLengthOrNull();
         if (len != null && len > 0) {
-            sb.append(", ").append(UiKit.fmt(len)).append("м");
+            sb.append(", ").append(UiText.get("exportDialogs", "wire.meters", UiKit.fmt(len)));
         }
         preview.setText(sb.toString());
     }
@@ -472,12 +472,13 @@ public class WireLabelDialog extends JDialog {
     private void onOk() {
         String type = currentTypeText();
         if (type.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Укажите тип линии", "Проверка данных", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("exportDialogs", "wire.missingType"),
+                    UiText.get("exportDialogs", "validation"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         String lenText = lengthField.getText().trim();
         if (!lenText.isEmpty() && parseLengthOrNull() == null) {
-            JOptionPane.showMessageDialog(this, "Метраж: введите число", "Проверка данных",
+            JOptionPane.showMessageDialog(this, UiText.get("exportDialogs", "wire.invalidLength"), UiText.get("exportDialogs", "validation"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }

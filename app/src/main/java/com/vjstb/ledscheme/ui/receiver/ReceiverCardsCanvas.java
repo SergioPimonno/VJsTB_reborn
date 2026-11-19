@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui.receiver;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.GridRect;
 import com.vjstb.ledscheme.model.ReceiverCardInstance;
@@ -104,9 +106,8 @@ public final class ReceiverCardsCanvas extends ModuleGridCanvas {
     @Override
     String placeholder() {
         return data == null
-                ? "Нет выбранного экрана"
-                : "Экран не модульный.\nОтметьте у типа кабинета флаг «Приёмная карта отдельно»\n"
-                + "(Библиотеки → Кабинеты), чтобы собирать экран из модулей.";
+                ? UiText.get("stageDetails", "screen.empty")
+                : UiText.get("stageDetails", "module.required");
     }
 
     @Override

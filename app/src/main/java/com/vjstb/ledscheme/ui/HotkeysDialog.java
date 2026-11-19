@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.settings.HotkeyAction;
 import com.vjstb.ledscheme.settings.KeyCombo;
 import com.vjstb.ledscheme.settings.SettingsManager;
@@ -36,7 +37,7 @@ public class HotkeysDialog extends JDialog {
     private final Map<HotkeyAction, JLabel> comboLabels = new LinkedHashMap<>();
 
     public HotkeysDialog(Window owner, SettingsManager settings) {
-        super(owner, "Персонализация — горячие клавиши", ModalityType.MODELESS);
+        super(owner, UiText.get("shortcutDialog", "hotkeys.title"), ModalityType.MODELESS);
         this.settings = settings;
         settings.addListener(this::refresh);
 
@@ -47,7 +48,7 @@ public class HotkeysDialog extends JDialog {
         content.add(Box.createVerticalStrut(10));
 
         JPanel closeRow = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(UiText.get("shortcutDialog", "close"));
         close.addActionListener(e -> dispose());
         closeRow.add(close);
         content.add(closeRow);
@@ -69,12 +70,11 @@ public class HotkeysDialog extends JDialog {
             body.add(hotkeyRow(action));
         }
         body.add(Box.createVerticalStrut(4));
-        JLabel hint = new JLabel("<html>«Назначить…» — далее нажмите клавишу (можно с Ctrl/Shift/Alt) или"
-                + " кликните нужной кнопкой мыши в открывшемся окошке.</html>");
+        JLabel hint = new JLabel(UiText.get("shortcutDialog", "hotkeys.help"));
         hint.setForeground(Palette.MUTED);
         hint.setAlignmentX(Component.LEFT_ALIGNMENT);
         body.add(hint);
-        return (JPanel) UiKit.section("Горячие клавиши", body);
+        return (JPanel) UiKit.section(UiText.get("shortcutDialog", "hotkeys"), body);
     }
 
     private JPanel hotkeyRow(HotkeyAction action) {
@@ -89,14 +89,14 @@ public class HotkeysDialog extends JDialog {
         comboLabel.setHorizontalAlignment(JLabel.CENTER);
         comboLabels.put(action, comboLabel);
 
-        JButton rebind = new JButton("Назначить");
+        JButton rebind = new JButton(UiText.get("shortcutDialog", "hotkeys.assign"));
         rebind.addActionListener(e -> {
             KeyCombo combo = captureCombo();
             if (combo != null) {
                 settings.setBinding(action, combo);
             }
         });
-        JButton reset = new JButton("Сброс");
+        JButton reset = new JButton(UiText.get("shortcutDialog", "reset"));
         reset.addActionListener(e -> settings.resetBinding(action));
 
         JPanel east = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
@@ -113,18 +113,17 @@ public class HotkeysDialog extends JDialog {
      *  «Отмена»: сам Esc должен оставаться назначаемым (например, чтобы перенести
      *  завершение цепочки на другую клавишу, если физическая Esc не работает). */
     private KeyCombo captureCombo() {
-        JDialog dlg = new JDialog(this, "Новая комбинация", ModalityType.APPLICATION_MODAL);
+        JDialog dlg = new JDialog(this, UiText.get("shortcutDialog", "hotkeys.capture"), ModalityType.APPLICATION_MODAL);
         KeyCombo[] result = new KeyCombo[1];
 
-        JLabel label = new JLabel("<html>Нажмите нужную клавишу (можно удерживать Ctrl/Shift/Alt)<br>"
-                + "или кликните нужной кнопкой мыши в этом окне.</html>");
+        JLabel label = new JLabel(UiText.get("shortcutDialog", "hotkeys.capture.help"));
         label.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
 
         JPanel content = new JPanel(new BorderLayout());
         content.setFocusable(true);
         content.add(label, BorderLayout.CENTER);
 
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(UiText.get("shortcutDialog", "cancel"));
         cancel.addActionListener(e -> dlg.dispose());
         JPanel south = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         south.add(cancel);

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.stageviz;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.StageVizLayout;
 import com.vjstb.ledscheme.model.StageVizPlacement;
 import java.util.ArrayList;
@@ -31,8 +32,7 @@ public final class StageVizChecks {
         List<Item> shown = new ArrayList<>();
         for (Item it : items) {
             if (it.cabinetCount() == 0) {
-                out.add(new Warning(Level.WARNING, "У экрана «" + it.name()
-                        + "» нет видимых кабинетов — в сцене он не показан.", it.screenId()));
+                out.add(new Warning(Level.WARNING, UiText.get("sceneMedia", "checks.noCabinets", it.name()), it.screenId()));
                 continue;
             }
             if (!it.placement().isVisible()) {
@@ -40,27 +40,24 @@ public final class StageVizChecks {
             }
             shown.add(it);
             if (layout.isMaskOverlay() && it.missingMaskCells() > 0) {
-                out.add(new Warning(Level.WARNING, "Маска экрана «" + it.name() + "» ложится на отсутствующие кабинеты ("
-                        + it.missingMaskCells() + " " + cells(it.missingMaskCells()) + ") — эта часть показана полупрозрачной.",
+                out.add(new Warning(Level.WARNING, UiText.get("sceneMedia", "checks.missingCells", it.name(), it.missingMaskCells(), cells(it.missingMaskCells())),
                         it.screenId()));
             }
             if (it.placement().getYMm() < -1) {
-                out.add(new Warning(Level.WARNING, "Экран «" + it.name() + "» опущен ниже пола на "
-                        + Math.round(-it.placement().getYMm()) + " мм.", it.screenId()));
+                out.add(new Warning(Level.WARNING, UiText.get("sceneMedia", "checks.belowFloor", it.name(), Math.round(-it.placement().getYMm())), it.screenId()));
             }
             double halfW = layout.getFloorWidthMm() / 2;
             double halfD = layout.getFloorDepthMm() / 2;
             if (Math.abs(it.placement().getXMm()) > halfW || Math.abs(it.placement().getZMm()) > halfD) {
-                out.add(new Warning(Level.INFO, "Экран «" + it.name() + "» стоит за пределами пола сцены ("
-                        + Math.round(layout.getFloorWidthMm() / 1000) + "×" + Math.round(layout.getFloorDepthMm() / 1000)
-                        + " м).", it.screenId()));
+                out.add(new Warning(Level.INFO, UiText.get("sceneMedia", "checks.outsideFloor", it.name(),
+                        Math.round(layout.getFloorWidthMm() / 1000), Math.round(layout.getFloorDepthMm() / 1000)),
+                        it.screenId()));
             }
         }
         for (int i = 0; i < shown.size(); i++) {
             for (int j = i + 1; j < shown.size(); j++) {
                 if (overlaps(shown.get(i), shown.get(j))) {
-                    out.add(new Warning(Level.ERROR, "Экраны «" + shown.get(i).name() + "» и «" + shown.get(j).name()
-                            + "» пересекаются в пространстве.", shown.get(i).screenId()));
+                    out.add(new Warning(Level.ERROR, UiText.get("sceneMedia", "checks.overlap", shown.get(i).name(), shown.get(j).name()), shown.get(i).screenId()));
                 }
             }
         }
@@ -119,14 +116,17 @@ public final class StageVizChecks {
     }
 
     private static String cells(int n) {
+        if (UiText.en()) {
+            return n == 1 ? UiText.get("sceneMedia", "checks.cell") : UiText.get("sceneMedia", "checks.cellsMany");
+        }
         int m10 = n % 10;
         int m100 = n % 100;
         if (m10 == 1 && m100 != 11) {
-            return "ячейка";
+            return UiText.get("sceneMedia", "checks.cell");
         }
         if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) {
-            return "ячейки";
+            return UiText.get("sceneMedia", "checks.cellsFew");
         }
-        return "ячеек";
+        return UiText.get("sceneMedia", "checks.cellsMany");
     }
 }

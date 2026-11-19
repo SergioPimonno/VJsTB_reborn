@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.store;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -63,10 +64,15 @@ public class WorkspaceStore {
             JsonNode root = mapper.readTree(workspaceFile);
             migrateLegacyNetworkManagerPlans(root);
             Workspace workspace = mapper.convertValue(root, Workspace.class);
+            if (workspace == null) {
+                throw new IOException(UiText.get("clientErrors", "workspace.missingData"));
+            }
             migrateLegacyChains(workspace);
             return workspace;
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(UiText.get("clientErrors", "workspace.load", workspaceFile, e.getMessage()), e);
         } catch (IOException e) {
-            throw new RuntimeException("Не удалось загрузить данные из " + workspaceFile + ": " + e.getMessage(), e);
+            throw new RuntimeException(UiText.get("clientErrors", "workspace.load", workspaceFile, e.getMessage()), e);
         }
     }
 
@@ -197,13 +203,13 @@ public class WorkspaceStore {
         try {
             File dir = workspaceFile.getParentFile();
             if (dir != null && !dir.exists() && !dir.mkdirs()) {
-                throw new IOException("не удалось создать каталог " + dir);
+                throw new IOException(UiText.get("clientErrors", "file.createDirectory", dir));
             }
             File tmp = new File(dir, workspaceFile.getName() + ".tmp");
             mapper.writeValue(tmp, workspace);
             moveAtomicallyIfPossible(tmp, workspaceFile);
         } catch (IOException e) {
-            throw new RuntimeException("Не удалось сохранить данные в " + workspaceFile + ": " + e.getMessage(), e);
+            throw new RuntimeException(UiText.get("clientErrors", "workspace.save", workspaceFile, e.getMessage()), e);
         }
     }
 
@@ -212,7 +218,7 @@ public class WorkspaceStore {
         try {
             return mapper.writeValueAsBytes(workspace);
         } catch (IOException e) {
-            throw new RuntimeException("Не удалось подготовить данные к сохранению: " + e.getMessage(), e);
+            throw new RuntimeException(UiText.get("clientErrors", "workspace.prepare", e.getMessage()), e);
         }
     }
 
@@ -221,13 +227,13 @@ public class WorkspaceStore {
         try {
             File dir = workspaceFile.getParentFile();
             if (dir != null && !dir.exists() && !dir.mkdirs()) {
-                throw new IOException("не удалось создать каталог " + dir);
+                throw new IOException(UiText.get("clientErrors", "file.createDirectory", dir));
             }
             File tmp = new File(dir, workspaceFile.getName() + ".tmp");
             java.nio.file.Files.write(tmp.toPath(), content);
             moveAtomicallyIfPossible(tmp, workspaceFile);
         } catch (IOException e) {
-            throw new RuntimeException("Не удалось сохранить данные в " + workspaceFile + ": " + e.getMessage(), e);
+            throw new RuntimeException(UiText.get("clientErrors", "workspace.save", workspaceFile, e.getMessage()), e);
         }
     }
 
@@ -257,7 +263,7 @@ public class WorkspaceStore {
             wrapper.put("items", items);
             mapper.writeValue(target, wrapper);
         } catch (IOException e) {
-            throw new RuntimeException("Не удалось экспортировать библиотеку: " + e.getMessage(), e);
+            throw new RuntimeException(UiText.get("clientErrors", "library.exportOne", e.getMessage()), e);
         }
     }
 
@@ -285,8 +291,10 @@ public class WorkspaceStore {
             com.fasterxml.jackson.databind.JsonNode itemsNode = root.isObject() && root.has("items")
                     ? root.get("items") : root;
             return mapper.convertValue(itemsNode, mapper.getTypeFactory().constructCollectionType(List.class, type));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(UiText.get("clientErrors", "library.importOne", e.getMessage()), e);
         } catch (IOException e) {
-            throw new RuntimeException("Не удалось импортировать библиотеку: " + e.getMessage(), e);
+            throw new RuntimeException(UiText.get("clientErrors", "library.importOne", e.getMessage()), e);
         }
     }
 
@@ -295,7 +303,7 @@ public class WorkspaceStore {
         try {
             mapper.writeValue(target, bundle);
         } catch (IOException e) {
-            throw new RuntimeException("Не удалось экспортировать библиотеки: " + e.getMessage(), e);
+            throw new RuntimeException(UiText.get("clientErrors", "library.exportAll", e.getMessage()), e);
         }
     }
 
@@ -304,7 +312,7 @@ public class WorkspaceStore {
         try {
             return mapper.readValue(source, LibraryBundle.class);
         } catch (IOException e) {
-            throw new RuntimeException("Не удалось импортировать библиотеки: " + e.getMessage(), e);
+            throw new RuntimeException(UiText.get("clientErrors", "library.importAll", e.getMessage()), e);
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
+
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Screen;
 
@@ -66,7 +68,7 @@ public final class NovaLctCombineHelper {
      *  {@link #combine}), они просто получат {@code card=0xFF} при сборке. */
     public static String validateSlots(List<ScreenSlot> slots, AppModel model) {
         if (slots == null || slots.isEmpty()) {
-            return "Не размещено ни одного экрана";
+            return modelMessage("nova.noScreens");
         }
         Integer cabW = null;
         Integer cabH = null;
@@ -75,13 +77,13 @@ public final class NovaLctCombineHelper {
             int w = t != null ? t.getResolutionWidth() : 0;
             int h = t != null ? t.getResolutionHeight() : 0;
             if (w <= 0 || h <= 0) {
-                return "У экрана «" + slot.screen().getName() + "» не задан тип кабинета";
+                return modelMessage("nova.noCabinet", slot.screen().getName());
             }
             if (cabW == null) {
                 cabW = w;
                 cabH = h;
             } else if (!cabW.equals(w) || !cabH.equals(h)) {
-                return "У экранов разный физический размер кабинета — объединение в 1 экран невозможно";
+                return modelMessage("nova.mixedPhysicalSizes");
             }
         }
         return validateNoOverlap(slots);
@@ -100,8 +102,7 @@ public final class NovaLctCombineHelper {
                     long key = (((long) c) << 32) | (r & 0xffffffffL);
                     ScreenSlot prev = owner.putIfAbsent(key, slot);
                     if (prev != null && prev != slot) {
-                        return "Экраны «" + prev.screen().getName() + "» и «" + s.getName()
-                                + "» перекрываются в объединённой сетке — объединение в 1 экран невозможно";
+                        return modelMessage("nova.screenOverlap", prev.screen().getName(), s.getName());
                     }
                 }
             }

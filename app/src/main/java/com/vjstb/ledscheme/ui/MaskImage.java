@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.ContentCanvas;
 import com.vjstb.ledscheme.model.Scene;
@@ -67,7 +68,7 @@ public final class MaskImage {
 
     public MaskImage(int width, int height, boolean alpha, Painter painter) {
         if (width <= 0 || height <= 0) {
-            throw new IllegalArgumentException("Размер маски должен быть положительным: " + width + "×" + height);
+            throw new IllegalArgumentException(UiText.get("sceneMediaUi", "maskImage.invalidSize", width, height));
         }
         this.width = width;
         this.height = height;
@@ -135,7 +136,7 @@ public final class MaskImage {
      *  детализации, как у пресетов «Resolution» в After Effects. */
     public BufferedImage render(double scale) {
         if (!(scale > 0)) {
-            throw new IllegalArgumentException("Масштаб должен быть положительным: " + scale);
+            throw new IllegalArgumentException(UiText.get("sceneMediaUi", "maskImage.invalidScale", scale));
         }
         int w = scaledSide(width, scale);
         int h = scaledSide(height, scale);
@@ -183,7 +184,7 @@ public final class MaskImage {
             int[] data = ((DataBufferInt) strip.getRaster().getDataBuffer()).getData();
             for (int y0 = 0; y0 < height; y0 += rowsPer) {
                 if (p.cancelled()) {
-                    throw new CancellationException("Запись «" + target.getName() + "» отменена");
+                    throw new CancellationException(UiText.get("sceneMediaUi", "maskImage.cancelled", target.getName()));
                 }
                 int rows = Math.min(rowsPer, height - y0);
                 // Полоса переиспользуется: обнуляем как свежую картинку (чёрная / прозрачная).

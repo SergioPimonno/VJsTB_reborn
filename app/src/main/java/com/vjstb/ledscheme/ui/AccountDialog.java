@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
 import com.vjstb.ledscheme.settings.SettingsManager;
 import com.vjstb.ledscheme.sync.AuthClient;
 import com.vjstb.ledscheme.sync.LibrarySyncClient;
@@ -43,7 +45,7 @@ public class AccountDialog extends JDialog {
     }
 
     private AccountDialog(Window owner, SettingsManager settings, Runnable onSessionChanged) {
-        super(owner, "Аккаунт", ModalityType.APPLICATION_MODAL);
+        super(owner, libraryText("account"), ModalityType.APPLICATION_MODAL);
         this.settings = settings;
         this.onSessionChanged = onSessionChanged;
         rebuild();
@@ -70,24 +72,24 @@ public class AccountDialog extends JDialog {
         String username = settings.getSettings().getAuthUsername();
         String role = settings.getSettings().getAuthRole();
         String teamName = settings.getSettings().getAuthTeamName();
-        JLabel status = new JLabel("Вы вошли как " + username + " (" + role + ")");
+        JLabel status = new JLabel(libraryText("account.signedIn", username, role));
         status.setAlignmentX(LEFT_ALIGNMENT);
         content.add(status);
-        JLabel teamStatus = new JLabel(teamName != null ? "Команда: " + teamName
-                : "Команда не назначена — обратитесь к администратору, чтобы получить доступ к облачным проектам.");
+        JLabel teamStatus = new JLabel(teamName != null ? libraryText("account.team", teamName)
+                : libraryText("noTeamAssignedContactAnAdministratorTo"));
         teamStatus.setForeground(Palette.MUTED);
         teamStatus.setAlignmentX(LEFT_ALIGNMENT);
         content.add(teamStatus);
         content.add(Box.createVerticalStrut(14));
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton logout = new JButton("Выйти");
+        JButton logout = new JButton(libraryText("signOut"));
         logout.addActionListener(e -> {
             settings.clearAuthSession();
             sessionChanged();
             rebuild();
         });
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(libraryText("close"));
         close.addActionListener(e -> dispose());
         buttons.add(logout);
         buttons.add(close);
@@ -100,8 +102,8 @@ public class AccountDialog extends JDialog {
         JPanel content = new JPanel(new BorderLayout());
 
         JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("Войти", buildLoginForm());
-        tabs.addTab("Регистрация", buildRegisterForm());
+        tabs.addTab(libraryText("signIn"), buildLoginForm());
+        tabs.addTab(libraryText("register"), buildRegisterForm());
         content.add(tabs, BorderLayout.CENTER);
         setSize(360, 270);
         return content;
@@ -115,9 +117,9 @@ public class AccountDialog extends JDialog {
         String rememberedPass = settings.rememberedPassword();
         JTextField username = new JTextField(rememberedName != null ? rememberedName : "");
         JPasswordField password = new JPasswordField(rememberedPass != null ? rememberedPass : "");
-        JCheckBox remember = new JCheckBox("Запомнить логин и пароль", rememberedName != null);
+        JCheckBox remember = new JCheckBox(libraryText("rememberUsernameAndPassword"), rememberedName != null);
         JLabel status = new JLabel(" ");
-        JButton submit = new JButton("Войти");
+        JButton submit = new JButton(libraryText("signIn"));
 
         JPanel form = formPanel(username, password, null, status, submit);
         remember.setAlignmentX(LEFT_ALIGNMENT);
@@ -126,7 +128,7 @@ public class AccountDialog extends JDialog {
             String name = username.getText().trim();
             String pass = new String(password.getPassword());
             submit.setEnabled(false);
-            status.setText("Вход…");
+            status.setText(libraryText("signingIn"));
             runAuth(status, submit, name, () -> new AuthClient(LibrarySyncClient.resolveBaseUrl(settings))
                     .login(name, pass), () -> {
                         if (remember.isSelected()) {
@@ -145,18 +147,18 @@ public class AccountDialog extends JDialog {
         JPasswordField password = new JPasswordField();
         JPasswordField confirm = new JPasswordField();
         JLabel status = new JLabel(" ");
-        JButton submit = new JButton("Зарегистрироваться");
+        JButton submit = new JButton(libraryText("register2"));
 
         JPanel form = formPanel(username, password, confirm, status, submit);
         submit.addActionListener(e -> {
             String name = username.getText().trim();
             String pass = new String(password.getPassword());
             if (!pass.equals(new String(confirm.getPassword()))) {
-                status.setText("Пароли не совпадают.");
+                status.setText(libraryText("passwordsDoNotMatch"));
                 return;
             }
             submit.setEnabled(false);
-            status.setText("Регистрация…");
+            status.setText(libraryText("registering"));
             runAuth(status, submit, name, () -> new AuthClient(LibrarySyncClient.resolveBaseUrl(settings))
                     .register(name, pass), null);
         });
@@ -188,7 +190,7 @@ public class AccountDialog extends JDialog {
                     }
                     rebuild();
                 } catch (Exception ex) {
-                    status.setText(rootMessage(ex));
+                    status.setText(UiKit.errorMessage(ex));
                 }
             }
         }.execute();
@@ -201,12 +203,12 @@ public class AccountDialog extends JDialog {
         content.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
 
         JPanel fields = new JPanel(new GridLayout(confirm == null ? 2 : 3, 2, 6, 6));
-        fields.add(new JLabel("Логин:"));
+        fields.add(new JLabel(libraryText("username")));
         fields.add(username);
-        fields.add(new JLabel("Пароль:"));
+        fields.add(new JLabel(libraryText("password")));
         fields.add(password);
         if (confirm != null) {
-            fields.add(new JLabel("Повтор пароля:"));
+            fields.add(new JLabel(libraryText("confirmPassword")));
             fields.add(confirm);
         }
         fields.setAlignmentX(LEFT_ALIGNMENT);
@@ -222,13 +224,5 @@ public class AccountDialog extends JDialog {
         buttons.add(submit);
         content.add(buttons);
         return content;
-    }
-
-    private static String rootMessage(Throwable ex) {
-        Throwable t = ex;
-        while (t.getCause() != null) {
-            t = t.getCause();
-        }
-        return t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
     }
 }

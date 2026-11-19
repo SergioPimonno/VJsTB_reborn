@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ContentCanvas;
 import com.vjstb.ledscheme.model.ContentFit;
 import com.vjstb.ledscheme.model.ContentLayer;
@@ -59,9 +60,9 @@ public class ContentLayersPanel extends JPanel {
     private final JSpinner startSpin = new JSpinner(new SpinnerNumberModel(0.0, 0.0, 3600.0, 0.5));
     private final JSpinner durationSpin = new JSpinner(new SpinnerNumberModel(0.0, 0.0, 3600.0, 0.5));
     private final JSpinner trimSpin = new JSpinner(new SpinnerNumberModel(0.0, 0.0, 3600.0, 0.5));
-    private final JCheckBox visibleCheck = new JCheckBox("Показывать слой");
-    private final JCheckBox loopCheck = new JCheckBox("Зацикливать (GIF/видео)");
-    private final JButton fileBtn = new JButton("Файл");
+    private final JCheckBox visibleCheck = new JCheckBox(UiText.get("sceneMediaUi", "layers.visible"));
+    private final JCheckBox loopCheck = new JCheckBox(UiText.get("sceneMediaUi", "layers.loop"));
+    private final JButton fileBtn = new JButton(UiText.get("sceneMediaUi", "layers.file"));
     private final JLabel statusLabel = new JLabel(" ");
     private boolean syncing;
     private MappingEditorDialog mappingDialog;
@@ -87,7 +88,7 @@ public class ContentLayersPanel extends JPanel {
             @Override
             public Component getListCellRendererComponent(JList<?> l, Object value, int index, boolean sel, boolean focus) {
                 ContentLayer layer = (ContentLayer) value;
-                String text = (layer.isVisible() ? "" : "(скрыт) ") + layerName(layer) + " → " + canvasName(layer);
+                String text = (layer.isVisible() ? "" : UiText.get("sceneMediaUi", "layers.hidden")) + layerName(layer) + " → " + canvasName(layer);
                 return super.getListCellRendererComponent(l, text, index, sel, focus);
             }
         });
@@ -97,11 +98,11 @@ public class ContentLayersPanel extends JPanel {
             }
         });
 
-        JButton add = new JButton("+ Слой");
-        add.setToolTipText("Добавить файл контента (PNG, JPG, WebP, BMP, GIF) слоем поверх остальных");
+        JButton add = new JButton(UiText.get("sceneMediaUi", "layers.add"));
+        add.setToolTipText(UiText.get("sceneMediaUi", "layers.addHint"));
         add.addActionListener(e -> onAdd());
         JButton del = new JButton("✕");
-        del.setToolTipText("Удалить слой");
+        del.setToolTipText(UiText.get("sceneMediaUi", "layers.delete"));
         del.addActionListener(e -> {
             ContentLayer l = list.getSelectedValue();
             if (l != null) {
@@ -109,10 +110,10 @@ public class ContentLayersPanel extends JPanel {
             }
         });
         JButton up = new JButton("↑");
-        up.setToolTipText("Выше (перекрывает нижние слои)");
+        up.setToolTipText(UiText.get("sceneMediaUi", "layers.raise"));
         up.addActionListener(e -> move(1));
         JButton down = new JButton("↓");
-        down.setToolTipText("Ниже");
+        down.setToolTipText(UiText.get("sceneMediaUi", "layers.lower"));
         down.addActionListener(e -> move(-1));
         JPanel btns = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         btns.add(add);
@@ -121,19 +122,19 @@ public class ContentLayersPanel extends JPanel {
         btns.add(down);
 
         JPanel top = new JPanel(new BorderLayout(0, 4));
-        top.add(new JLabel("Слои контента (верхний — первый)"), BorderLayout.NORTH);
+        top.add(new JLabel(UiText.get("sceneMediaUi", "layers.list")), BorderLayout.NORTH);
         top.add(new JScrollPane(list), BorderLayout.CENTER);
         top.add(btns, BorderLayout.SOUTH);
         add(top, BorderLayout.NORTH);
 
         JPanel form = UiKit.vbox();
-        form.add(UiKit.formRow("Название", nameField));
-        form.add(UiKit.formRow("Файл", fileBtn));
-        form.add(UiKit.formRow("Проекция", projectionCombo));
-        form.add(UiKit.formRow("Канвас", canvasCombo));
-        form.add(UiKit.formRow("Маппинг", mappingCombo));
-        JButton editMappingsBtn = new JButton("Маппинги (создать и править)");
-        editMappingsBtn.setToolTipText("Маппинги создаются и правятся только в отдельном окне");
+        form.add(UiKit.formRow(UiText.get("sceneMediaUi", "layers.name"), nameField));
+        form.add(UiKit.formRow(UiText.get("sceneMediaUi", "layers.file"), fileBtn));
+        form.add(UiKit.formRow(UiText.get("sceneMediaUi", "layers.projection"), projectionCombo));
+        form.add(UiKit.formRow(UiText.get("sceneMediaUi", "layers.canvas"), canvasCombo));
+        form.add(UiKit.formRow(UiText.get("sceneMediaUi", "layers.mapping"), mappingCombo));
+        JButton editMappingsBtn = new JButton(UiText.get("sceneMediaUi", "layers.editMappings"));
+        editMappingsBtn.setToolTipText(UiText.get("sceneMediaUi", "layers.editMappingsHint"));
         editMappingsBtn.addActionListener(e -> {
             if (mappingDialog == null) {
                 mappingDialog = new MappingEditorDialog(SwingUtilities.getWindowAncestor(this), model, settings);
@@ -142,13 +143,13 @@ public class ContentLayersPanel extends JPanel {
             mappingDialog.open(l != null ? l.getMappingId() : null);
         });
         form.add(editMappingsBtn);
-        form.add(UiKit.formRow("Вписывание", fitCombo));
-        form.add(UiKit.formRow("Непрозрачность, %", opacitySpin));
-        form.add(UiKit.formRow("Начало, с", startSpin));
-        durationSpin.setToolTipText("Длина клипа на таймлайне; 0 — до конца таймлайна");
-        form.add(UiKit.formRow("Длительность, с (0 = до конца)", durationSpin));
-        trimSpin.setToolTipText("Сколько секунд начала файла пропущено");
-        form.add(UiKit.formRow("Обрезка начала, с", trimSpin));
+        form.add(UiKit.formRow(UiText.get("sceneMediaUi", "layers.fit"), fitCombo));
+        form.add(UiKit.formRow(UiText.get("sceneMediaUi", "layers.opacity"), opacitySpin));
+        form.add(UiKit.formRow(UiText.get("sceneMediaUi", "layers.start"), startSpin));
+        durationSpin.setToolTipText(UiText.get("sceneMediaUi", "layers.durationHint"));
+        form.add(UiKit.formRow(UiText.get("sceneMediaUi", "layers.duration"), durationSpin));
+        trimSpin.setToolTipText(UiText.get("sceneMediaUi", "layers.trimHint"));
+        form.add(UiKit.formRow(UiText.get("sceneMediaUi", "layers.trim"), trimSpin));
         form.add(visibleCheck);
         form.add(loopCheck);
         statusLabel.setForeground(Palette.WARN);
@@ -168,15 +169,14 @@ public class ContentLayersPanel extends JPanel {
             @Override
             public Component getListCellRendererComponent(JList<?> l, Object value, int index, boolean sel, boolean focus) {
                 return super.getListCellRendererComponent(l,
-                        value instanceof com.vjstb.ledscheme.model.ContentMapping m ? m.getName() : "— не выбран —",
+                        value instanceof com.vjstb.ledscheme.model.ContentMapping m ? m.getName() : UiText.get("sceneMediaUi", "layers.none"),
                         index, sel, focus);
             }
         });
-        projectionCombo.setToolTipText("<html>По канвасу — экран берёт свой участок канваса;<br>по маске — файл целиком "
-                + "на каждый экран;<br>по маппингу — участки контента для экранов задаёт маппинг.</html>");
-        projectionCombo.addActionListener(e -> edit("Проекция слоя контента",
+        projectionCombo.setToolTipText(UiText.get("sceneMediaUi", "layers.projectionHint"));
+        projectionCombo.addActionListener(e -> edit(UiText.get("sceneMediaUi", "layers.editProjection"),
                 l -> l.setProjection((com.vjstb.ledscheme.model.ContentProjection) projectionCombo.getSelectedItem())));
-        mappingCombo.addActionListener(e -> edit("Маппинг слоя контента", l -> {
+        mappingCombo.addActionListener(e -> edit(UiText.get("sceneMediaUi", "layers.editMapping"), l -> {
             com.vjstb.ledscheme.model.ContentMapping m = (com.vjstb.ledscheme.model.ContentMapping) mappingCombo.getSelectedItem();
             l.setMappingId(m != null ? m.getId() : null);
         }));
@@ -191,21 +191,21 @@ public class ContentLayersPanel extends JPanel {
             }
         });
         fileBtn.addActionListener(e -> onChooseFile());
-        canvasCombo.addActionListener(e -> edit("Канвас слоя контента", l -> {
+        canvasCombo.addActionListener(e -> edit(UiText.get("sceneMediaUi", "layers.editCanvas"), l -> {
             ContentCanvas c = (ContentCanvas) canvasCombo.getSelectedItem();
             l.setCanvasId(c != null ? c.getId() : null);
         }));
-        fitCombo.addActionListener(e -> edit("Вписывание слоя контента", l -> l.setFit((ContentFit) fitCombo.getSelectedItem())));
-        opacitySpin.addChangeListener(e -> edit("Непрозрачность слоя контента",
+        fitCombo.addActionListener(e -> edit(UiText.get("sceneMediaUi", "layers.editFit"), l -> l.setFit((ContentFit) fitCombo.getSelectedItem())));
+        opacitySpin.addChangeListener(e -> edit(UiText.get("sceneMediaUi", "layers.editOpacity"),
                 l -> l.setOpacity(((Number) opacitySpin.getValue()).intValue())));
-        startSpin.addChangeListener(e -> edit("Начало слоя контента",
+        startSpin.addChangeListener(e -> edit(UiText.get("sceneMediaUi", "layers.editStart"),
                 l -> l.setStartSec(((Number) startSpin.getValue()).doubleValue())));
-        durationSpin.addChangeListener(e -> edit("Длительность слоя контента",
+        durationSpin.addChangeListener(e -> edit(UiText.get("sceneMediaUi", "layers.editDuration"),
                 l -> l.setDurationSec(((Number) durationSpin.getValue()).doubleValue())));
-        trimSpin.addChangeListener(e -> edit("Обрезка слоя контента",
+        trimSpin.addChangeListener(e -> edit(UiText.get("sceneMediaUi", "layers.editTrim"),
                 l -> l.setTrimInSec(((Number) trimSpin.getValue()).doubleValue())));
-        visibleCheck.addActionListener(e -> edit("Видимость слоя контента", l -> l.setVisible(visibleCheck.isSelected())));
-        loopCheck.addActionListener(e -> edit("Зацикливание слоя контента", l -> l.setLoop(loopCheck.isSelected())));
+        visibleCheck.addActionListener(e -> edit(UiText.get("sceneMediaUi", "layers.editVisibility"), l -> l.setVisible(visibleCheck.isSelected())));
+        loopCheck.addActionListener(e -> edit(UiText.get("sceneMediaUi", "layers.editLoop"), l -> l.setLoop(loopCheck.isSelected())));
 
         model.addListener(() -> SwingUtilities.invokeLater(this::refresh));
         refresh();
@@ -217,12 +217,12 @@ public class ContentLayersPanel extends JPanel {
 
     private String canvasName(ContentLayer l) {
         if (l.getProjection() == com.vjstb.ledscheme.model.ContentProjection.MASK) {
-            return "по маске";
+            return UiText.get("sceneMediaUi", "layers.byMask");
         }
         Scene s = model.getCurrentScene();
         if (l.getProjection() == com.vjstb.ledscheme.model.ContentProjection.MAPPING) {
             com.vjstb.ledscheme.model.ContentMapping m = s != null ? s.contentMappingById(l.getMappingId()) : null;
-            return m != null ? "маппинг «" + m.getName() + "»" : "маппинг не выбран";
+            return m != null ? UiText.get("sceneMediaUi", "layers.mappingName", m.getName()) : UiText.get("sceneMediaUi", "layers.noMapping");
         }
         if (s != null) {
             for (ContentCanvas c : s.getCanvases()) {
@@ -231,7 +231,7 @@ public class ContentLayersPanel extends JPanel {
                 }
             }
         }
-        return "без канваса";
+        return UiText.get("sceneMediaUi", "layers.noCanvas");
     }
 
     /** Перечитать слои и канвасы сцены; выбранный слой сохраняется по id. */
@@ -293,7 +293,7 @@ public class ContentLayersPanel extends JPanel {
                 return;
             }
             nameField.setText(l.getName());
-            fileBtn.setText(l.getSourcePath().isBlank() ? "Файл" : new File(l.getSourcePath()).getName());
+            fileBtn.setText(l.getSourcePath().isBlank() ? UiText.get("sceneMediaUi", "layers.file") : new File(l.getSourcePath()).getName());
             fileBtn.setToolTipText(l.getSourcePath());
             canvasCombo.setSelectedItem(null);
             for (int i = 0; i < canvasCombo.getItemCount(); i++) {
@@ -316,7 +316,7 @@ public class ContentLayersPanel extends JPanel {
             if (lib.get(l.getSourcePath()) == null) {
                 statusLabel.setText(wrap(lib.errorFor(l.getSourcePath())));
             } else if (l.getProjection() == com.vjstb.ledscheme.model.ContentProjection.MASK) {
-                statusLabel.setText(wrap("Режим «по маске» заменён: выберите «По маппингу» и Direct-маппинг"));
+                statusLabel.setText(wrap(UiText.get("sceneMediaUi", "layers.legacyMask")));
             }
         } finally {
             syncing = false;
@@ -345,7 +345,7 @@ public class ContentLayersPanel extends JPanel {
         if (syncing || l == null || nameField.getText().equals(l.getName())) {
             return;
         }
-        edit("Название слоя контента", x -> x.setName(nameField.getText().trim()));
+        edit(UiText.get("sceneMediaUi", "layers.rename"), x -> x.setName(nameField.getText().trim()));
     }
 
     private void move(int delta) {
@@ -357,8 +357,8 @@ public class ContentLayersPanel extends JPanel {
 
     private static File chooseFile(Component parent) {
         JFileChooser fc = new JFileChooser(lastDir);
-        fc.setDialogTitle("Файл контента");
-        fc.setFileFilter(new FileNameExtensionFilter("Картинки, GIF и видео (до 60 с)", ContentLibrary.allExtensions()));
+        fc.setDialogTitle(UiText.get("sceneMediaUi", "layers.chooseFile"));
+        fc.setFileFilter(new FileNameExtensionFilter(UiText.get("sceneMediaUi", "layers.fileTypes"), ContentLibrary.allExtensions()));
         if (fc.showOpenDialog(parent) != JFileChooser.APPROVE_OPTION) {
             return null;
         }
@@ -374,7 +374,7 @@ public class ContentLayersPanel extends JPanel {
     public static ContentLayer addFromChooser(Component parent, AppModel model, Supplier<ContentCanvas> preferred) {
         Scene s = model.getCurrentScene();
         if (s == null || s.getCanvases().isEmpty()) {
-            JOptionPane.showMessageDialog(parent, "Сначала создайте канвас на этапе «Генерация масок»", "Нет канваса",
+            JOptionPane.showMessageDialog(parent, UiText.get("sceneMediaUi", "layers.createCanvasFirst"), UiText.get("sceneMediaUi", "layers.noCanvasTitle"),
                     JOptionPane.WARNING_MESSAGE);
             return null;
         }
@@ -410,7 +410,7 @@ public class ContentLayersPanel extends JPanel {
         }
         File f = chooseFile();
         if (f != null) {
-            model.updateContentLayer(l, "Файл слоя контента", () -> l.setSourcePath(f.getAbsolutePath()));
+            model.updateContentLayer(l, UiText.get("sceneMediaUi", "layers.editFile"), () -> l.setSourcePath(f.getAbsolutePath()));
         }
     }
 

@@ -22,6 +22,17 @@ import static org.junit.jupiter.api.Assertions.*;
 class AddonManagerTest {
     @TempDir Path temporary;
 
+    @Test void stagedReplacementSuppliesTheProviderOnNextLaunch() throws Exception {
+        Path dir = temporary.resolve("installed");
+        Path current = dir.resolve("fixture.jar");
+        makePackage(current, "old", 1, "old.ping");
+        makePackage(dir.resolve("fixture.jar.pending"), "updated", 1, "updated.ping");
+        try (AddonManager manager = AddonManager.load(dir, this::host)) {
+            assertTrue(manager.problems().isEmpty());
+            assertEquals(List.of("updated"), manager.installed().stream().map(AddonManager.InstalledAddon::id).toList());
+        }
+    }
+
     @Test void absentInstallationHasNoFeaturesAndDoesNotCreateUserDirectories() {
         Path absent = temporary.resolve("not-installed");
         try (AddonManager manager = AddonManager.load(absent, this::host)) {

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.FloorFrameCell;
@@ -223,8 +224,8 @@ public final class FloorCalc {
         double cupGapMm = cupType != null && cupType.getHeightMm() != null && cupType.getHeightMm() > 0
                 ? cupType.getHeightMm() : DEFAULT_CUP_GAP_MM;
         if (frameType == null) {
-            warnings.add(String.format("Тип рамы не выбран — взяты размеры по умолчанию %.0f×%.0f мм, вес рам не"
-                    + " учтён в нагрузке.", DEFAULT_FRAME_LONG_MM, DEFAULT_FRAME_SHORT_MM));
+            warnings.add(String.format(UiText.locale(),
+                    UiText.get("structureService", "floor.defaultFrame"), DEFAULT_FRAME_LONG_MM, DEFAULT_FRAME_SHORT_MM));
         }
         double pitchX = longMm + cupGapMm;
         double pitchY = shortMm;
@@ -243,13 +244,13 @@ public final class FloorCalc {
         double cabW = type != null ? type.getWidthMm() : 0;
         double cabH = type != null ? type.getHeightMm() : 0;
         if (cabW <= 0 || cabH <= 0) {
-            warnings.add("Не задан тип кабинета (или его размеры) — каркас не рассчитан.");
+            warnings.add(UiText.get("structureService", "floor.noCabinet"));
             return new Layout(0, 0, pitchX, pitchY, cupGapMm, longMm, shortMm, depthMm, cabW, cabH, rows, cols,
                     visible, List.of(), frameType, cupType, List.copyOf(warnings));
         }
 
-        int perX = cabinetsPerFrame(pitchX, cabW, "вдоль длинной стороны рамы (длина + зазор стакана)", warnings);
-        int perY = cabinetsPerFrame(pitchY, cabH, "вдоль короткой стороны рамы", warnings);
+        int perX = cabinetsPerFrame(pitchX, cabW, "floor.longSide", warnings);
+        int perY = cabinetsPerFrame(pitchY, cabH, "floor.shortSide", warnings);
 
         List<FramePlacement> auto = new ArrayList<>();
         int bands = rows / perY; // неполная нижняя полоса — без рам, кабинеты неопёртые
@@ -551,7 +552,7 @@ public final class FloorCalc {
             }
         }
         if (!unsupported.isEmpty()) {
-            warnings.add(String.format("Кабинетов без опоры (нет рамы под ними): %d — подсвечены оранжевым на плане.",
+            warnings.add(String.format(UiText.locale(), UiText.get("structureService", "floor.unsupported"),
                     unsupported.size()));
         }
 
@@ -578,15 +579,16 @@ public final class FloorCalc {
 
     /** Сколько кабинетов укладывается в шаг рамы по одной оси — округление до ближайшего
      *  целого, не меньше 1; расхождение больше {@link #PITCH_TOLERANCE_MM} — предупреждение. */
-    private static int cabinetsPerFrame(double pitchMm, double cabMm, String axis, List<String> warnings) {
+    private static int cabinetsPerFrame(double pitchMm, double cabMm, String axisKey, List<String> warnings) {
         int n = (int) Math.round(pitchMm / cabMm);
         if (n < 1) {
             n = 1;
         }
         double mismatch = Math.abs(pitchMm - n * cabMm);
         if (mismatch > PITCH_TOLERANCE_MM) {
-            warnings.add(String.format("Шаг рамы %s — %.0f мм — не кратен кабинету %.0f мм (взято %d каб. на раму,"
-                    + " расхождение %.0f мм).", axis, pitchMm, cabMm, n, mismatch));
+            warnings.add(String.format(UiText.locale(),
+                    UiText.get("structureService", "floor.pitchMismatch"),
+                    UiText.get("structureService", axisKey), pitchMm, cabMm, n, mismatch));
         }
         return n;
     }

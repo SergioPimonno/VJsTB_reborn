@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Scene;
@@ -454,7 +456,7 @@ public class SceneCanvasPanel extends JPanel {
                         double finalY = ps.getPosYMm();
                         ps.setPosXMm(dragSurfaceStartX);
                         ps.setPosYMm(dragSurfaceStartY);
-                        model.updateProjectionSurface(ps, "Перемещение проекционной плоскости", () -> {
+                        model.updateProjectionSurface(ps, UiText.get("stageCanvas", "surface.move"), () -> {
                             ps.setPosXMm(finalX);
                             ps.setPosYMm(finalY);
                         });
@@ -803,7 +805,7 @@ public class SceneCanvasPanel extends JPanel {
     private void showCabinetRadialMenu(MouseEvent e, Screen scr, CabinetInstance cab) {
         String cabId = cab.getId();
         List<RadialMenu.Item> items = new ArrayList<>();
-        items.add(RadialMenu.Item.leaf(cab.isHidden() ? "Восстановить кабинет" : "Удалить кабинет",
+        items.add(RadialMenu.Item.leaf(cab.isHidden() ? UiText.get("stageCanvas", "cabinet.restore") : UiText.get("stageCanvas", "cabinet.remove"),
                 Palette.MUTED, () -> {
                     // «Инженер»: кабинет из выделенной области — удаляется вся область; вне области — выделение
                     // сбрасывается и удаляется один кабинет
@@ -819,7 +821,7 @@ public class SceneCanvasPanel extends JPanel {
         if (!cab.isHidden()) {
             List<RadialMenu.Item> sides = addCabinetSubmenu(scr, cabId);
             if (!sides.isEmpty()) {
-                items.add(RadialMenu.Item.branch("Добавить", Palette.ACCENT, sides));
+                items.add(RadialMenu.Item.branch(UiText.get("stageCanvas", "add"), Palette.ACCENT, sides));
             }
         }
         // Пункт "Форма" виден только если у эффективного типа этого кабинета вообще
@@ -827,14 +829,14 @@ public class SceneCanvasPanel extends JPanel {
         // пункт скрывается целиком: выбирать всё равно не из чего.
         CabinetType effective = ScreenLogic.effectiveType(cab, model.typeOf(scr), model.getWorkspace());
         if (effective != null && effective.getAllowedShapes().size() > 1) {
-            items.add(RadialMenu.Item.branch("Форма", Palette.BORDER, shapeSubmenu(cabId, effective)));
+            items.add(RadialMenu.Item.branch(UiText.get("stageCanvas", "shape"), Palette.BORDER, shapeSubmenu(cabId, effective)));
         }
         // "Угол" — только если ФАКТИЧЕСКАЯ форма ячейки (с учётом переопределения)
         // вообще непрямоугольная: прямоугольнику ориентировать нечего.
         com.vjstb.ledscheme.model.CabinetShape effectiveShape = cab.getShapeOverride() != null
                 ? cab.getShapeOverride() : (effective != null ? effective.getShape() : null);
         if (effectiveShape != null && effectiveShape != com.vjstb.ledscheme.model.CabinetShape.RECTANGLE) {
-            items.add(RadialMenu.Item.branch("Угол", Palette.ACCENT, rotationSubmenu(cabId, cab)));
+            items.add(RadialMenu.Item.branch(UiText.get("stageCanvas", "angle"), Palette.ACCENT, rotationSubmenu(cabId, cab)));
         }
         java.awt.Point screenPt = e.getLocationOnScreen();
         // "Вид палитры" (радиалка/дропдаун, см. ui.PersonalizationDialog) — оба
@@ -845,9 +847,9 @@ public class SceneCanvasPanel extends JPanel {
         // из всех типов сразу становится нечитаемым.
         if (settings.activeProfile().getCabinetPaletteViewMode()
                 == com.vjstb.ledscheme.settings.CabinetPaletteViewMode.DROPDOWN) {
-            items.add(RadialMenu.Item.leaf("Тип ›", Palette.ACCENT, () -> showTypeDropdown(cabId, screenPt)));
+            items.add(RadialMenu.Item.leaf(UiText.get("stageCanvas", "type.submenu"), Palette.ACCENT, () -> showTypeDropdown(cabId, screenPt)));
         } else {
-            items.add(RadialMenu.Item.branch("Тип", Palette.ACCENT, typeSubmenu(cabId)));
+            items.add(RadialMenu.Item.branch(UiText.get("stageCanvas", "type"), Palette.ACCENT, typeSubmenu(cabId)));
         }
 
         radialMenuActive = true;
@@ -871,12 +873,12 @@ public class SceneCanvasPanel extends JPanel {
         int col = (int) Math.floor((e.getX() - geo.x()) / geo.cellW());
         int row = (int) Math.floor((e.getY() - geo.y()) / geo.cellH());
         List<RadialMenu.Item> items = new ArrayList<>();
-        items.add(RadialMenu.Item.leaf("Добавить кабинет", Palette.ACCENT, () -> {
+        items.add(RadialMenu.Item.leaf(UiText.get("stageCanvas", "cabinet.add"), Palette.ACCENT, () -> {
             try {
                 model.addCabinetsAtCells(List.of(new int[]{row, col}));
             } catch (com.vjstb.ledscheme.service.ScreenLogic.CabinetAddException ex) {
                 javax.swing.JOptionPane.showMessageDialog(SceneCanvasPanel.this, ex.getMessage(),
-                        "Добавить кабинет", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                        UiText.get("stageCanvas", "cabinet.add"), javax.swing.JOptionPane.INFORMATION_MESSAGE);
             }
         }));
         radialMenuActive = true;
@@ -891,10 +893,10 @@ public class SceneCanvasPanel extends JPanel {
     private List<RadialMenu.Item> addCabinetSubmenu(Screen scr, String cabId) {
         List<RadialMenu.Item> items = new ArrayList<>();
         Object[][] sides = {
-                {com.vjstb.ledscheme.service.AppModel.CabinetSide.LEFT, "Слева"},
-                {com.vjstb.ledscheme.service.AppModel.CabinetSide.TOP, "Сверху"},
-                {com.vjstb.ledscheme.service.AppModel.CabinetSide.RIGHT, "Справа"},
-                {com.vjstb.ledscheme.service.AppModel.CabinetSide.BOTTOM, "Снизу"}};
+                {com.vjstb.ledscheme.service.AppModel.CabinetSide.LEFT, UiText.get("stageCanvas", "left")},
+                {com.vjstb.ledscheme.service.AppModel.CabinetSide.TOP, UiText.get("stageCanvas", "top")},
+                {com.vjstb.ledscheme.service.AppModel.CabinetSide.RIGHT, UiText.get("stageCanvas", "right")},
+                {com.vjstb.ledscheme.service.AppModel.CabinetSide.BOTTOM, UiText.get("stageCanvas", "bottom")}};
         for (Object[] sd : sides) {
             com.vjstb.ledscheme.service.AppModel.CabinetSide side = (com.vjstb.ledscheme.service.AppModel.CabinetSide) sd[0];
             if (!model.canAddCabinetNextTo(scr, cabId, side)) {
@@ -905,7 +907,7 @@ public class SceneCanvasPanel extends JPanel {
                     model.addCabinetNextTo(cabId, side);
                 } catch (com.vjstb.ledscheme.service.ScreenLogic.CabinetAddException ex) {
                     javax.swing.JOptionPane.showMessageDialog(SceneCanvasPanel.this, ex.getMessage(),
-                            "Добавить кабинет", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                            UiText.get("stageCanvas", "cabinet.add"), javax.swing.JOptionPane.INFORMATION_MESSAGE);
                 }
             }));
         }
@@ -914,10 +916,10 @@ public class SceneCanvasPanel extends JPanel {
 
     private List<RadialMenu.Item> shapeSubmenu(String cabId, CabinetType effective) {
         List<RadialMenu.Item> items = new ArrayList<>();
-        items.add(RadialMenu.Item.leaf("По умолчанию", Palette.PHASE_NONE, () -> applyShape(cabId, null)));
+        items.add(RadialMenu.Item.leaf(UiText.get("stageCanvas", "default"), Palette.PHASE_NONE, () -> applyShape(cabId, null)));
         // Только формы, физически возможные для ЭТОГО типа кабинета.
         for (com.vjstb.ledscheme.model.CabinetShape shape : effective.getAllowedShapes()) {
-            items.add(RadialMenu.Item.leaf(shape.getLabel(), Palette.signalColor(shape.ordinal()),
+            items.add(RadialMenu.Item.leaf(LibraryText.shapeLabel(shape), Palette.signalColor(shape.ordinal()),
                     () -> applyShape(cabId, shape)));
         }
         return items;
@@ -928,11 +930,11 @@ public class SceneCanvasPanel extends JPanel {
      *  свободный ввод произвольного угла. */
     private List<RadialMenu.Item> rotationSubmenu(String cabId, CabinetInstance cab) {
         List<RadialMenu.Item> items = new ArrayList<>();
-        items.add(RadialMenu.Item.leaf("По умолчанию", Palette.PHASE_NONE, () -> applyRotation(cabId, null)));
+        items.add(RadialMenu.Item.leaf(UiText.get("stageCanvas", "default"), Palette.PHASE_NONE, () -> applyRotation(cabId, null)));
         for (int deg : new int[]{0, 90, 180, 270}) {
             items.add(RadialMenu.Item.leaf(deg + "°", Palette.signalColor(deg / 90), () -> applyRotation(cabId, deg)));
         }
-        items.add(RadialMenu.Item.leaf("Другое…", Palette.MUTED, () -> promptCustomRotation(cabId, cab)));
+        items.add(RadialMenu.Item.leaf(UiText.get("stageCanvas", "custom"), Palette.MUTED, () -> promptCustomRotation(cabId, cab)));
         return items;
     }
 
@@ -940,7 +942,7 @@ public class SceneCanvasPanel extends JPanel {
         Integer current = cab.getRotationOverride();
         String initial = current != null ? String.valueOf(current) : "0";
         String input = javax.swing.JOptionPane.showInputDialog(this,
-                "Угол, градусы (0° — прямой угол слева-снизу, далее по часовой стрелке):", initial);
+                UiText.get("stageCanvas", "angle.prompt"), initial);
         if (input == null) {
             return;
         }
@@ -948,7 +950,7 @@ public class SceneCanvasPanel extends JPanel {
             int deg = (int) Math.round(Double.parseDouble(input.trim().replace(',', '.')));
             applyRotation(cabId, deg);
         } catch (NumberFormatException ex) {
-            javax.swing.JOptionPane.showMessageDialog(this, "Введите число", "Проверка данных",
+            javax.swing.JOptionPane.showMessageDialog(this, UiText.get("stageCanvas", "number.required"), UiText.get("stageCanvas", "validation"),
                     javax.swing.JOptionPane.WARNING_MESSAGE);
         }
     }
@@ -963,7 +965,7 @@ public class SceneCanvasPanel extends JPanel {
         // showCabinetRadialMenu javadoc про переполненное кольцо на большой
         // библиотеке; управляется в окне «Библиотеки» (LibrariesStagePanel).
         List<CabinetType> types = model.getPaletteCabinetTypes();
-        items.add(RadialMenu.Item.leaf("По умолчанию", Palette.PHASE_NONE, () -> applyType(cabId, null)));
+        items.add(RadialMenu.Item.leaf(UiText.get("stageCanvas", "default"), Palette.PHASE_NONE, () -> applyType(cabId, null)));
         for (CabinetType t : types) {
             // Тот же typeColor(...), что и при отрисовке ячеек в detailMode — иначе
             // цвет пункта меню и итоговый цвет закрашенной ячейки расходятся.
@@ -979,7 +981,7 @@ public class SceneCanvasPanel extends JPanel {
      *  пролистать проще, чем разложить по кругу. */
     private void showTypeDropdown(String cabId, java.awt.Point screenPt) {
         javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
-        javax.swing.JMenuItem defaultItem = new javax.swing.JMenuItem("По умолчанию");
+        javax.swing.JMenuItem defaultItem = new javax.swing.JMenuItem(UiText.get("stageCanvas", "default"));
         defaultItem.addActionListener(ev -> applyType(cabId, null));
         menu.add(defaultItem);
         menu.addSeparator();
@@ -1002,7 +1004,7 @@ public class SceneCanvasPanel extends JPanel {
                 model.setCabinetsType(group, typeId); // кабинет из выделенной области — тип всей области
             }
         } catch (RuntimeException ex) {
-            javax.swing.JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка",
+            javax.swing.JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("stageCanvas", "error"),
                     javax.swing.JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -1434,7 +1436,7 @@ public class SceneCanvasPanel extends JPanel {
                     g2.setColor(Palette.MUTED);
                     g2.setFont(getFont().deriveFont(Font.PLAIN, 10f));
                     g2.drawString(ps.getResolutionWidth() + "×" + ps.getResolutionHeight() + " px", x + 4, y + 27);
-                    g2.drawString(Math.round(ps.getWidthMm()) + "×" + Math.round(ps.getHeightMm()) + " мм",
+                    g2.drawString(UiText.get("stageCanvas", "dimensions", Math.round(ps.getWidthMm()), Math.round(ps.getHeightMm())),
                             x + 4, y + 40);
                 }
             } else {
@@ -1659,8 +1661,8 @@ public class SceneCanvasPanel extends JPanel {
         if (scene == null || b == null) {
             g2.setColor(Palette.MUTED);
             g2.setFont(getFont().deriveFont(compact ? 11f : 14f));
-            String msg = compact ? "Нет экранов"
-                    : (scene == null ? "Выберите сцену, чтобы увидеть раскладку." : "На сцене нет экранов.");
+            String msg = compact ? UiText.get("stageCanvas", "screens.none")
+                    : (scene == null ? UiText.get("stageCanvas", "scene.choose") : UiText.get("stageCanvas", "scene.empty"));
             int tw = g2.getFontMetrics().stringWidth(msg);
             g2.drawString(msg, Math.max(4, (width - tw) / 2), height / 2);
             g2.dispose();
@@ -1841,7 +1843,7 @@ public class SceneCanvasPanel extends JPanel {
             g2.setFont(getFont().deriveFont(Font.PLAIN, 10f));
             g2.drawString(st.resolutionWidthPx() + "×" + st.resolutionHeightPx() + " px", x + 4, y + 30);
             double[] physicalMm = ScreenLogic.physicalSizeMm(s, t, model.getWorkspace());
-            g2.drawString(Math.round(physicalMm[0]) + "×" + Math.round(physicalMm[1]) + " мм", x + 4, y + 43);
+            g2.drawString(UiText.get("stageCanvas", "dimensions", Math.round(physicalMm[0]), Math.round(physicalMm[1])), x + 4, y + 43);
         }
 
         // Сам переход цепочки через границу между экранами — единственное, что
@@ -1879,7 +1881,7 @@ public class SceneCanvasPanel extends JPanel {
         if (!overlapping.isEmpty() && !compact) {
             g2.setColor(Color.RED);
             g2.setFont(getFont().deriveFont(Font.BOLD, 12f));
-            g2.drawString("⚠ Экраны перекрываются — проверьте позиции (X/Y) или нажмите «Расставить без наложения»",
+            g2.drawString(UiText.get("stageCanvas", "screen.overlap"),
                     padding, height - 10);
         }
 

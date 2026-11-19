@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vjstb.ledscheme.settings.SettingsManager;
 import com.vjstb.ledscheme.sync.LibrarySyncClient;
@@ -42,8 +44,8 @@ public class ProposeDialog extends JDialog {
                              Object item, String targetItemId) {
         if (settings.getSettings().getAuthToken() == null) {
             JOptionPane.showMessageDialog(owner,
-                    "Сначала войдите в аккаунт (Настройки → Аккаунт…).",
-                    "Нужен вход", JOptionPane.INFORMATION_MESSAGE);
+                    libraryText("signInFirstUnderSettingsAccount"),
+                    libraryText("signInRequired2"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         new ProposeDialog(owner, settings, libraryItemKind, itemName, item, targetItemId).setVisible(true);
@@ -51,19 +53,19 @@ public class ProposeDialog extends JDialog {
 
     private ProposeDialog(Window owner, SettingsManager settings, String libraryItemKind, String itemName,
                            Object item, String targetItemId) {
-        super(owner, targetItemId != null ? "Предложить правку в общую библиотеку" : "Предложить в общую библиотеку",
+        super(owner, targetItemId != null ? libraryText("proposeAChangeToTheSharedLibrary") : libraryText("proposeASharedLibraryItem"),
                 ModalityType.APPLICATION_MODAL);
 
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
 
-        JLabel name = new JLabel((targetItemId != null ? "Правка элемента: " : "Элемент: ") + itemName);
+        JLabel name = new JLabel(libraryText(targetItemId != null ? "proposal.edit" : "proposal.item", itemName));
         name.setAlignmentX(LEFT_ALIGNMENT);
         content.add(name);
         content.add(Box.createVerticalStrut(10));
 
-        content.add(UiKit.muted("Обоснование (зачем добавить, где применяется):"));
+        content.add(UiKit.muted(libraryText("proposal.reason")));
         JTextArea justification = new JTextArea(4, 30);
         justification.setLineWrap(true);
         justification.setWrapStyleWord(true);
@@ -79,17 +81,17 @@ public class ProposeDialog extends JDialog {
         content.add(Box.createVerticalStrut(6));
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(libraryText("cancel"));
         cancel.addActionListener(e -> dispose());
-        JButton submit = new JButton("Отправить");
+        JButton submit = new JButton(libraryText("send"));
         submit.addActionListener(e -> {
             String justificationText = justification.getText().trim();
             if (justificationText.isEmpty()) {
-                status.setText("Заполните обоснование.");
+                status.setText(libraryText("enterAReasonForTheProposal"));
                 return;
             }
             submit.setEnabled(false);
-            status.setText("Отправка…");
+            status.setText(libraryText("sending"));
             submitProposal(settings, libraryItemKind, targetItemId, item, justificationText, status, submit);
         });
         buttons.add(cancel);
@@ -116,21 +118,13 @@ public class ProposeDialog extends JDialog {
             protected void done() {
                 try {
                     get();
-                    status.setText("Отправлено — ожидает модерации.");
+                    status.setText(libraryText("sentForReview"));
                     submit.setEnabled(false);
                 } catch (Exception ex) {
                     submit.setEnabled(true);
-                    status.setText(rootMessage(ex));
+                    status.setText(UiKit.errorMessage(ex));
                 }
             }
         }.execute();
-    }
-
-    private static String rootMessage(Throwable ex) {
-        Throwable t = ex;
-        while (t.getCause() != null) {
-            t = t.getCause();
-        }
-        return t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
     }
 }

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ControlRoomLayout;
 import com.vjstb.ledscheme.model.RoomFurniture;
 import com.vjstb.ledscheme.model.RoomSegment;
@@ -60,7 +61,8 @@ public final class RoomGeometry {
                     onlyStack = false;
                 }
             }
-            out.add(new RoomBounds(RoomBounds.Type.TOWER, t.getId(), "Башня " + t.getTag(), t.getXCm() - c.footW() / 2,
+            out.add(new RoomBounds(RoomBounds.Type.TOWER, t.getId(), UiText.get("roomService", "tower.name",
+                    t.getTag()), t.getXCm() - c.footW() / 2,
                     t.getXCm() + c.footW() / 2, t.getYCm() - c.footD() / 2, t.getYCm() + c.footD() / 2, c.heightCm(),
                     c.weightKg(), false, false, false, false, onlyStack, t.getLay(), t, null, null, c));
         }

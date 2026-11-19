@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui.receiver;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.ReceiverCardInstance;
 import com.vjstb.ledscheme.model.ReceiverCardType;
 import com.vjstb.ledscheme.model.Workspace;
@@ -83,8 +85,7 @@ final class CardAssignPanel extends JPanel {
         });
         typeScroll.setPreferredSize(new Dimension(200, 120));
         emptyTypes.setForeground(Palette.MUTED);
-        emptyTypes.setText("<html><div style='width:210px'>В библиотеке нет приёмных карт. Добавьте их в «Библиотеки» → "
-                + "«Приёмные карты».</div></html>");
+        emptyTypes.setText(UiText.get("moduleWiring", "card.noLibrary"));
         JPanel typeBody = new JPanel(new BorderLayout(0, 4));
         typeBody.add(typeScroll, BorderLayout.CENTER);
         typeBody.add(emptyTypes, BorderLayout.SOUTH);
@@ -95,16 +96,16 @@ final class CardAssignPanel extends JPanel {
         manual.setSelected(true);
         manual.addActionListener(e -> host.assignSettingsChanged());
         auto.addActionListener(e -> host.assignSettingsChanged());
-        wField.setToolTipText("Модулей в карте по горизонтали");
-        hField.setToolTipText("Модулей в карте по вертикали");
+        wField.setToolTipText(UiText.get("moduleWiring", "card.widthTip"));
+        hField.setToolTipText(UiText.get("moduleWiring", "card.heightTip"));
         JPanel size = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         size.setOpaque(false);
         size.setBorder(BorderFactory.createEmptyBorder(2, 20, 0, 0));
-        size.add(new JLabel("Г"));
+        size.add(new JLabel(UiText.get("moduleWiring", "width")));
         size.add(wField);
-        size.add(new JLabel("× В"));
+        size.add(new JLabel(UiText.get("moduleWiring", "height")));
         size.add(hField);
-        size.add(new JLabel("мод."));
+        size.add(new JLabel(UiText.get("moduleWiring", "modules.abbr")));
         error.setForeground(new Color(0xe24b4a));
         error.setBorder(BorderFactory.createEmptyBorder(2, 24, 0, 0));
         for (JTextField f : new JTextField[]{wField, hField}) {
@@ -135,9 +136,9 @@ final class CardAssignPanel extends JPanel {
             });
         }
         JPanel how = UiKit.vbox();
-        how.add(AssignParts.optionRow(manual, "Вручную", "одна карта на выделенную область"));
+        how.add(AssignParts.optionRow(manual, UiText.get("moduleWiring", "manual"), UiText.get("moduleWiring", "card.manualTip")));
         how.add(new JSeparator());
-        how.add(AssignParts.optionRow(auto, "Автоматически", "область разбивается на карты по числу модулей"));
+        how.add(AssignParts.optionRow(auto, UiText.get("moduleWiring", "auto"), UiText.get("moduleWiring", "card.autoTip")));
         size.setAlignmentX(Component.LEFT_ALIGNMENT);
         how.add(size);
         error.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -167,23 +168,23 @@ final class CardAssignPanel extends JPanel {
         tableBody.add(stats, BorderLayout.SOUTH);
 
         JPanel column = UiKit.vbox();
-        column.add(UiKit.dynamicSection("Тип карты", typeBody));
+        column.add(UiKit.dynamicSection(UiText.get("moduleWiring", "card.type"), typeBody));
         column.add(UiKit.vgap(8));
-        column.add(UiKit.dynamicSection("Как назначать", how));
+        column.add(UiKit.dynamicSection(UiText.get("moduleWiring", "assignment"), how));
         column.add(UiKit.vgap(8));
-        column.add(UiKit.dynamicSection("Карты экрана", tableBody));
+        column.add(UiKit.dynamicSection(UiText.get("moduleWiring", "card.screen"), tableBody));
         add(column, BorderLayout.NORTH);
     }
 
     private static String typeParams(ReceiverCardType t) {
         List<String> parts = new ArrayList<>();
         if (t.getModuleOutputs() != null) {
-            parts.add(t.getModuleOutputs() + " вых.");
+            parts.add(UiText.get("moduleWiring", "card.outputs", t.getModuleOutputs()));
         }
         if (t.getRibbonLengthMm() != null) {
-            parts.add(Math.round(t.getRibbonLengthMm()) + " мм");
+            parts.add(UiText.get("moduleWiring", "mm", Math.round(t.getRibbonLengthMm())));
         }
-        return parts.isEmpty() ? "не указано" : String.join(" · ", parts);
+        return parts.isEmpty() ? UiText.get("moduleWiring", "unspecified") : String.join(" · ", parts);
     }
 
     private void sizeEdited() {
@@ -193,7 +194,7 @@ final class CardAssignPanel extends JPanel {
         Integer w = parsePositive(wField.getText());
         Integer h = parsePositive(hField.getText());
         if (w == null || h == null) {
-            error.setText("Укажите целое число от 1");
+            error.setText(UiText.get("moduleWiring", "validation.required"));
             return;
         }
         error.setText(" ");
@@ -266,8 +267,8 @@ final class CardAssignPanel extends JPanel {
             }
             ReceiverCardType type = card.getReceiverCardTypeId() != null
                     ? ws.receiverCardTypeById(card.getReceiverCardTypeId()) : null;
-            String name = d.names().get(card.getId()) + " · " + (type != null ? type.getName() : "тип не найден")
-                    + (card.getManualPortOrder() != null ? " · вручную" : "");
+            String name = d.names().get(card.getId()) + " · " + (type != null ? type.getName() : UiText.get("moduleWiring", "type.missing"))
+                    + (card.getManualPortOrder() != null ? UiText.get("moduleWiring", "card.manualSuffix") : "");
             int longN = cc.longRibbonCount();
             String modules = cc.moduleCount() + (cc.outputs() != null ? "/" + cc.outputs() : "")
                     + (longN > 0 ? " ⚠" + longN : "");
@@ -290,10 +291,10 @@ final class CardAssignPanel extends JPanel {
             table.clearSelection();
         }
         table.getTableHeader().setVisible(!rows.isEmpty());
-        stats.setText(d == null ? "Нет выбранного экрана" : rows.isEmpty()
-                ? "Пока нет карт"
-                : "Карт: " + rows.size() + " · модулей на картах: " + modulesInCards
-                + " · без карты: " + d.checks().modulesWithoutCard().size());
+        stats.setText(d == null ? UiText.get("moduleWiring", "screen.none") : rows.isEmpty()
+                ? UiText.get("moduleWiring", "card.empty")
+                : UiText.get("moduleWiring", "card.summary", rows.size(), modulesInCards,
+                        d.checks().modulesWithoutCard().size()));
         table.setPreferredSize(new Dimension(table.getPreferredSize().width, rows.size() * table.getRowHeight()));
         updating = false;
         revalidate();
@@ -345,7 +346,7 @@ final class CardAssignPanel extends JPanel {
     }
 
     private static final class CardsTableModel extends AbstractTableModel {
-        private static final String[] COLUMNS = {"Карта", "Модули", "Разрешение", "Пиксели"};
+        private static final String[] COLUMNS = {UiText.get("moduleWiring", "card"), UiText.get("moduleWiring", "modules"), UiText.get("moduleWiring", "resolution"), UiText.get("moduleWiring", "pixels")};
         List<Row> rows = new ArrayList<>();
 
         @Override

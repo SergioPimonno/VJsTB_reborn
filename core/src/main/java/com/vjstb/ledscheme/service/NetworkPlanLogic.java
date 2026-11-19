@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.*;
 import java.util.*;
 
@@ -57,7 +59,8 @@ public final class NetworkPlanLogic {
             }
             List<AppModel.NetworkGraphLink> gLinks = relevantLinks.stream()
                     .filter(l -> ids.contains(l.fromNodeId()) && ids.contains(l.toNodeId())).toList();
-            String name = gSwitches.size() == 1 ? gSwitches.get(0).label() : "Импорт " + autoIndex++;
+            String name = gSwitches.size() == 1 ? gSwitches.get(0).label()
+                    : UiText.get("networkService", "import.groupName", Integer.toString(autoIndex++));
             groups.add(new ImportGroup(name, gDevices, gSwitches, gLinks));
         }
         return new SchemaImportPreview(groups, alreadyImportedCount);

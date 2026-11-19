@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ControlRoomLayout;
 import com.vjstb.ledscheme.model.RoomFurniture;
 import com.vjstb.ledscheme.model.RoomLooseItem;
@@ -41,7 +42,7 @@ final class SpecPanel extends JPanel implements PlannerSession.Listener {
     private final PlannerSession session;
     private final Consumer<String> toast;
     private final JEditorPane html = new JEditorPane();
-    private final JButton copyBtn = new JButton("Копировать спецификацию");
+    private final JButton copyBtn = new JButton(UiText.get("room", "spec.copy"));
     private boolean stale;
 
     SpecPanel(PlannerSession session, Consumer<String> toast) {
@@ -111,9 +112,9 @@ final class SpecPanel extends JPanel implements PlannerSession.Listener {
         String text = RoomSpecText.of(l, session.catalog(), session.calc());
         try {
             java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
-            toast.accept("Спецификация скопирована");
+            toast.accept(UiText.get("room", "spec.copied"));
         } catch (RuntimeException ex) {
-            toast.accept("Не удалось скопировать");
+            toast.accept(UiText.get("room", "spec.copyFailed"));
         }
     }
 
@@ -136,32 +137,33 @@ final class SpecPanel extends JPanel implements PlannerSession.Listener {
         ControlRoomLayout l = session.layout();
         RoomPlanCalc.Result calc = session.calc();
         if (l == null || calc == null) {
-            html.setText("<html><body><p class='m'>Раскладки нет. Создайте её кнопкой «Новая…».</p></body></html>");
+            html.setText(UiText.get("room", "spec.noLayout"));
             return;
         }
         StringBuilder b = new StringBuilder("<html><body>");
         // башни
-        b.append("<h3>Башни</h3>");
+        b.append(UiText.get("room", "spec.towers"));
         if (calc.towers().isEmpty()) {
-            b.append("<p class='m'>Башен нет. Перетащите рэк-кофр в рабочую зону.</p>");
+            b.append(UiText.get("room", "spec.noTowers"));
         }
         for (RoomTowerCalc c : calc.towers()) {
             RoomTower t = c.tower();
             int pct = c.unitsTotal() > 0 ? (int) Math.round(100.0 * c.unitsUsed() / c.unitsTotal()) : 0;
             boolean sel = session.selection() != null && session.selection().touchesTower(t.getId());
             b.append("<p style='margin:3px 0'><a href='tower:").append(t.getId()).append("'>")
-                    .append(sel ? "<b>" : "").append(esc(t.getName().isEmpty() ? "Башня " + t.getTag() : t.getName()))
+                    .append(sel ? "<b>" : "").append(esc(t.getName().isEmpty() ? UiText.get("room", "tower.name",
+                            t.getTag()) : t.getName()))
                     .append(sel ? "</b>" : "").append("</a> &nbsp; ")
-                    .append(c.unitsTotal() > 0 ? c.unitsUsed() + "/" + c.unitsTotal() + "U" : "без кофра").append("<br>");
+                    .append(c.unitsTotal() > 0 ? c.unitsUsed() + "/" + c.unitsTotal() + "U" : UiText.get("room", "uncased")).append("<br>");
             b.append("<table width='100%' cellspacing='0' cellpadding='0'><tr><td width='").append(Math.max(1, pct))
                     .append("%' bgcolor='").append(hex(pct > 90 ? th.warn : th.accent)).append("'> </td><td width='")
                     .append(Math.max(1, 100 - pct)).append("%' bgcolor='").append(hex(th.line)).append("'> </td></tr></table>");
-            b.append("<span class='m'>").append(RoomUnits.num(c.widthCm(), 0)).append("×").append(RoomUnits.num(c.depthCm(), 0))
-                    .append("×").append(RoomUnits.num(c.heightCm(), 0)).append(" см · ").append(RoomUnits.num(c.weightKg(), 0))
-                    .append(" кг · ").append(RoomUnits.num(c.powerW(), 0)).append(" Вт</span></p>");
+            b.append(UiText.get("room", "spec.towerDetails",
+                    RoomUnits.num(c.widthCm(), 0), RoomUnits.num(c.depthCm(), 0), RoomUnits.num(c.heightCm(), 0),
+                    RoomUnits.num(c.weightKg(), 0), RoomUnits.num(c.powerW(), 0)));
         }
         // мелочь
-        b.append("<h3>Мелочь · ").append(l.getLoose().size()).append(" шт.</h3>");
+        b.append(UiText.get("room", "spec.accessoryHeading", l.getLoose().size()));
         int n = 0;
         Map<String, Integer> numbers = new LinkedHashMap<>();
         for (RoomLooseItem li : l.getLoose()) {
@@ -179,14 +181,15 @@ final class SpecPanel extends JPanel implements PlannerSession.Listener {
                 b.append("<p class='m' style='margin:6px 0 1px 0'><b>").append(esc(r.getName())).append("</b></p>");
                 for (RoomLooseItem li : on) {
                     looseRow(b, li, numbers, session.catalog().resolve(li.getRef()),
-                            RoomUnits.num((li.getSCm() != null ? li.getSCm() : 0) / 100, 1) + " м");
+                            UiText.get("room", "run.meters",
+                                    RoomUnits.num((li.getSCm() != null ? li.getSCm() : 0) / 100, 1)));
                 }
             }
         }
         List<RoomLooseItem> free = l.getLoose().stream().filter(x -> x.getMode() == RoomLooseItem.Mode.FREE).toList();
         if (!free.isEmpty()) {
             any = true;
-            b.append("<p class='m' style='margin:6px 0 1px 0'><b>Свободно на площадке</b></p>");
+            b.append(UiText.get("room", "spec.free"));
             for (RoomLooseItem li : free) {
                 looseRow(b, li, numbers, session.catalog().resolve(li.getRef()), "");
             }
@@ -194,16 +197,16 @@ final class SpecPanel extends JPanel implements PlannerSession.Listener {
         List<RoomLooseItem> boxed = l.getLoose().stream().filter(x -> x.getMode() == RoomLooseItem.Mode.BOX).toList();
         if (!boxed.isEmpty()) {
             any = true;
-            b.append("<p class='m' style='margin:6px 0 1px 0'><b>В кофре мелочёвки</b></p>");
+            b.append(UiText.get("room", "spec.boxed"));
             for (RoomLooseItem li : boxed) {
                 looseRow(b, li, numbers, session.catalog().resolve(li.getRef()), "");
             }
         }
         if (!any) {
-            b.append("<p class='m'>Конвертеры и прочая мелочь появятся здесь.</p>");
+            b.append(UiText.get("room", "spec.noSmall"));
         }
         // к перевозке
-        b.append("<h3>К перевозке</h3>");
+        b.append(UiText.get("room", "spec.transport"));
         b.append(shipping(l, calc));
         b.append("</body></html>");
         html.setText(b.toString());
@@ -247,7 +250,7 @@ final class SpecPanel extends JPanel implements PlannerSession.Listener {
         for (RoomFurniture f : l.getFurniture()) {
             RoomItemSpec s = RoomGeometry.effective(f, session.catalog());
             if (s.type() == RoomItemSpec.Type.DECK) {
-                String key = s.name() + " · выс. " + RoomUnits.num(s.heightCm(), 0);
+                String key = UiText.get("room", "spec.deckHeight", s.name(), RoomUnits.num(s.heightCm(), 0));
                 decks.computeIfAbsent(key, x -> new int[1])[0]++;
                 deckDims.put(key, RoomUnits.num(s.widthCm(), 0) + "×" + RoomUnits.num(s.depthCm(), 0));
             } else if (s.type() == RoomItemSpec.Type.MONITOR) {
@@ -262,24 +265,23 @@ final class SpecPanel extends JPanel implements PlannerSession.Listener {
                 .append(caseDims.get(k)).append("</td></tr>"));
         decks.forEach((k, v) -> rows.append("<tr><td>").append(v[0]).append(" × ").append(esc(k)).append("</td><td class='m'>")
                 .append(deckDims.get(k)).append("</td></tr>"));
-        devices.forEach((k, v) -> rows.append("<tr><td>").append(v[0]).append(" × ").append(esc(k))
-                .append(" (отдельно, едет в своём кейсе)</td><td class='m'>").append(deviceDims.get(k)).append("</td></tr>"));
+        devices.forEach((k, v) -> rows.append(UiText.get("room", "spec.deviceRow", v[0], esc(k), deviceDims.get(k))));
         if (monitors > 0) {
-            rows.append("<tr><td>").append(monitors).append(" × мониторы (едут в своих кейсах)</td><td>—</td></tr>");
+            rows.append(UiText.get("room", "spec.monitorRow", monitors));
         }
         if (stackItems > 0) {
-            rows.append("<tr><td>").append(stackItems).append(" × оборудование без кофра (едет в своих кейсах)</td><td>—</td></tr>");
+            rows.append(UiText.get("room", "spec.stackRow", stackItems));
         }
         RoomPlanCalc.BoxCalc box = calc.box();
         if (box.count() > 0) {
-            rows.append("<tr><td>1 × Кейс мелочёвки").append(box.pick() == null ? " (не помещается)" : "")
-                    .append("</td><td class='m'>").append(box.pick() == null ? "—"
-                            : (int) box.pick()[0] + "×" + (int) box.pick()[1] + "×" + (int) box.pick()[2]).append("</td></tr>");
+            String dimensions = box.pick() == null ? "—"
+                    : (int) box.pick()[0] + "×" + (int) box.pick()[1] + "×" + (int) box.pick()[2];
+            String label = box.pick() == null ? UiText.get("room", "spec.oversizeCase") : UiText.get("room", "accessoryCase");
+            rows.append("<tr><td>1 × ").append(label).append("</td><td class='m'>").append(dimensions).append("</td></tr>");
         }
         if (rows.length() == 0) {
-            return "<p class='m'>Пока ничего.</p>";
+            return UiText.get("room", "spec.empty");
         }
-        return "<table width='100%'>" + rows + "</table><p class='m'>Размеры кофров в см (ширина × высота × глубина), вес с "
-                + "оборудованием: " + RoomUnits.num(calc.totals().kg(), 0) + " кг.</p>";
+        return UiText.get("room", "spec.transportTable", rows, RoomUnits.num(calc.totals().kg(), 0));
     }
 }

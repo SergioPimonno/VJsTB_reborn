@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.AppPaths;
 import java.io.File;
 import java.io.FileInputStream;
@@ -45,16 +46,16 @@ public final class Modules {
     /** Необязательные модули в порядке показа (импорт и облако — в базовом комплекте, не выносятся). */
     public static java.util.List<Info> optional() {
         return java.util.List.of(
-                new Info(SCENE_3D, "3D-сцена", "Этап «3D-сцена»: экраны и маски в 3D, камеры, рендер превью"),
-                new Info(STRUCTURE, "Конструктив", "Наземный конструктив, изогнутые и напольные экраны"),
-                new Info(RECEIVERS, "Приёмные карты и блоки питания", "Виды и библиотеки модульных экранов"),
-                new Info(PLANNER, "Планер пультовой", "Окно планирования пультовой на FOH"),
-                new Info(VEHICLE, "Калькулятор транспорта", "Подбор машины и числа кофров"),
-                new Info(CONTENT_PREVIEW, "Контент превью", "Таймлайн, слои контента, маппинги и видео (видео — через ffmpeg)"),
-                new Info(CONTENT_TZ, "ТЗ на контент", "Конструктор технических заданий для контентщиков (Word и PDF)"),
-                new Info(AGENT_VISUALIZER, "Курсоры агентов", "Цветные курсоры, этапы работы и подсветка объектов; требуется Внешний API"),
-                new Info(EXTERNAL_API, "Внешний API",
-                        "Рекомендуется: управление проектами из ИИ-агентов, n8n и скриптов (локально, по токену)"));
+                new Info(SCENE_3D, UiText.get("moduleLabels", "module.scene"), UiText.get("moduleLabels", "module.scene.tip")),
+                new Info(STRUCTURE, UiText.get("moduleLabels", "module.structure"), UiText.get("moduleLabels", "module.structure.tip")),
+                new Info(RECEIVERS, UiText.get("moduleLabels", "module.receivers"), UiText.get("moduleLabels", "module.receivers.tip")),
+                new Info(PLANNER, UiText.get("moduleLabels", "module.planner"), UiText.get("moduleLabels", "module.planner.tip")),
+                new Info(VEHICLE, UiText.get("moduleLabels", "module.transport"), UiText.get("moduleLabels", "module.transport.tip")),
+                new Info(CONTENT_PREVIEW, UiText.get("moduleLabels", "module.preview"), UiText.get("moduleLabels", "module.preview.tip")),
+                new Info(CONTENT_TZ, UiText.get("moduleLabels", "module.brief"), UiText.get("moduleLabels", "module.brief.tip")),
+                new Info(AGENT_VISUALIZER, UiText.get("moduleLabels", "module.cursors"), UiText.get("moduleLabels", "module.cursors.tip")),
+                new Info(EXTERNAL_API, UiText.get("moduleLabels", "module.api"),
+                        UiText.get("moduleLabels", "module.api.tip")));
     }
 
     /**
@@ -73,9 +74,15 @@ public final class Modules {
 
     public static final String FFMPEG_DIR_KEY = "ffmpeg.dir";
 
+    /** Default for first launch. Existing workstations get their language from settings.json. */
+    public static String installerLanguage() {
+        return "en".equals(props().getProperty("installer.language")) ? "en" : "ru";
+    }
+
     /** То же с путём к своему ffmpeg ({@code null} или пусто — не задавать). */
     public static void save(java.util.Map<String, Boolean> flags, String ffmpegDir) throws IOException {
         Properties p = new Properties();
+        p.setProperty("installer.language", installerLanguage());
         if (ffmpegDir != null && !ffmpegDir.isBlank()) {
             p.setProperty(FFMPEG_DIR_KEY, ffmpegDir.trim());
         }
@@ -116,7 +123,7 @@ public final class Modules {
     private static void writeProps(Properties p, File f) throws IOException {
         File dir = f.getParentFile();
         if (dir != null && !dir.isDirectory() && !dir.mkdirs()) {
-            throw new IOException("Нет каталога " + dir);
+            throw new IOException(UiText.get("moduleLabels", "directory.missing", dir));
         }
         try (java.io.OutputStream out = new java.io.FileOutputStream(f)) {
             p.store(out, "Модули AVE_ToolBox (id=true|false); применяется после перезапуска");

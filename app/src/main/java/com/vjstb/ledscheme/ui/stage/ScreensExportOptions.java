@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui.stage;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.settings.SettingsManager;
 import java.awt.Component;
 import java.awt.GridLayout;
@@ -26,17 +28,17 @@ public record ScreensExportOptions(boolean legend, boolean stats, boolean trusse
     /** Показывает диалог выбора, сохраняет его в профиль и возвращает; {@code null} — отмена. */
     public static ScreensExportOptions ask(Component parent, SettingsManager settings) {
         ScreensExportOptions current = fromProfile(settings);
-        JCheckBox legendBox = new JCheckBox("Легенда кабинетов", current.legend());
-        JCheckBox statsBox = new JCheckBox("Статистика по сцене", current.stats());
-        JCheckBox trussBox = new JCheckBox("Фермы (над экранами на подвесе)", current.trusses());
-        JCheckBox trussLegendBox = new JCheckBox("Легенда ферм", current.trussLegend());
+        JCheckBox legendBox = new JCheckBox(UiText.get("stageOutput", "screens.cabinets"), current.legend());
+        JCheckBox statsBox = new JCheckBox(UiText.get("stageOutput", "screens.statistics"), current.stats());
+        JCheckBox trussBox = new JCheckBox(UiText.get("stageOutput", "screens.truss"), current.trusses());
+        JCheckBox trussLegendBox = new JCheckBox(UiText.get("stageOutput", "screens.trussLegend"), current.trussLegend());
         JPanel options = new JPanel(new GridLayout(0, 1, 0, 4));
-        options.add(new JLabel("Что напечатать в таблице экранов?"));
+        options.add(new JLabel(UiText.get("stageOutput", "screens.options")));
         options.add(legendBox);
         options.add(statsBox);
         options.add(trussBox);
         options.add(trussLegendBox);
-        if (JOptionPane.showConfirmDialog(parent, options, "Экспорт таблицы экранов",
+        if (JOptionPane.showConfirmDialog(parent, options, UiText.get("stageOutput", "screens.title"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
             return null;
         }

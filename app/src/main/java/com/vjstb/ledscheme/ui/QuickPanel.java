@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.settings.SettingsManager;
 import java.awt.FlowLayout;
 import java.awt.event.MouseAdapter;
@@ -42,7 +43,7 @@ final class QuickPanel extends JPanel {
                 continue;
             }
             JButton b = new JButton(c.title());
-            b.setToolTipText(c.title() + " (правый клик — убрать с панели)");
+            b.setToolTipText(UiText.get("mainMenus", "palette.pinnedTip", c.title()));
             b.setFocusable(false);
             b.addActionListener(e -> c.run().run());
             b.addMouseListener(new MouseAdapter() {
@@ -68,7 +69,7 @@ final class QuickPanel extends JPanel {
             return;
         }
         JPopupMenu m = new JPopupMenu();
-        JMenuItem remove = new JMenuItem("Убрать с быстрой панели");
+        JMenuItem remove = new JMenuItem(UiText.get("mainMenus", "palette.unpin"));
         remove.addActionListener(ev -> {
             List<String> ids = new ArrayList<>(settings.activeProfile().getQuickCommands());
             ids.remove(c.id());

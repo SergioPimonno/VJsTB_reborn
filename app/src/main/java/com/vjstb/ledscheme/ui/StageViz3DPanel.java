@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.jogamp.opengl.GL;
 import com.jogamp.opengl.GL2;
 import com.jogamp.opengl.GLAutoDrawable;
@@ -221,8 +222,7 @@ public class StageViz3DPanel extends JPanel {
     private static final int ROTATE_COMMIT_MS = 400;
     private static final double NEAR_MM = 50;
     private static final double FAR_MM = 500_000;
-    private static final String HINT = "ПКМ+WASD/QE — полёт, колесо — ход, СКМ — сдвиг, Alt+ЛКМ — орбита, "
-            + "Shift+клик — несколько экранов, Z+тяга — по высоте, 2×клик — к экрану, F — всё";
+    private static final String HINT = UiText.get("sceneMediaUi", "viewer.navigation");
     private static final int H_NONE = -1;
     private static final int H_X = 0;
     private static final int H_Y = 1;
@@ -239,7 +239,7 @@ public class StageViz3DPanel extends JPanel {
 
     private volatile List<Item> items = new ArrayList<>();
     private volatile StageVizLayout layout = new StageVizLayout();
-    private final StageVizCamera camera = new StageVizCamera("Вид", 0, 1700, 15000, 0, 0);
+    private final StageVizCamera camera = new StageVizCamera(UiText.get("sceneMediaUi", "viewer.view"), 0, 1700, 15000, 0, 0);
     private boolean cameraInitialized;
     /** Главный выбранный экран (его читает боковая панель этапа); всегда входит в {@link #selectedIds}. */
     private String selectedId;
@@ -331,8 +331,8 @@ public class StageViz3DPanel extends JPanel {
     }
 
     private static JLabel unavailableLabel(Throwable t) {
-        return new JLabel("<html><center>3D недоступно на этой системе"
-                + (t != null ? "<br>(" + t.getClass().getSimpleName() + ")" : "") + "</center></html>",
+        String detail = t != null ? "<br>(" + t.getClass().getSimpleName() + ")" : "";
+        return new JLabel(UiText.get("sceneMediaUi", "viewer.unavailableHtml", detail),
                 SwingConstants.CENTER) {
             {
                 setForeground(Palette.MUTED);
@@ -893,7 +893,7 @@ public class StageViz3DPanel extends JPanel {
             double total = StageVizMath.snap(gizmoAccumAngle, StageVizMath.rotationStepDeg(e.isControlDown()));
             double delta = total - gizmoApplied;
             if (delta != 0) {
-                beginEdit("Поворот в 3D-сцене");
+                beginEdit(UiText.get("sceneMediaUi", "viewer.rotate"));
                 rotateSelection(o, delta);
                 gizmoApplied = total;
                 host.onPlacementChanged(selectedId, false);
@@ -910,7 +910,7 @@ public class StageViz3DPanel extends JPanel {
         }
         double delta = total - gizmoApplied;
         if (delta != 0) {
-            beginEdit("Перемещение в 3D-сцене");
+            beginEdit(UiText.get("sceneMediaUi", "viewer.move"));
             translateSelection(selectedDrawable(), AXES[gizmoActive][0] * delta, AXES[gizmoActive][1] * delta,
                     AXES[gizmoActive][2] * delta);
             gizmoApplied = total;
@@ -1018,7 +1018,7 @@ public class StageViz3DPanel extends JPanel {
         double dy = ny - p.getYMm();
         double dz = nz - p.getZMm();
         if (dx != 0 || dy != 0 || dz != 0) {
-            beginEdit("Перемещение в 3D-сцене");
+            beginEdit(UiText.get("sceneMediaUi", "viewer.move"));
             // тянут один из выбранных — двигается вся группа на тот же сдвиг
             translateSelection(selectedIds.contains(it.screenId) ? selectedDrawable() : List.of(it), dx, dy, dz);
             host.onPlacementChanged(it.screenId, false);
@@ -1034,7 +1034,7 @@ public class StageViz3DPanel extends JPanel {
             if (center != null) {
                 if (!wheelEditOpen) {
                     wheelEditOpen = true;
-                    host.beforePlacementEdit("Поворот в 3D-сцене");
+                    host.beforePlacementEdit(UiText.get("sceneMediaUi", "viewer.rotate"));
                 }
                 rotateSelection(center, -Math.signum(rot) * StageVizMath.rotationStepDeg(e.isShiftDown()));
                 host.onPlacementChanged(under.screenId, false);
@@ -1730,14 +1730,14 @@ public class StageViz3DPanel extends JPanel {
 
     public BufferedImage renderImage(StageVizCamera cam, int widthPx, int heightPx) {
         if (!isAvailable()) {
-            throw new IllegalStateException("3D недоступно на этой системе");
+            throw new IllegalStateException(UiText.get("sceneMediaUi", "viewer.unavailable"));
         }
         return renderOffscreen(cam, widthPx, heightPx);
     }
 
     private BufferedImage renderOffscreen(StageVizCamera cam, int widthPx, int heightPx) {
         if (cam == null || widthPx < 1 || heightPx < 1) {
-            throw new IllegalArgumentException("Нужны камера и положительный размер кадра");
+            throw new IllegalArgumentException(UiText.get("sceneMediaUi", "viewer.invalidFrame"));
         }
         GLProfile profile = GLProfile.get(GLProfile.GL2);
         GLOffscreenAutoDrawable d = null;
@@ -1762,7 +1762,7 @@ public class StageViz3DPanel extends JPanel {
                 return true;
             });
             if (out[0] == null) {
-                throw new IllegalStateException("Не удалось прочитать пиксели кадра");
+                throw new IllegalStateException(UiText.get("sceneMediaUi", "viewer.readFailed"));
             }
             BufferedImage rgb = new BufferedImage(widthPx, heightPx, BufferedImage.TYPE_INT_RGB);
             Graphics2D g2 = rgb.createGraphics();
@@ -1772,8 +1772,7 @@ public class StageViz3DPanel extends JPanel {
         } catch (IllegalStateException e) {
             throw e;
         } catch (RuntimeException e) {
-            throw new IllegalStateException("Не удалось отрисовать кадр " + widthPx + "×" + heightPx
-                    + " (возможно, больше лимита видеокарты): " + e.getMessage(), e);
+            throw new IllegalStateException(UiText.get("sceneMediaUi", "viewer.renderFailed", widthPx, heightPx, e.getMessage()), e);
         } finally {
             if (d != null) {
                 d.destroy();
@@ -1818,7 +1817,7 @@ public class StageViz3DPanel extends JPanel {
             g.glGetIntegerv(GL2.GL_MAX_VIEWPORT_DIMS, vp, 0);
             int limit = Math.min(v[0] > 0 ? v[0] : Integer.MAX_VALUE, vp[0] > 0 ? vp[0] : Integer.MAX_VALUE);
             if (w > limit || h > limit) {
-                error = "Размер кадра " + w + "×" + h + " больше лимита видеокарты (" + limit + " px)";
+                error = UiText.get("sceneMediaUi", "viewer.frameTooLarge", w, h, limit);
                 return;
             }
             ctx = new Ctx(profile, false, null);

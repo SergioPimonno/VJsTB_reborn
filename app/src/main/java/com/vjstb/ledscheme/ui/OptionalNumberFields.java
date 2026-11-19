@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
 import javax.swing.JTextField;
 
 /**
@@ -34,10 +36,10 @@ final class OptionalNumberFields {
         try {
             d = Double.parseDouble(t);
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(what + ": «" + field.getText().trim() + "» — не число");
+            throw new IllegalArgumentException(libraryText("number.invalid", what, field.getText().trim()));
         }
         if (!Double.isFinite(d) || d < 0) {
-            throw new IllegalArgumentException(what + ": число не может быть отрицательным");
+            throw new IllegalArgumentException(libraryText("number.negative", what));
         }
         return d;
     }
@@ -49,7 +51,7 @@ final class OptionalNumberFields {
             return null;
         }
         if (d != Math.rint(d) || d > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException(what + ": нужно целое число, а не «" + field.getText().trim() + "»");
+            throw new IllegalArgumentException(libraryText("number.integer", what, field.getText().trim()));
         }
         return (int) Math.rint(d);
     }

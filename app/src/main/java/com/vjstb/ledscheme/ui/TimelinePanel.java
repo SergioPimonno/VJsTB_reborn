@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ContentCanvas;
 import com.vjstb.ledscheme.model.ContentLayer;
 import com.vjstb.ledscheme.model.ContentProjection;
@@ -60,11 +61,11 @@ public class TimelinePanel extends JPanel {
     private final Lanes lanes = new Lanes();
     private final JScrollPane scroll = new JScrollPane(lanes);
     private final JPanel body = new JPanel(new BorderLayout());
-    private final JButton playBtn = new JButton("▶ Пуск");
+    private final JButton playBtn = new JButton(UiText.get("sceneMediaUi", "timeline.play"));
     private final JLabel timeLabel = new JLabel("00:00.0");
-    private final JCheckBox loopCheck = new JCheckBox("Зациклить", true);
+    private final JCheckBox loopCheck = new JCheckBox(UiText.get("sceneMediaUi", "timeline.loop"), true);
     private final JSpinner durationSpin = new JSpinner(new SpinnerNumberModel(30.0, 1.0, 60.0, 1.0));
-    private final JButton toggleBtn = new JButton("▾ Таймлайн контента");
+    private final JButton toggleBtn = new JButton(UiText.get("sceneMediaUi", "timeline.expanded"));
     private final Timer clock;
     private JDialog propsDialog;
     private ContentLayersPanel propsPanel;
@@ -96,7 +97,7 @@ public class TimelinePanel extends JPanel {
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 3));
         playBtn.addActionListener(e -> setPlaying(!playing));
         JButton stop = new JButton("■");
-        stop.setToolTipText("Стоп: в начало");
+        stop.setToolTipText(UiText.get("sceneMediaUi", "timeline.stopHint"));
         stop.addActionListener(e -> {
             setPlaying(false);
             setTime(0);
@@ -107,7 +108,7 @@ public class TimelinePanel extends JPanel {
         java.awt.FontMetrics tfm = timeLabel.getFontMetrics(timeLabel.getFont());
         timeLabel.setPreferredSize(new Dimension(tfm.stringWidth("00:00.0 / 00:00.0") + 12, tfm.getHeight() + 4));
         timeLabel.setMinimumSize(timeLabel.getPreferredSize());
-        JButton add = new JButton("+ Слой");
+        JButton add = new JButton(UiText.get("sceneMediaUi", "timeline.add"));
         add.addActionListener(e -> {
             ContentLayer l = ContentLayersPanel.addFromChooser(this, model, preferredCanvas);
             if (l != null) {
@@ -115,10 +116,10 @@ public class TimelinePanel extends JPanel {
                 lanes.repaint();
             }
         });
-        JButton props = new JButton("Свойства слоя");
+        JButton props = new JButton(UiText.get("sceneMediaUi", "timeline.properties"));
         props.addActionListener(e -> openProperties());
         MathFields.enableExpressions(durationSpin);
-        durationSpin.setToolTipText("Длина таймлайна, секунды (до 60)");
+        durationSpin.setToolTipText(UiText.get("sceneMediaUi", "timeline.durationHint"));
         durationSpin.addChangeListener(e -> {
             if (!syncing && model.getCurrentScene() != null) {
                 model.setTimelineDurationSec(((Number) durationSpin.getValue()).doubleValue());
@@ -128,7 +129,7 @@ public class TimelinePanel extends JPanel {
         bar.add(stop);
         bar.add(timeLabel);
         bar.add(loopCheck);
-        bar.add(new JLabel("Длина, с"));
+        bar.add(new JLabel(UiText.get("sceneMediaUi", "timeline.duration")));
         bar.add(durationSpin);
         bar.add(add);
         bar.add(props);
@@ -145,7 +146,7 @@ public class TimelinePanel extends JPanel {
 
     public void setExpanded(boolean expanded) {
         body.setVisible(expanded);
-        toggleBtn.setText((expanded ? "▾ " : "▸ ") + "Таймлайн контента");
+        toggleBtn.setText((expanded ? "▾ " : "▸ ") + UiText.get("sceneMediaUi", "timeline.title"));
         revalidate();
         repaint();
     }
@@ -176,7 +177,7 @@ public class TimelinePanel extends JPanel {
 
     public void setPlaying(boolean play) {
         playing = play;
-        playBtn.setText(play ? "❚❚ Пауза" : "▶ Пуск");
+        playBtn.setText(play ? UiText.get("sceneMediaUi", "timeline.pause") : UiText.get("sceneMediaUi", "timeline.play"));
         if (play) {
             if (timeSec >= duration()) {
                 timeSec = 0;
@@ -235,7 +236,7 @@ public class TimelinePanel extends JPanel {
         Window owner = SwingUtilities.getWindowAncestor(this);
         if (propsDialog == null) {
             propsPanel = new ContentLayersPanel(model, preferredCanvas, settings);
-            propsDialog = new JDialog(owner, "Свойства слоя контента", java.awt.Dialog.ModalityType.MODELESS);
+            propsDialog = new JDialog(owner, UiText.get("sceneMediaUi", "timeline.layerProperties"), java.awt.Dialog.ModalityType.MODELESS);
             propsDialog.setDefaultCloseOperation(JDialog.HIDE_ON_CLOSE);
             JScrollPane sp = new JScrollPane(propsPanel, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                     JScrollPane.HORIZONTAL_SCROLLBAR_NEVER); // содержимое подстраивается под ширину окна, не наоборот
@@ -381,14 +382,14 @@ public class TimelinePanel extends JPanel {
             for (double t = 0; t <= dur + 1e-9; t += step) {
                 int x = xOf(t);
                 g.drawLine(x, RULER_H - 8, x, RULER_H);
-                g.drawString((int) t + " с", x + 3, RULER_H - 9);
+                g.drawString(UiText.get("sceneMediaUi", "timeline.tick", (int) t), x + 3, RULER_H - 9);
             }
             g.drawLine(HEADER_W, RULER_H, w, RULER_H);
             // дорожки
             List<ContentLayer> rows = rows();
             if (rows.isEmpty()) {
                 g.setColor(Palette.MUTED);
-                g.drawString("Слоёв нет — «+ Слой…» добавит файл контента", HEADER_W + 12, RULER_H + 20);
+                g.drawString(UiText.get("sceneMediaUi", "timeline.empty"), HEADER_W + 12, RULER_H + 20);
             }
             for (int i = 0; i < rows.size(); i++) {
                 ContentLayer l = rows.get(i);
@@ -401,7 +402,7 @@ public class TimelinePanel extends JPanel {
                 // заголовок дорожки
                 g.setFont(getFont().deriveFont(Font.BOLD, 12f));
                 g.setColor(l.isVisible() ? Color.WHITE : Palette.MUTED);
-                String name = l.getName().isBlank() ? "слой" : l.getName();
+                String name = l.getName().isBlank() ? UiText.get("sceneMediaUi", "timeline.layer") : l.getName();
                 g.drawString(clip(name, g.getFontMetrics(), HEADER_W - 40), 8, y + 14);
                 g.setFont(getFont().deriveFont(10f));
                 g.setColor(Palette.MUTED);
@@ -444,21 +445,20 @@ public class TimelinePanel extends JPanel {
         private String sub(ContentLayer l) {
             Scene s = model.getCurrentScene();
             return switch (l.getProjection()) {
-                case MASK -> "по маске";
+                case MASK -> UiText.get("sceneMediaUi", "timeline.byMask");
                 case MAPPING -> {
                     var m = s != null ? s.contentMappingById(l.getMappingId()) : null;
-                    yield m != null ? "маппинг «" + m.getName() + "»" : "маппинг не выбран";
+                    yield m != null ? UiText.get("sceneMediaUi", "timeline.mappingName", m.getName()) : UiText.get("sceneMediaUi", "timeline.noMapping");
                 }
                 case CANVAS -> {
-                    String n = "без канваса";
                     if (s != null) {
                         for (ContentCanvas c : s.getCanvases()) {
                             if (c.getId().equals(l.getCanvasId())) {
-                                n = c.getName();
+                                yield UiText.get("sceneMediaUi", "timeline.canvasName", c.getName());
                             }
                         }
                     }
-                    yield "канвас " + n;
+                    yield UiText.get("sceneMediaUi", "timeline.noCanvas");
                 }
             };
         }
@@ -507,7 +507,7 @@ public class TimelinePanel extends JPanel {
             }
             if (e.getX() <= HEADER_W) {
                 if (e.getX() >= HEADER_W - 30) {
-                    model.updateContentLayer(l, "Видимость слоя контента", () -> l.setVisible(!l.isVisible()));
+                    model.updateContentLayer(l, UiText.get("sceneMediaUi", "timeline.visibility"), () -> l.setVisible(!l.isVisible()));
                 }
                 repaint();
                 return;
@@ -575,7 +575,7 @@ public class TimelinePanel extends JPanel {
                 l.setStartSec(s0);
                 l.setTrimInSec(t0);
                 l.setDurationSec(rawDur0); // вернуть исходное, чтобы запись отмены снялась с прежнего состояния
-                model.updateContentLayer(l, mode == MOVE ? "Перенос клипа" : "Длина клипа", () -> {
+                model.updateContentLayer(l, mode == MOVE ? UiText.get("sceneMediaUi", "timeline.move") : UiText.get("sceneMediaUi", "timeline.resize"), () -> {
                     l.setStartSec(fs);
                     l.setDurationSec(fd);
                     l.setTrimInSec(ft);
@@ -587,14 +587,14 @@ public class TimelinePanel extends JPanel {
 
         private void popup(MouseEvent e, ContentLayer l) {
             JPopupMenu m = new JPopupMenu();
-            addItem(m, "Свойства слоя…", TimelinePanel.this::openProperties);
-            addItem(m, l.isVisible() ? "Скрыть слой" : "Показать слой",
-                    () -> model.updateContentLayer(l, "Видимость слоя контента", () -> l.setVisible(!l.isVisible())));
-            addItem(m, "Дублировать", () -> selectedLayerId = model.duplicateContentLayer(l).getId());
-            addItem(m, "Выше", () -> model.moveContentLayer(l, 1));
-            addItem(m, "Ниже", () -> model.moveContentLayer(l, -1));
+            addItem(m, UiText.get("sceneMediaUi", "timeline.propertiesMenu"), TimelinePanel.this::openProperties);
+            addItem(m, l.isVisible() ? UiText.get("sceneMediaUi", "timeline.hide") : UiText.get("sceneMediaUi", "timeline.show"),
+                    () -> model.updateContentLayer(l, UiText.get("sceneMediaUi", "timeline.visibility"), () -> l.setVisible(!l.isVisible())));
+            addItem(m, UiText.get("sceneMediaUi", "timeline.duplicate"), () -> selectedLayerId = model.duplicateContentLayer(l).getId());
+            addItem(m, UiText.get("sceneMediaUi", "timeline.raise"), () -> model.moveContentLayer(l, 1));
+            addItem(m, UiText.get("sceneMediaUi", "timeline.lower"), () -> model.moveContentLayer(l, -1));
             m.addSeparator();
-            addItem(m, "Удалить слой", () -> model.deleteContentLayer(l));
+            addItem(m, UiText.get("sceneMediaUi", "timeline.delete"), () -> model.deleteContentLayer(l));
             m.show(this, e.getX(), e.getY());
         }
 

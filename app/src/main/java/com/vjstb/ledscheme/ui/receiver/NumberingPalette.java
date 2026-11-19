@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui.receiver;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ModuleNumberingPattern;
 import com.vjstb.ledscheme.service.ModuleNumbering;
 import com.vjstb.ledscheme.ui.Palette;
@@ -37,7 +38,7 @@ final class NumberingPalette extends JPanel {
 
     private final Consumer<ModuleNumberingPattern> onChange;
     private final List<Tile> tiles = new ArrayList<>();
-    private final JCheckBox snake = new JCheckBox("змейка");
+    private final JCheckBox snake = new JCheckBox(UiText.get("cabinetControls", "numbering.snake"));
     private final JLabel text = new JLabel(" ");
     private ModuleNumberingPattern current = new ModuleNumberingPattern();
     private boolean updating;
@@ -50,11 +51,11 @@ final class NumberingPalette extends JPanel {
 
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
-        JLabel title = new JLabel("Нумерация модулей в карте — весь экран");
+        JLabel title = new JLabel(UiText.get("cabinetControls", "numbering.title"));
         title.setFont(title.getFont().deriveFont(Font.BOLD));
         head.add(title, BorderLayout.WEST);
         snake.setOpaque(false);
-        snake.setToolTipText("Каждая следующая строка (столбец) идёт в обратную сторону — кабель не возвращается к началу.");
+        snake.setToolTipText(UiText.get("cabinetControls", "numbering.snakeTip"));
         snake.addActionListener(e -> {
             if (!updating) {
                 fire(new ModuleNumberingPattern(current.getCorner(), current.getAxis(), snake.isSelected()));
@@ -64,8 +65,8 @@ final class NumberingPalette extends JPanel {
 
         JPanel groups = new JPanel(new GridLayout(1, 2, 8, 0));
         groups.setOpaque(false);
-        groups.add(muted("По строкам"));
-        groups.add(muted("По столбцам"));
+        groups.add(muted(UiText.get("cabinetControls", "numbering.rows")));
+        groups.add(muted(UiText.get("cabinetControls", "numbering.columns")));
 
         JPanel row = new JPanel(new GridLayout(1, 8, 4, 0));
         row.setOpaque(false);
@@ -132,14 +133,15 @@ final class NumberingPalette extends JPanel {
 
     static String describe(ModuleNumberingPattern p) {
         boolean rows = p.getAxis() == ModuleNumberingPattern.Axis.ROWS;
-        String dir = rows
-                ? (p.left() ? "вправо" : "влево") + " по строке"
-                : (p.top() ? "вниз" : "вверх") + " по столбцу";
-        return "Первый модуль — " + corner(p) + ", дальше " + dir + (p.isSnake() ? ", змейкой" : "");
+        String directionKey = rows
+                ? (p.left() ? "numbering.right" : "numbering.left")
+                : (p.top() ? "numbering.down" : "numbering.up");
+        return UiText.get("cabinetControls", p.isSnake() ? "numbering.description.snake" : "numbering.description",
+                corner(p), UiText.get("cabinetControls", directionKey));
     }
 
     private static String corner(ModuleNumberingPattern p) {
-        return (p.left() ? "слева" : "справа") + " " + (p.top() ? "сверху" : "снизу");
+        return UiText.get("cabinetControls", "numbering.corner." + p.getCorner().name());
     }
 
     /** Одна плитка: мини-сетка 3×3 с цифрами в порядке нумерации; первая клетка — синим кружком. */
@@ -149,8 +151,8 @@ final class NumberingPalette extends JPanel {
         Tile(ModuleNumberingPattern base) {
             this.base = base;
             setPreferredSize(new Dimension(54, 54));
-            setToolTipText((base.getAxis() == ModuleNumberingPattern.Axis.ROWS ? "По строкам" : "По столбцам")
-                    + ", первый — " + corner(base));
+            String axis = base.getAxis() == ModuleNumberingPattern.Axis.ROWS ? "numbering.rows" : "numbering.columns";
+            setToolTipText(UiText.get("cabinetControls", "numbering.tile", UiText.get("cabinetControls", axis), corner(base)));
             addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {

@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.StructureText.structureText;
+
 import com.vjstb.ledscheme.model.ScreenCurveType;
 import com.vjstb.ledscheme.service.StructureCurveMath;
 
@@ -100,28 +102,28 @@ public final class StructureSliderMath {
     public static String radiusLabel(boolean curved, boolean byAngle, double radiusMm, double cabinetAngleDeg,
             double arcAngleDeg) {
         if (!curved) {
-            return "Радиус: прямой экран";
+            return structureText("radius.flat");
         }
-        String angle = Double.isNaN(cabinetAngleDeg) ? "—" : String.format("%.2f°", cabinetAngleDeg);
-        String arc = Double.isNaN(arcAngleDeg) ? "—" : String.format("%.1f°", arcAngleDeg);
+        String angle = Double.isNaN(cabinetAngleDeg) ? "—" : structureText("radius.cabinetAngle", cabinetAngleDeg);
+        String arc = Double.isNaN(arcAngleDeg) ? "—" : structureText("radius.arc", arcAngleDeg);
         if (byAngle) {
-            return String.format("Угол %s между кабинетами · R %.1f м · дуга %s", angle, radiusMm / 1000.0, arc);
+            return structureText("radius.angleFirst", angle, radiusMm / 1000.0, arc);
         }
-        return String.format("Радиус %.1f м · %s между кабинетами · дуга %s", radiusMm / 1000.0, angle, arc);
+        return structureText("radius.radiusFirst", radiusMm / 1000.0, angle, arc);
     }
 
     public static String gapLabel(boolean separate, double gapMm) {
         if (!separate) {
-            return "Зазор: 0 — стена (вплотную)";
+            return structureText("gap.wall");
         }
-        return String.format("Зазор между башнями %.0f мм", gapMm);
+        return structureText("gap.spacing", gapMm);
     }
 
     /** {@code towers} — сколько башен реально стоит (у стены — число столбов). */
     public static String towerLabel(boolean separate, int userCount, int towers) {
         if (!separate) {
-            return String.format("Башен: стена, %d столбов", towers);
+            return structureText("count.wall", towers);
         }
-        return userCount > 0 ? String.format("Башен: %d", userCount) : String.format("Башен: авто (%d)", towers);
+        return userCount > 0 ? structureText("count.towers", userCount) : structureText("count.automatic", towers);
     }
 }

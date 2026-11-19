@@ -1,4 +1,4 @@
-; Установщик AVE_ToolBox (Inno Setup 6.1+). План — docs/next-version/INSTALLER.md.
+﻿; Установщик AVE_ToolBox (Inno Setup 6.1+). План — docs/next-version/INSTALLER.md.
 ; Сборка: installer\build-installer.ps1. Для отдельного тестового экземпляра задать TestInstallDir и AppImageDir.
 ;
 ; Решения пользователя 2026-11-13: установка на пользователя по умолчанию (без админа, %LOCALAPPDATA%\Programs), «для всех»
@@ -52,29 +52,72 @@ UninstallDisplayIcon={app}\{#Launcher}.exe
 
 [Languages]
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+russian.AveFull=Полная установка
+english.AveFull=Full installation
+russian.AveCompact=Только основной комплект
+english.AveCompact=Base components only
+russian.AveCustom=Выборочная установка
+english.AveCustom=Custom installation
+russian.AveBase=Основной комплект (Сетап, Питание, Сигнал, Генерация масок, Вывод, Библиотеки, импорт, облако)
+english.AveBase=Base components (Setup, Power, Signal, Mask generation, Output, libraries, import and cloud)
+russian.AveScene3d=3D-сцена — экраны, маски, камеры и экспорт превью
+english.AveScene3d=3D scene — screens, masks, cameras and preview export
+russian.AveStructure=Наземный конструктив (башни, изогнутые и напольные экраны)
+english.AveStructure=Ground support structures (towers, curved screens and floor screens)
+russian.AveReceivers=Приёмные карты и блоки питания модульных экранов
+english.AveReceivers=Receiving cards and power supplies for modular screens
+russian.AvePlanner=Планер пультовой
+english.AvePlanner=Control room planner
+russian.AveVehicle=Калькулятор транспорта
+english.AveVehicle=Transport calculator
+russian.AveContentPreview=Контент превью — таймлайн, слои и маппинги (для видео загружается ffmpeg)
+english.AveContentPreview=Content preview — timeline, layers and mappings (downloads ffmpeg for video)
+russian.AveContentTz=ТЗ на контент — шаблоны, экспорт Word и PDF
+english.AveContentTz=Content brief — templates and Word/PDF export
+russian.AveAgentVisualizer=Курсоры агентов (для работы нужен Внешний API)
+english.AveAgentVisualizer=Agent cursors (requires the External API)
+russian.AveExternalApi=Внешний API — ИИ-агенты, n8n, скрипты (локально, по токену)
+english.AveExternalApi=External API — AI agents, n8n and scripts (local access with a token)
+russian.AveDesktopicon=Ярлык на рабочем столе
+english.AveDesktopicon=Create a desktop shortcut
+russian.AvePortable=Портативный режим: хранить настройки и проекты рядом с программой (папка data)
+english.AvePortable=Portable mode: store settings and projects alongside the application (data folder)
+russian.AveLaunch=Запустить AVE_ToolBox
+english.AveLaunch=Launch AVE_ToolBox
+russian.AveDownloadTitle=Скачивание компонентов
+english.AveDownloadTitle=Downloading components
+russian.AveDownloadBody=Загружается ffmpeg для модуля «Контент превью»…
+english.AveDownloadBody=Downloading ffmpeg for Content preview…
+russian.AveDownloadError=Не удалось скачать ffmpeg (нет сети или источник недоступен). Видео в слоях не будет работать, пока ffmpeg не установлен (папка ffmpeg рядом с программой или в PATH). Продолжить установку?
+english.AveDownloadError=Could not download ffmpeg. To play video in layers, install ffmpeg in the ffmpeg folder alongside the application or add it to PATH. Continue installation?
+russian.AveDownloadLog=Источник ffmpeg недоступен (%1): %2
+english.AveDownloadLog=Could not download ffmpeg from %1: %2
 
 [Types]
-Name: "full"; Description: "Полная установка"
-Name: "compact"; Description: "Только основной комплект"
-Name: "custom"; Description: "Выборочная установка"; Flags: iscustom
+Name: "full"; Description: "{cm:AveFull}"
+Name: "compact"; Description: "{cm:AveCompact}"
+Name: "custom"; Description: "{cm:AveCustom}"; Flags: iscustom
 
 [Components]
-Name: "base"; Description: "Основной комплект (Сетап, Питание, Сигнал, Генерация масок, Вывод, Библиотеки, импорт, облако)"; Types: full compact custom; Flags: fixed
-Name: "scene3d"; Description: "3D-сцена — экраны, маски, камеры и экспорт превью"; Types: full
-Name: "structure"; Description: "Наземный конструктив (башни, изогнутые и напольные экраны)"; Types: full
-Name: "receivers"; Description: "Приёмные карты и блоки питания модульных экранов"; Types: full
-Name: "planner"; Description: "Планер пультовой"; Types: full
-Name: "vehicle"; Description: "Калькулятор транспорта"; Types: full
-Name: "content_preview"; Description: "Контент превью — таймлайн, слои и маппинги (для видео загружается ffmpeg)"; Types: full
-Name: "content_tz"; Description: "ТЗ на контент — шаблоны, экспорт Word и PDF"; Types: full
-Name: "agent_visualizer"; Description: "Курсоры агентов (для работы нужен Внешний API)"; Types: full
+Name: "base"; Description: "{cm:AveBase}"; Types: full compact custom; Flags: fixed
+Name: "scene3d"; Description: "{cm:AveScene3d}"; Types: full
+Name: "structure"; Description: "{cm:AveStructure}"; Types: full
+Name: "receivers"; Description: "{cm:AveReceivers}"; Types: full
+Name: "planner"; Description: "{cm:AvePlanner}"; Types: full
+Name: "vehicle"; Description: "{cm:AveVehicle}"; Types: full
+Name: "content_preview"; Description: "{cm:AveContentPreview}"; Types: full
+Name: "content_tz"; Description: "{cm:AveContentTz}"; Types: full
+Name: "agent_visualizer"; Description: "{cm:AveAgentVisualizer}"; Types: full
 
-Name: "external_api"; Description: "Внешний API — ИИ-агенты, n8n, скрипты (локально, по токену)"; Types: full compact
+Name: "external_api"; Description: "{cm:AveExternalApi}"; Types: full compact
 
 [Tasks]
 #ifndef TestInstallDir
-Name: "desktopicon"; Description: "Ярлык на рабочем столе"; Flags: unchecked
-Name: "portable"; Description: "Портативный режим: хранить настройки и проекты рядом с программой (папка data)"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:AveDesktopicon}"; Flags: unchecked
+Name: "portable"; Description: "{cm:AvePortable}"; Flags: unchecked
 #endif
 
 [Files]
@@ -93,7 +136,7 @@ Name: "{autodesktop}\AVE_ToolBox"; Filename: "{app}\AVE_ToolBox.exe"; Tasks: des
 #endif
 
 [Run]
-Filename: "{app}\{#Launcher}.exe"; Description: "Запустить AVE_ToolBox"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#Launcher}.exe"; Description: "{cm:AveLaunch}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; пользовательские данные (~/.led-scheme) и портативную папку data при удалении НЕ трогаем
@@ -120,6 +163,10 @@ begin
   S := ModuleLine('scene3d', 'scene3d') + ModuleLine('structure', 'structure') + ModuleLine('receivers', 'receivers') +
        ModuleLine('planner', 'planner') + ModuleLine('vehicle', 'vehicle') + ModuleLine('content_preview', 'content_preview') +
        ModuleLine('content_tz', 'content_tz') + ModuleLine('agent_visualizer', 'agent_visualizer') + ModuleLine('external_api', 'external_api');
+  if ActiveLanguage = 'english' then
+    S := S + 'installer.language=en' + #13#10
+  else
+    S := S + 'installer.language=ru' + #13#10;
   SaveStringToFile(ExpandConstant('{app}\modules.properties'), S, False);
 end;
 
@@ -130,7 +177,7 @@ end;
 
 procedure InitializeWizard;
 begin
-  DownloadPage := CreateDownloadPage('Скачивание компонентов', 'Загружается ffmpeg для модуля «Контент превью»…', @OnDownloadProgress);
+  DownloadPage := CreateDownloadPage(CustomMessage('AveDownloadTitle'), CustomMessage('AveDownloadBody'), @OnDownloadProgress);
 end;
 
 function TryDownload(const Url: String): Boolean;
@@ -144,7 +191,7 @@ begin
       DownloadPage.Download;
       Result := True;
     except
-      Log('Источник ffmpeg недоступен (' + Url + '): ' + GetExceptionMessage);
+      Log(FmtMessage(CustomMessage('AveDownloadLog'), [Url, GetExceptionMessage]));
     end;
   finally
     DownloadPage.Hide;
@@ -158,8 +205,7 @@ begin
   begin
     { список зеркал: первый недоступен или хеш не сошёлся — пробуем второй }
     if (not TryDownload('{#FfmpegUrl1}')) and (not TryDownload('{#FfmpegUrl2}')) then
-      Result := MsgBox('Не удалось скачать ffmpeg (нет сети или источник недоступен). Видео в слоях не будет работать, ' +
-        'пока ffmpeg не установлен (папка ffmpeg рядом с программой или в PATH). Продолжить установку?',
+      Result := MsgBox(CustomMessage('AveDownloadError'),
         mbConfirmation, MB_YESNO) = IDYES;
   end;
 end;

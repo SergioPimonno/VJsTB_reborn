@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.service.room.RoomItemSpec;
 import com.vjstb.ledscheme.service.room.RoomUnits;
 
@@ -12,7 +13,7 @@ public final class RoomUnitsFormat {
 
     /** Режим подписей. */
     public enum Mode {
-        U("U"), CM("см"), BOTH("U + см");
+        U("U"), CM(UiText.get("room", "cm")), BOTH(UiText.get("room", "units.both"));
 
         private final String label;
 
@@ -31,7 +32,7 @@ public final class RoomUnitsFormat {
 
     /** Высота башни или слоя: «94 см», «14U» или «94 см · 14U». */
     public static String height(Mode m, double cm, int units) {
-        String c = RoomUnits.num(cm, 0) + " см";
+        String c = UiText.get("room", "length.cm", RoomUnits.num(cm, 0));
         if (units <= 0) {
             return c;
         }
@@ -44,13 +45,13 @@ public final class RoomUnitsFormat {
 
     /** Размеры блока или предмета для подписи на карточке. */
     public static String block(Mode m, RoomItemSpec s) {
-        String cm = RoomUnits.num(s.widthCm(), 1) + "×" + RoomUnits.num(s.heightCm(), 1) + "×" + RoomUnits.num(s.depthCm(), 1)
-                + " см";
+        String cm = UiText.get("room", "dimensions.cm",
+                RoomUnits.num(s.widthCm(), 1), RoomUnits.num(s.heightCm(), 1), RoomUnits.num(s.depthCm(), 1));
         if (s.type() != RoomItemSpec.Type.RACK) {
             return cm;
         }
-        String u = s.rackUnits() + "U" + (s.widthTwelfths() < 12 ? " " + s.widthTwelfths() + "/12" : "") + " · гл. "
-                + RoomUnits.num(s.depthCm(), 0);
+        String u = UiText.get("room", "size.rackDepth",
+                s.rackUnits(), (s.widthTwelfths() < 12 ? " " + s.widthTwelfths() + "/12" : ""), RoomUnits.num(s.depthCm(), 0));
         return switch (m) {
             case U -> u;
             case CM -> cm;
@@ -60,12 +61,12 @@ public final class RoomUnitsFormat {
 
     /** Подпись кофра в шапке слоя. */
     public static String caseHead(Mode m, RoomItemSpec k) {
-        String cm = RoomUnits.num(k.widthCm(), 0) + "×" + RoomUnits.num(k.heightCm(), 0) + "×" + RoomUnits.num(k.depthCm(), 0)
-                + " см";
-        String u = "Кофр " + k.rackUnits() + "U · гл. " + RoomUnits.num(k.innerDepthCm(), 0);
+        String cm = UiText.get("room", "dimensions.cm",
+                RoomUnits.num(k.widthCm(), 0), RoomUnits.num(k.heightCm(), 0), RoomUnits.num(k.depthCm(), 0));
+        String u = UiText.get("room", "size.caseDepth", k.rackUnits(), RoomUnits.num(k.innerDepthCm(), 0));
         return switch (m) {
             case U -> u;
-            case CM -> "Кофр " + cm;
+            case CM -> UiText.get("room", "size.case", cm);
             case BOTH -> u + " · " + cm;
         };
     }

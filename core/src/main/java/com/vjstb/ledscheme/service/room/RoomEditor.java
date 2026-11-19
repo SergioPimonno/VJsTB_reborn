@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ControlRoomLayout;
 import com.vjstb.ledscheme.model.RoomFurniture;
 import com.vjstb.ledscheme.model.RoomLibRef;
@@ -52,22 +53,22 @@ public final class RoomEditor {
             case CASE: {
                 double[] spot = findSpot(layout, cat, spec.widthCm(), spec.depthCm());
                 RoomTower t = RoomRackLayout.newTower(layout, ref, spot[0], spot[1]);
-                return new Added(RoomSelection.tower(t.getId()), "Добавлена новая башня");
+                return new Added(RoomSelection.tower(t.getId()), UiText.get("roomService", "tower.added"));
             }
             case RACK: {
                 RoomTower t = targetTower(layout, sel);
                 if (t == null) {
                     double[] spot = findSpot(layout, cat, Math.max(spec.widthCm(), 20), Math.max(spec.depthCm(), 20));
                     RoomTower nt = RoomRackLayout.newStackTower(layout, ref, spot[0], spot[1]);
-                    return new Added(RoomSelection.tower(nt.getId()), "Новая башня: оборудование лежит без кофра");
+                    return new Added(RoomSelection.tower(nt.getId()), UiText.get("roomService", "tower.uncased"));
                 }
                 if (RoomRackLayout.autoPlace(cat, t, spec)) {
                     return new Added(RoomSelection.tower(t.getId()),
-                            "«" + spec.name() + "» добавлен в башню " + t.getTag());
+                            UiText.get("roomService", "tower.addedItem", spec.name(), t.getTag()));
                 }
                 RoomRackLayout.addToStack(t, ref);
                 return new Added(RoomSelection.tower(t.getId()),
-                        "Нет места в кофрах: «" + spec.name() + "» лёг сверху стопкой без кофра");
+                        UiText.get("roomService", "tower.full", spec.name()));
             }
             case LOOSE: {
                 RoomTower t = targetTower(layout, sel);
@@ -75,11 +76,11 @@ public final class RoomEditor {
                     RoomRackItem it = RoomRackLayout.addToStack(t, ref);
                     RoomSegment seg = RoomRackLayout.topStack(t);
                     return new Added(RoomSelection.stackItem(it.getId(), t.getId(), seg.getId()),
-                            "«" + spec.name() + "» лёг стопкой в башню " + t.getTag());
+                            UiText.get("roomService", "tower.stacked", spec.name(), t.getTag()));
                 }
                 RoomLooseItem l = placeLoose(layout, ref, layout.getRoomWidthCm() * 0.6, layout.getRoomDepthCm() * 0.42);
                 return new Added(RoomSelection.loose(l.getId()),
-                        "Мелочь добавлена на площадку. Выберите башню, чтобы класть в неё");
+                        UiText.get("roomService", "accessory.placeOnFloor"));
             }
             default: {
                 double[] spot;
@@ -98,7 +99,8 @@ public final class RoomEditor {
                 f.setYCm(spot[1]);
                 f.setOnTop(on);
                 layout.getFurniture().add(f);
-                return new Added(RoomSelection.furniture(f.getId()), "«" + spec.name() + "» добавлен на план");
+                return new Added(RoomSelection.furniture(f.getId()), UiText.get("roomService", "plan.added",
+                        spec.name()));
             }
         }
     }
@@ -945,30 +947,31 @@ public final class RoomEditor {
         switch (spec.type()) {
             case CASE: {
                 RoomTower t = RoomRackLayout.newTower(layout, ref, sx, sy);
-                return new Added(RoomSelection.tower(t.getId()), "Новая башня собрана");
+                return new Added(RoomSelection.tower(t.getId()), UiText.get("roomService", "tower.assembled"));
             }
             case LOOSE: {
                 RoomTower t = towerAt(layout, cat, x, y);
                 if (t != null) {
                     RoomRackItem it = RoomRackLayout.addToStack(t, ref);
                     return new Added(RoomSelection.stackItem(it.getId(), t.getId(), RoomRackLayout.topStack(t).getId()),
-                            "«" + spec.name() + "» лёг стопкой в башню " + t.getTag());
+                            UiText.get("roomService", "tower.stacked", spec.name(), t.getTag()));
                 }
                 RoomLooseItem l = placeLoose(layout, ref, x, y);
-                return new Added(RoomSelection.loose(l.getId()), "Мелочь добавлена на площадку");
+                return new Added(RoomSelection.loose(l.getId()), UiText.get("roomService", "accessory.added"));
             }
             case RACK: {
                 RoomTower t = towerAt(layout, cat, x, y);
                 if (t == null) {
                     RoomTower nt = RoomRackLayout.newStackTower(layout, ref, sx, sy);
-                    return new Added(RoomSelection.tower(nt.getId()), "Новая башня: оборудование лежит без кофра");
+                    return new Added(RoomSelection.tower(nt.getId()), UiText.get("roomService", "tower.uncased"));
                 }
                 boolean ok = RoomRackLayout.autoPlace(cat, t, spec);
                 if (!ok) {
                     RoomRackLayout.addToStack(t, ref);
                 }
-                return new Added(RoomSelection.tower(t.getId()), ok ? "Добавлено в кофр башни " + t.getTag()
-                        : "Нет места в кофрах: лёг стопкой сверху башни " + t.getTag());
+                return new Added(RoomSelection.tower(t.getId()), ok ? UiText.get("roomService", "tower.addedToCase",
+                        t.getTag())
+                        : UiText.get("roomService", "tower.top", t.getTag()));
             }
             default: {
                 boolean deck = spec.type() == RoomItemSpec.Type.DECK;
@@ -978,7 +981,8 @@ public final class RoomEditor {
                 f.setXCm(p[0]);
                 f.setYCm(p[1]);
                 layout.getFurniture().add(f);
-                return new Added(RoomSelection.furniture(f.getId()), "«" + spec.name() + "» добавлен на план");
+                return new Added(RoomSelection.furniture(f.getId()), UiText.get("roomService", "plan.added",
+                        spec.name()));
             }
         }
     }
@@ -1010,7 +1014,7 @@ public final class RoomEditor {
         if (snap.on() && spec.type() == RoomItemSpec.Type.DECK) {
             f.setOnTop(true);
         }
-        return new Added(RoomSelection.furniture(f.getId()), "«" + spec.name() + "» добавлен");
+        return new Added(RoomSelection.furniture(f.getId()), UiText.get("roomService", "item.added", spec.name()));
     }
 
     /** Положить мелочь в кейс мелочёвки (карточка брошена на «Кофр мелочёвки»). */

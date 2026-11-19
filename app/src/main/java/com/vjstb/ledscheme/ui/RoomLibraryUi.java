@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CaseType;
 import com.vjstb.ledscheme.model.PhysicalSpec;
 import com.vjstb.ledscheme.model.RoomEquipmentType;
@@ -87,9 +88,9 @@ public final class RoomLibraryUi implements RoomLibraryActions {
             return;
         }
         int used = model.countRoomLayoutReferences(f.ref());
-        String text = "Удалить «" + f.name() + "» из личной библиотеки?"
-                + (used > 0 ? "\nПозиция стоит в раскладках (" + used + " шт.) — там она станет «неизвестной»." : "");
-        if (JOptionPane.showConfirmDialog(owner, text, "Удалить позицию", JOptionPane.OK_CANCEL_OPTION,
+        String text = UiText.get("room", "item.deleteConfirm",
+                f.name(), (used > 0 ? UiText.get("room", "item.usedAfterDelete", used) : ""));
+        if (JOptionPane.showConfirmDialog(owner, text, UiText.get("room", "item.delete"), JOptionPane.OK_CANCEL_OPTION,
                 JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) {
             return;
         }
@@ -126,7 +127,7 @@ public final class RoomLibraryUi implements RoomLibraryActions {
         }
         PhysicalSpec spec = effectiveSpec(f);
         if (!RoomLibraryEdit.isComplete(f.item(), spec)) {
-            JOptionPane.showMessageDialog(owner, "Сначала заполните габариты полностью.", "Предложить на сервер",
+            JOptionPane.showMessageDialog(owner, UiText.get("room", "dimensions.completeFirst"), UiText.get("room", "submit"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }

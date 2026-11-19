@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.model;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import java.awt.Color;
 
 /**
@@ -43,6 +45,6 @@ public enum ScreenTagColor {
 
     @Override
     public String toString() {
-        return label;
+        return UiText.get("stageModel", "tag." + name());
     }
 }

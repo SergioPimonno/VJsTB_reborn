@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+import static com.vjstb.ledscheme.ui.StructureText.structureText;
+
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.model.ScreenMountType;
@@ -61,10 +64,10 @@ public class StructureLayoutPanel extends JPanel {
     private final AppModel model;
     private final Structure3DPanel view;
 
-    private final JToggleButton framesMode = new JToggleButton("Рамы", true);
-    private final JToggleButton layoutMode = new JToggleButton("Раскладка");
+    private final JToggleButton framesMode = new JToggleButton(libraryText("frames"), true);
+    private final JToggleButton layoutMode = new JToggleButton(libraryText("layout"));
 
-    private final JPanel screenSection = section("Экран");
+    private final JPanel screenSection = section(structureText("section.screen"));
     private final DefaultListModel<Screen> screenListModel = new DefaultListModel<>();
     private final JList<Screen> screenList = new JList<>(screenListModel);
     /** Список экранов показывается ТОЛЬКО у экрана из группы (запрос 2026-10-22: «чтобы не вводить в
@@ -78,14 +81,14 @@ public class StructureLayoutPanel extends JPanel {
     private final JSpinner poseZ = spinner(0, 100);
     private final JSpinner poseYaw = spinner(0, 5);
     private final JSpinner elevation = spinner(0, 100);
-    private final JButton attachScreen = new JButton("Присоединить к экрану");
-    private final JButton arrangeInLine = new JButton("Расставить в ряд");
-    private final JButton detachLink = new JButton("Разорвать связь");
+    private final JButton attachScreen = new JButton(libraryText("joinToScreen"));
+    private final JButton arrangeInLine = new JButton(libraryText("alignInARow"));
+    private final JButton detachLink = new JButton(libraryText("unlink"));
 
-    private final JPanel towerSection = section("Башни");
-    private final JCheckBox manual = new JCheckBox("Расставлять башни вручную");
-    private final JCheckBox cups = new JCheckBox("Стаканы между рамами (+50 мм)");
-    private final JCheckBox ties = new JCheckBox("Считать стяжки между башнями");
+    private final JPanel towerSection = section(structureText("section.towers"));
+    private final JCheckBox manual = new JCheckBox(libraryText("positionTowersManually"));
+    private final JCheckBox cups = new JCheckBox(libraryText("spigotsBetweenFrames50Mm"));
+    private final JCheckBox ties = new JCheckBox(libraryText("includeTiesBetweenTowers"));
     /** Стяжек на один стык башен — редактируемый параметр экрана (по умолчанию 2). */
     private final JSpinner tiesPerContact = new JSpinner(new SpinnerNumberModel(2, 1, Screen.MAX_TIES_PER_CONTACT, 1));
     /** Экран-владелец выбранной башни (группа): смена переносит башню со всеми рамами в другой экран. */
@@ -107,9 +110,9 @@ public class StructureLayoutPanel extends JPanel {
     }
 
     private final JComboBox<WidthOption> widthCombo = new JComboBox<>();
-    private final JButton addTower = new JButton("+ Башня");
-    private final JButton flushTower = new JButton("Новая встык ▾");
-    private final JButton removeTower = new JButton("Удалить");
+    private final JButton addTower = new JButton(libraryText("tower"));
+    private final JButton flushTower = new JButton(libraryText("newAdjoiningTower"));
+    private final JButton removeTower = new JButton(libraryText("delete"));
     private final WrapLabel warnings = new WrapLabel(" ", false);
 
     /** Идёт заполнение из модели — события компонентов не должны писать обратно в модель. */
@@ -164,9 +167,8 @@ public class StructureLayoutPanel extends JPanel {
         towerElev.setName("layoutTowerElev");
         widthCombo.setName("layoutTowerWidth");
         warnings.setName("layoutWarnings");
-        framesMode.setToolTipText("Клик по раме прячет её, Ctrl+клик по призраку добавляет (как раньше).");
-        layoutMode.setToolTipText("<html>ЛКМ выбирает башню или экран и тащит по земле.<br>Shift+перетаскивание —"
-                + " вращение (шаг 15°), Alt — без прилипания «встык».</html>");
+        framesMode.setToolTipText(libraryText("clickAFrameToHideItCtrl"));
+        layoutMode.setToolTipText(libraryText("leftDragATowerOrScreenAlong"));
 
         ScrollableStack stack = new ScrollableStack();
         stack.setLayout(new BoxLayout(stack, BoxLayout.Y_AXIS));
@@ -373,37 +375,34 @@ public class StructureLayoutPanel extends JPanel {
         screenSection.add(singleScreenName);
         screenInfo.setAlignmentX(LEFT_ALIGNMENT);
         screenSection.add(screenInfo);
-        screenSection.add(labeled("X, мм", poseX));
-        screenSection.add(labeled("Z, мм", poseZ));
-        screenSection.add(labeled("Угол, °", poseYaw));
-        screenSection.add(labeled("Высота, мм", elevation));
-        poseX.setToolTipText("Положение левого края экрана в плане группы (вправо)");
-        poseZ.setToolTipText("Положение левого края экрана в плане группы (к зрителю)");
-        poseYaw.setToolTipText("Поворот экрана вокруг вертикали");
-        elevation.setToolTipText("Высота нижнего края экрана над землёй");
+        screenSection.add(labeled(structureText("coordinate.x"), poseX));
+        screenSection.add(labeled(structureText("coordinate.z"), poseZ));
+        screenSection.add(labeled(structureText("coordinate.angle"), poseYaw));
+        screenSection.add(labeled(structureText("coordinate.height"), elevation));
+        poseX.setToolTipText(libraryText("screenLeftEdgeInGroupCoordinatesRight"));
+        poseZ.setToolTipText(libraryText("screenLeftEdgeInGroupCoordinatesToward"));
+        poseYaw.setToolTipText(libraryText("screenRotationAboutTheVerticalAxis"));
+        elevation.setToolTipText(libraryText("heightOfScreenBottomAboveGround"));
         JPanel buttons = new JPanel(new WrapLayout(FlowLayout.LEFT, 4, 2));
         buttons.add(attachScreen);
         buttons.add(arrangeInLine);
         buttons.add(detachLink);
-        detachLink.setToolTipText("Экран примыкает к другому под углом и едет за ним; разрыв оставляет позу как есть.");
+        detachLink.setToolTipText(libraryText("joinThisScreenToAnotherAtAn"));
         buttons.setAlignmentX(LEFT_ALIGNMENT);
         screenSection.add(buttons);
     }
 
     private void buildTowerSection() {
         manual.setAlignmentX(LEFT_ALIGNMENT);
-        manual.setToolTipText("<html>Вручную: положение и угол каждой башни задаёшь сам (встык, под любым углом).<br>"
-                + "При включении текущая авто-раскладка копируется как стартовая.</html>");
+        manual.setToolTipText(libraryText("setThePositionAndAngleOfEach"));
         towerSection.add(manual);
         cups.setAlignmentX(LEFT_ALIGNMENT);
-        cups.setToolTipText("<html>Рама 950 мм + стакан 50 мм = 1 м на модуль. Снять галочку — собирать без стаканов:<br>"
-                + "башня ниже, число рам подбирается заново. Отдельный стакан — ПКМ по нему в 3D.</html>");
+        cups.setToolTipText(libraryText("a950MmFrameAndA50"));
         towerSection.add(cups);
         ties.setAlignmentX(LEFT_ALIGNMENT);
-        ties.setToolTipText("<html>Крепление между встык стоящими башнями (стыки башен × 2 стяжки) попадает в<br>"
-                + "спецификацию. По умолчанию не считается.</html>");
+        ties.setToolTipText(libraryText("includeTwoTiesPerJointBetweenAdjacent"));
         towerSection.add(ties);
-        towerSection.add(labeled("Стяжек на стык", tiesPerContact));
+        towerSection.add(labeled(structureText("tower.tiesPerJoint"), tiesPerContact));
         towerList.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         towerList.setVisibleRowCount(5);
         JScrollPane scroll = new JScrollPane(towerList);
@@ -411,23 +410,20 @@ public class StructureLayoutPanel extends JPanel {
         scroll.setPreferredSize(new Dimension(100, 96));
         scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 96));
         towerSection.add(scroll);
-        towerSection.add(labeled("X, мм", towerX));
-        towerSection.add(labeled("Z, мм", towerZ));
-        towerSection.add(labeled("Угол, °", towerYaw));
-        towerSection.add(labeled("Наклон, °", towerPitch));
-        towerSection.add(labeled("Крен, °", towerRoll));
-        towerSection.add(labeled("Высота, мм", towerElev));
-        towerPitch.setToolTipText("<html>Наклон башни вокруг её оси X (падает вперёд/назад). 90° — башня лежит вдоль"
-                + " глубины.<br>Центр основания при повороте остаётся на месте.</html>");
-        towerRoll.setToolTipText("<html>Крен башни вокруг её оси Z (падает вбок). 90° — башня лежит на боку вдоль"
-                + " экрана.<br>Центр основания при повороте остаётся на месте.</html>");
-        towerElev.setToolTipText("Высота центра основания башни над землёй (лежащая башня — на опоре, на подвесе).");
-        towerX.setToolTipText("Середина передней плоскости башни в системе экрана (вдоль экрана)");
-        towerZ.setToolTipText("Середина передней плоскости башни в системе экрана (к зрителю; за экраном — минус)");
-        towerYaw.setToolTipText("Поворот башни вокруг вертикали");
-        widthCombo.setToolTipText("<html>Ширина башни: стандартная — рамы 950 мм (шаг столбов 1000 мм); узкая —<br>"
-                + "короткие рамы (850 мм) в перемычках и основании, шаг столбов 900 мм.</html>");
-        towerSection.add(labeled("Ширина", widthCombo));
+        towerSection.add(labeled(structureText("coordinate.x"), towerX));
+        towerSection.add(labeled(structureText("coordinate.z"), towerZ));
+        towerSection.add(labeled(structureText("coordinate.angle"), towerYaw));
+        towerSection.add(labeled(structureText("coordinate.pitch"), towerPitch));
+        towerSection.add(labeled(structureText("coordinate.roll"), towerRoll));
+        towerSection.add(labeled(structureText("coordinate.height"), towerElev));
+        towerPitch.setToolTipText(libraryText("tiltAboutTheLocalXAxisAt"));
+        towerRoll.setToolTipText(libraryText("rollAboutTheLocalZAxisAt"));
+        towerElev.setToolTipText(libraryText("heightOfTheTowerBaseCenterAbove"));
+        towerX.setToolTipText(libraryText("centerOfTheTowerFrontFaceAlong"));
+        towerZ.setToolTipText(libraryText("centerOfTheTowerFrontFaceToward"));
+        towerYaw.setToolTipText(libraryText("towerRotationAboutTheVerticalAxis"));
+        widthCombo.setToolTipText(libraryText("standardWidthUses950MmFramesAnd"));
+        towerSection.add(labeled(structureText("tower.width"), widthCombo));
         ownerCombo.setRenderer(new javax.swing.DefaultListCellRenderer() {
             @Override
             public Component getListCellRendererComponent(JList<?> list, Object value, int index,
@@ -436,9 +432,8 @@ public class StructureLayoutPanel extends JPanel {
                         index, isSelected, cellHasFocus);
             }
         });
-        ownerCombo.setToolTipText("<html>Экран группы, которому принадлежит башня (его балласт и спецификация).<br>"
-                + "Смена переносит башню со всеми рамами в другой экран — место в плане не меняется.</html>");
-        ownerLabeled = labeled("Экран", ownerCombo);
+        ownerCombo.setToolTipText(libraryText("screenOwningTheTowerItsBallastAnd"));
+        ownerLabeled = labeled(structureText("section.screen"), ownerCombo);
         towerSection.add(ownerLabeled);
         JPanel row1 = new JPanel(new WrapLayout(FlowLayout.LEFT, 4, 2));
         row1.add(addTower);
@@ -446,15 +441,11 @@ public class StructureLayoutPanel extends JPanel {
         row1.add(removeTower);
         row1.setAlignmentX(LEFT_ALIGNMENT);
         towerSection.add(row1);
-        WrapLabel gizmoHint = new WrapLabel("Двигать и вращать — гизмо на выбранной башне в режиме «Раскладка»: ось,"
-                + " центр, кольцо.\nShift при перетаскивании — линии привязки.\nShift/Ctrl+клик — выбрать несколько башен"
-                + " (тело одной тянет все), Ctrl+клик по выбранной — снять; Delete — удалить выбранные, Esc —"
-                + " снять выбор.\nКолесо мыши в активном поле меняет значение.", true);
+        WrapLabel gizmoHint = new WrapLabel(structureText("tower.gizmoHint"), true);
         wrapLabels.add(gizmoHint);
         towerSection.add(gizmoHint);
-        addTower.setToolTipText("Новая башня рядом с выбранной (или в центре экрана, если башен нет)");
-        flushTower.setToolTipText("<html><b>Добавляет НОВУЮ башню</b> вплотную к выбранной — под 90° или параллельно."
-                + "<br>Чтобы повернуть саму выбранную башню — кольцо гизмо или поле «Угол».</html>");
+        addTower.setToolTipText(libraryText("addATowerNextToTheSelection"));
+        flushTower.setToolTipText(libraryText("addAnAdjoiningTowerAt90Or"));
     }
 
     // ---- события ----
@@ -722,19 +713,19 @@ public class StructureLayoutPanel extends JPanel {
 
     private void showFlushMenu() {
         if (view.selectedTower() < 0) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите башню (в списке или кликом в режиме «Раскладка»).",
-                    "Новая башня встык", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, libraryText("selectATowerInTheListOr"),
+                    libraryText("newAdjoiningTower2"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         JPopupMenu menu = new JPopupMenu();
-        addFlushItem(menu, "Новая башня справа, под 90°", Side.RIGHT, true);
-        addFlushItem(menu, "Новая башня слева, под 90°", Side.LEFT, true);
-        addFlushItem(menu, "Новая башня спереди (к экрану), под 90°", Side.FRONT, true);
-        addFlushItem(menu, "Новая башня сзади, под 90°", Side.BACK, true);
+        addFlushItem(menu, structureText("tower.addRight90"), Side.RIGHT, true);
+        addFlushItem(menu, structureText("tower.addLeft90"), Side.LEFT, true);
+        addFlushItem(menu, structureText("tower.addFront90"), Side.FRONT, true);
+        addFlushItem(menu, structureText("tower.addBack90"), Side.BACK, true);
         menu.addSeparator();
-        addFlushItem(menu, "Новая башня справа, параллельно", Side.RIGHT, false);
-        addFlushItem(menu, "Новая башня слева, параллельно", Side.LEFT, false);
-        addFlushItem(menu, "Новая башня сзади, продолжением", Side.BACK, false);
+        addFlushItem(menu, structureText("tower.addRightParallel"), Side.RIGHT, false);
+        addFlushItem(menu, structureText("tower.addLeftParallel"), Side.LEFT, false);
+        addFlushItem(menu, structureText("tower.extendBack"), Side.BACK, false);
         menu.show(flushTower, 0, flushTower.getHeight());
     }
 
@@ -751,8 +742,8 @@ public class StructureLayoutPanel extends JPanel {
         List<Screen> others = new ArrayList<>(view.viewScreens());
         others.remove(mover);
         if (mover == null || others.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "В группе нет другого экрана, к которому можно присоединить.",
-                    "Присоединить экран", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, libraryText("thereIsNoOtherScreenInThis"),
+                    libraryText("joinScreen"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         JComboBox<Screen> ref = new JComboBox<>(others.toArray(new Screen[0]));
@@ -764,20 +755,22 @@ public class StructureLayoutPanel extends JPanel {
                         index, isSelected, cellHasFocus);
             }
         });
-        JComboBox<String> side = new JComboBox<>(new String[]{"справа от опоры", "слева от опоры"});
+        JComboBox<String> side = new JComboBox<>(new String[]{
+                structureText("attach.rightOf"), structureText("attach.leftOf")});
         JSpinner angle = new JSpinner(new SpinnerNumberModel(90, 1, 180, 5));
-        JComboBox<String> dir = new JComboBox<>(new String[]{"к зрителю (вогнутый угол)", "от зрителя (выпуклый угол)"});
+        JComboBox<String> dir = new JComboBox<>(new String[]{
+                structureText("attach.towardConcave"), structureText("attach.awayConvex")});
         JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
-        form.add(new JLabel("Присоединить к:"));
+        form.add(new JLabel(libraryText("joinTo")));
         form.add(ref);
-        form.add(new JLabel("«" + mover.getName() + "» будет:"));
+        form.add(new JLabel(structureText("attach.positionOf", mover.getName())));
         form.add(side);
-        form.add(new JLabel("Угол между экранами, °:"));
+        form.add(new JLabel(libraryText("angleBetweenScreens")));
         form.add(angle);
-        form.add(new JLabel("Загиб:"));
+        form.add(new JLabel(libraryText("bend")));
         form.add(dir);
         int ok = JOptionPane.showConfirmDialog(SwingUtilities.getWindowAncestor(this), form,
-                "Присоединить экран «" + mover.getName() + "»", JOptionPane.OK_CANCEL_OPTION,
+                structureText("attach.title", mover.getName()), JOptionPane.OK_CANCEL_OPTION,
                 JOptionPane.PLAIN_MESSAGE);
         if (ok == JOptionPane.OK_OPTION && ref.getSelectedItem() instanceof Screen reference) {
             applyAttach(mover, reference, side.getSelectedIndex() == 0, ((Number) angle.getValue()).doubleValue(),
@@ -839,11 +832,11 @@ public class StructureLayoutPanel extends JPanel {
                 poseYaw.setValue(s.getStructurePoseYawDeg());
                 elevation.setValue(s.getStructureScreenElevationMm());
                 CabinetType t = model.typeOf(s);
-                screenInfo.setRaw(t == null ? " " : String.format("%d×%d каб., %.0f×%.0f мм, глубина %.0f мм",
+                screenInfo.setRaw(t == null ? " " : structureText("screen.dimensions",
                         s.getCols(), s.getRows(), s.getCols() * t.getWidthMm(), s.getRows() * t.getHeightMm(),
                         StructureCurveMath.cabinetDepthOf(t)));
             } else {
-                screenInfo.setRaw("Экран не выбран.");
+                screenInfo.setRaw(structureText("screen.none"));
             }
             Screen linkRef = null;
             if (s != null && s.getStructureAttachRefId() != null) {
@@ -855,10 +848,10 @@ public class StructureLayoutPanel extends JPanel {
             }
             detachLink.setVisible(linkRef != null);
             if (linkRef != null) {
-                screenInfo.setRaw(screenInfo.raw().trim() + "\nПримыкает к «" + linkRef.getName() + "» "
-                        + (s.isStructureAttachRight() ? "справа" : "слева") + ", угол "
-                        + String.format("%.0f", s.getStructureAttachAngleDeg()) + "°, загиб "
-                        + (s.isStructureAttachToward() ? "к зрителю" : "от зрителя") + " — едет вместе с ним");
+                screenInfo.setRaw(screenInfo.raw().trim() + "\n" + structureText("attach.status", linkRef.getName(),
+                        s.isStructureAttachRight() ? structureText("attach.right") : structureText("attach.left"),
+                        s.getStructureAttachAngleDeg(),
+                        s.isStructureAttachToward() ? structureText("attach.toward") : structureText("attach.away")));
             }
 
             ties.setEnabled(structure);
@@ -873,7 +866,7 @@ public class StructureLayoutPanel extends JPanel {
             towerListModel.clear();
             if (isManual) {
                 for (StructureTowerPlacement p : s.getStructureTowerPlacements()) {
-                    towerListModel.addElement(String.format("Башня %d  (%.0f; %.0f; %.0f°)", p.getTowerIndex() + 1,
+                    towerListModel.addElement(structureText("tower.position", p.getTowerIndex() + 1,
                             p.getAnchorXMm(), p.getAnchorZMm(), p.getYawDeg()));
                 }
             }
@@ -909,7 +902,7 @@ public class StructureLayoutPanel extends JPanel {
                 towerElev.setValue(sel.getElevationMm());
             }
             widthCombo.removeAllItems();
-            widthCombo.addItem(new WidthOption(null, String.format("Стандартная (%.0f мм)",
+            widthCombo.addItem(new WidthOption(null, structureText("tower.defaultWidth",
                     com.vjstb.ledscheme.service.StructureCalc.DEFAULT_TOWER_SPACING_MM)));
             if (structure) {
                 double cup = com.vjstb.ledscheme.service.StructureCupMath.cupHeightMm(s, model.getWorkspace());
@@ -918,7 +911,7 @@ public class StructureLayoutPanel extends JPanel {
                             || t.getKind() == com.vjstb.ledscheme.model.StructureFrameType.Kind.SHORT_FRAME;
                     if (frameKind && t.getHeightMm() != null && t.getHeightMm() > 0) {
                         widthCombo.addItem(new WidthOption(t.getId(),
-                                String.format("%s (%.0f мм)", t.getName(), t.getHeightMm() + cup)));
+                                structureText("tower.frameWidth", t.getName(), t.getHeightMm() + cup)));
                     }
                 }
                 String current = sel != null ? s.towerWidthFrameTypeOf(selected) : null;

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.vjstb.ledscheme.settings.SettingsManager;
 import java.awt.BorderLayout;
@@ -58,7 +59,7 @@ final class CommandPalette {
         dialog.getRootPane().setBorder(BorderFactory.createLineBorder(UIManager.getColor("Component.borderColor") != null
                 ? UIManager.getColor("Component.borderColor") : java.awt.Color.GRAY));
 
-        field.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Команда, этап или настройка");
+        field.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, UiText.get("mainMenus", "palette.placeholder"));
         field.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
         field.getDocument().addDocumentListener(new DocumentListener() {
             @Override
@@ -184,7 +185,7 @@ final class CommandPalette {
         list.setSelectedIndex(i);
         boolean pinned = settings.activeProfile().getQuickCommands().contains(c.id());
         JPopupMenu m = new JPopupMenu();
-        JMenuItem item = new JMenuItem(pinned ? "Убрать с быстрой панели" : "Закрепить на быстрой панели");
+        JMenuItem item = new JMenuItem(pinned ? UiText.get("mainMenus", "palette.unpin") : UiText.get("mainMenus", "palette.pin"));
         item.addActionListener(ev -> {
             List<String> ids = new ArrayList<>(settings.activeProfile().getQuickCommands());
             if (pinned) {
@@ -204,7 +205,7 @@ final class CommandPalette {
         public Component getListCellRendererComponent(JList<?> l, Object value, int index, boolean sel, boolean focus) {
             String text;
             if (value instanceof SettingsSearch s) {
-                text = "Искать в настройках: «" + s.query() + "»";
+                text = UiText.get("mainMenus", "palette.searchSettings", s.query());
             } else {
                 AppCommands.Command c = (AppCommands.Command) value;
                 boolean pinned = settings.activeProfile().getQuickCommands().contains(c.id());

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.PhysicalSpec;
 import java.awt.GridLayout;
 import javax.swing.JComboBox;
@@ -22,8 +23,8 @@ final class RoomDimensionsPanel extends JPanel {
 
     enum Mode { DEVICE, CASE, FURNITURE }
 
-    private static final String[] FORM_FACTORS = {"В стойку 19″", "Россыпью", "Отдельно"};
-    private static final String[] FRACTIONS = {"целиком (12/12)", "1/2 (6/12)", "1/3 (4/12)", "1/4 (3/12)"};
+    private static final String[] FORM_FACTORS = {UiText.get("room", "mount.rack"), UiText.get("room", "mount.loose"), UiText.get("room", "standalone")};
+    private static final String[] FRACTIONS = {UiText.get("room", "mount.fullWidth"), "1/2 (6/12)", "1/3 (4/12)", "1/4 (3/12)"};
 
     private final Mode mode;
     private final JComboBox<String> formFactorBox = new JComboBox<>(FORM_FACTORS);
@@ -44,28 +45,28 @@ final class RoomDimensionsPanel extends JPanel {
         this.mode = mode;
         switch (mode) {
             case DEVICE -> {
-                row("Установка", formFactorBox);
-                row("Высота в стойке, U", unitsField);
-                row("Доля ширины стойки", fractionBox);
-                row("Ширина, мм", widthField);
-                row("Высота, мм", heightField);
-                row("Глубина, мм", depthField);
-                row("Вес, кг", weightField);
-                row("Мощность, Вт", powerField);
-                row("Форма", partsButton);
+                row(UiText.get("room", "mount"), formFactorBox);
+                row(UiText.get("room", "rack.heightU"), unitsField);
+                row(UiText.get("room", "rack.fraction"), fractionBox);
+                row(UiText.get("room", "widthMm"), widthField);
+                row(UiText.get("room", "heightMm"), heightField);
+                row(UiText.get("room", "depthMm"), depthField);
+                row(UiText.get("room", "weightKg"), weightField);
+                row(UiText.get("room", "powerW"), powerField);
+                row(UiText.get("room", "shape"), partsButton);
                 formFactorBox.addActionListener(e -> syncEnabled());
             }
             case CASE -> {
-                row("Высота рэка, U", unitsField);
-                row("Внутренняя глубина, мм", depthField);
+                row(UiText.get("room", "case.rackHeightU"), unitsField);
+                row(UiText.get("room", "case.innerDepthMm"), depthField);
             }
             case FURNITURE -> {
-                row("Ширина, мм", widthField);
-                row("Глубина, мм", depthField);
-                row("Высота, мм", heightField);
-                row("Вес, кг", weightField);
-                row("Мощность, Вт", powerField);
-                row("Форма", partsButton);
+                row(UiText.get("room", "widthMm"), widthField);
+                row(UiText.get("room", "depthMm"), depthField);
+                row(UiText.get("room", "heightMm"), heightField);
+                row(UiText.get("room", "weightKg"), weightField);
+                row(UiText.get("room", "powerW"), powerField);
+                row(UiText.get("room", "shape"), partsButton);
             }
         }
         partsButton.addActionListener(e -> editParts());
@@ -97,9 +98,9 @@ final class RoomDimensionsPanel extends JPanel {
             depthField.setEnabled(!has);
         }
         weightField.setEnabled(!has || com.vjstb.ledscheme.model.PhysicalPart.totalWeightKg(parts) == null);
-        partsButton.setText(has ? "Блоков: " + parts.size() + " — изменить" : "Разбить на блоки");
-        partsButton.setToolTipText(has ? "Размеры и вес считаются по блокам; «Одной коробкой» в окне блоков убирает их"
-                : "Позиция по умолчанию — одна коробка. Блоки нужны, если форма сложнее: экран на подставке, стол, пульт");
+        partsButton.setText(has ? UiText.get("room", "parts.editCount", parts.size()) : UiText.get("room", "parts.divide"));
+        partsButton.setToolTipText(has ? UiText.get("room", "parts.tip")
+                : UiText.get("room", "parts.newTip"));
     }
 
     /** Габарит блоков в полях (мм) — они только показываются, редактируются блоки. */
@@ -125,7 +126,7 @@ final class RoomDimensionsPanel extends JPanel {
         try {
             seed = seedBox();
         } catch (IllegalArgumentException ex) {
-            javax.swing.JOptionPane.showMessageDialog(this, ex.getMessage(), "Блоки", javax.swing.JOptionPane.WARNING_MESSAGE);
+            javax.swing.JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("room", "parts"), javax.swing.JOptionPane.WARNING_MESSAGE);
             return;
         }
         boolean rack = mode == Mode.DEVICE && formFactorBox.getSelectedIndex() == 0;
@@ -142,18 +143,18 @@ final class RoomDimensionsPanel extends JPanel {
     /** Текущая коробка позиции как единственный начальный блок. */
     private com.vjstb.ledscheme.model.PhysicalPart seedBox() {
         boolean rack = mode == Mode.DEVICE && formFactorBox.getSelectedIndex() == 0;
-        Double w = number(widthField, "Ширина");
-        Double h = number(heightField, "Высота");
-        Double d = number(depthField, "Глубина");
-        Double kg = number(weightField, "Вес");
+        Double w = number(widthField, UiText.get("room", "width"));
+        Double h = number(heightField, UiText.get("room", "height"));
+        Double d = number(depthField, UiText.get("room", "depth"));
+        Double kg = number(weightField, UiText.get("room", "weight"));
         if (rack) {
-            Double u = number(unitsField, "Высота в стойке");
+            Double u = number(unitsField, UiText.get("room", "heightInRack"));
             int idx = fractionBox.getSelectedIndex();
             int tw = idx == 1 ? 6 : idx == 2 ? 4 : idx == 3 ? 3 : 12;
             w = 482.6 * tw / 12.0;
             h = (u != null ? u : 1.0) * 44.45;
         }
-        return new com.vjstb.ledscheme.model.PhysicalPart("Корпус", w != null ? w : 400, d != null ? d : 300,
+        return new com.vjstb.ledscheme.model.PhysicalPart(UiText.get("room", "body"), w != null ? w : 400, d != null ? d : 300,
                 h != null ? h : 100, 0, 0, 0, kg);
     }
 
@@ -183,7 +184,7 @@ final class RoomDimensionsPanel extends JPanel {
                 boolean rack = ff == 0;
                 p.setFormFactor(rack ? PhysicalSpec.FormFactor.RACK
                         : ff == 2 ? PhysicalSpec.FormFactor.STANDALONE : PhysicalSpec.FormFactor.LOOSE);
-                Double u = number(unitsField, "Высота в стойке");
+                Double u = number(unitsField, UiText.get("room", "heightInRack"));
                 Integer units = u != null ? Integer.valueOf((int) Math.round(u)) : null;
                 p.setRackUnits(rack ? units : p.getRackUnits());
                 int idx = fractionBox.getSelectedIndex();
@@ -196,25 +197,25 @@ final class RoomDimensionsPanel extends JPanel {
                     twelfths = 3;
                 }
                 p.setWidthTwelfths(twelfths);
-                p.setWidthMm(number(widthField, "Ширина"));
-                p.setHeightMm(number(heightField, "Высота"));
-                p.setDepthMm(number(depthField, "Глубина"));
-                p.setWeightKg(number(weightField, "Вес"));
-                p.setPowerW(number(powerField, "Мощность"));
+                p.setWidthMm(number(widthField, UiText.get("room", "width")));
+                p.setHeightMm(number(heightField, UiText.get("room", "height")));
+                p.setDepthMm(number(depthField, UiText.get("room", "depth")));
+                p.setWeightKg(number(weightField, UiText.get("room", "weight")));
+                p.setPowerW(number(powerField, UiText.get("room", "power")));
                 p.setParts(com.vjstb.ledscheme.model.PhysicalPart.copyOf(parts));
             }
             case CASE -> {
-                Double u = number(unitsField, "Высота рэка");
+                Double u = number(unitsField, UiText.get("room", "rackHeight"));
                 p.setRackUnits(u != null ? Integer.valueOf((int) Math.round(u)) : null);
-                p.setDepthMm(number(depthField, "Внутренняя глубина"));
+                p.setDepthMm(number(depthField, UiText.get("room", "innerDepth")));
             }
             case FURNITURE -> {
                 p.setFormFactor(PhysicalSpec.FormFactor.LOOSE);
-                p.setWidthMm(number(widthField, "Ширина"));
-                p.setDepthMm(number(depthField, "Глубина"));
-                p.setHeightMm(number(heightField, "Высота"));
-                p.setWeightKg(number(weightField, "Вес"));
-                p.setPowerW(number(powerField, "Мощность"));
+                p.setWidthMm(number(widthField, UiText.get("room", "width")));
+                p.setDepthMm(number(depthField, UiText.get("room", "depth")));
+                p.setHeightMm(number(heightField, UiText.get("room", "height")));
+                p.setWeightKg(number(weightField, UiText.get("room", "weight")));
+                p.setPowerW(number(powerField, UiText.get("room", "power")));
                 p.setParts(com.vjstb.ledscheme.model.PhysicalPart.copyOf(parts));
             }
         }
@@ -237,10 +238,10 @@ final class RoomDimensionsPanel extends JPanel {
         try {
             d = Double.parseDouble(t);
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(what + ": «" + f.getText().trim() + "» — не число");
+            throw new IllegalArgumentException(UiText.get("room", "invalidNumber", what, f.getText().trim()));
         }
         if (d < 0 || Double.isNaN(d) || Double.isInfinite(d)) {
-            throw new IllegalArgumentException(what + ": число должно быть неотрицательным");
+            throw new IllegalArgumentException(UiText.get("room", "nonnegative", what));
         }
         return d;
     }

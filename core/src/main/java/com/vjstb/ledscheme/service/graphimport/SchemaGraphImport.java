@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service.graphimport;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.CardPort;
 import com.vjstb.ledscheme.model.EdgeRouteMode;
 import com.vjstb.ledscheme.model.EquipmentPreset;
@@ -175,7 +177,7 @@ public final class SchemaGraphImport {
      *  в ней гнёзда раскладываются по строке на каждое и блоки получаются заметно выше. */
     public static Result apply(AppModel model, SchemaMode mode, String sheetName, ImportedGraph graph,
             List<NodePlan> plans, java.util.function.Consumer<List<SchemaNode>> fitter) {
-        return model.runBatch("Импорт схемы из файла",
+        return model.runBatch(UiText.get("stageModel", "import.action"),
                 () -> doApply(model, mode, sheetName, graph, plans, fitter));
     }
 
@@ -216,7 +218,7 @@ public final class SchemaGraphImport {
                     } else if (!g.label().isBlank() && p.presetScore() >= NameMatcher.AUTO_SCORE) {
                         node.setLabel(g.label());
                     } else if (p.presetScore() < NameMatcher.AUTO_SCORE) {
-                        notes.add("«" + g.label() + "» → «" + p.preset().getName() + "» (приблизительное совпадение)");
+                        notes.add(UiText.get("stageModel", "import.approximate", g.label(), p.preset().getName()));
                     }
                 }
                 case SCREEN -> {
@@ -225,7 +227,7 @@ public final class SchemaGraphImport {
                     screens++;
                 }
                 default -> {
-                    node = model.addSchemaNode(mode, guessType(g.label()), g.label().isBlank() ? "Блок" : g.label(),
+                    node = model.addSchemaNode(mode, guessType(g.label()), g.label().isBlank() ? UiText.get("stageModel", "import.block") : g.label(),
                             x, y, null);
                     // размер блока файла, но не больше разумного: картинка экрана в файле может быть в несколько раз больше блока
                     node.setWidth(Math.max(120, Math.min(260, g.width())));
@@ -234,7 +236,7 @@ public final class SchemaGraphImport {
                     if (g.kind() == Kind.IMAGE) {
                         imageStubs++;
                     } else {
-                        notes.add("«" + g.label() + "» — оборудования с таким названием нет в библиотеке, создан пустой блок");
+                        notes.add(UiText.get("stageModel", "import.stub", g.label()));
                     }
                 }
             }
@@ -267,7 +269,7 @@ public final class SchemaGraphImport {
             String fromPort = pair != null ? pair[0].getId() : null;
             String toPort = pair != null ? pair[1].getId() : null;
             if (pair == null && (hasPorts(from) && hasPorts(to))) {
-                notes.add("Связь «" + from.getLabel() + "» → «" + to.getLabel() + "»: нет общего разъёма, создана без гнёзд");
+                notes.add(UiText.get("stageModel", "import.noSocket", from.getLabel(), to.getLabel()));
             }
             SchemaEdge edge = model.addSchemaEdge(mode, from.getId(), fromPort, null, to.getId(), toPort, null,
                     e.label(), EdgeRouteMode.AUTO);
@@ -305,11 +307,10 @@ public final class SchemaGraphImport {
         }
         separateOverlapping(new ArrayList<>(created.values()));
         if (imageStubs > 0) {
-            notes.add("Картинки экранов перенесены пустыми блоками (" + imageStubs + " шт.): экраны этого проекта на них не"
-                    + " назначены — создайте экраны и выберите их при импорте, либо замените тип блока на «Экран»");
+            notes.add(UiText.get("stageModel", "import.imageStubs", imageStubs));
         }
         if (dropped > 0) {
-            notes.add("Связей пропущено вместе с их блоками: " + dropped);
+            notes.add(UiText.get("stageModel", "import.dropped", dropped));
         }
         return new Result(sheet.getName(), nodes, screens, stubs, edges, withPorts, dropped, notes);
     }
@@ -344,7 +345,7 @@ public final class SchemaGraphImport {
     }
 
     private static String uniqueSheetName(AppModel model, SchemaMode mode, String wanted) {
-        String base = wanted == null || wanted.isBlank() ? "Импорт" : wanted.trim();
+        String base = wanted == null || wanted.isBlank() ? UiText.get("stageModel", "import.name") : wanted.trim();
         if (model.schemaSheetNameProblem(mode, base, null) == null) {
             return base;
         }

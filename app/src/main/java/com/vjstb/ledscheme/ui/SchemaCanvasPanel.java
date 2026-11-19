@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.CardPort;
@@ -1007,7 +1009,7 @@ public class SchemaCanvasPanel extends JPanel {
         int my = (int) (mid[1] + edge.getLabelDy());
         String display = edge.displayLabel();
         boolean hasLabel = display != null && !display.isEmpty();
-        String text = hasLabel ? display : "+ подпись";
+        String text = hasLabel ? display : UiText.get("blockDiagram", "label.add");
         java.awt.FontMetrics fm = getFontMetrics(edgeFont(edge));
         int w = fm.stringWidth(text) + 14;
         int h = fm.getHeight() + 6;
@@ -1095,9 +1097,8 @@ public class SchemaCanvasPanel extends JPanel {
             int rem = Math.max(1, capacity - used);
             if (maxCount == null || rem < maxCount) {
                 maxCount = rem;
-                String unit = mode == SchemaMode.POWER ? "вводных" : "цепочек (мейн+резерв)";
-                maxCountReason = node.getLabel() + ": свободно " + Math.max(0, capacity - used)
-                        + " из " + capacity + " " + unit;
+                String unit = mode == SchemaMode.POWER ? UiText.get("blockDiagram", "sockets.feeds") : UiText.get("blockDiagram", "sockets.chains");
+                maxCountReason = UiText.get("blockDiagram", "sockets.free", node.getLabel(), Math.max(0, capacity - used), capacity, unit);
             }
         }
         // Гнездо распределения промаркировано только "голым" номиналом кабеля (см.
@@ -1126,7 +1127,7 @@ public class SchemaCanvasPanel extends JPanel {
             try {
                 model.updateSchemaEdgeWire(edge, dlg.getCount(), dlg.getWireType(), dlg.getLengthM());
             } catch (RuntimeException ex) {
-                JOptionPane.showMessageDialog(dialogOwner(), ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(dialogOwner(), ex.getMessage(), UiText.get("blockDiagram", "error"), JOptionPane.ERROR_MESSAGE);
                 return;
             }
         }
@@ -1146,11 +1147,11 @@ public class SchemaCanvasPanel extends JPanel {
         JPopupMenu menu = new JPopupMenu();
         if (hit.merged()) {
             if (hit.editable()) {
-                javax.swing.JMenuItem label = new javax.swing.JMenuItem("Подпись шины");
+                javax.swing.JMenuItem label = new javax.swing.JMenuItem(UiText.get("blockDiagram", "bus.label"));
                 label.addActionListener(ev -> editBundleLabel(hit));
                 menu.add(label);
             }
-            javax.swing.JMenuItem split = new javax.swing.JMenuItem("Разделить шину (подписи линий)");
+            javax.swing.JMenuItem split = new javax.swing.JMenuItem(UiText.get("blockDiagram", "bus.split"));
             split.addActionListener(ev -> {
                 model.setSchemaBusMerged(hit.node(), hit.portId(), false);
                 onChanged.run();
@@ -1158,7 +1159,7 @@ public class SchemaCanvasPanel extends JPanel {
             });
             menu.add(split);
             if (hit.node().getBusLabelOffsets().containsKey(hit.portId())) {
-                javax.swing.JMenuItem reset = new javax.swing.JMenuItem("Вернуть подпись шины на место");
+                javax.swing.JMenuItem reset = new javax.swing.JMenuItem(UiText.get("blockDiagram", "bus.resetLabel"));
                 reset.addActionListener(ev -> {
                     model.setSchemaBusLabelOffset(hit.node(), hit.portId(), 0, 0);
                     onChanged.run();
@@ -1167,12 +1168,12 @@ public class SchemaCanvasPanel extends JPanel {
                 menu.add(reset);
             }
         } else {
-            javax.swing.JMenuItem merge = new javax.swing.JMenuItem("Объединить в шину");
+            javax.swing.JMenuItem merge = new javax.swing.JMenuItem(UiText.get("blockDiagram", "bus.merge"));
             boolean canMerge = bundleLabelEditable(hit.edges());
             merge.setEnabled(canMerge);
             merge.setToolTipText(canMerge
-                    ? "Нарисовать общую шину и заменить подписи линий общей подписью шины"
-                    : "Кабели подписаны разными типами — общую подпись шины не составить");
+                    ? UiText.get("blockDiagram", "bus.mergeTip")
+                    : UiText.get("blockDiagram", "bus.differentTypes"));
             merge.addActionListener(ev -> {
                 model.setSchemaBusMerged(hit.node(), hit.portId(), true);
                 onChanged.run();
@@ -1180,8 +1181,8 @@ public class SchemaCanvasPanel extends JPanel {
             });
             menu.add(merge);
         }
-        javax.swing.JMenuItem fontSizeItem = new javax.swing.JMenuItem("Размер шрифта");
-        fontSizeItem.addActionListener(ev -> promptFontSize("Размер шрифта подписи шины",
+        javax.swing.JMenuItem fontSizeItem = new javax.swing.JMenuItem(UiText.get("blockDiagram", "font.size"));
+        fontSizeItem.addActionListener(ev -> promptFontSize(UiText.get("blockDiagram", "font.bus"),
                 sharedFontSize(hit.edges()), schemeEdgeFontSize(), size -> {
                     model.setSchemaEdgesFontSize(hit.edges(), size);
                     onChanged.run();
@@ -1233,12 +1234,12 @@ public class SchemaCanvasPanel extends JPanel {
                 lengthConsistent && sharedLength != null ? UiKit.fmt(sharedLength) : "", 8);
         JPanel panel = new JPanel(new java.awt.GridLayout(0, 2, 8, 6));
         panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(6, 0, 6, 0));
-        panel.add(new javax.swing.JLabel("Тип (общий на " + hit.edges().size() + " связи):"));
+        panel.add(new javax.swing.JLabel(UiText.get("blockDiagram", "bus.type", hit.edges().size())));
         panel.add(typeCombo);
-        panel.add(new javax.swing.JLabel("Метраж, м (необязательно):"));
+        panel.add(new javax.swing.JLabel(UiText.get("blockDiagram", "bus.length")));
         panel.add(lengthField);
-        Object[] options = {"Сохранить", "Очистить подпись", "Отмена"};
-        int result = JOptionPane.showOptionDialog(dialogOwner(), panel, "Подпись шины связей",
+        Object[] options = {UiText.get("blockDiagram", "save"), UiText.get("blockDiagram", "label.clear"), UiText.get("blockDiagram", "cancel")};
+        int result = JOptionPane.showOptionDialog(dialogOwner(), panel, UiText.get("blockDiagram", "bus.title"),
                 JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[0]);
         if (result == 1) {
             model.clearSchemaEdgesWireShared(hit.edges());
@@ -1251,14 +1252,14 @@ public class SchemaCanvasPanel extends JPanel {
         }
         String type = String.valueOf(typeCombo.getEditor().getItem()).trim();
         if (type.isEmpty()) {
-            JOptionPane.showMessageDialog(dialogOwner(), "Укажите тип линии", "Проверка данных", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(dialogOwner(), UiText.get("blockDiagram", "type.required"), UiText.get("blockDiagram", "validation"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         Double length = MathExpr.tryEval(lengthField.getText());
         try {
             model.updateSchemaEdgesWireShared(hit.edges(), type, length);
         } catch (RuntimeException ex) {
-            JOptionPane.showMessageDialog(dialogOwner(), ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(dialogOwner(), ex.getMessage(), UiText.get("blockDiagram", "error"), JOptionPane.ERROR_MESSAGE);
             return;
         }
         onChanged.run();
@@ -1393,7 +1394,7 @@ public class SchemaCanvasPanel extends JPanel {
     private String limitReason(String nodeId, CardPort port, int remaining) {
         SchemaNode n = nodeById(nodeId);
         String name = n != null ? n.getLabel() : "?";
-        return name + ": свободно " + Math.max(0, remaining) + " из " + port.getCount();
+        return UiText.get("blockDiagram", "socket.available", name, Math.max(0, remaining), port.getCount());
     }
 
     /** Сколько линий уже занято на этом гнезде другими связями (кроме exclude) —
@@ -1409,12 +1410,10 @@ public class SchemaCanvasPanel extends JPanel {
      *  с 6×CEE16 на выход нельзя завести седьмой кабель). */
     String capacityError(CardPort fromPort, String fromPortId, CardPort toPort, String toPortId) {
         if (fromPort != null && fromPort.getCount() - usedCount(fromPortId, null) <= 0) {
-            return "Гнездо «" + fromPort.getConnectorType() + "» уже занято всеми "
-                    + fromPort.getCount() + " линиями";
+            return UiText.get("blockDiagram", "socket.full", fromPort.getConnectorType(), fromPort.getCount());
         }
         if (toPort != null && toPort.getCount() - usedCount(toPortId, null) <= 0) {
-            return "Гнездо «" + toPort.getConnectorType() + "» уже занято всеми "
-                    + toPort.getCount() + " линиями";
+            return UiText.get("blockDiagram", "socket.full", toPort.getConnectorType(), toPort.getCount());
         }
         return null;
     }
@@ -1451,9 +1450,8 @@ public class SchemaCanvasPanel extends JPanel {
         boolean bothIn = fd == PortDirection.IN && td == PortDirection.IN;
         boolean bothOut = fd == PortDirection.OUT && td == PortDirection.OUT;
         if (bothIn || bothOut) {
-            String dir = bothIn ? "входа" : "выхода";
-            return "Нельзя соединить два " + dir + " напрямую — проверьте направление гнёзд"
-                    + " (можно отключить в Персонализации: «Защита от дурака»)";
+            String dir = bothIn ? UiText.get("blockDiagram", "socket.inputs") : UiText.get("blockDiagram", "socket.outputs");
+            return UiText.get("blockDiagram", "socket.direction", dir);
         }
         return null;
     }
@@ -1661,18 +1659,13 @@ public class SchemaCanvasPanel extends JPanel {
                         com.vjstb.ledscheme.service.SchemaLoadCalc.evaluate(n, loadScene, model);
                 boolean kw = settings.activeProfile().isPowerUnitKw();
                 String name = escapeHtml(n.getLabel() != null && !n.getLabel().isEmpty()
-                        ? n.getLabel() : model.categoryLabel(n.getType()));
+                        ? n.getLabel() : model.categoryDisplayLabel(n.getType()));
                 if (!load.overloaded()) {
-                    return "<html>Загрузка узла «" + name + "»: " + Math.round(load.fraction() * 100) + "%<br>"
-                            + "Нагрузка: " + UiKit.fmtPower(load.loadWatts(), kw) + " из "
-                            + UiKit.fmtPower(load.capacityWatts(), kw) + "<br>"
-                            + "Подробнее — ПКМ → «Статистика блока…».</html>";
+                    return UiText.get("blockDiagram", "load.tip", name, Math.round(load.fraction() * 100),
+                            UiKit.displayPower(load.loadWatts(), kw), UiKit.displayPower(load.capacityWatts(), kw));
                 }
-                return "<html>Перегрузка узла «" + name + "»<br>"
-                        + "Нагрузка через исходящие связи: " + UiKit.fmtPower(load.loadWatts(), kw) + "<br>"
-                        + "Ёмкость входных разъёмов: " + UiKit.fmtPower(load.capacityWatts(), kw) + "<br>"
-                        + "Подтвердить/изменить запас — «Разъёмы питания…» этого узла.<br>"
-                        + "Подробнее — ПКМ → «Статистика блока…».</html>";
+                return UiText.get("blockDiagram", "load.overload", name, UiKit.displayPower(load.loadWatts(), kw),
+                        UiKit.displayPower(load.capacityWatts(), kw));
             }
         }
         return null;
@@ -1776,7 +1769,7 @@ public class SchemaCanvasPanel extends JPanel {
         g2.setFont(getFont().deriveFont(Font.BOLD, 12f));
         g2.drawString(placementLabel == null ? "" : placementLabel, x + 8, y + 18);
         g2.setFont(getFont().deriveFont(Font.PLAIN, 11f));
-        g2.drawString("Клик — поставить, Esc — отмена", x + 8, y + h - 8);
+        g2.drawString(UiText.get("blockDiagram", "place.hint"), x + 8, y + h - 8);
     }
 
     /** Стрелки клавиатуры двигают выделенные незакреплённые блоки на {@code dx, dy} (10 px; с Shift — 50). Одна запись
@@ -2003,7 +1996,7 @@ public class SchemaCanvasPanel extends JPanel {
         double[] b = exporter.exportContentBounds(1, 1);
         double width = b[2] - b[0], height = b[3] - b[1];
         if (!Double.isFinite(width) || !Double.isFinite(height) || width > 10_000_000 || height > 10_000_000) {
-            throw new IllegalArgumentException("Слишком большие границы схемы для превью");
+            throw new IllegalArgumentException(UiText.get("blockDiagram", "preview.tooLarge"));
         }
         double scale = Math.min(1, Math.min(maxWidth / (width * 1.1 + 2), maxHeight / (height * 1.1 + 2)));
         return exporter.renderImageWithMargin(1, 1, renderScreenWiring, scale);
@@ -2047,7 +2040,7 @@ public class SchemaCanvasPanel extends JPanel {
         if (ns.isEmpty() && es.isEmpty()) {
             g2.setColor(style.mutedText);
             g2.setFont(getFont().deriveFont(14f));
-            String msg = "Схема пока пуста. Добавьте узлы оборудования справа.";
+            String msg = UiText.get("blockDiagram", "canvas.empty");
             g2.drawString(msg, MARGIN, MARGIN + 20);
             return;
         }
@@ -2167,7 +2160,7 @@ public class SchemaCanvasPanel extends JPanel {
                 g2.setStroke(new BasicStroke(1f));
                 g2.drawRoundRect(chip.x, chip.y, chip.width, chip.height, 8, 8);
                 g2.setColor(hasLabel || selected ? style.labelChipText : style.labelChipTextEmpty);
-                String text = hasLabel ? display : "+ подпись";
+                String text = hasLabel ? display : UiText.get("blockDiagram", "label.add");
                 Font edgeLabelFont = edgeFont(edge);
                 g2.setFont(edgeLabelFont);
                 g2.drawString(text, chip.x + 7, chip.y + chip.height - g2.getFontMetrics().getDescent() - 2);
@@ -2237,7 +2230,7 @@ public class SchemaCanvasPanel extends JPanel {
 
             String title = n.getType() == SchemaNodeType.SCREEN ? resolveScreenLabel(n) : n.getLabel();
             if (title == null || title.isEmpty()) {
-                title = model.categoryLabel(n.getType());
+                title = model.categoryDisplayLabel(n.getType());
             }
             title = withConverterModeTag(n, withControllerLegendTag(n, title));
             g2.setColor(style.titleText);
@@ -2287,7 +2280,7 @@ public class SchemaCanvasPanel extends JPanel {
                 drawNodeSockets(g2, n);
                 drawEdgeBundleMarkers(g2, n, es);
             } else {
-                drawClipped(g2, model.categoryLabel(n.getType()), (int) n.getX() + 8, (int) n.getY() + 38, nw - 16);
+                drawClipped(g2, model.categoryDisplayLabel(n.getType()), (int) n.getX() + 8, (int) n.getY() + 38, nw - 16);
             }
 
             paintLoadBadge(g2, n, nodeLoad);
@@ -2307,7 +2300,7 @@ public class SchemaCanvasPanel extends JPanel {
 
     String resolveScreenLabel(SchemaNode n) {
         Screen scr = screenById(n.getScreenRefId());
-        return scr != null ? scr.getName() : "(экран удалён)";
+        return scr != null ? scr.getName() : UiText.get("blockDiagram", "screen.deleted");
     }
 
     String withControllerLegendTag(SchemaNode n, String title) {
@@ -2900,10 +2893,10 @@ public class SchemaCanvasPanel extends JPanel {
         }
         StringBuilder sb = new StringBuilder(base);
         if (port.getPhaseCount() > 1) {
-            sb.append(" · ").append(port.getPhaseCount()).append("ф");
+            sb.append(" · ").append(port.getPhaseCount()).append(UiText.get("blockDiagram", "unit.phase"));
         }
         if (port.getBreakerAmps() != null) {
-            sb.append(" · авт. ").append(formatAmps(port.getBreakerAmps())).append("А");
+            sb.append(UiText.get("blockDiagram", "breaker")).append(formatAmps(port.getBreakerAmps())).append(UiText.get("blockDiagram", "unit.amp"));
         }
         return sb.toString();
     }
@@ -3166,7 +3159,7 @@ public class SchemaCanvasPanel extends JPanel {
         StringBuilder sb = new StringBuilder();
         sb.append(totalCount).append('×').append(sharedType);
         if (lengthConsistent && sharedLength != null && sharedLength > 0) {
-            sb.append(", ").append(UiKit.fmt(sharedLength)).append("м");
+            sb.append(", ").append(UiKit.fmt(sharedLength)).append(UiText.get("blockDiagram", "unit.meter"));
         }
         return sb.toString();
     }

@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service.schemalayout;
 
+import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
+
 import com.vjstb.ledscheme.model.NodeSide;
 import java.util.List;
 
@@ -56,7 +58,7 @@ public final class EdgeBundles {
      *  идёт прямо в гнездо, без общего ствола, см. класс-javadoc). */
     public static Bundle bundleFor(double pinX, double pinY, NodeSide side, int count) {
         if (count < 2) {
-            throw new IllegalArgumentException("Пучок из " + count + " связей не имеет смысла (нужно ≥ 2)");
+            throw new IllegalArgumentException(modelMessage("bundle.minEdges", count));
         }
         double[] dir = OrthogonalRouter.outward(side);
         double[] pin = {pinX, pinY};

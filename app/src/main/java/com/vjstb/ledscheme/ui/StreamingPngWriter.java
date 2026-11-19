@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
 import java.awt.image.SinglePixelPackedSampleModel;
@@ -48,7 +49,7 @@ public final class StreamingPngWriter implements AutoCloseable {
 
     public StreamingPngWriter(File target, int width, int height, boolean alpha) throws IOException {
         if (width <= 0 || height <= 0) {
-            throw new IllegalArgumentException("Размер PNG должен быть положительным: " + width + "×" + height);
+            throw new IllegalArgumentException(UiText.get("exportErrors", "png.dimensions", width, height));
         }
         // Та же защита, что в PixelGridRenderer.writePng: папку могли удалить после открытия
         // диалога предпросмотра — гарантируем её прямо перед записью.
@@ -102,10 +103,10 @@ public final class StreamingPngWriter implements AutoCloseable {
     /** Дописывает строки {@code 0..rows-1} полосы {@code strip} (ширина полосы = ширине PNG). */
     public void writeRows(BufferedImage strip, int rows) throws IOException {
         if (strip.getWidth() != width) {
-            throw new IllegalArgumentException("Ширина полосы " + strip.getWidth() + " ≠ " + width);
+            throw new IllegalArgumentException(UiText.get("exportErrors", "png.stripWidth", strip.getWidth(), width));
         }
         if (rows > strip.getHeight()) {
-            throw new IllegalArgumentException("В полосе " + strip.getHeight() + " строк, запрошено " + rows);
+            throw new IllegalArgumentException(UiText.get("exportErrors", "png.stripRows", strip.getHeight(), rows));
         }
         // Быстрый путь: полосы, которые создаёт MaskImage, — TYPE_INT_RGB/ARGB с плотной
         // раскладкой; читаем массив напрямую вместо getRGB по строке (на 30000 px в ширину это
@@ -125,7 +126,7 @@ public final class StreamingPngWriter implements AutoCloseable {
         boolean opaqueSource = type == BufferedImage.TYPE_INT_RGB;
         for (int y = 0; y < rows; y++) {
             if (rowsWritten >= height) {
-                throw new IllegalStateException("Все " + height + " строк PNG уже записаны");
+                throw new IllegalStateException(UiText.get("exportErrors", "png.allRows", height));
             }
             int[] row;
             int off;
@@ -159,7 +160,7 @@ public final class StreamingPngWriter implements AutoCloseable {
     public void close() throws IOException {
         try {
             if (rowsWritten != height) {
-                throw new IOException("Записано " + rowsWritten + " строк из " + height);
+                throw new IOException(UiText.get("exportErrors", "png.incomplete", rowsWritten, height));
             }
             deflate.finish();
             deflate.flush();

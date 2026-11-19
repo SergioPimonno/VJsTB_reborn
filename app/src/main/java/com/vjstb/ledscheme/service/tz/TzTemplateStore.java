@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.tz;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.TzTemplate;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -51,7 +52,7 @@ public final class TzTemplateStore {
     public void save(List<TzTemplate> templates) throws IOException {
         File dir = file.getParentFile();
         if (dir != null && !dir.isDirectory() && !dir.mkdirs()) {
-            throw new IOException("Нет каталога " + dir);
+            throw new IOException(UiText.get("sceneMediaUi", "briefStore.noDirectory", dir));
         }
         File tmp = new File(file.getPath() + ".tmp");
         MAPPER.writerWithDefaultPrettyPrinter().writeValue(tmp, templates);

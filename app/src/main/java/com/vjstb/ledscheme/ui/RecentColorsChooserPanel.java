@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -182,7 +183,7 @@ public class RecentColorsChooserPanel extends AbstractColorChooserPanel {
         List<Color> recent = listOf(channel);
         if (recent.isEmpty()) {
             grid.setLayout(new BorderLayout());
-            grid.add(new JLabel("Пока пусто — выбранные цвета появятся здесь"), BorderLayout.NORTH);
+            grid.add(new JLabel(UiText.get("cabinetControls", "colors.empty")), BorderLayout.NORTH);
             return;
         }
         grid.setLayout(new GridLayout(0, COLS, 4, 4));
@@ -201,7 +202,7 @@ public class RecentColorsChooserPanel extends AbstractColorChooserPanel {
 
     @Override
     public String getDisplayName() {
-        return "Недавние";
+        return UiText.get("cabinetControls", "colors.recent");
     }
 
     @Override

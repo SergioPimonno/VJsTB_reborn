@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
 import com.vjstb.ledscheme.settings.SettingsManager;
 import com.vjstb.ledscheme.update.VersionManifest;
 import java.awt.BorderLayout;
@@ -29,13 +31,13 @@ public class UpdateNoticeDialog extends JDialog {
     }
 
     private UpdateNoticeDialog(Window owner, SettingsManager settings, VersionManifest.Entry newest) {
-        super(owner, "Доступно обновление", ModalityType.MODELESS);
+        super(owner, libraryText("updateAvailable"), ModalityType.MODELESS);
 
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
 
-        JLabel title = new JLabel("Доступна версия " + newest.version());
+        JLabel title = new JLabel(libraryText("update.available", newest.version()));
         title.setAlignmentX(LEFT_ALIGNMENT);
         content.add(title);
         content.add(Box.createVerticalStrut(6));
@@ -49,12 +51,12 @@ public class UpdateNoticeDialog extends JDialog {
         }
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton later = new JButton("Позже");
+        JButton later = new JButton(libraryText("later"));
         later.addActionListener(e -> {
             settings.setDismissedUpdateVersion(newest.version());
             dispose();
         });
-        JButton updateNow = new JButton("Обновить сейчас");
+        JButton updateNow = new JButton(libraryText("updateNow"));
         updateNow.addActionListener(e -> {
             dispose();
             UpdateDialog.show(owner, settings);

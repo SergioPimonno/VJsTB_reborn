@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.tz;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.service.tz.TzDocument.Element;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
@@ -51,8 +52,7 @@ public final class TzPdfWriter {
     public static void write(TzDocument doc, OutputStream out) throws IOException {
         File regular = findFont(doc.fontName(), false);
         if (regular == null) {
-            throw new IOException("Не найден шрифт с кириллицей для PDF (искали «" + doc.fontName()
-                    + "», Arial, DejaVu Sans, Liberation Sans)");
+            throw new IOException(UiText.get("sceneMediaUi", "briefPdf.fontMissing", doc.fontName()));
         }
         File bold = findFont(doc.fontName(), true);
         File mono = findMono();

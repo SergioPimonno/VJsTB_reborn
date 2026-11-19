@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
 import com.vjstb.ledscheme.model.CableLengthProfile;
 import com.vjstb.ledscheme.model.SchemaMode;
 import java.awt.BorderLayout;
@@ -52,7 +54,7 @@ public class CableLengthProfileDialog extends JDialog {
      *  WireLabelDialog, до сохранения в библиотеку). */
     public CableLengthProfileDialog(Window owner, CableLengthProfile existing, SchemaMode initialMode,
                                      String initialName) {
-        super(owner, existing == null ? "Новый каталог длин кабеля" : "Редактирование каталога длин",
+        super(owner, existing == null ? libraryText("newCableLengthCatalog") : libraryText("editCableLengthCatalog"),
                 ModalityType.APPLICATION_MODAL);
         existingId = existing != null ? existing.getId() : null;
         if (existing != null) {
@@ -76,22 +78,22 @@ public class CableLengthProfileDialog extends JDialog {
         JPanel top = new JPanel();
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
         JPanel modeRow = new JPanel(new GridLayout(0, 2, 6, 4));
-        modeRow.add(new JLabel("Режим"));
+        modeRow.add(new JLabel(libraryText("mode")));
         modeRow.add(modeCombo);
         top.add(modeRow);
         top.add(Box.createVerticalStrut(6));
         JPanel nameRow = new JPanel(new BorderLayout(6, 0));
-        nameRow.add(new JLabel("Метка типа провода (как в подписи связи схемы)"), BorderLayout.NORTH);
+        nameRow.add(new JLabel(libraryText("cableTypeLabelAsShownOnDiagram")), BorderLayout.NORTH);
         nameRow.add(nameField, BorderLayout.CENTER);
         top.add(nameRow);
         top.add(Box.createVerticalStrut(8));
         JPanel marginRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        marginRow.add(new JLabel("Запас при округлении, %:"));
+        marginRow.add(new JLabel(libraryText("roundingAllowance")));
         marginRow.add(marginSpinner);
         MathFields.enableExpressions(marginSpinner);
         top.add(marginRow);
         top.add(Box.createVerticalStrut(8));
-        top.add(new JLabel("Доступные длины катушек, м:"));
+        top.add(new JLabel(libraryText("availableReelLengthsM")));
         content.add(top, BorderLayout.NORTH);
 
         JScrollPane lengthsScroll = new JScrollPane(lengthsList);
@@ -99,9 +101,9 @@ public class CableLengthProfileDialog extends JDialog {
         content.add(lengthsScroll, BorderLayout.CENTER);
 
         JPanel addRow = new JPanel(new BorderLayout(6, 0));
-        newLengthField.putClientProperty("JTextField.placeholderText", "например, 20…");
+        newLengthField.putClientProperty("JTextField.placeholderText", libraryText("length.example"));
         addRow.add(newLengthField, BorderLayout.CENTER);
-        JButton addLength = new JButton("+ Добавить длину");
+        JButton addLength = new JButton(libraryText("addLength"));
         addLength.addActionListener(e -> addLength());
         newLengthField.addActionListener(e -> addLength());
         addRow.add(addLength, BorderLayout.EAST);
@@ -116,7 +118,7 @@ public class CableLengthProfileDialog extends JDialog {
         south.setLayout(new BoxLayout(south, BoxLayout.Y_AXIS));
         south.add(addRow);
         JPanel removeRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
-        JButton removeLength = new JButton("Удалить длину");
+        JButton removeLength = new JButton(libraryText("removeLength"));
         removeLength.addActionListener(e -> removeSelectedLength.run());
         UiKit.bindDeleteKey(lengthsList, removeSelectedLength);
         removeRow.add(removeLength);
@@ -124,9 +126,9 @@ public class CableLengthProfileDialog extends JDialog {
 
         JPanel bottom = new JPanel(new BorderLayout());
         bottom.add(south, BorderLayout.CENTER);
-        JButton ok = new JButton("Сохранить");
+        JButton ok = new JButton(libraryText("save"));
         ok.addActionListener(e -> onOk());
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(libraryText("cancel"));
         cancel.addActionListener(e -> { result = null; dispose(); });
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         buttons.add(cancel);
@@ -152,7 +154,7 @@ public class CableLengthProfileDialog extends JDialog {
             lengthsModel.addElement(value);
             newLengthField.setText("");
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this, "Длина должна быть положительным числом", "Проверка данных",
+            JOptionPane.showMessageDialog(this, libraryText("enterAPositiveLength"), libraryText("checkInput"),
                     JOptionPane.WARNING_MESSAGE);
         }
     }
@@ -160,12 +162,12 @@ public class CableLengthProfileDialog extends JDialog {
     private void onOk() {
         String name = nameField.getText().trim();
         if (name.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Укажите метку типа провода", "Проверка данных",
+            JOptionPane.showMessageDialog(this, libraryText("enterACableTypeLabel"), libraryText("checkInput"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (lengthsModel.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Добавьте хотя бы одну доступную длину", "Проверка данных",
+            JOptionPane.showMessageDialog(this, libraryText("addAtLeastOneAvailableLength"), libraryText("checkInput"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }

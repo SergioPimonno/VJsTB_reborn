@@ -45,6 +45,13 @@ class SettingsDialogTest {
             SettingsDialog d = new SettingsDialog(null, settings);
             try {
                 assertTrue(d.sectionCount() >= 6, "разделы показаны списком слева");
+                assertTrue(d.visibleLabels().contains("Язык интерфейса"));
+                d.search("English");
+                assertTrue(d.visibleLabels().contains("Язык интерфейса"));
+                JComboBox<?> language = (JComboBox<?>) d.controlFor("Язык интерфейса");
+                language.setSelectedItem("English");
+                assertEquals("en", newSettings(dir.toFile()).getSettings().getInterfaceLanguage());
+                d.search("");
 
                 d.showSection(SettingsDialog.WIRING);
                 List<String> labels = d.visibleLabels();

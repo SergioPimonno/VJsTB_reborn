@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.sync;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
@@ -48,7 +49,7 @@ public class ClientBackupClient {
                 .build();
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() / 100 != 2) {
-            throw new IOException("Сервер отклонил резервную копию (" + fileKind + "): HTTP " + response.statusCode());
+            throw new IOException(UiText.get("clientErrors", "backup.rejected", fileKind, response.statusCode()));
         }
     }
 
@@ -65,8 +66,7 @@ public class ClientBackupClient {
             return null;
         }
         if (response.statusCode() / 100 != 2) {
-            throw new IOException("Не удалось получить резервную копию (" + fileKind + "): HTTP "
-                    + response.statusCode());
+            throw new IOException(UiText.get("clientErrors", "backup.fetch", fileKind, response.statusCode()));
         }
         return MAPPER.readValue(response.body(), BackupDto.class);
     }

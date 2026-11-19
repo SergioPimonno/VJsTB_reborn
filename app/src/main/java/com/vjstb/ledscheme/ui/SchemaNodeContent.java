@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.CardPort;
@@ -106,12 +108,13 @@ final class SchemaNodeContent {
     String screenMeta(SchemaNode n) {
         Screen scr = panel.screenById(n.getScreenRefId());
         if (scr == null) {
-            return "ссылка недействительна";
+            return UiText.get("stageDetails", "node.invalidLink");
         }
         if (panel.mode == SchemaMode.POWER) {
             String sockets = inSocketsSummary(n.getPowerConnectors());
-            return scr.getCols() + "×" + scr.getRows() + " каб. · " + panel.model.powerChainsTouchingScreen(scr).size()
-                    + " вводных" + (sockets.isEmpty() ? "" : " (" + sockets + ")");
+            return UiText.get("stageDetails", "node.power", scr.getCols(), scr.getRows(),
+                    panel.model.powerChainsTouchingScreen(scr).size(),
+                    (sockets.isEmpty() ? "" : " (" + sockets + ")"));
         }
         // Резерв порта (витая пара) подразумевается по умолчанию на используемом
         // контроллере — в блок-схеме площадки это лишняя детализация, не нужно
@@ -131,9 +134,10 @@ final class SchemaNodeContent {
                 break;
             }
         }
-        return "портов: " + panel.model.effectiveSignalPortCount(scr) + " · " + panel.model.signalChainsTouchingScreen(scr).size()
-                + " вводных" + (signalSockets.isEmpty() ? "" : " (" + signalSockets + ")")
-                + (controllerBackups > 0 ? " · резерв контроллера: " + controllerBackups : "");
+        return UiText.get("stageDetails", "node.signal", panel.model.effectiveSignalPortCount(scr),
+                panel.model.signalChainsTouchingScreen(scr).size(),
+                (signalSockets.isEmpty() ? "" : " (" + signalSockets + ")"),
+                (controllerBackups > 0 ? UiText.get("stageDetails", "node.backups", controllerBackups) : ""));
     }
 
     /** Краткая сводка ВХОДНЫХ гнёзд узла-экрана вида «2×PowerCon, 1×Ethernet» —
@@ -257,13 +261,13 @@ final class SchemaNodeContent {
         int maxY = (int) n.getY() + nh - 4;
         int tableW = nw - 16;
         if (panel.mode == SchemaMode.POWER) {
-            panel.drawClipped(g2, "легенда портов доступна в режиме «Сигнал»", left, top, tableW);
+            panel.drawClipped(g2, UiText.get("stageDetails", "legend.signalOnly"), left, top, tableW);
             return;
         }
         Scene scene = panel.model.getCurrentScene();
         List<AppModel.SignalPortLegendRow> rows = scene != null ? panel.model.signalPortLegendRows(scene) : List.of();
         if (rows.isEmpty()) {
-            panel.drawClipped(g2, "нет расключённых экранов", left, top, tableW);
+            panel.drawClipped(g2, UiText.get("stageDetails", "legend.empty"), left, top, tableW);
             return;
         }
         Graphics2D clipped = (Graphics2D) g2.create();
@@ -272,7 +276,7 @@ final class SchemaNodeContent {
         Font boldFont = base.deriveFont(Font.BOLD);
 
         clipped.setFont(boldFont);
-        int col1W = clipped.getFontMetrics().stringWidth("Экран");
+        int col1W = clipped.getFontMetrics().stringWidth(UiText.get("stageDetails", "legend.screen"));
         clipped.setFont(base);
         java.awt.FontMetrics regularFm = clipped.getFontMetrics();
         for (AppModel.SignalPortLegendRow row : rows) {
@@ -304,7 +308,7 @@ final class SchemaNodeContent {
         int headH = boldFm.getHeight() + vPad * 2;
         clipped.setColor(new Color(0, 0, 0, 200));
         int hb = tableTop + vPad + boldFm.getAscent();
-        clipped.drawString(clipToWidth(clipped, "Экран", x1 - x0 - cellPad * 2), x0 + cellPad, hb);
+        clipped.drawString(clipToWidth(clipped, UiText.get("stageDetails", "legend.screen"), x1 - x0 - cellPad * 2), x0 + cellPad, hb);
         clipped.drawString(clipToWidth(clipped, "Main", col2W - cellPad * 2), x1 + cellPad, hb);
         clipped.drawString(clipToWidth(clipped, "Backup", col3W - cellPad * 2), x2 + cellPad, hb);
         clipped.setFont(base);
@@ -344,7 +348,7 @@ final class SchemaNodeContent {
         clipped.drawLine(x2, tableTop, x2, tableBottom);
         if (shown < rows.size()) {
             clipped.setColor(new Color(0, 0, 0, 150));
-            clipped.drawString("… ещё строк: " + (rows.size() - shown) + " (увеличьте блок)", x0 + cellPad,
+            clipped.drawString(UiText.get("stageDetails", "legend.more", (rows.size() - shown)), x0 + cellPad,
                     Math.min((int) n.getY() + nh - 4, tableBottom + lineH));
         }
         clipped.dispose();
@@ -411,7 +415,8 @@ final class SchemaNodeContent {
      *  ролям (запрос 2026-11-16: «легенда должна работать по цветам кабелей, а не их ролям»). */
     void legendRows(Scene scene, String sheetId, List<String> labels, List<Color> colors) {
         java.util.LinkedHashMap<String, Color> typed = new java.util.LinkedHashMap<>();
-        java.util.LinkedHashMap<String, Color> untyped = new java.util.LinkedHashMap<>();
+        record LegendRow(String displayLabel, Color color) {}
+        java.util.LinkedHashMap<String, LegendRow> untyped = new java.util.LinkedHashMap<>();
         for (SchemaEdge e : panel.model.schemaEdgesOfSheet(scene, sheetId)) {
             if (e.getMode() != panel.mode || e.getColor() != null) {
                 continue;
@@ -422,15 +427,18 @@ final class SchemaNodeContent {
                 continue;
             }
             CardPort fromPort = panel.findPort(e.getFromNodeId(), e.getFromPortId());
+            String key;
             String label;
             if (panel.mode == SchemaMode.POWER) {
-                label = fromPort != null ? fromPort.getConnectorType() : null;
+                key = fromPort != null ? fromPort.getConnectorType() : null;
+                label = key;
             } else {
                 InterfaceRole role = panel.roleOf(panel.nodeById(e.getFromNodeId()), fromPort);
-                label = role != null ? role.getLabel() : null;
+                key = role != null ? role.getLabel() : null;
+                label = role != null ? SettingsChoices.label(role) : null;
             }
             if (label != null && !label.isBlank()) {
-                untyped.putIfAbsent(label, panel.edgeDefaultColor(e));
+                untyped.putIfAbsent(key, new LegendRow(label, panel.edgeDefaultColor(e)));
             }
         }
         for (var en : typed.entrySet()) {
@@ -439,8 +447,8 @@ final class SchemaNodeContent {
         }
         for (var en : untyped.entrySet()) {
             if (!typed.containsKey(en.getKey())) {
-                labels.add(en.getKey());
-                colors.add(en.getValue());
+                labels.add(en.getValue().displayLabel());
+                colors.add(en.getValue().color());
             }
         }
     }
@@ -449,7 +457,7 @@ final class SchemaNodeContent {
      *  цвет назначен вручную. */
     void showCableColorsDialog() {
         java.awt.Window owner = javax.swing.SwingUtilities.getWindowAncestor(panel);
-        javax.swing.JDialog dlg = new javax.swing.JDialog(owner, "Цвета кабелей", java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        javax.swing.JDialog dlg = new javax.swing.JDialog(owner, UiText.get("stageDetails", "cables.colors"), java.awt.Dialog.ModalityType.APPLICATION_MODAL);
         java.util.LinkedHashSet<String> types = new java.util.LinkedHashSet<>();
         for (com.vjstb.ledscheme.model.CableType ct : panel.model.cableTypesForMode(panel.mode)) {
             if (ct.getLabel() != null && !ct.getLabel().isBlank()) {
@@ -470,24 +478,24 @@ final class SchemaNodeContent {
         gc.insets = new java.awt.Insets(3, 4, 3, 4);
         gc.gridy = 0;
         if (types.isEmpty()) {
-            rows.add(new javax.swing.JLabel("В библиотеке нет типов кабеля для этой схемы."), gc);
+            rows.add(new javax.swing.JLabel(UiText.get("stageDetails", "cables.empty")), gc);
         }
         for (String type : types) {
             javax.swing.JLabel name = new javax.swing.JLabel(type);
             javax.swing.JButton swatch = new javax.swing.JButton();
             swatch.setPreferredSize(new java.awt.Dimension(56, 24));
-            javax.swing.JButton reset = new javax.swing.JButton("По роли");
-            reset.setToolTipText("Вернуть цвет по роли или номиналу разъёма");
+            javax.swing.JButton reset = new javax.swing.JButton(UiText.get("stageDetails", "cables.byRole"));
+            reset.setToolTipText(UiText.get("stageDetails", "cables.reset"));
             Runnable refresh = () -> {
                 Integer rgb = panel.settings.activeProfile().getSchemaCableLineColor(type);
                 swatch.setBackground(rgb != null ? new Color(rgb) : null);
-                swatch.setText(rgb != null ? "" : "авто");
+                swatch.setText(rgb != null ? "" : UiText.get("stageDetails", "cables.auto"));
                 reset.setEnabled(rgb != null);
             };
             refresh.run();
             swatch.addActionListener(ev -> {
                 Integer cur = panel.settings.activeProfile().getSchemaCableLineColor(type);
-                Color picked = javax.swing.JColorChooser.showDialog(dlg, "Цвет: " + type,
+                Color picked = javax.swing.JColorChooser.showDialog(dlg, UiText.get("stageDetails", "cables.colorFor", type),
                         cur != null ? new Color(cur) : panel.style.defaultEdgeColor);
                 if (picked != null) {
                     panel.settings.setSchemaCableLineColor(type, picked.getRGB());
@@ -513,8 +521,7 @@ final class SchemaNodeContent {
             rows.add(reset, gc);
             gc.gridy++;
         }
-        javax.swing.JLabel hint = new javax.swing.JLabel("<html><div panel.style='width:320px'>Цвет типа применяется ко всем связям"
-                + " этого типа, кроме тех, у которых цвет задан вручную.</div></html>");
+        javax.swing.JLabel hint = new javax.swing.JLabel(UiText.get("stageDetails", "cables.tip"));
         hint.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 12, 8, 12));
         dlg.getContentPane().add(new javax.swing.JScrollPane(rows), java.awt.BorderLayout.CENTER);
         dlg.getContentPane().add(hint, java.awt.BorderLayout.SOUTH);
@@ -545,7 +552,7 @@ final class SchemaNodeContent {
             legendRows(scene, n.getSheetId(), labels, colors);
         }
         if (labels.isEmpty()) {
-            panel.drawClipped(g2, "нет связей с определённым цветом", left, top, tableW);
+            panel.drawClipped(g2, UiText.get("stageDetails", "legend.noColors"), left, top, tableW);
             return;
         }
         Graphics2D clipped = (Graphics2D) g2.create();

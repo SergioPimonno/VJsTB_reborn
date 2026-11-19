@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.api.ApiRuntime;
 import com.vjstb.ledscheme.api.ApiScope;
 import com.vjstb.ledscheme.api.ApiSettings;
@@ -42,11 +43,11 @@ public class ApiSettingsDialog extends JDialog {
     private static ApiSettingsDialog open;
 
     private final ExternalApi api;
-    private final JCheckBox enabledBox = new JCheckBox("Включить внешний API");
+    private final JCheckBox enabledBox = new JCheckBox(UiText.get("apiSettings", "api.enable"));
     private final JSpinner portSpin = new JSpinner(new SpinnerNumberModel(ApiSettings.DEFAULT_PORT, 1024, 65535, 1));
     private final JLabel status = new JLabel(" ");
     private final DefaultTableModel tokensModel = new DefaultTableModel(
-            new Object[]{"Имя", "Права", "Создан", "Последний вызов"}, 0) {
+            new Object[]{UiText.get("apiSettings", "api.name"), UiText.get("apiSettings", "api.permissions"), UiText.get("apiSettings", "api.created"), UiText.get("apiSettings", "api.lastCall")}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
@@ -54,7 +55,7 @@ public class ApiSettingsDialog extends JDialog {
     };
     private final JTable tokensTable = new JTable(tokensModel);
     private final DefaultTableModel journalModel = new DefaultTableModel(
-            new Object[]{"Время", "Кто", "Операция", "Статус", "мс", "Ревизия", "Сообщение"}, 0) {
+            new Object[]{UiText.get("apiSettings", "api.time"), UiText.get("apiSettings", "api.caller"), UiText.get("apiSettings", "api.operation"), UiText.get("apiSettings", "api.status"), UiText.get("apiSettings", "api.ms"), UiText.get("apiSettings", "api.revision"), UiText.get("apiSettings", "api.message")}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
@@ -74,18 +75,18 @@ public class ApiSettingsDialog extends JDialog {
     }
 
     ApiSettingsDialog(Window owner, ExternalApi api) {
-        super(owner, "Внешний API", ModalityType.MODELESS);
+        super(owner, UiText.get("apiSettings", "api"), ModalityType.MODELESS);
         this.api = api;
         AgentVisuals.attach(api);
         MathFields.enableExpressions(portSpin);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
         JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("Доступ", buildAccessTab());
-        tabs.addTab("Журнал", buildJournalTab());
-        tabs.addTab("Курсоры агентов", buildCursorsTab());
+        tabs.addTab(UiText.get("apiSettings", "api.access"), buildAccessTab());
+        tabs.addTab(UiText.get("apiSettings", "api.log"), buildJournalTab());
+        tabs.addTab(UiText.get("apiSettings", "api.cursors"), buildCursorsTab());
 
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(UiText.get("apiSettings", "close"));
         close.addActionListener(e -> dispose());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         buttons.add(close);
@@ -117,9 +118,7 @@ public class ApiSettingsDialog extends JDialog {
 
         JPanel top = new JPanel();
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
-        JLabel intro = new JLabel("<html><body style='width:640px'>Локальный API для ИИ-агентов, n8n и скриптов: "
-                + "они читают и правят проекты этого приложения. Доступ — только с этого компьютера "
-                + "(127.0.0.1) и только по токену. Каждая правка через API — отдельный шаг отмены «API: …».</body></html>");
+        JLabel intro = new JLabel(UiText.get("apiSettings", "api.help"));
         intro.setAlignmentX(LEFT_ALIGNMENT);
         top.add(intro);
         top.add(Box.createVerticalStrut(8));
@@ -130,11 +129,11 @@ public class ApiSettingsDialog extends JDialog {
         // Галочка действует сразу (2026-11-16: пользователь поставил её, не нажал «Применить» — API так и не запустился,
         // а ИИ-агент долго искал, почему порт закрыт). «Применить» нужна только для смены порта.
         enabledBox.addActionListener(e -> applyServer());
-        row.add(new JLabel("Порт:"));
+        row.add(new JLabel(UiText.get("apiSettings", "api.port")));
         portSpin.setEditor(new JSpinner.NumberEditor(portSpin, "#"));
         row.add(portSpin);
-        JButton apply = new JButton("Применить порт");
-        apply.setToolTipText("Сохранить порт и перезапустить API на нём");
+        JButton apply = new JButton(UiText.get("apiSettings", "api.applyPort"));
+        apply.setToolTipText(UiText.get("apiSettings", "api.applyPort.tip"));
         apply.addActionListener(e -> applyServer());
         row.add(apply);
         top.add(row);
@@ -145,7 +144,7 @@ public class ApiSettingsDialog extends JDialog {
         exportRow.setAlignmentX(LEFT_ALIGNMENT);
         JTextField exportPath = new JTextField(api.settings().exportDirectory().toString(), 42);
         exportPath.setEditable(false);
-        JButton exportFolder = new JButton("Папка экспорта…");
+        JButton exportFolder = new JButton(UiText.get("apiSettings", "api.exportFolder.button"));
         exportFolder.addActionListener(e -> {
             javax.swing.JFileChooser chooser = new javax.swing.JFileChooser(api.settings().exportDirectory().toFile());
             chooser.setFileSelectionMode(javax.swing.JFileChooser.DIRECTORIES_ONLY);
@@ -157,7 +156,7 @@ public class ApiSettingsDialog extends JDialog {
                     exportPath.setText(api.settings().exportDirectory().toString());
                 } catch (Exception ex) {
                     api.settings().setExportDirectory(previous);
-                    JOptionPane.showMessageDialog(this, ex.getMessage(), "Папка экспорта", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("apiSettings", "api.exportFolder"), JOptionPane.ERROR_MESSAGE);
                 }
             }
         });
@@ -167,13 +166,13 @@ public class ApiSettingsDialog extends JDialog {
         p.add(top, BorderLayout.NORTH);
 
         JPanel tokens = new JPanel(new BorderLayout(0, 4));
-        tokens.add(new JLabel("Токены (значение показывается один раз — при создании):"), BorderLayout.NORTH);
+        tokens.add(new JLabel(UiText.get("apiSettings", "api.tokens")), BorderLayout.NORTH);
         tokens.add(new JScrollPane(tokensTable), BorderLayout.CENTER);
         JPanel tb = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        JButton create = new JButton("Создать токен");
+        JButton create = new JButton(UiText.get("apiSettings", "api.createToken"));
         create.addActionListener(e -> createToken());
-        JButton revoke = new JButton("Отозвать");
-        revoke.setToolTipText("Удалить выбранный токен: клиенты с ним перестанут получать доступ сразу");
+        JButton revoke = new JButton(UiText.get("apiSettings", "api.revoke"));
+        revoke.setToolTipText(UiText.get("apiSettings", "api.revoke.tip"));
         revoke.addActionListener(e -> revokeToken());
         tb.add(create);
         tb.add(revoke);
@@ -185,7 +184,7 @@ public class ApiSettingsDialog extends JDialog {
     private JPanel buildCursorsTab() {
         JPanel panel = new JPanel(new BorderLayout(0, 12));
         panel.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
-        javax.swing.JComboBox<AgentVisuals.Mode> mode = new javax.swing.JComboBox<>(AgentVisuals.Mode.values());
+        javax.swing.JComboBox<AgentVisuals.Mode> mode = SettingsChoices.combo(AgentVisuals.Mode.values());
         mode.setSelectedItem(AgentVisuals.mode());
         mode.setEnabled(com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.AGENT_VISUALIZER));
         boolean[] resetting = {false};
@@ -195,24 +194,12 @@ public class ApiSettingsDialog extends JDialog {
             catch (IOException ex) {
                 resetting[0] = true;
                 try { mode.setSelectedItem(AgentVisuals.mode()); } finally { resetting[0] = false; }
-                JOptionPane.showMessageDialog(this, "Не удалось сохранить режим курсоров", "Курсоры агентов", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, UiText.get("apiSettings", "api.cursorSaveError"), UiText.get("apiSettings", "api.cursors"), JOptionPane.ERROR_MESSAGE);
             }
         });
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        row.add(new JLabel("Визуализация:")); row.add(mode); panel.add(row, BorderLayout.NORTH);
-        panel.add(new JLabel("<html><body style='width:610px'>"
-                + "<b>Цветные курсоры в Сетапе и на блок-схемах</b><br><br>"
-                + "У каждого подключённого агента — имя, цвет и подпись операции. Несколько одновременных вызовов "
-                + "одного подключения объединяются в один курсор. Одновременно видны до шести курсоров.<br><br>"
-                + "Курсор следует за экраном или блоком, указанным в операции. Если объект вне текущего вида "
-                + "или конкретная цель неизвестна, подпись показывается у края холста. Мышь, выделение, фокус "
-                + "и положение вида инженера не меняются.<br><br>"
-                + "«Обдумывает» и процент появляются только по сообщению агента через agent.presence. "
-                + "Это короткий публичный этап, а не доступ к внутренним рассуждениям. Если сообщение устарело, "
-                + "анимация прекращается; молчание не считается работой или отключением.<br><br>"
-                + "Для нескольких независимых агентов задайте отдельные токены с понятными именами. "
-                + "Без новых сообщений курсоры скрываются; в экспортные изображения они не входят. "
-                + "Модуль «Курсоры агентов» можно отключить в Настройках → Модули.</body></html>"), BorderLayout.CENTER);
+        row.add(new JLabel(UiText.get("apiSettings", "api.visualization"))); row.add(mode); panel.add(row, BorderLayout.NORTH);
+        panel.add(new JLabel(UiText.get("apiSettings", "api.cursorHelp")), BorderLayout.CENTER);
         return panel;
     }
 
@@ -222,7 +209,7 @@ public class ApiSettingsDialog extends JDialog {
         JTable t = new JTable(journalModel);
         t.setAutoCreateRowSorter(true);
         p.add(new JScrollPane(t), BorderLayout.CENTER);
-        p.add(new JLabel("Последние 200 вызовов, свежие сверху. Журнал не сохраняется между запусками."),
+        p.add(new JLabel(UiText.get("apiSettings", "api.logHelp")),
                 BorderLayout.SOUTH);
         return p;
     }
@@ -233,7 +220,7 @@ public class ApiSettingsDialog extends JDialog {
             api.settings().setPort(((Number) portSpin.getValue()).intValue());
             api.settings().save();
         } catch (IOException | IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, "Не удалось сохранить: " + ex.getMessage(), "Внешний API",
+            JOptionPane.showMessageDialog(this, UiText.get("apiSettings", "api.saveFailed", ex.getMessage()), UiText.get("apiSettings", "api"),
                     JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -245,13 +232,13 @@ public class ApiSettingsDialog extends JDialog {
     void refreshStatus() {
         String text;
         if (!com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.EXTERNAL_API)) {
-            text = "Модуль «Внешний API» выключен (Настройки → Модули).";
+            text = UiText.get("apiSettings", "api.moduleOff");
         } else if (api.isRunning()) {
-            text = "Работает: " + api.baseUrl() + " — проверка: GET " + api.baseUrl() + "capabilities с токеном.";
+            text = UiText.get("apiSettings", "api.running", api.baseUrl());
         } else if (api.lastError() != null) {
-            text = "Не запущен: " + api.lastError();
+            text = UiText.get("apiSettings", "api.stopped", api.lastError());
         } else {
-            text = "Выключен.";
+            text = UiText.get("apiSettings", "api.disabled");
         }
         status.setText("<html><body style='width:640px'>" + escape(text) + "</body></html>");
     }
@@ -275,19 +262,19 @@ public class ApiSettingsDialog extends JDialog {
 
     private void createToken() {
         JTextField name = new JTextField(24);
-        JCheckBox read = new JCheckBox("Чтение (read)", true);
+        JCheckBox read = new JCheckBox(UiText.get("apiSettings", "api.read"), true);
         read.setEnabled(false);
-        JCheckBox write = new JCheckBox("Правка проектов (write)");
-        JCheckBox export = new JCheckBox("Экспорт файлов (export)");
+        JCheckBox write = new JCheckBox(UiText.get("apiSettings", "api.write"));
+        JCheckBox export = new JCheckBox(UiText.get("apiSettings", "api.export"));
         JPanel form = new JPanel();
         form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
-        form.add(new JLabel("Имя (кто будет пользоваться, например «Claude» или «n8n»):"));
+        form.add(new JLabel(UiText.get("apiSettings", "api.tokenName")));
         form.add(name);
         form.add(Box.createVerticalStrut(6));
         form.add(read);
         form.add(write);
         form.add(export);
-        if (JOptionPane.showConfirmDialog(this, form, "Новый токен", JOptionPane.OK_CANCEL_OPTION,
+        if (JOptionPane.showConfirmDialog(this, form, UiText.get("apiSettings", "api.newToken"), JOptionPane.OK_CANCEL_OPTION,
                 JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
             return;
         }
@@ -302,14 +289,14 @@ public class ApiSettingsDialog extends JDialog {
         try {
             t = api.settings().createToken(name.getText(), scopes);
         } catch (IOException | IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, "Не удалось создать токен: " + ex.getMessage(), "Внешний API",
+            JOptionPane.showMessageDialog(this, UiText.get("apiSettings", "api.createFailed", ex.getMessage()), UiText.get("apiSettings", "api"),
                     JOptionPane.ERROR_MESSAGE);
             return;
         }
         refreshTokens();
         showNewToken(t.token());
         if (!enabledBox.isSelected() && JOptionPane.showConfirmDialog(this,
-                "Внешний API сейчас выключен — токен не будет работать. Включить?", "Внешний API",
+                UiText.get("apiSettings", "api.enablePrompt"), UiText.get("apiSettings", "api"),
                 JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
             enabledBox.setSelected(true);
             applyServer();
@@ -319,16 +306,15 @@ public class ApiSettingsDialog extends JDialog {
     private void showNewToken(String token) {
         JTextField field = new JTextField(token, 48);
         field.setEditable(false);
-        JButton copy = new JButton("Копировать");
+        JButton copy = new JButton(UiText.get("apiSettings", "copy"));
         copy.addActionListener(e -> Toolkit.getDefaultToolkit().getSystemClipboard()
                 .setContents(new StringSelection(token), null));
         JPanel p = new JPanel(new BorderLayout(6, 6));
-        p.add(new JLabel("<html><body style='width:480px'>Скопируйте токен сейчас — повторно его показать нельзя "
-                + "(хранится только отпечаток). Передайте его клиенту в заголовке «Authorization: Bearer …».</body></html>"),
+        p.add(new JLabel(UiText.get("apiSettings", "api.copyHelp")),
                 BorderLayout.NORTH);
         p.add(field, BorderLayout.CENTER);
         p.add(copy, BorderLayout.EAST);
-        JOptionPane.showMessageDialog(this, p, "Токен создан", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(this, p, UiText.get("apiSettings", "api.tokenCreated"), JOptionPane.INFORMATION_MESSAGE);
     }
 
     private void revokeToken() {
@@ -337,14 +323,14 @@ public class ApiSettingsDialog extends JDialog {
             return;
         }
         ApiSettings.TokenRecord t = shownTokens.get(row);
-        if (JOptionPane.showConfirmDialog(this, "Отозвать токен «" + t.name + "»? Клиенты с ним потеряют доступ.",
-                "Внешний API", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
+        if (JOptionPane.showConfirmDialog(this, UiText.get("apiSettings", "api.confirmRevoke", t.name),
+                UiText.get("apiSettings", "api"), JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
             return;
         }
         try {
             api.settings().revoke(t.id);
         } catch (IOException ex) {
-            JOptionPane.showMessageDialog(this, "Не удалось сохранить: " + ex.getMessage(), "Внешний API",
+            JOptionPane.showMessageDialog(this, UiText.get("apiSettings", "api.saveFailed", ex.getMessage()), UiText.get("apiSettings", "api"),
                     JOptionPane.ERROR_MESSAGE);
         }
         refreshTokens();

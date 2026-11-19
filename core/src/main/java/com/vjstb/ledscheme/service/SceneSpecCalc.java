@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.CableLengthProfile;
@@ -64,7 +66,13 @@ public final class SceneSpecCalc {
 
     /** Строка листа «Коммутация — сводная»: {@code lengthM == null} — куска нет (не
      *  зарегистрированный тип провода или пустой каталог), {@code note} — пояснение. */
-    public record WirePurchaseRow(String modeLabel, String wireType, Double lengthM, int[] counts, String note) {
+    public record WirePurchaseRow(String modeLabel, WireType type, Double lengthM, int[] counts, String note,
+                                  boolean missingLength) {
+        public WirePurchaseRow(String modeLabel, String wireType, Double lengthM, int[] counts, String note) {
+            this(modeLabel, new WireType(null, wireType, null), lengthM, counts, note, false);
+        }
+
+        public String wireType() { return type.label(); }
     }
 
     /** Строка листа «Коммутация — сплайсовка»: {@code lineCounts} линий требуемой длины
@@ -74,7 +82,12 @@ public final class SceneSpecCalc {
 
     /** Итог по типу провода для листа «Общий список»: число линий и их суммарный метраж
      *  по колонкам; {@code unit} — готовая подпись единицы. */
-    public record WireTotalRow(String modeLabel, String wireType, int[] lineCounts, double[] lengthsM, String unit) {
+    public record WireTotalRow(String modeLabel, WireType type, int[] lineCounts, double[] lengthsM, String unit) {
+        public WireTotalRow(String modeLabel, String wireType, int[] lineCounts, double[] lengthsM, String unit) {
+            this(modeLabel, new WireType(null, wireType, null), lineCounts, lengthsM, unit);
+        }
+
+        public String wireType() { return type.label(); }
     }
 
     /** Строка «Коммутация» листа «Общий список»: наименование уже включает длину куска
@@ -87,22 +100,31 @@ public final class SceneSpecCalc {
     public record Wiring(List<WirePurchaseRow> purchase, List<WireSpliceRow> splices, int uncountedEdges) {
     }
 
-    /** Пояснение к позиции линий типа с каталогом длин, у которых длина не задана. */
-    static final String NO_LENGTH_NOTE = "длина не указана";
+    /** A named library cable and an unnamed line of the same displayed color are distinct items. */
+    public record WireType(SchemaMode mode, String name, Integer color) {
+        public WireType {
+            if (color != null) color = color & 0xFFFFFF;
+        }
 
-    /** Начало «типа провода» неподписанной связи, см. {@link #unknownTypeLabel}. */
-    private static final String UNKNOWN_TYPE = "неизвестный тип";
+        // Rows constructed with the original public constructor only have per-sheet counts.
+        // Recover their mode from the sheet itself, independently of the supplied display label.
+        private WireType inSheets(List<SheetData> sheets, int[] counts) {
+            if (mode != null) return this;
+            for (int col = 0; col < Math.min(counts.length, sheets.size()); col++) {
+                if (counts[col] > 0) return new WireType(sheets.get(col).mode(), name, color);
+            }
+            return this;
+        }
+
+        String label() { return name == null ? unknownTypeLabel(color) : name; }
+    }
 
     /** Тип провода для связи без подписи: «неизвестный тип, цвет красный (#E00000)»;
      *  {@code rgb == null} — линия нарисована цветом пресета по умолчанию (его RGB зависит от
      *  темы, поэтому в спецификацию не выносится). */
     static String unknownTypeLabel(Integer rgb) {
-        return UNKNOWN_TYPE + ", " + (rgb == null ? "цвет по умолчанию"
-                : "цвет " + colorName(rgb) + " (#" + String.format("%06X", rgb & 0xFFFFFF) + ")");
-    }
-
-    private static boolean isUnknownType(String wireType) {
-        return wireType != null && wireType.startsWith(UNKNOWN_TYPE);
+        return rgb == null ? modelMessage("wire.defaultColor")
+                : modelMessage("wire.unknownColor", colorName(rgb), String.format("%06X", rgb & 0xFFFFFF));
     }
 
     /** Грубое русское название цвета по тону/насыщенности — чтобы в Excel было читаемо
@@ -113,39 +135,39 @@ public final class SceneSpecCalc {
         int b = rgb & 0xFF;
         float[] hsb = java.awt.Color.RGBtoHSB(r, g, b, null);
         if (hsb[2] < 0.2f) {
-            return "чёрный";
+            return modelMessage("color.black");
         }
         if (hsb[1] < 0.15f) {
-            return hsb[2] > 0.85f ? "белый" : "серый";
+            return hsb[2] > 0.85f ? modelMessage("color.white") : modelMessage("color.gray");
         }
         float h = hsb[0] * 360f;
         if (h < 15 || h >= 345) {
-            return "красный";
+            return modelMessage("color.red");
         }
         if (h < 40) {
-            return hsb[2] < 0.7f ? "коричневый" : "оранжевый";
+            return hsb[2] < 0.7f ? modelMessage("color.brown") : modelMessage("color.orange");
         }
         if (h < 70) {
-            return "жёлтый";
+            return modelMessage("color.yellow");
         }
         if (h < 170) {
-            return "зелёный";
+            return modelMessage("color.green");
         }
         if (h < 200) {
-            return "голубой";
+            return modelMessage("color.cyan");
         }
         if (h < 260) {
-            return "синий";
+            return modelMessage("color.blue");
         }
         if (h < 290) {
-            return "фиолетовый";
+            return modelMessage("color.purple");
         }
-        return "розовый";
+        return modelMessage("color.pink");
     }
 
     /** Подпись режима в первой колонке листов спецификации. */
     public static String modeLabel(SchemaMode mode) {
-        return mode == SchemaMode.POWER ? "Питание" : "Сигнал";
+        return mode == SchemaMode.POWER ? modelMessage("wire.mode.power") : modelMessage("wire.mode.signal");
     }
 
     // ---- сбор данных сцены ----
@@ -235,7 +257,8 @@ public final class SceneSpecCalc {
      *  разных схем — одна строка, числа в разных колонках. */
     public static List<EquipmentRow> equipment(List<SheetData> sheets,
             Function<SchemaNodeType, String> categoryLabel) {
-        Map<List<String>, int[]> rows = new LinkedHashMap<>();
+        record EquipmentKey(SchemaMode mode, String typeLabel, String label) {}
+        Map<EquipmentKey, int[]> rows = new LinkedHashMap<>();
         for (int col = 0; col < sheets.size(); col++) {
             SheetData sheet = sheets.get(col);
             for (SchemaNode n : sheet.nodes()) {
@@ -244,13 +267,13 @@ public final class SceneSpecCalc {
                 }
                 String typeLabel = categoryLabel.apply(n.getType());
                 String label = n.getLabel() == null || n.getLabel().isBlank() ? typeLabel : n.getLabel();
-                rows.computeIfAbsent(List.of(modeLabel(sheet.mode()), typeLabel, label),
+                rows.computeIfAbsent(new EquipmentKey(sheet.mode(), typeLabel, label),
                         k -> new int[sheets.size()])[col]++;
             }
         }
         List<EquipmentRow> result = new ArrayList<>();
         for (var e : rows.entrySet()) {
-            result.add(new EquipmentRow(e.getKey().get(0), e.getKey().get(1), e.getKey().get(2), e.getValue()));
+            result.add(new EquipmentRow(modeLabel(e.getKey().mode()), e.getKey().typeLabel(), e.getKey().label(), e.getValue()));
         }
         return result;
     }
@@ -258,7 +281,7 @@ public final class SceneSpecCalc {
     // ---- кабели схемы: подписанные связи и связи пучка без подписи ----
 
     /** Один учитываемый кабель(и): тип провода, число линий, метраж одной линии (null — не задан). */
-    private record Wire(String type, int count, Double lengthM) {
+    private record Wire(WireType type, int count, Double lengthM) {
     }
 
     private record WireList(List<Wire> wires, int uncounted) {
@@ -281,14 +304,14 @@ public final class SceneSpecCalc {
         int uncounted = 0;
         for (SchemaEdge edge : edges) {
             if (edge.hasStructuredWire()) {
-                wires.add(new Wire(edge.getWireType(), edge.getWireCount(), edge.getLengthM()));
+                wires.add(new Wire(new WireType(sheet.mode(), edge.getWireType(), null), edge.getWireCount(), edge.getLengthM()));
                 continue;
             }
             String inherited = inheritedBundleType(edge, edges);
             if (inherited != null) {
-                wires.add(new Wire(inherited, 1, null));
+                wires.add(new Wire(new WireType(sheet.mode(), inherited, null), 1, null));
             } else if (colorOf != null) {
-                wires.add(new Wire(unknownTypeLabel(colorOf.apply(sheet, edge)), 1, null));
+                wires.add(new Wire(new WireType(sheet.mode(), null, colorOf.apply(sheet, edge)), 1, null));
             } else {
                 uncounted++;
             }
@@ -361,7 +384,7 @@ public final class SceneSpecCalc {
         int n = sheets.size();
         int uncounted = 0;
         // (режим -> тип провода -> [линии по колонкам])
-        Map<SchemaMode, Map<String, List<List<double[]>>>> byMode = new LinkedHashMap<>();
+        Map<SchemaMode, Map<WireType, List<List<double[]>>>> byMode = new LinkedHashMap<>();
         for (SchemaMode mode : new SchemaMode[]{SchemaMode.POWER, SchemaMode.SIGNAL}) {
             byMode.put(mode, new LinkedHashMap<>());
         }
@@ -386,15 +409,16 @@ public final class SceneSpecCalc {
         for (var modeEntry : byMode.entrySet()) {
             String modeLabel = modeLabel(modeEntry.getKey());
             for (var typeEntry : modeEntry.getValue().entrySet()) {
-                String wireType = typeEntry.getKey();
+                WireType wireType = typeEntry.getKey();
                 List<List<double[]>> perColumn = typeEntry.getValue();
-                CableLengthProfile profile = profileOf.apply(wireType);
-                Double fixed = profile == null ? adapterFixedLengthOf.apply(wireType) : null;
+                CableLengthProfile profile = wireType.name() == null ? null : profileOf.apply(wireType.name());
+                Double fixed = profile == null && wireType.name() != null ? adapterFixedLengthOf.apply(wireType.name()) : null;
 
                 // Строки этого типа провода — в порядке первого появления; ключ строки —
                 // вид позиции (+ длина куска), чтобы одинаковые позиции схем сливались.
                 Map<String, WirePurchaseRow> rows = new LinkedHashMap<>();
-                Map<String, WireSpliceRow> spliceRows = new LinkedHashMap<>();
+                record SpliceKey(double lengthM, List<CableSpecCalc.Piece> pieces) {}
+                Map<SpliceKey, WireSpliceRow> spliceRows = new LinkedHashMap<>();
                 double[] freeLengths = new double[n];
                 for (int col = 0; col < n; col++) {
                     List<double[]> lines = perColumn.get(col);
@@ -410,7 +434,7 @@ public final class SceneSpecCalc {
                     if (profile == null) {
                         if (fixed != null) {
                             addPurchase(rows, "fixed:" + fixed, modeLabel, wireType, fixed, n, col, totalCount,
-                                    "переходник, фиксированная длина");
+                                    modelMessage("wire.fixedLength"));
                         } else {
                             addPurchase(rows, "free", modeLabel, wireType, null, n, col, totalCount, null);
                             freeLengths[col] = totalLength;
@@ -429,7 +453,7 @@ public final class SceneSpecCalc {
                         }
                     }
                     if (unsizedCount > 0) {
-                        addPurchase(rows, "nolen", modeLabel, wireType, null, n, col, unsizedCount, NO_LENGTH_NOTE);
+                        addPurchase(rows, "nolen", modeLabel, wireType, null, n, col, unsizedCount, modelMessage("wire.noLength"));
                     }
                     CableSpecCalc.Breakdown breakdown = CableSpecCalc.breakdown(sized, profile);
                     for (var byLen : breakdown.countByRoundedLengthM().entrySet()) {
@@ -438,7 +462,7 @@ public final class SceneSpecCalc {
                     }
                     if (breakdown.uncoveredCount() > 0) {
                         addPurchase(rows, "uncovered", modeLabel, wireType, null, n, col,
-                                breakdown.uncoveredCount(), "каталог длин пуст — докупите бухты вручную");
+                                breakdown.uncoveredCount(), modelMessage("wire.noLengths"));
                     }
                     for (CableSpecCalc.SpliceInfo splice : breakdown.spliced()) {
                         StringBuilder kit = new StringBuilder();
@@ -446,18 +470,18 @@ public final class SceneSpecCalc {
                             if (kit.length() > 0) {
                                 kit.append(" + ");
                             }
-                            kit.append(piece.count()).append('×').append(fmt(piece.lengthM())).append(" м");
+                            kit.append(modelMessage("wire.kitPiece", piece.count(), fmt(piece.lengthM())));
                         }
-                        String key = splice.rawLengthM() + "|" + kit;
+                        var key = new SpliceKey(splice.rawLengthM(), splice.pieces());
                         spliceRows.computeIfAbsent(key,
-                                k -> new WireSpliceRow(modeLabel, wireType, splice.rawLengthM(), new int[n],
+                                k -> new WireSpliceRow(modeLabel, wireType.name(), splice.rawLengthM(), new int[n],
                                         kit.toString())).lineCounts()[col] += splice.lineCount();
                     }
                 }
                 WirePurchaseRow free = rows.get("free");
                 if (free != null) {
-                    rows.put("free", new WirePurchaseRow(free.modeLabel(), free.wireType(), null, free.counts(),
-                            isUnknownType(wireType) ? "тип не указан на связи" : freeNote(columns, freeLengths)));
+                    rows.put("free", new WirePurchaseRow(free.modeLabel(), wireType, null, free.counts(),
+                            wireType.name() == null ? modelMessage("wire.unspecifiedType") : freeNote(columns, freeLengths), false));
                 }
                 purchase.addAll(rows.values());
                 splices.addAll(spliceRows.values());
@@ -466,9 +490,9 @@ public final class SceneSpecCalc {
         return new Wiring(purchase, splices, uncounted);
     }
 
-    private static void addPurchase(Map<String, WirePurchaseRow> rows, String key, String modeLabel, String wireType,
+    private static void addPurchase(Map<String, WirePurchaseRow> rows, String key, String modeLabel, WireType wireType,
             Double lengthM, int n, int col, int count, String note) {
-        rows.computeIfAbsent(key, k -> new WirePurchaseRow(modeLabel, wireType, lengthM, new int[n], note))
+        rows.computeIfAbsent(key, k -> new WirePurchaseRow(modeLabel, wireType, lengthM, new int[n], note, "nolen".equals(key)))
                 .counts()[col] += count;
     }
 
@@ -479,17 +503,17 @@ public final class SceneSpecCalc {
         double sum = 0;
         for (int i = 0; i < lengths.length; i++) {
             if (lengths[i] > 0) {
-                parts.add(columns.get(i).title() + " — " + fmt(lengths[i]) + " м");
+                parts.add(modelMessage("wire.sheetLength", columns.get(i).title(), fmt(lengths[i])));
                 sum += lengths[i];
             }
         }
         if (sum == 0) {
-            return "не зарегистрирован в библиотеке, длина не задана";
+            return modelMessage("wire.noLibraryOrLength");
         }
         if (parts.size() <= 1) {
-            return "не зарегистрирован в библиотеке — суммарно " + fmt(sum) + " м";
+            return modelMessage("wire.unregisteredTotal", fmt(sum));
         }
-        return "не зарегистрирован в библиотеке — суммарно: " + String.join("; ", parts);
+        return modelMessage("wire.unregisteredTotals", String.join("; ", parts));
     }
 
     /** Строки «Коммутация» листа «Общий список» (запрос 2026-10-04: «общая спецификация на то и
@@ -505,27 +529,29 @@ public final class SceneSpecCalc {
      *  Порядок типов сохраняется (питание, затем сигнал). */
     public static List<WireSpecRow> wireSpecRows(Wiring wiring, List<SheetData> sheets,
             Function<String, CableLengthProfile> profileOf, BiFunction<SheetData, SchemaEdge, Integer> colorOf) {
-        Map<String, List<WirePurchaseRow>> byType = new LinkedHashMap<>();
+        Map<WireType, List<WirePurchaseRow>> byType = new LinkedHashMap<>();
         for (WirePurchaseRow r : wiring.purchase()) {
-            byType.computeIfAbsent(r.modeLabel() + ": " + r.wireType(), k -> new ArrayList<>()).add(r);
+            byType.computeIfAbsent(r.type().inSheets(sheets, r.counts()), k -> new ArrayList<>()).add(r);
         }
-        Map<String, WireTotalRow> totals = new LinkedHashMap<>();
+        Map<WireType, WireTotalRow> totals = new LinkedHashMap<>();
         for (WireTotalRow t : wireTotals(sheets, colorOf)) {
-            totals.put(t.modeLabel() + ": " + t.wireType(), t);
+            totals.put(t.type(), t);
         }
         List<WireSpecRow> result = new ArrayList<>();
         for (var entry : byType.entrySet()) {
             WirePurchaseRow first = entry.getValue().get(0);
-            if (profileOf.apply(first.wireType()) == null) {
+            String mode = entry.getKey().mode() == null ? first.modeLabel() : modeLabel(entry.getKey().mode());
+            String label = mode + ": " + first.wireType();
+            if (first.type().name() == null || profileOf.apply(first.type().name()) == null) {
                 WireTotalRow t = totals.get(entry.getKey());
                 if (t != null) {
                     boolean anyLength = false;
                     for (double len : t.lengthsM()) {
                         anyLength |= len > 0;
                     }
-                    result.add(new WireSpecRow(t.modeLabel(), entry.getKey(), t.lineCounts(),
-                            isUnknownType(t.wireType()) ? "шт"
-                                    : anyLength ? t.unit() : "шт линий (" + NO_LENGTH_NOTE + ")"));
+                    result.add(new WireSpecRow(t.modeLabel(), label, t.lineCounts(),
+                            t.type().name() == null ? modelMessage("wire.pieces")
+                                    : anyLength ? t.unit() : modelMessage("wire.lineCountNote", modelMessage("wire.noLength"))));
                 }
                 continue;
             }
@@ -534,14 +560,14 @@ public final class SceneSpecCalc {
                     java.util.Comparator.nullsLast(Double::compare)));
             for (WirePurchaseRow r : rows) {
                 if (r.lengthM() != null) {
-                    result.add(new WireSpecRow(r.modeLabel(), entry.getKey() + " — " + fmt(r.lengthM()) + " м",
-                            r.counts(), "шт"));
-                } else if (NO_LENGTH_NOTE.equals(r.note())) {
-                    result.add(new WireSpecRow(r.modeLabel(), entry.getKey() + " (" + NO_LENGTH_NOTE + ")",
-                            r.counts(), "шт линий"));
+                    result.add(new WireSpecRow(mode, modelMessage("wire.sheetLength", label, fmt(r.lengthM())),
+                            r.counts(), modelMessage("wire.pieces")));
+                } else if (r.missingLength()) {
+                    result.add(new WireSpecRow(mode, label + " (" + modelMessage("wire.noLength") + ")",
+                            r.counts(), modelMessage("wire.lineCount")));
                 } else {
-                    result.add(new WireSpecRow(r.modeLabel(), entry.getKey(), r.counts(),
-                            "шт линий (" + r.note() + ")"));
+                    result.add(new WireSpecRow(mode, label, r.counts(),
+                            modelMessage("wire.lineCountNote", r.note())));
                 }
             }
         }
@@ -563,7 +589,7 @@ public final class SceneSpecCalc {
             BiFunction<SheetData, SchemaEdge, Integer> colorOf) {
         List<Column> columns = columns(sheets);
         int n = sheets.size();
-        Map<String, WireTotalRow> rows = new LinkedHashMap<>();
+        Map<WireType, WireTotalRow> rows = new LinkedHashMap<>();
         for (SchemaMode mode : new SchemaMode[]{SchemaMode.POWER, SchemaMode.SIGNAL}) {
             for (int col = 0; col < n; col++) {
                 SheetData sheet = sheets.get(col);
@@ -571,7 +597,7 @@ public final class SceneSpecCalc {
                     continue;
                 }
                 for (Wire w : wiresOf(sheet, colorOf).wires()) {
-                    WireTotalRow row = rows.computeIfAbsent(modeLabel(mode) + ": " + w.type(),
+                    WireTotalRow row = rows.computeIfAbsent(w.type(),
                             k -> new WireTotalRow(modeLabel(mode), w.type(), new int[n], new double[n], null));
                     row.lineCounts()[col] += w.count();
                     row.lengthsM()[col] += (w.lengthM() != null ? w.lengthM() : 0) * w.count();
@@ -584,13 +610,13 @@ public final class SceneSpecCalc {
             double sum = 0;
             for (int i = 0; i < n; i++) {
                 if (row.lineCounts()[i] > 0) {
-                    parts.add(columns.get(i).title() + " — " + fmt(row.lengthsM()[i]) + " м");
+                    parts.add(modelMessage("wire.sheetLength", columns.get(i).title(), fmt(row.lengthsM()[i])));
                     sum += row.lengthsM()[i];
                 }
             }
-            String unit = parts.size() <= 1 ? "шт линий (~" + fmt(sum) + " м суммарно)"
-                    : "шт линий (~" + String.join("; ", parts) + ")";
-            result.add(new WireTotalRow(row.modeLabel(), row.wireType(), row.lineCounts(), row.lengthsM(), unit));
+            String unit = parts.size() <= 1 ? modelMessage("wire.lineLength", fmt(sum))
+                    : modelMessage("wire.lineLengths", String.join("; ", parts));
+            result.add(new WireTotalRow(row.modeLabel(), row.type(), row.lineCounts(), row.lengthsM(), unit));
         }
         return result;
     }

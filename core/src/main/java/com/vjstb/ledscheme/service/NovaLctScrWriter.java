@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.ControllerInstance;
@@ -346,7 +348,7 @@ public final class NovaLctScrWriter {
         }
         CabinetType defaultType = workspace != null ? workspace.cabinetTypeById(screen.getCabinetTypeId()) : null;
         if (defaultType == null) {
-            return List.of("у экрана не задан тип кабинета");
+            return List.of(modelMessage("nova.missingType"));
         }
         return ScreenLogic.complexReasons(screen, defaultType, workspace,
                 recs != null ? portKeysOf(screen, recs) : null);
@@ -1084,7 +1086,7 @@ public final class NovaLctScrWriter {
      *  затронутый случай). */
     public static byte[] writeStandardMultiScreen(List<ScreenBlock> screens) {
         if (screens == null || screens.isEmpty()) {
-            throw new IllegalArgumentException("Нужен хотя бы один экран");
+            throw new IllegalArgumentException(modelMessage("nova.screenRequired"));
         }
         int screenCount = screens.size();
         CellKey originKey = new CellKey(0, 0);
@@ -1410,7 +1412,7 @@ public final class NovaLctScrWriter {
      *  (Sending Card, Port), как раньше. */
     public static byte[] writeMixedMultiScreen(List<MixedScreen> screensIn, boolean keepOrder) {
         if (screensIn == null || screensIn.isEmpty()) {
-            throw new IllegalArgumentException("Нужен хотя бы один экран");
+            throw new IllegalArgumentException(modelMessage("nova.screenRequired"));
         }
         List<MixedScreen> screens = new ArrayList<>(screensIn);
         if (!keepOrder) {

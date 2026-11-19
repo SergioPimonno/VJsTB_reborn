@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Cursor;
@@ -47,7 +49,7 @@ public final class ExportProgressDialog implements AutoCloseable {
     private final JDialog dialog;
     private final JProgressBar bar;
     private final JLabel label = new JLabel(" ");
-    private final JButton cancelButton = new JButton("Отмена");
+    private final JButton cancelButton = new JButton(UiText.get("stageOutput", "cancel"));
     private final Component owner;
     private int done;
     private volatile boolean cancelled;
@@ -67,7 +69,7 @@ public final class ExportProgressDialog implements AutoCloseable {
         cancelButton.addActionListener(e -> {
             cancelled = true;
             cancelButton.setEnabled(false);
-            cancelButton.setText("Отменяется");
+            cancelButton.setText(UiText.get("stageOutput", "progress.cancelling"));
         });
         JPanel south = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         south.add(cancelButton);
@@ -80,7 +82,7 @@ public final class ExportProgressDialog implements AutoCloseable {
         if (owner != null) {
             owner.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         }
-        step("Подготовка…", false);
+        step(UiText.get("stageOutput", "progress.preparing"), false);
     }
 
     /** Отмечает начало очередного шага (файла) и сразу перерисовывает окно. */
@@ -117,7 +119,7 @@ public final class ExportProgressDialog implements AutoCloseable {
      */
     public <T> T runInBackground(String what, BackgroundTask<T> task) throws Exception {
         if (cancelled) {
-            throw new CancellationException("Экспорт отменён");
+            throw new CancellationException(UiText.get("stageOutput", "progress.cancelled"));
         }
         MaskImage.WriteProgress progress = new MaskImage.WriteProgress() {
             private int lastPercent = -1;
@@ -171,8 +173,7 @@ public final class ExportProgressDialog implements AutoCloseable {
                 }
                 if (cause instanceof OutOfMemoryError oom) {
                     // Понятный текст вместо падения EDT: вызывающие показывают getMessage().
-                    throw new java.io.IOException("Недостаточно памяти: " + what
-                            + ". Закройте другие программы или уменьшите размер канваса.", oom);
+                    throw new java.io.IOException(UiText.get("stageOutput", "progress.memory", what), oom);
                 }
                 if (cause instanceof Error err) {
                     throw err;

@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ReceiverCardType;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -37,7 +40,7 @@ public class ReceiverCardTypeDialog extends JDialog {
     private ReceiverCardType result;
 
     public ReceiverCardTypeDialog(Window owner, ReceiverCardType existing) {
-        super(owner, existing == null ? "Новая приёмная карта" : "Редактирование приёмной карты",
+        super(owner, existing == null ? libraryText("newReceivingCard") : libraryText("editReceivingCard"),
                 ModalityType.APPLICATION_MODAL);
         this.existing = existing;
         if (existing != null) {
@@ -60,23 +63,23 @@ public class ReceiverCardTypeDialog extends JDialog {
         content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
         JPanel top = new JPanel();
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
-        top.add(row("Название", nameField));
-        top.add(row("Производитель", vendorField));
-        top.add(row("Компания (чья техника)", companyField));
-        top.add(row("Выходов на модули (шлейфов)", outputsField));
-        top.add(row("Длина шлейфа до модуля, мм (по прямой)", ribbonField));
-        top.add(row("Макс. ширина области, px", maxWidthField));
-        top.add(row("Макс. высота области, px", maxHeightField));
-        top.add(row("Макс. пикселей карты", maxPixelsField));
-        top.add(row("Мощность карты, Вт", powerField));
-        top.add(row("Вес, кг", weightField));
-        top.add(row("Заметки", new JScrollPane(notesArea)));
-        top.add(new JLabel("Пустое числовое поле — «не указано», такой параметр не проверяется."));
+        top.add(row(UiText.get("libraryForms", "receiver.name"), nameField));
+        top.add(row(UiText.get("libraryForms", "receiver.manufacturer"), vendorField));
+        top.add(row(UiText.get("libraryForms", "receiver.owner"), companyField));
+        top.add(row(UiText.get("libraryForms", "receiver.outputs"), outputsField));
+        top.add(row(UiText.get("libraryForms", "receiver.ribbonLength"), ribbonField));
+        top.add(row(UiText.get("libraryForms", "receiver.maxWidth"), maxWidthField));
+        top.add(row(UiText.get("libraryForms", "receiver.maxHeight"), maxHeightField));
+        top.add(row(UiText.get("libraryForms", "receiver.maxPixels"), maxPixelsField));
+        top.add(row(UiText.get("libraryForms", "receiver.power"), powerField));
+        top.add(row(UiText.get("libraryForms", "receiver.weight"), weightField));
+        top.add(row(UiText.get("libraryForms", "receiver.notes"), new JScrollPane(notesArea)));
+        top.add(new JLabel(libraryText("leaveANumericFieldBlankToExclude")));
         content.add(top, BorderLayout.NORTH);
 
-        JButton ok = new JButton("Сохранить");
+        JButton ok = new JButton(libraryText("save"));
         ok.addActionListener(e -> onOk());
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(libraryText("cancel"));
         cancel.addActionListener(e -> {
             result = null;
             dispose();
@@ -101,7 +104,7 @@ public class ReceiverCardTypeDialog extends JDialog {
     private void onOk() {
         String name = nameField.getText().trim();
         if (name.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Укажите название приёмной карты", "Проверка данных",
+            JOptionPane.showMessageDialog(this, libraryText("enterAReceivingCardName"), libraryText("checkInput"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -115,18 +118,18 @@ public class ReceiverCardTypeDialog extends JDialog {
             t.setName(name);
             t.setVendor(vendorField.getText().trim());
             t.setCompany(companyField.getText().trim());
-            t.setModuleOutputs(OptionalNumberFields.parseInt(outputsField, "Выходов на модули"));
-            t.setRibbonLengthMm(OptionalNumberFields.parse(ribbonField, "Длина шлейфа"));
-            t.setMaxWidthPx(OptionalNumberFields.parseInt(maxWidthField, "Макс. ширина"));
-            t.setMaxHeightPx(OptionalNumberFields.parseInt(maxHeightField, "Макс. высота"));
-            t.setMaxPixels(OptionalNumberFields.parseInt(maxPixelsField, "Макс. пикселей"));
-            t.setPowerW(OptionalNumberFields.parse(powerField, "Мощность"));
-            t.setWeightKg(OptionalNumberFields.parse(weightField, "Вес"));
+            t.setModuleOutputs(OptionalNumberFields.parseInt(outputsField, UiText.get("libraryForms", "receiver.field.outputs")));
+            t.setRibbonLengthMm(OptionalNumberFields.parse(ribbonField, UiText.get("libraryForms", "receiver.field.ribbon")));
+            t.setMaxWidthPx(OptionalNumberFields.parseInt(maxWidthField, UiText.get("libraryForms", "receiver.field.width")));
+            t.setMaxHeightPx(OptionalNumberFields.parseInt(maxHeightField, UiText.get("libraryForms", "receiver.field.height")));
+            t.setMaxPixels(OptionalNumberFields.parseInt(maxPixelsField, UiText.get("libraryForms", "receiver.field.pixels")));
+            t.setPowerW(OptionalNumberFields.parse(powerField, UiText.get("libraryForms", "receiver.field.power")));
+            t.setWeightKg(OptionalNumberFields.parse(weightField, UiText.get("libraryForms", "receiver.field.weight")));
             t.setNotes(notesArea.getText().trim());
             result = t;
             dispose();
         } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Проверка данных", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), libraryText("checkInput"), JOptionPane.WARNING_MESSAGE);
         }
     }
 

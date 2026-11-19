@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui.stage;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -14,28 +16,28 @@ import java.util.Set;
  * отметил, чтобы привычный пакет не разросся неожиданными файлами.
  */
 public enum OutputPart {
-    POWER("Питание — схемы расключения", true),
-    SIGNAL("Сигнал — схемы расключения", true),
-    MASKS("Маски экранов и канвасов", true),
-    TRANSPORT("Транспорт — схемы загрузки машин", true),
-    CONTROL_ROOM("Планер пультовой — раскладки", false),
-    SCREENS("Экраны — таблица экранов", false),
-    CONNECTION_MAP("Карта подключения модулей — карты и блоки питания", false),
-    RESOLUME("Пресеты Resolume", false),
-    AFTER_EFFECTS("Пресеты After Effects", false),
-    REPORT("Сводка по проекту", true),
-    SPEC("Спецификация оборудования", true);
+    POWER("part.power", true),
+    SIGNAL("part.signal", true),
+    MASKS("part.masks", true),
+    TRANSPORT("part.transport", true),
+    CONTROL_ROOM("part.controlRoom", false),
+    SCREENS("part.screens", false),
+    CONNECTION_MAP("part.modules", false),
+    RESOLUME("part.resolume", false),
+    AFTER_EFFECTS("part.afterEffects", false),
+    REPORT("part.report", true),
+    SPEC("part.spec", true);
 
-    private final String label;
+    private final String labelKey;
     private final boolean defaultOn;
 
-    OutputPart(String label, boolean defaultOn) {
-        this.label = label;
+    OutputPart(String labelKey, boolean defaultOn) {
+        this.labelKey = labelKey;
         this.defaultOn = defaultOn;
     }
 
     public String label() {
-        return label;
+        return UiText.get("stageOutput", labelKey);
     }
 
     /** Части, входящие в общий вывод, пока выбор не сохранён в профиле. */

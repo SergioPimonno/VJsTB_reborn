@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.Screen;
 
 import java.awt.BorderLayout;
@@ -42,21 +43,9 @@ public final class NovaLctScreenKindDialog extends JDialog {
     private Map<Screen, Boolean> result;
 
     private NovaLctScreenKindDialog(Window owner, List<Row> rows) {
-        super(owner, "Экспорт NovaLCT — как прописывать экраны", ModalityType.APPLICATION_MODAL);
+        super(owner, UiText.get("exportDialogs", "kind.title"), ModalityType.APPLICATION_MODAL);
 
-        JLabel criteria = new JLabel("<html><body style='width:620px'><b>Обычный (Standard) экран требует:</b>"
-                + "<br>• на одном порту — кабинеты одного размера (на РАЗНЫХ портах размеры могут отличаться);"
-                + "<br>• кабинеты стоят встык — без зазоров и наездов (смещения допустимы, если лишь подгоняют"
-                + " кабинеты вплотную);"
-                + "<br>• типы кабинетов неотличимы при записи: прямоугольные либо с галочкой «прописывать как"
-                + " стандартный кабинет»;"
-                + "<br>• в сетке экрана есть все ячейки (вырезанные — скрытые — допустимы), задан тип кабинета;"
-                + "<br>• в режиме «Объединить в 1 экран» — ещё и один размер кабинета на весь экран."
-                + "<br>• модульный экран: «кабинет» NovaLCT — приёмная карта размером с прямоугольник её модулей;"
-                + " карты разных размеров обязаны стоять сеткой (ряд — подряд встык, столбец — подряд встык)."
-                + "<br><br>Complex подходит для любой геометрии, но настраивается в NovaLCT заметно дольше."
-                + " Если выбрать «обычный» для экрана, не отвечающего критериям, размеры и положение кабинетов"
-                + " в NovaLCT будут отличаться от реальных.</body></html>");
+        JLabel criteria = new JLabel(UiText.get("exportDialogs", "kind.help"));
 
         JPanel list = new JPanel();
         list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
@@ -69,7 +58,7 @@ public final class NovaLctScreenKindDialog extends JDialog {
         scroll.getVerticalScrollBar().setUnitIncrement(16);
         scroll.setPreferredSize(new Dimension(660, Math.min(440, 90 + rows.size() * 130)));
 
-        JButton ok = new JButton("Далее");
+        JButton ok = new JButton(UiText.get("exportDialogs", "next"));
         ok.addActionListener(e -> {
             Map<Screen, Boolean> out = new LinkedHashMap<>();
             for (Map.Entry<Screen, JRadioButton> en : complexByScreen.entrySet()) {
@@ -78,7 +67,7 @@ public final class NovaLctScreenKindDialog extends JDialog {
             result = out;
             dispose();
         });
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(UiText.get("exportDialogs", "cancel"));
         cancel.addActionListener(e -> { result = null; dispose(); });
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         buttons.add(cancel);
@@ -103,15 +92,15 @@ public final class NovaLctScreenKindDialog extends JDialog {
                 BorderFactory.createLineBorder(Palette.BORDER),
                 BorderFactory.createEmptyBorder(6, 8, 6, 8)));
 
-        JLabel title = new JLabel("<html><b>" + escape(row.screen().getName()) + "</b> — определён как "
-                + (row.autoComplex() ? "<b>Complex</b>" : "обычный (Standard)") + "</html>");
+        JLabel title = new JLabel(UiText.get("exportDialogs", "kind.detected", escape(row.screen().getName()),
+                row.autoComplex() ? "<b>Complex</b>" : UiText.get("exportDialogs", "kind.standard")));
         p.add(title);
 
         StringBuilder html = new StringBuilder("<html><body style='width:600px'>");
         if (row.reasons().isEmpty()) {
-            html.append("Критериям обычного экрана отвечает.");
+            html.append(UiText.get("exportDialogs", "kind.eligible"));
         } else {
-            html.append("Причины:");
+            html.append(UiText.get("exportDialogs", "kind.reasons"));
             for (String reason : row.reasons()) {
                 html.append("<br>• ").append(escape(reason));
             }
@@ -121,8 +110,8 @@ public final class NovaLctScreenKindDialog extends JDialog {
         reasons.setForeground(row.reasons().isEmpty() ? Palette.MUTED : new Color(0xff, 0xa0, 0x00));
         p.add(reasons);
 
-        JRadioButton complex = new JRadioButton("Прописать как Complex", row.autoComplex());
-        JRadioButton standard = new JRadioButton("Прописать как обычный (Standard)", !row.autoComplex());
+        JRadioButton complex = new JRadioButton(UiText.get("exportDialogs", "kind.useComplex"), row.autoComplex());
+        JRadioButton standard = new JRadioButton(UiText.get("exportDialogs", "kind.useStandard"), !row.autoComplex());
         standard.setEnabled(row.canBeStandard());
         ButtonGroup group = new ButtonGroup();
         group.add(complex);

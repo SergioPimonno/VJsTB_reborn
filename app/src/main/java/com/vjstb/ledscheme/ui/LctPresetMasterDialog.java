@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.service.NovaLctCombineHelper;
@@ -106,16 +107,16 @@ public final class LctPresetMasterDialog extends JDialog {
     private final JSpinner colsSpinner;
     private final JSpinner rowsSpinner;
     private final JLabel statusLabel = new JLabel(" ");
-    private final JButton removeBtn = new JButton("Убрать с сетки");
-    private final JButton groupBtn = new JButton("Группировать");
-    private final JButton ungroupBtn = new JButton("Разгруппировать");
-    private final JButton okBtn = new JButton("Далее");
+    private final JButton removeBtn = new JButton(UiText.get("exportDialogs", "layout.remove"));
+    private final JButton groupBtn = new JButton(UiText.get("exportDialogs", "layout.group"));
+    private final JButton ungroupBtn = new JButton(UiText.get("exportDialogs", "layout.ungroup"));
+    private final JButton okBtn = new JButton(UiText.get("exportDialogs", "next"));
 
     private Result result;
 
     private LctPresetMasterDialog(Window owner, List<Screen> involvedScreens,
                                    List<NovaLctControllerResolver.CabinetRec> recs, int cabW, int cabH) {
-        super(owner, "LCTPresetMaster — размещение экранов", ModalityType.APPLICATION_MODAL);
+        super(owner, UiText.get("exportDialogs", "layout.title"), ModalityType.APPLICATION_MODAL);
 
         // Авто-раскладка при первом открытии: экраны слева направо по порядку --
         // не пустая сетка при первом показе (см. class-javadoc).
@@ -186,7 +187,7 @@ public final class LctPresetMasterDialog extends JDialog {
                 return;
             }
             if (!gridPanel.place(armed, col, row)) {
-                statusLabel.setText("Не помещается на сетке в этой позиции (пересечение или выход за границы)");
+                statusLabel.setText(UiText.get("exportDialogs", "layout.noRoom"));
                 return;
             }
             unplacedModel.removeElement(armed);
@@ -215,7 +216,7 @@ public final class LctPresetMasterDialog extends JDialog {
         });
 
         okBtn.addActionListener(e -> onOk());
-        JButton cancelBtn = new JButton("Отмена");
+        JButton cancelBtn = new JButton(UiText.get("exportDialogs", "cancel"));
         cancelBtn.addActionListener(e -> { result = null; dispose(); });
 
         JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
@@ -226,15 +227,14 @@ public final class LctPresetMasterDialog extends JDialog {
 
         JPanel side = new JPanel(new BorderLayout(0, 6));
         side.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 0));
-        side.add(new JLabel("Не размещены:"), BorderLayout.NORTH);
+        side.add(new JLabel(UiText.get("exportDialogs", "layout.unplaced")), BorderLayout.NORTH);
         JScrollPane listScroll = new JScrollPane(unplacedList);
         listScroll.setPreferredSize(new Dimension(180, 200));
         side.add(listScroll, BorderLayout.CENTER);
 
         JPanel groupHint = new JPanel();
         groupHint.setLayout(new BoxLayout(groupHint, BoxLayout.Y_AXIS));
-        groupHint.add(UiKit.muted("Ctrl+клик по экранам на сетке — выбрать несколько"
-                + " для объединения в один NovaLCT-экран (при экспорте «Отдельными экранами»)"));
+        groupHint.add(UiKit.muted(UiText.get("exportDialogs", "layout.group.tip")));
         JPanel groupButtons = new JPanel(new GridLayout(1, 2, 4, 0));
         groupButtons.add(groupBtn);
         groupButtons.add(ungroupBtn);
@@ -278,7 +278,7 @@ public final class LctPresetMasterDialog extends JDialog {
         for (int i = 0; i < CARD_PALETTE.length; i++) {
             legend.add(swatch(CARD_PALETTE[i], "Sending Card " + (i + 1)));
         }
-        legend.add(swatch(UNWIRED_COLOR, "Не расключено"));
+        legend.add(swatch(UNWIRED_COLOR, UiText.get("exportDialogs", "layout.unwired")));
         legend.add(swatch(BLANK_COLOR, "Blank"));
         return legend;
     }
@@ -303,11 +303,11 @@ public final class LctPresetMasterDialog extends JDialog {
             okBtn.setEnabled(false);
         } else if (!allPlaced) {
             statusLabel.setForeground(Palette.MUTED);
-            statusLabel.setText("Разместите все экраны на сетке (осталось: " + unplacedModel.size() + ")");
+            statusLabel.setText(UiText.get("exportDialogs", "layout.remaining", unplacedModel.size()));
             okBtn.setEnabled(false);
         } else {
             statusLabel.setForeground(Palette.MUTED);
-            statusLabel.setText("Blank-ячеек: " + gridPanel.blankCount());
+            statusLabel.setText(UiText.get("exportDialogs", "layout.blanks", gridPanel.blankCount()));
             okBtn.setEnabled(true);
         }
         groupBtn.setEnabled(gridPanel.canGroupSelected());
@@ -549,7 +549,7 @@ public final class LctPresetMasterDialog extends JDialog {
                     for (int r = slot.rowOffset(); r < slot.rowOffset() + s.getRows(); r++) {
                         Screen prev = owner.putIfAbsent(cellKey(c, r), s);
                         if (prev != null && prev != s) {
-                            return "Экраны «" + prev.getName() + "» и «" + s.getName() + "» перекрываются";
+                            return UiText.get("exportDialogs", "layout.overlap", prev.getName(), s.getName());
                         }
                     }
                 }

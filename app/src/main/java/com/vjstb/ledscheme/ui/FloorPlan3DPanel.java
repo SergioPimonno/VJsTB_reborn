@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.StructureText.structureText;
+
 import com.jogamp.opengl.GL2;
 import com.jogamp.opengl.GLAutoDrawable;
 import com.jogamp.opengl.GLCapabilities;
@@ -160,9 +162,8 @@ public class FloorPlan3DPanel extends JPanel {
     }
 
     private static JLabel unavailableLabel(Throwable t) {
-        JLabel msg = new JLabel("<html><center>3D недоступно на этой системе"
-                + (t != null ? "<br>(" + t.getClass().getSimpleName() + ")" : "")
-                + "<br>Переключитесь на «2D схема».</center></html>", SwingConstants.CENTER);
+        JLabel msg = new JLabel(structureText("floor.unavailable",
+                t != null ? "<br>(" + t.getClass().getSimpleName() + ")" : ""), SwingConstants.CENTER);
         msg.setForeground(Palette.MUTED);
         return msg;
     }
@@ -298,18 +299,16 @@ public class FloorPlan3DPanel extends JPanel {
         FloorCalc.FramePlacement target = pickAt(px, py, addMode);
         if (target == null) {
             if (addMode) {
-                statusListener.accept("Здесь раму поставить нельзя: позиция занята, выходит за край экрана или"
-                        + " накрывает скрытый кабинет.");
+                statusListener.accept(structureText("floor.invalidPosition"));
             }
             return;
         }
         if (model.getCurrentScreen() != screen) {
-            statusListener.accept("Правка доступна только для текущего экрана — выберите экран «" + screen.getName()
-                    + "» в списке.");
+            statusListener.accept(structureText("floor.selectScreen", screen.getName()));
             return;
         }
         if (model.toggleFloorFrameCell(screen, target.row(), target.col())) {
-            statusListener.accept(addMode ? "Рама добавлена (Ctrl+Z — отменить)." : "Рама убрана (Ctrl+Z — отменить).");
+            statusListener.accept(addMode ? structureText("floor.frameAdded") : structureText("floor.frameRemoved"));
         }
         hoveredGhost = null;
         hoveredFrame = null;

@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.PowerChain;
@@ -313,7 +315,7 @@ public class CanvasPanel extends JPanel {
         }
         Runnable action = split;
         JPopupMenu menu = new JPopupMenu();
-        JMenuItem item = new JMenuItem("Разорвать связь здесь");
+        JMenuItem item = new JMenuItem(UiText.get("stageCanvas", "chain.split"));
         item.addActionListener(ev -> action.run());
         menu.add(item);
         menu.show(this, e.getX(), e.getY());
@@ -459,7 +461,7 @@ public class CanvasPanel extends JPanel {
         if (scr == null) {
             g2.setColor(Palette.MUTED);
             g2.setFont(getFont().deriveFont(14f));
-            String msg = "Выберите или создайте экран, чтобы увидеть схему.";
+            String msg = UiText.get("stageCanvas", "screen.choose");
             int tw = g2.getFontMetrics().stringWidth(msg);
             g2.drawString(msg, Math.max(20, (getWidth() - tw) / 2), getHeight() / 2);
             g2.dispose();

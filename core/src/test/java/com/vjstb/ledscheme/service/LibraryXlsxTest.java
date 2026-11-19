@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CableType;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.EquipmentPreset;
@@ -14,20 +15,31 @@ import com.vjstb.ledscheme.model.PhysicalSpec;
 import com.vjstb.ledscheme.model.PowerConnectorType;
 import com.vjstb.ledscheme.model.SchemaMode;
 import com.vjstb.ledscheme.model.SchemaNodeType;
+import com.vjstb.ledscheme.store.WorkspaceStore;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.apache.poi.ss.SpreadsheetVersion;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.util.AreaReference;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Isolated;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** Импорт библиотеки из Excel и шаблон для него — см. {@link LibraryXlsx}. */
+@Isolated
 class LibraryXlsxTest {
 
     @TempDir
@@ -586,6 +598,67 @@ class LibraryXlsxTest {
             assertNotNull(validationOf(eq, columnOf(eq, "Категория")));
             assertNotNull(validationOf(eq, columnOf(eq, "Способ установки")));
             assertNull(validationOf(eq, columnOf(eq, "Компания")), "компаний в библиотеке нет — предлагать нечего");
+        }
+    }
+
+    @Test
+    void standardCategoryIdsAndBothSetsOfLabelsAreAccepted() {
+        for (Locale language : List.of(Locale.forLanguageTag("ru"), Locale.ENGLISH)) {
+            var labels = ResourceBundle.getBundle("i18n.stageModel", language);
+            for (SchemaNodeType type : SchemaNodeType.values()) {
+                String label = labels.getString("category." + type.name());
+                assertEquals(type, LibraryXlsx.parseCategory(label), label);
+                assertEquals(type, LibraryXlsx.parseCategory(type.name()), type.name());
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"en, ru", "ru, en"})
+    void equipmentCategoriesRoundTripAcrossInterfaceLanguages(String from, String to) throws Exception {
+        String previous = UiText.locale().getLanguage();
+        try {
+            UiText.initialize(from);
+            AppModel model = new AppModel(new WorkspaceStore(tmp.resolve("workspace.json").toFile()));
+            model.getWorkspace().getServerEquipmentCategoryLabels().put("CONTROLLER", "FOH процессор");
+            model.getWorkspace().getServerCustomEquipmentCategoriesById().put("audio", "Distribution");
+            File template = tmp.resolve("template.xlsx").toFile();
+            LibraryXlsx.writeTemplate(template, model.libraryXlsxVocabulary());
+
+            File filled;
+            try (Workbook wb = new XSSFWorkbook(template)) {
+                Sheet eq = wb.getSheet(LibraryXlsx.SHEET_EQUIPMENT);
+                String formula = validationOf(eq, columnOf(eq, "Категория")).getValidationConstraint().getFormula1();
+                var range = new AreaReference(formula, SpreadsheetVersion.EXCEL2007);
+                var choices = new ArrayList<String>();
+                for (var cell : range.getAllReferencedCells()) {
+                    choices.add(wb.getSheet(cell.getSheetName()).getRow(cell.getRow())
+                            .getCell(cell.getCol()).getStringCellValue());
+                }
+                assertTrue(choices.containsAll(List.of("Медиасервер", "FOH процессор", "Distribution")), choices.toString());
+                assertFalse(choices.contains("Media server"));
+                row(eq, "XLSX dropdown", null, "Медиасервер");
+                row(eq, "XLSX legacy EN", null, "Media server");
+                row(eq, "XLSX team override", null, "FOH процессор");
+                row(eq, "XLSX team category", null, "distribution");
+                filled = write(wb);
+            }
+
+            UiText.initialize(to);
+            var report = model.importLibraryXlsx(filled);
+            assertTrue(report.warnings().isEmpty(), report.warnings().toString());
+            assertEquals(4, report.equipmentAdded());
+            var equipment = model.getWorkspace().getEquipmentPresets().stream()
+                    .filter(p -> p.getName().startsWith("XLSX "))
+                    .collect(Collectors.toMap(EquipmentPreset::getName, Function.identity()));
+            assertEquals(SchemaNodeType.SERVER, equipment.get("XLSX dropdown").getCategory());
+            assertEquals(SchemaNodeType.SERVER, equipment.get("XLSX legacy EN").getCategory());
+            assertEquals(SchemaNodeType.CONTROLLER, equipment.get("XLSX team override").getCategory());
+            var custom = equipment.get("XLSX team category");
+            assertEquals(SchemaNodeType.CUSTOM, custom.getCategory());
+            assertEquals("Distribution", custom.getCustomCategoryLabel());
+        } finally {
+            UiText.initialize(previous);
         }
     }
 

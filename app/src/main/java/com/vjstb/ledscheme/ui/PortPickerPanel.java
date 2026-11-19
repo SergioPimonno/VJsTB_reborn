@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.ControllerInstance;
 import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.model.SignalChain;
@@ -126,7 +128,7 @@ public class PortPickerPanel extends JPanel {
                 // среди карт с ethernetOutput, см. её javadoc в ControllerInstance.
                 com.vjstb.ledscheme.model.SchemaCard sendingCard = t.sendingCardAt(poolIdx);
                 String cardName = sendingCard != null ? sendingCard.getName() : "";
-                JLabel header = new JLabel("Карта " + (poolIdx + 1) + (cardName.isEmpty() ? "" : " — " + cardName));
+                JLabel header = new JLabel(UiText.get("stageWiring", "card.title", (poolIdx + 1), (cardName.isEmpty() ? "" : " — " + cardName)));
                 header.setFont(header.getFont().deriveFont(Font.BOLD, 11f));
                 header.setAlignmentX(LEFT_ALIGNMENT);
                 boolean pending = selectedController.getId().equals(pendingCardBackupControllerId)
@@ -136,8 +138,7 @@ public class PortPickerPanel extends JPanel {
                 header.setForeground(reservedAsBackup ? Color.ORANGE : Palette.MUTED);
                 header.setBorder(pending ? BorderFactory.createLineBorder(Color.ORANGE, 2) : null);
                 header.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
-                header.setToolTipText("ЛКМ по заголовку — назначить основной картой для помеченной ПКМ"
-                        + " (если такая метка ждёт) · ПКМ — пометить эту карту как резервную для другой");
+                header.setToolTipText(UiText.get("stageWiring", "card.backupTip"));
                 int capturedPoolIdx = poolIdx;
                 header.addMouseListener(new MouseAdapter() {
                     @Override
@@ -204,7 +205,7 @@ public class PortPickerPanel extends JPanel {
             int[] backupPool = t != null ? t.ethernetPoolLocalPort(backupControllerLocal) : null;
             if (backupPool != null) {
                 backupLabel = t.ethernetPoolCount() > 1
-                        ? "К" + (backupPool[0] + 1) + "·" + backupPool[1]
+                        ? UiText.get("stageWiring", "port.cardNumber", (backupPool[0] + 1), backupPool[1])
                         : String.valueOf(backupPool[1]);
             } else {
                 backupLabel = "P" + backupLink;
@@ -238,12 +239,12 @@ public class PortPickerPanel extends JPanel {
             b.setForeground(Palette.MUTED);
         }
         b.setEnabled(!controllerReserved);
-        b.setToolTipText("Порт " + localPort + " (глобально P" + port + ")"
-                + (main != null ? " · цепочка: " + com.vjstb.ledscheme.service.ChainLinks.countsText(model.getCurrentScene(), main.getCabinetInstanceIds()) : " · без цепочки")
-                + (backupLink != null ? " · резервный порт: " + backupLabel : "")
-                + (reservedFor != null ? " · зарезервирован под бэкап порта " + reservedFor.getPortNumber() : "")
-                + (controllerReserved ? " · порт принадлежит контроллеру, зарезервированному под бэкап" : "")
-                + " · 2×клик — назначить резервный порт");
+        b.setToolTipText(UiText.get("stageWiring", "port.tip", localPort, port,
+                (main != null ? UiText.get("stageWiring", "port.chain",
+                        com.vjstb.ledscheme.service.ChainLinks.countsText(model.getCurrentScene(), main.getCabinetInstanceIds())) : UiText.get("stageWiring", "port.noChain")),
+                (backupLink != null ? UiText.get("stageWiring", "port.backup", backupLabel) : ""),
+                (reservedFor != null ? UiText.get("stageWiring", "port.reservedFor", reservedFor.getPortNumber()) : ""),
+                (controllerReserved ? UiText.get("stageWiring", "port.controllerReserved") : "")));
         b.setBorder(reservedFor != null || backupLink != null || controllerReserved
                 ? BorderFactory.createLineBorder(Color.ORANGE, 2)
                 : BorderFactory.createLineBorder(Palette.BORDER, 1));

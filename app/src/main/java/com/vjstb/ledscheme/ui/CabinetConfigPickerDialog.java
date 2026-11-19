@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.settings.SettingsManager;
@@ -58,7 +61,7 @@ public class CabinetConfigPickerDialog extends JDialog {
     }
 
     private CabinetConfigPickerDialog(Window owner, AppModel model, SettingsManager settings, CabinetType preset) {
-        super(owner, "Скачать конфиг приёмной карты", ModalityType.APPLICATION_MODAL);
+        super(owner, libraryText("downloadReceivingCardConfiguration"), ModalityType.APPLICATION_MODAL);
         this.client = new CabinetConfigClient(LibrarySyncClient.resolveBaseUrl(settings),
                 settings.getSettings().getAuthToken());
         this.presetName = preset != null ? preset.getName() : null;
@@ -69,13 +72,13 @@ public class CabinetConfigPickerDialog extends JDialog {
         JPanel top = new JPanel(new BorderLayout(6, 0));
         if (preset != null) {
             typeCombo = null;
-            top.add(new JLabel("Тип кабинета: " + preset.getName()), BorderLayout.WEST);
+            top.add(new JLabel(UiText.get("libraryForms", "config.cabinetType", preset.getName())), BorderLayout.WEST);
         } else {
             String[] names = model.getCabinetTypes().stream().map(CabinetType::getName).distinct().sorted()
                     .toArray(String[]::new);
             typeCombo = new JComboBox<>(names);
             typeCombo.addActionListener(e -> loadListFor(currentCabinetTypeName()));
-            top.add(new JLabel("Тип кабинета:"), BorderLayout.WEST);
+            top.add(new JLabel(libraryText("cabinetType")), BorderLayout.WEST);
             top.add(typeCombo, BorderLayout.CENTER);
         }
         content.add(top, BorderLayout.NORTH);
@@ -87,7 +90,7 @@ public class CabinetConfigPickerDialog extends JDialog {
                     boolean isSelected, boolean cellHasFocus) {
                 super.getListCellRendererComponent(l, value, index, isSelected, cellHasFocus);
                 if (value instanceof CabinetConfigClient.SummaryDto d) {
-                    setText(d.refreshHz() + " Гц, " + d.brightnessCd() + " кд — " + d.fileName());
+                    setText(UiText.get("libraryForms", "config.fileRow", d.refreshHz(), d.brightnessCd(), d.fileName()));
                 }
                 return this;
             }
@@ -100,9 +103,9 @@ public class CabinetConfigPickerDialog extends JDialog {
         status.setForeground(Palette.MUTED);
         bottom.add(status, BorderLayout.WEST);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        JButton download = new JButton("Скачать");
+        JButton download = new JButton(libraryText("download"));
         download.addActionListener(e -> downloadSelected());
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(libraryText("close"));
         close.addActionListener(e -> dispose());
         buttons.add(close);
         buttons.add(download);
@@ -117,7 +120,7 @@ public class CabinetConfigPickerDialog extends JDialog {
         if (initialType != null) {
             loadListFor(initialType);
         } else {
-            status.setText("В библиотеке нет ни одного типа кабинета.");
+            status.setText(libraryText("theLibraryContainsNoCabinetTypes"));
         }
     }
 
@@ -132,7 +135,7 @@ public class CabinetConfigPickerDialog extends JDialog {
         if (cabinetTypeName == null) {
             return;
         }
-        status.setText("Загрузка…");
+        status.setText(libraryText("loading"));
         new SwingWorker<List<CabinetConfigClient.SummaryDto>, Void>() {
             @Override
             protected List<CabinetConfigClient.SummaryDto> doInBackground() throws Exception {
@@ -146,9 +149,9 @@ public class CabinetConfigPickerDialog extends JDialog {
                     listModel.clear();
                     items.forEach(listModel::addElement);
                     status.setText(items.isEmpty()
-                            ? "Для «" + cabinetTypeName + "» пока ничего не загружено." : " ");
+                            ? UiText.get("libraryForms", "config.noFiles", cabinetTypeName) : " ");
                 } catch (Exception ex) {
-                    status.setText(rootMessage(ex));
+                    status.setText(UiKit.errorMessage(ex));
                 }
             }
         }.execute();
@@ -157,11 +160,11 @@ public class CabinetConfigPickerDialog extends JDialog {
     private void downloadSelected() {
         CabinetConfigClient.SummaryDto selected = list.getSelectedValue();
         if (selected == null) {
-            status.setText("Выберите файл в списке.");
+            status.setText(libraryText("selectAFileFromTheList"));
             return;
         }
         JFileChooser chooser = new JFileChooser();
-        chooser.setFileFilter(new FileNameExtensionFilter("Файлы приёмной карты (*.rcfgx)", "rcfgx"));
+        chooser.setFileFilter(new FileNameExtensionFilter(UiText.get("libraryForms", "config.fileTypes"), "rcfgx"));
         chooser.setSelectedFile(new File(selected.fileName()));
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
             return;
@@ -172,7 +175,7 @@ public class CabinetConfigPickerDialog extends JDialog {
         }
         File finalTarget = target;
 
-        status.setText("Скачивание…");
+        status.setText(libraryText("downloading"));
         new SwingWorker<CabinetConfigClient.DownloadedFile, Void>() {
             @Override
             protected CabinetConfigClient.DownloadedFile doInBackground() throws Exception {
@@ -183,19 +186,11 @@ public class CabinetConfigPickerDialog extends JDialog {
             protected void done() {
                 try {
                     Files.write(finalTarget.toPath(), get().content());
-                    status.setText("Сохранено: " + finalTarget.getName());
+                    status.setText(UiText.get("libraryForms", "config.saved", finalTarget.getName()));
                 } catch (Exception ex) {
-                    status.setText(rootMessage(ex));
+                    status.setText(UiKit.errorMessage(ex));
                 }
             }
         }.execute();
-    }
-
-    private static String rootMessage(Throwable ex) {
-        Throwable t = ex;
-        while (t.getCause() != null) {
-            t = t.getCause();
-        }
-        return t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
     }
 }

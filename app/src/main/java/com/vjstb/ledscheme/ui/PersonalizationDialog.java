@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.settings.SchemaStylePreset;
 import com.vjstb.ledscheme.settings.SettingsManager;
 import com.vjstb.ledscheme.settings.UserProfile;
@@ -37,12 +38,12 @@ public class PersonalizationDialog extends javax.swing.JDialog {
     private final SettingsManager settings;
     private final JComboBox<UserProfile> profileCombo = new JComboBox<>();
     private final JComboBox<String> preferencesViewCombo =
-            new JComboBox<>(new String[] {"Список по этапам", "Матрица «функция × этап»"});
+            new JComboBox<>(new String[] {UiText.get("appearanceDialog", "look.list"), UiText.get("appearanceDialog", "look.matrix")});
     private final JComboBox<com.vjstb.ledscheme.settings.CabinetPaletteViewMode> cabinetPaletteViewCombo =
-            new JComboBox<>(com.vjstb.ledscheme.settings.CabinetPaletteViewMode.values());
-    private final JComboBox<SchemaStylePreset> schemaStylePresetCombo = new JComboBox<>(SchemaStylePreset.values());
+            SettingsChoices.combo(com.vjstb.ledscheme.settings.CabinetPaletteViewMode.values());
+    private final JComboBox<SchemaStylePreset> schemaStylePresetCombo = SettingsChoices.combo(SchemaStylePreset.values());
     private final JComboBox<com.vjstb.ledscheme.settings.SchemaRenderMode> schemaRenderModeCombo =
-            new JComboBox<>(com.vjstb.ledscheme.settings.SchemaRenderMode.values());
+            SettingsChoices.combo(com.vjstb.ledscheme.settings.SchemaRenderMode.values());
     private final javax.swing.JSpinner signalSideScrollSpinner = new javax.swing.JSpinner(
             new javax.swing.SpinnerNumberModel(16, 1, 200, 1));
     /** Гасит слушатели комбобоксов схемы на время программной установки значения
@@ -52,7 +53,7 @@ public class PersonalizationDialog extends javax.swing.JDialog {
      *  отрисовки" — выбор ВНЕШНЕГО ВИДА логичнее держать рядом с цветами и
      *  остальной персонализацией профиля, а не в поведенческих переключателях). */
     private final JComboBox<com.vjstb.ledscheme.settings.OpticalLineStyle> opticalStyleCombo =
-            new JComboBox<>(com.vjstb.ledscheme.settings.OpticalLineStyle.values());
+            SettingsChoices.combo(com.vjstb.ledscheme.settings.OpticalLineStyle.values());
     private boolean refreshingSchemaCombos;
     private final List<JButton> signalSwatches = new ArrayList<>();
     private final java.util.Map<InterfaceRole, JButton> schemaRoleLineSwatches = new java.util.EnumMap<>(InterfaceRole.class);
@@ -74,7 +75,7 @@ public class PersonalizationDialog extends javax.swing.JDialog {
     }
 
     PersonalizationDialog(Window owner, SettingsManager settings, boolean embedded) {
-        super(owner, "Персонализация — цвета и профили", ModalityType.MODELESS);
+        super(owner, UiText.get("appearanceDialog", "look.title"), ModalityType.MODELESS);
         this.settings = settings;
         this.embedded = embedded;
 
@@ -95,7 +96,7 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         content.add(buildScrollPanel());
         content.add(Box.createVerticalStrut(10));
 
-        JButton reset = new JButton("Сбросить к встроенным цветам");
+        JButton reset = new JButton(UiText.get("appearanceDialog", "look.reset"));
         reset.setAlignmentX(Component.LEFT_ALIGNMENT);
         reset.addActionListener(e -> {
             settings.updateActiveProfileColors(null, null, null, null, null, null);
@@ -110,7 +111,7 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         contentPanel = content;
         if (!embedded) {
             JPanel closeRow = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-            JButton close = new JButton("Закрыть");
+            JButton close = new JButton(UiText.get("appearanceDialog", "close"));
             close.addActionListener(e -> dispose());
             closeRow.add(close);
             content.add(closeRow);
@@ -155,13 +156,13 @@ public class PersonalizationDialog extends javax.swing.JDialog {
                 refreshSchemaCombos();
             }
         });
-        row.add(new JLabel("Профиль:"), java.awt.BorderLayout.WEST);
+        row.add(new JLabel(UiText.get("appearanceDialog", "look.profile")), java.awt.BorderLayout.WEST);
         row.add(profileCombo, java.awt.BorderLayout.CENTER);
 
         JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
-        JButton addBtn = new JButton("Новый");
+        JButton addBtn = new JButton(UiText.get("appearanceDialog", "new"));
         addBtn.addActionListener(e -> {
-            String name = JOptionPane.showInputDialog(this, "Название профиля:", "Новый профиль");
+            String name = JOptionPane.showInputDialog(this, UiText.get("appearanceDialog", "look.profile.name"), UiText.get("appearanceDialog", "look.profile.new"));
             if (name != null && !name.trim().isEmpty()) {
                 settings.createProfile(name.trim());
                 Palette.applyProfile(settings.activeProfile());
@@ -169,24 +170,24 @@ public class PersonalizationDialog extends javax.swing.JDialog {
                 refreshSwatches();
             }
         });
-        JButton renameBtn = new JButton("Переименовать");
+        JButton renameBtn = new JButton(UiText.get("appearanceDialog", "rename"));
         renameBtn.addActionListener(e -> {
-            String name = JOptionPane.showInputDialog(this, "Новое название профиля:",
+            String name = JOptionPane.showInputDialog(this, UiText.get("appearanceDialog", "look.profile.rename"),
                     settings.activeProfile().getName());
             if (name != null && !name.trim().isEmpty()) {
                 settings.renameActiveProfile(name.trim());
                 refreshProfileCombo();
             }
         });
-        JButton delBtn = new JButton("Удалить");
+        JButton delBtn = new JButton(UiText.get("appearanceDialog", "delete"));
         delBtn.addActionListener(e -> {
             if (settings.getSettings().getProfiles().size() <= 1) {
-                JOptionPane.showMessageDialog(this, "Нельзя удалить последний профиль", "Профили",
+                JOptionPane.showMessageDialog(this, UiText.get("appearanceDialog", "look.profile.last"), UiText.get("appearanceDialog", "profiles"),
                         JOptionPane.WARNING_MESSAGE);
                 return;
             }
-            if (JOptionPane.showConfirmDialog(this, "Удалить профиль «" + settings.activeProfile().getName() + "»?",
-                    "Подтверждение", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+            if (JOptionPane.showConfirmDialog(this, UiText.get("appearanceDialog", "look.profile.delete", settings.activeProfile().getName()),
+                    UiText.get("appearanceDialog", "confirm"), JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
                 settings.deleteProfile(settings.activeProfile().getId());
                 Palette.applyProfile(settings.activeProfile());
                 refreshProfileCombo();
@@ -216,11 +217,8 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         JPanel row = new JPanel(new java.awt.BorderLayout(8, 0));
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
-        row.setToolTipText("Как показывать окно «Персонализация — предпочтения»: обычным списком, сгруппированным"
-                + " по этапу, или единой таблицей «настройка × этап» (Общие/Сигнал/Питание) — нагляднее видно"
-                + " зеркальные пары сигнал/питание и где какой этап неприменим. Если матрица не вмещается — окно"
-                + " предпочтений растянется под неё.");
-        row.add(new JLabel("Вид окна «Предпочтения»"), java.awt.BorderLayout.CENTER);
+        row.setToolTipText(UiText.get("appearanceDialog", "look.matrix.tip"));
+        row.add(new JLabel(UiText.get("appearanceDialog", "look.prefsLayout")), java.awt.BorderLayout.CENTER);
         row.add(preferencesViewCombo, java.awt.BorderLayout.EAST);
 
         cabinetPaletteViewCombo.setSelectedItem(settings.activeProfile().getCabinetPaletteViewMode());
@@ -233,10 +231,8 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         JPanel paletteRow = new JPanel(new java.awt.BorderLayout(8, 0));
         paletteRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         paletteRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
-        paletteRow.setToolTipText("Как показывать палитру кабинетов (см. галочку «Показывать в палитре» в окне"
-                + " «Библиотеки») при выборе типа кабинета на ячейке (ПКМ в детальном режиме этапа «Прериг сцены»):"
-                + " радиальное меню (по умолчанию) или обычный выпадающий список — удобнее для большой палитры.");
-        paletteRow.add(new JLabel("Вид палитры кабинетов"), java.awt.BorderLayout.CENTER);
+        paletteRow.setToolTipText(UiText.get("appearanceDialog", "look.palette.tip"));
+        paletteRow.add(new JLabel(UiText.get("appearanceDialog", "look.cabinetPalette")), java.awt.BorderLayout.CENTER);
         paletteRow.add(cabinetPaletteViewCombo, java.awt.BorderLayout.EAST);
 
         JPanel body = new JPanel();
@@ -247,7 +243,7 @@ public class PersonalizationDialog extends javax.swing.JDialog {
             body.add(Box.createVerticalStrut(6));
         }
         body.add(paletteRow);
-        return (JPanel) UiKit.section("Вид", body);
+        return (JPanel) UiKit.section(UiText.get("appearanceDialog", "view"), body);
     }
 
     private void refreshPreferencesViewCombo() {
@@ -284,27 +280,25 @@ public class PersonalizationDialog extends javax.swing.JDialog {
                 return;
             }
             settings.setLafStyle(style.getId());
-            UiKit.promptRestartRequired(this, "Стиль оформления «" + style + "» будет применён при следующем"
-                    + " запуске — при живом переключении некоторые элементы с собственной отрисовкой"
-                    + " (расключение, общая схема, генерация масок) остаются цветов старого стиля.");
+            UiKit.promptRestartRequired(this, UiText.get("appearanceDialog", "look.theme.restart", style));
         });
         JPanel styleRow = new JPanel(new java.awt.BorderLayout(8, 0));
         styleRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         styleRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
-        styleRow.add(new JLabel("Стиль оформления"), java.awt.BorderLayout.CENTER);
+        styleRow.add(new JLabel(UiText.get("appearanceDialog", "look.theme")), java.awt.BorderLayout.CENTER);
         styleRow.add(styleCombo, java.awt.BorderLayout.EAST);
         body.add(styleRow);
 
         String[] fonts = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames();
         String[] fontOptions = new String[fonts.length + 1];
-        fontOptions[0] = "По умолчанию";
+        fontOptions[0] = UiText.get("appearanceDialog", "default");
         System.arraycopy(fonts, 0, fontOptions, 1, fonts.length);
         JComboBox<String> fontCombo = new JComboBox<>(fontOptions);
         String currentFont = settings.activeProfile().getFontFamily();
-        fontCombo.setSelectedItem(currentFont != null ? currentFont : "По умолчанию");
+        fontCombo.setSelectedItem(currentFont != null ? currentFont : UiText.get("appearanceDialog", "default"));
         fontCombo.addActionListener(e -> {
             String sel = (String) fontCombo.getSelectedItem();
-            String family = "По умолчанию".equals(sel) ? null : sel;
+            String family = fontCombo.getSelectedIndex() == 0 ? null : sel;
             com.formdev.flatlaf.FlatLaf.setPreferredFontFamily(family);
             com.formdev.flatlaf.FlatLaf.updateUI();
             settings.setFontFamily(family);
@@ -312,15 +306,14 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         JPanel fontRow = new JPanel(new java.awt.BorderLayout(8, 0));
         fontRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         fontRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
-        fontRow.add(new JLabel("Шрифт приложения"), java.awt.BorderLayout.CENTER);
+        fontRow.add(new JLabel(UiText.get("appearanceDialog", "look.font")), java.awt.BorderLayout.CENTER);
         fontRow.add(fontCombo, java.awt.BorderLayout.EAST);
         body.add(fontRow);
 
         String[] scaleOptions = {"100%", "125%", "150%", "175%", "200%"};
         JComboBox<String> scaleCombo = new JComboBox<>(scaleOptions);
         scaleCombo.setSelectedItem(settings.activeProfile().getUiScalePercent() + "%");
-        scaleCombo.setToolTipText("Размер всех элементов интерфейса — для экранов/мониторов с непривычным DPI"
-                + " (например, ноутбук с очень мелким или очень крупным разрешением)");
+        scaleCombo.setToolTipText(UiText.get("appearanceDialog", "look.scale.tip"));
         scaleCombo.addActionListener(e -> {
             String sel = (String) scaleCombo.getSelectedItem();
             if (sel == null) {
@@ -331,17 +324,16 @@ public class PersonalizationDialog extends javax.swing.JDialog {
                 return;
             }
             settings.setUiScalePercent(percent);
-            UiKit.promptRestartRequired(this, "Масштаб интерфейса " + sel + " будет применён при следующем"
-                    + " запуске.");
+            UiKit.promptRestartRequired(this, UiText.get("appearanceDialog", "look.scale.restart", sel));
         });
         JPanel scaleRow = new JPanel(new java.awt.BorderLayout(8, 0));
         scaleRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         scaleRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
-        scaleRow.add(new JLabel("Масштаб интерфейса"), java.awt.BorderLayout.CENTER);
+        scaleRow.add(new JLabel(UiText.get("appearanceDialog", "look.scale")), java.awt.BorderLayout.CENTER);
         scaleRow.add(scaleCombo, java.awt.BorderLayout.EAST);
         body.add(scaleRow);
 
-        return (JPanel) UiKit.section("Стиль оформления", body);
+        return (JPanel) UiKit.section(UiText.get("appearanceDialog", "look.theme"), body);
     }
 
     /** «Оформление общей схемы» (D12, {@link SchemaStylePreset}) и «Способ
@@ -359,10 +351,8 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         JPanel styleRow = new JPanel(new java.awt.BorderLayout(8, 0));
         styleRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         styleRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
-        styleRow.setToolTipText("«Экранный» — обычный вид схемы, следует теме интерфейса (тёмная/светлая)."
-                + " «Печатный» — белый фон, жёлтые блоки, номинальные цвета линий, для печати/PDF. Действует на"
-                + " сигнал и питание сразу; пользовательский цвет отдельной связи важнее пресета.");
-        styleRow.add(new JLabel("Оформление общей схемы"), java.awt.BorderLayout.CENTER);
+        styleRow.setToolTipText(UiText.get("appearanceDialog", "look.style.tip"));
+        styleRow.add(new JLabel(UiText.get("appearanceDialog", "look.style")), java.awt.BorderLayout.CENTER);
         schemaStylePresetCombo.addActionListener(e -> {
             if (!refreshingSchemaCombos) {
                 settings.setSchemaStylePreset((SchemaStylePreset) schemaStylePresetCombo.getSelectedItem());
@@ -374,12 +364,8 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         JPanel modeRow = new JPanel(new java.awt.BorderLayout(8, 0));
         modeRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         modeRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
-        modeRow.setToolTipText("«Современный» — гнёзда на рамке блока, роли интерфейсов, ориентация блока,"
-                + " ортогональные связи, перетаскивание групп гнёзд (по умолчанию). «Классический» — прежний вид"
-                + " схемы (до появления этих возможностей): гнёзда строкой у одного из краёв блока, без"
-                + " ролей/ориентации/орто-трассировки/перетаскивания групп/сетевых блоков-устройств. Действует на"
-                + " сигнал и питание сразу, для этого профиля.");
-        modeRow.add(new JLabel("Способ отрисовки общей схемы"), java.awt.BorderLayout.CENTER);
+        modeRow.setToolTipText(UiText.get("appearanceDialog", "look.render.tip"));
+        modeRow.add(new JLabel(UiText.get("appearanceDialog", "look.render")), java.awt.BorderLayout.CENTER);
         schemaRenderModeCombo.addActionListener(e -> {
             if (!refreshingSchemaCombos) {
                 settings.setSchemaRenderMode(
@@ -392,10 +378,8 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         JPanel opticalRow = new JPanel(new java.awt.BorderLayout(8, 0));
         opticalRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         opticalRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
-        opticalRow.setToolTipText("Как рисуются оптические линии (разъём Fiber/оптика или тип кабеля с «оптика»)."
-                + " «Трубка» — оболочка и светящаяся жила (по умолчанию), «Контур и блик» — тёмный контур со светлой"
-                + " сердцевиной и бликом, «Стандарт» — как остальные линии. Цвет линии не меняется.");
-        opticalRow.add(new JLabel("Оптические линии"), java.awt.BorderLayout.CENTER);
+        opticalRow.setToolTipText(UiText.get("appearanceDialog", "look.optical.tip"));
+        opticalRow.add(new JLabel(UiText.get("appearanceDialog", "look.optical")), java.awt.BorderLayout.CENTER);
         opticalStyleCombo.addActionListener(e -> {
             if (!refreshingSchemaCombos) {
                 settings.setOpticalLineStyle((com.vjstb.ledscheme.settings.OpticalLineStyle) opticalStyleCombo.getSelectedItem());
@@ -404,7 +388,7 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         opticalRow.add(opticalStyleCombo, java.awt.BorderLayout.EAST);
         body.add(opticalRow);
 
-        return (JPanel) UiKit.section("Общая схема", body);
+        return (JPanel) UiKit.section(UiText.get("appearanceDialog", "diagram"), body);
     }
 
     /** «Прокрутка» — скорость колеса мыши в боковой панели этапа «Сигнал» (список
@@ -420,11 +404,8 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         JPanel row = new JPanel(new java.awt.BorderLayout(8, 0));
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
-        row.setToolTipText("Сколько пикселей прокручивает одна «единица» колеса мыши в правой панели этапа"
-                + " «Сигнал» (контроллеры и порты их карт); обычный щелчок колеса = 3 единицы. Если у контроллера"
-                + " много карт и панель прокручивается слишком медленно — увеличьте. По умолчанию 16, как в"
-                + " остальных окнах; применяется сразу.");
-        row.add(new JLabel("Прокрутка панели «Сигнал» колесом (px на единицу)"), java.awt.BorderLayout.CENTER);
+        row.setToolTipText(UiText.get("appearanceDialog", "look.scroll.tip"));
+        row.add(new JLabel(UiText.get("appearanceDialog", "look.scroll")), java.awt.BorderLayout.CENTER);
         signalSideScrollSpinner.addChangeListener(e -> {
             if (!refreshingSchemaCombos) {
                 settings.setSignalSideScrollUnitPx((Integer) signalSideScrollSpinner.getValue());
@@ -433,7 +414,7 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         row.add(signalSideScrollSpinner, java.awt.BorderLayout.EAST);
         body.add(row);
 
-        return (JPanel) UiKit.section("Прокрутка", body);
+        return (JPanel) UiKit.section(UiText.get("appearanceDialog", "scroll"), body);
     }
 
     private void refreshSchemaCombos() {
@@ -457,12 +438,12 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         accentSwatch = swatch();
         receiverCardSwatch = swatch();
 
-        body.add(colorRow("Фаза L1 (питание)", phase1Swatch));
-        body.add(colorRow("Фаза L2 (питание)", phase2Swatch));
-        body.add(colorRow("Фаза L3 (питание)", phase3Swatch));
-        body.add(colorRow("Кабинет без фазы (цвет блока)", phaseNoneSwatch));
-        body.add(colorRow("Акцент (выделение, активные элементы)", accentSwatch));
-        body.add(colorRow("Приёмные карты (модульные экраны)", receiverCardSwatch));
+        body.add(colorRow(UiText.get("appearanceDialog", "look.l1"), phase1Swatch));
+        body.add(colorRow(UiText.get("appearanceDialog", "look.l2"), phase2Swatch));
+        body.add(colorRow(UiText.get("appearanceDialog", "look.l3"), phase3Swatch));
+        body.add(colorRow(UiText.get("appearanceDialog", "look.noPhase"), phaseNoneSwatch));
+        body.add(colorRow(UiText.get("appearanceDialog", "look.accent"), accentSwatch));
+        body.add(colorRow(UiText.get("appearanceDialog", "look.receivers"), receiverCardSwatch));
 
         JPanel signalRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
         for (int i = 0; i < Palette.defaultSignalColors().length; i++) {
@@ -474,7 +455,7 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         }
         JPanel signalWrap = new JPanel(new java.awt.BorderLayout());
         signalWrap.setAlignmentX(Component.LEFT_ALIGNMENT);
-        signalWrap.add(new JLabel("Цвета цепочек сигнала:"), java.awt.BorderLayout.NORTH);
+        signalWrap.add(new JLabel(UiText.get("appearanceDialog", "look.signalColors")), java.awt.BorderLayout.NORTH);
         signalWrap.add(signalRow, java.awt.BorderLayout.CENTER);
         body.add(signalWrap);
 
@@ -484,15 +465,15 @@ public class PersonalizationDialog extends javax.swing.JDialog {
             JButton sw = swatch();
             sw.addActionListener(e -> pickSchemaRoleLineColor(role));
             schemaRoleLineSwatches.put(role, sw);
-            roleRows.add(colorRow(role.getLabel(), sw));
+            roleRows.add(colorRow(SettingsChoices.label(role), sw));
         }
         JPanel roleWrap = new JPanel(new java.awt.BorderLayout());
         roleWrap.setAlignmentX(Component.LEFT_ALIGNMENT);
-        roleWrap.add(new JLabel("Цвета ролей связей общей схемы:"), java.awt.BorderLayout.NORTH);
+        roleWrap.add(new JLabel(UiText.get("appearanceDialog", "look.roleColors")), java.awt.BorderLayout.NORTH);
         roleWrap.add(roleRows, java.awt.BorderLayout.CENTER);
         body.add(roleWrap);
 
-        return (JPanel) UiKit.section("Цвета", body);
+        return (JPanel) UiKit.section(UiText.get("appearanceDialog", "colors"), body);
     }
 
     private JPanel colorRow(String title, JButton swatchBtn) {
@@ -513,7 +494,7 @@ public class PersonalizationDialog extends javax.swing.JDialog {
 
     private void pickSignalColor(int index) {
         Color current = Palette.SIGNAL[index % Palette.SIGNAL.length];
-        Color picked = JColorChooser.showDialog(this, "Цвет цепочки сигнала №" + (index + 1), current);
+        Color picked = JColorChooser.showDialog(this, UiText.get("appearanceDialog", "look.chainColor", index + 1), current);
         if (picked == null) {
             return;
         }
@@ -592,7 +573,7 @@ public class PersonalizationDialog extends javax.swing.JDialog {
     private void applySingle(int phase) {
         Color current = Palette.phaseColor(phase);
         Color picked = JColorChooser.showDialog(this,
-                phase == 0 ? "Цвет блока без фазы" : "Цвет фазы L" + phase, current);
+                phase == 0 ? UiText.get("appearanceDialog", "look.unassignedColor") : UiText.get("appearanceDialog", "look.phaseColor", phase), current);
         if (picked == null) {
             return;
         }
@@ -607,7 +588,7 @@ public class PersonalizationDialog extends javax.swing.JDialog {
     }
 
     private void applyAccent() {
-        Color picked = JColorChooser.showDialog(this, "Акцентный цвет", Palette.ACCENT);
+        Color picked = JColorChooser.showDialog(this, UiText.get("appearanceDialog", "look.accentColor"), Palette.ACCENT);
         if (picked == null) {
             return;
         }
@@ -621,7 +602,7 @@ public class PersonalizationDialog extends javax.swing.JDialog {
     /** Цвет карт на виде «Приёмные карты» (docs/receiver-cards/PLAN.md, 6.4): отдельный от цветов фаз и портов, чтобы
      *  карта читалась на экране рядом с цепочками. Хранится в профиле, применяется сразу. */
     private void applyReceiverCardColor() {
-        Color picked = JColorChooser.showDialog(this, "Цвет приёмных карт", Palette.RECEIVER_CARD);
+        Color picked = JColorChooser.showDialog(this, UiText.get("appearanceDialog", "look.receiverColor"), Palette.RECEIVER_CARD);
         if (picked == null) {
             return;
         }
@@ -637,7 +618,7 @@ public class PersonalizationDialog extends javax.swing.JDialog {
     }
 
     private void pickSchemaRoleLineColor(InterfaceRole role) {
-        Color picked = JColorChooser.showDialog(this, "Цвет связи: " + role.getLabel(), schemaRoleLineColor(role));
+        Color picked = JColorChooser.showDialog(this, UiText.get("appearanceDialog", "look.connectionColor", SettingsChoices.label(role)), schemaRoleLineColor(role));
         if (picked != null) {
             settings.setSchemaRoleLineColor(role, rgb(picked));
             refreshSwatches();

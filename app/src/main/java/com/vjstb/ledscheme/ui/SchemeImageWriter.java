@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
@@ -34,17 +36,17 @@ import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 public final class SchemeImageWriter {
 
     public enum Format {
-        JPG("jpg", "JPG — компактно, с небольшими потерями"),
-        PNG("png", "PNG — без потерь, файлы крупнее"),
-        WEBP("webp", "WebP — компактнее JPG (сторона до 16383 px)"),
-        PDF("pdf", "PDF — страница по размеру схемы, для печати");
+        JPG("jpg"),
+        PNG("png"),
+        WEBP("webp"),
+        PDF("pdf");
 
         public final String ext;
         public final String label;
 
-        Format(String ext, String label) {
+        Format(String ext) {
             this.ext = ext;
-            this.label = label;
+            this.label = UiText.get("stageOutput", "format." + name());
         }
 
         /** Неизвестное/пустое значение из профиля (например, от будущей версии) → JPG. */
@@ -86,14 +88,18 @@ public final class SchemeImageWriter {
      */
     public static File write(BufferedImage img, File dir, String baseName, Format format, int dpi, int quality)
             throws IOException {
-        File file = new File(dir, baseName + "." + format.ext);
+        return write(img, new File(dir, baseName + "." + format.ext), format, dpi, quality);
+    }
+
+    /** Пишет в выбранный в диалоге файл, сохраняя регистр расширения. */
+    public static File write(BufferedImage img, File file, Format format, int dpi, int quality) throws IOException {
         float q = Math.max(1, Math.min(100, quality)) / 100f;
         switch (format) {
             case JPG -> SchemeRenderer.writeJpeg(img, file, dpi, q);
             case PNG -> writePng(img, file, dpi);
             case WEBP -> writeWebp(img, file, q);
             case PDF -> writePdf(img, file, dpi);
-            default -> throw new IllegalStateException(format.name());
+            default -> throw new IllegalStateException(UiText.get("exportErrors", "unsupportedFormat", format.name()));
         }
         return file;
     }
@@ -129,7 +135,7 @@ public final class SchemeImageWriter {
         if (!it.hasNext()) {
             // Плагин регистрируется через META-INF/services — если его нет в сборке, это
             // ошибка упаковки, а не пользователя; сообщение попадёт в диалог ошибки экспорта.
-            throw new IOException("WebP не поддерживается этой сборкой (нет ImageIO-плагина)");
+            throw new IOException(UiText.get("stageOutput", "format.webpUnavailable"));
         }
         img = fitInto(toRgb(img), WEBP_MAX_DIMENSION);
         ImageWriter writer = it.next();

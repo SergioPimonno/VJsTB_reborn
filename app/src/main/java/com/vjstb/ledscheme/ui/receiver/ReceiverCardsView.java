@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui.receiver;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.GridRect;
 import com.vjstb.ledscheme.model.ReceiverCardInstance;
 import com.vjstb.ledscheme.model.ReceiverCardType;
@@ -40,11 +42,11 @@ public class ReceiverCardsView extends ModularEditorView implements CardAssignPa
     private final ReceiverCardsCanvas canvas = new ReceiverCardsCanvas();
     private final CardAssignPanel assign;
     private final NumberingPalette palette;
-    private final JButton removeBtn = new JButton("Снять карту");
-    private final JToggleButton orderBtn = new JToggleButton("Порядок вручную");
-    private final JButton resetOrderBtn = new JButton("Сбросить к шаблону");
-    private final JToggleButton hostBtn = new JToggleButton("Место карты");
-    private final JCheckBox ribbonsCheck = new JCheckBox("шлейфы");
+    private final JButton removeBtn = new JButton(UiText.get("moduleWiring", "card.remove"));
+    private final JToggleButton orderBtn = new JToggleButton(UiText.get("moduleWiring", "card.order"));
+    private final JButton resetOrderBtn = new JButton(UiText.get("moduleWiring", "card.reset"));
+    private final JToggleButton hostBtn = new JToggleButton(UiText.get("moduleWiring", "card.location"));
+    private final JCheckBox ribbonsCheck = new JCheckBox(UiText.get("moduleWiring", "card.cables"));
 
     private Tool tool = Tool.SELECT;
     private String activeCardId;
@@ -61,15 +63,15 @@ public class ReceiverCardsView extends ModularEditorView implements CardAssignPa
             }
         });
 
-        removeBtn.setToolTipText("Снять выбранную карту: её модули останутся без карты (Delete)");
+        removeBtn.setToolTipText(UiText.get("moduleWiring", "card.removeTip"));
         removeBtn.addActionListener(e -> removeActive());
-        orderBtn.setToolTipText("Клики по модулям выбранной карты задают порядок подключения: 1, 2, 3…");
+        orderBtn.setToolTipText(UiText.get("moduleWiring", "card.orderTip"));
         orderBtn.addActionListener(e -> toggleTool(Tool.ORDER));
-        resetOrderBtn.setToolTipText("Вернуть выбранной карте нумерацию по шаблону экрана");
+        resetOrderBtn.setToolTipText(UiText.get("moduleWiring", "card.resetTip"));
         resetOrderBtn.addActionListener(e -> resetOrder());
-        hostBtn.setToolTipText("Модуль, на котором стоит карта: от него по прямой считается длина шлейфов");
+        hostBtn.setToolTipText(UiText.get("moduleWiring", "card.locationTip"));
         hostBtn.addActionListener(e -> toggleTool(Tool.HOST));
-        ribbonsCheck.setToolTipText("Нарисовать шлейфы от места карты ко всем её модулям (длинные видны всегда)");
+        ribbonsCheck.setToolTipText(UiText.get("moduleWiring", "card.cablesTip"));
         ribbonsCheck.addActionListener(e -> canvas.setShowRibbons(ribbonsCheck.isSelected()));
         toolbar.add(removeBtn);
         toolbar.add(orderBtn);
@@ -117,9 +119,9 @@ public class ReceiverCardsView extends ModularEditorView implements CardAssignPa
         hostBtn.setEnabled(modular);
         resetOrderBtn.setEnabled(active != null && active.getManualPortOrder() != null);
         orderBtn.setSelected(tool == Tool.ORDER);
-        orderBtn.setText(tool == Tool.ORDER ? "Готово" : "Порядок вручную");
+        orderBtn.setText(tool == Tool.ORDER ? UiText.get("moduleWiring", "done") : UiText.get("moduleWiring", "card.order"));
         hostBtn.setSelected(tool == Tool.HOST);
-        hostBtn.setText(tool == Tool.HOST ? "Готово" : "Место карты");
+        hostBtn.setText(tool == Tool.HOST ? UiText.get("moduleWiring", "done") : UiText.get("moduleWiring", "card.location"));
         canvas.setPreviewProvider(assign.autoMode() && tool == Tool.SELECT && data != null
                 ? rect -> ReceiverCardsCanvas.autoTiles(data.modules(), rect, assign.autoW(), assign.autoH()) : null);
         setHint(hintFor());
@@ -127,15 +129,11 @@ public class ReceiverCardsView extends ModularEditorView implements CardAssignPa
 
     private String hintFor() {
         return switch (tool) {
-            case ORDER -> "Порядок вручную: кликайте модули выбранной карты по порядку подключения. «Готово» — выйти; "
-                    + "модуль без номера показан знаком «?».";
-            case HOST -> "Место карты: клик по модулю, на котором стоит карта, — от него по прямой считается длина "
-                    + "шлейфов. «Готово» — выйти.";
+            case ORDER -> UiText.get("moduleWiring", "card.orderHint");
+            case HOST -> UiText.get("moduleWiring", "card.locationHint");
             default -> assign.autoMode()
-                    ? "Автоматически: протяните по области — пунктир покажет разбиение на карты Г × В, при отпускании "
-                    + "карты встанут (остаток у края — карты меньшего размера)."
-                    : "Вручную: протяните по модулям — карта выбранного типа ставится при отпускании, задетые карты "
-                    + "заменяются. Клик по карте — выбор, Delete — снять.";
+                    ? UiText.get("moduleWiring", "card.autoHint")
+                    : UiText.get("moduleWiring", "card.manualHint");
         };
     }
 
@@ -146,12 +144,12 @@ public class ReceiverCardsView extends ModularEditorView implements CardAssignPa
         ReceiverCardChecks.Result checks = data.checks();
         if (s.getReceiverCards().isEmpty()) {
             out.add(new ReceiverWarningsBar.Warning(ReceiverWarningsBar.Level.INFO,
-                    "Карты не назначены: протяните по модулям, чтобы поставить приёмную карту.", null));
+                    UiText.get("moduleWiring", "card.emptyHint"), null));
         }
         int without = checks.modulesWithoutCard().size();
         if (without > 0) {
             out.add(new ReceiverWarningsBar.Warning(ReceiverWarningsBar.Level.WARNING,
-                    "Модулей без карты: " + without + " (оранжевые) — в расключение сигнала они не попадут.", null));
+                    UiText.get("moduleWiring", "card.unassigned", without), null));
         }
         for (ReceiverCardInstance card : data.cards()) {
             ReceiverCardChecks.CardCheck cc = checks.card(card.getId());
@@ -163,38 +161,35 @@ public class ReceiverCardsView extends ModularEditorView implements CardAssignPa
                     ? ws.receiverCardTypeById(card.getReceiverCardTypeId()) : null;
             if (type == null) {
                 out.add(new ReceiverWarningsBar.Warning(ReceiverWarningsBar.Level.WARNING,
-                        name + ": тип карты не найден в библиотеке — лимиты не проверяются.", card.getId()));
+                        UiText.get("moduleWiring", "card.missingType", name), card.getId()));
                 continue;
             }
             if (cc.overOutputs()) {
                 out.add(new ReceiverWarningsBar.Warning(ReceiverWarningsBar.Level.ERROR,
-                        name + ": модулей больше, чем выходов карты (" + cc.moduleCount() + "/" + cc.outputs() + ").",
+                        UiText.get("moduleWiring", "card.tooManyModules", name, cc.moduleCount(), cc.outputs()),
                         card.getId()));
             }
             if (cc.longRibbonCount() > 0) {
                 out.add(new ReceiverWarningsBar.Warning(ReceiverWarningsBar.Level.ERROR,
-                        name + ": шлейфов длиннее " + Math.round(type.getRibbonLengthMm()) + " мм: "
-                                + cc.longRibbonCount() + " (красные линии).", card.getId()));
+                        UiText.get("moduleWiring", "card.longRibbons", name, Math.round(type.getRibbonLengthMm()),
+                                cc.longRibbonCount()), card.getId()));
             }
             if (cc.widthExceeded()) {
                 out.add(new ReceiverWarningsBar.Warning(ReceiverWarningsBar.Level.ERROR,
-                        name + ": ширина " + cc.resolutionWidthPx() + " px больше допустимой " + type.getMaxWidthPx()
-                                + " px.", card.getId()));
+                        UiText.get("moduleWiring", "card.widthLimit", name, cc.resolutionWidthPx(), type.getMaxWidthPx()), card.getId()));
             }
             if (cc.heightExceeded()) {
                 out.add(new ReceiverWarningsBar.Warning(ReceiverWarningsBar.Level.ERROR,
-                        name + ": высота " + cc.resolutionHeightPx() + " px больше допустимой " + type.getMaxHeightPx()
-                                + " px.", card.getId()));
+                        UiText.get("moduleWiring", "card.heightLimit", name, cc.resolutionHeightPx(), type.getMaxHeightPx()), card.getId()));
             }
             if (cc.pixelsExceeded()) {
                 out.add(new ReceiverWarningsBar.Warning(ReceiverWarningsBar.Level.ERROR,
-                        name + ": " + cc.pixels() + " px больше допустимых " + type.getMaxPixels() + ".",
+                        UiText.get("moduleWiring", "card.pixelLimit", name, cc.pixels(), type.getMaxPixels()),
                         card.getId()));
             }
             if (!cc.unnumberedModuleIds().isEmpty()) {
                 out.add(new ReceiverWarningsBar.Warning(ReceiverWarningsBar.Level.WARNING,
-                        name + ": модулей без номера: " + cc.unnumberedModuleIds().size()
-                                + " (порядок вручную не закончен, «?»).", card.getId()));
+                        UiText.get("moduleWiring", "card.unnumbered", name, cc.unnumberedModuleIds().size()), card.getId()));
             }
         }
         return out;
@@ -255,7 +250,7 @@ public class ReceiverCardsView extends ModularEditorView implements CardAssignPa
                     if (card != null) {
                         activeCardId = card.getId();
                         model.setReceiverCardPlace(card.getId(), m.id());
-                        setNote(data.names().get(card.getId()) + ": место перенесено, шлейфы считаются от него.", false);
+                        setNote(UiText.get("moduleWiring", "card.moved", data.names().get(card.getId())), false);
                     }
                 }
                 default -> {
@@ -289,7 +284,7 @@ public class ReceiverCardsView extends ModularEditorView implements CardAssignPa
     private void assign(GridRect rect) {
         String typeId = assign.selectedTypeId();
         if (typeId == null) {
-            setNote("Выберите тип приёмной карты в списке справа.", true);
+            setNote(UiText.get("moduleWiring", "card.pick"), true);
             return;
         }
         boolean auto = assign.autoMode();
@@ -345,7 +340,7 @@ public class ReceiverCardsView extends ModularEditorView implements CardAssignPa
             tool = Tool.SELECT;
         } else if (s == null || s.getReceiverCards().isEmpty()) {
             tool = Tool.SELECT;
-            setNote("Сначала назначьте карты.", true);
+            setNote(UiText.get("moduleWiring", "card.assignFirst"), true);
         } else {
             tool = t;
             if (t == Tool.ORDER) {

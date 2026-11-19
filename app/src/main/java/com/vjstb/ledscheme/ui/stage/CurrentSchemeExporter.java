@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui.stage;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.Project;
 import com.vjstb.ledscheme.model.SchemaMode;
 import com.vjstb.ledscheme.model.SchemaSheet;
@@ -57,7 +59,11 @@ public final class CurrentSchemeExporter {
      * название точнее различает файлы, чем общий суффикс.
      */
     public static String currentSchemaFileName(String sceneName, String sheetName) {
-        String scene = sceneName == null || sceneName.isBlank() ? "Схема" : sceneName.trim();
+        return currentSchemaFileName(sceneName, sheetName, false);
+    }
+
+    public static String currentSchemaFileName(String sceneName, String sheetName, boolean english) {
+        String scene = sceneName == null || sceneName.isBlank() ? OutputPaths.term(english, "Схема", "Diagram") : sceneName.trim();
         String sheet = sheetName == null ? "" : sheetName.trim();
         return sheet.isEmpty() ? scene : scene + " " + sheet;
     }
@@ -100,13 +106,13 @@ public final class CurrentSchemeExporter {
      * проект ещё не выбран или пользователь отменил диалог.
      *
      * @param suggestedName имя файла по умолчанию (без расширения) — прогоняется
-     *                      через {@link OutputPaths#sanitize}
+     *                      через {@link OutputPaths#name}
      */
     public static void export(Component parent, com.vjstb.ledscheme.service.AppModel model,
             SettingsManager settings, String suggestedName, Renderer renderer) {
         Project project = model.getCurrentProject();
         if (project == null) {
-            JOptionPane.showMessageDialog(parent, "Сначала выберите проект", "Нет проекта",
+            JOptionPane.showMessageDialog(parent, UiText.get("stageOutput", "project.select"), UiText.get("stageOutput", "project.missing"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -118,7 +124,7 @@ public final class CurrentSchemeExporter {
 
         File suggested = suggestedFile(project, settings, suggestedName, format.ext);
         JFileChooser fc = new JFileChooser(suggested.getParentFile());
-        fc.setDialogTitle("Сохранить схему как…");
+        fc.setDialogTitle(UiText.get("stageOutput", "diagram.saveAs"));
         fc.setFileSelectionMode(JFileChooser.FILES_ONLY);
         fc.setSelectedFile(suggested);
         if (fc.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
@@ -128,29 +134,29 @@ public final class CurrentSchemeExporter {
 
         try {
             BufferedImage img = com.vjstb.ledscheme.ui.ExportRendering.run(profile, () -> renderer.render(dpiScale));
-            SchemeImageWriter.write(img, target.getParentFile(), baseNameOf(target, format.ext), format, dpi,
+            SchemeImageWriter.write(img, target, format, dpi,
                     profile.getDocExportQuality());
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(parent, "Не удалось сохранить схему: " + ex.getMessage(),
-                    "Ошибка", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(parent, UiText.get("stageOutput", "diagram.error", ex.getMessage()),
+                    UiText.get("stageOutput", "error.title"), JOptionPane.ERROR_MESSAGE);
             return;
         }
 
         int answer = JOptionPane.showConfirmDialog(parent,
-                "Схема сохранена:\n" + target.getAbsolutePath() + "\n\nОткрыть папку?",
-                "Готово", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
+                UiText.get("stageOutput", "diagram.saved", target.getAbsolutePath()),
+                UiText.get("stageOutput", "diagram.done"), JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
         if (answer == JOptionPane.YES_OPTION) {
             openFolder(target.getParentFile());
         }
     }
 
     /** Файл по умолчанию в диалоге сохранения: {@code <общая папка полного экспорта
-     *  проекта>/<sanitize(suggestedName)>.<ext>}. Стартовая папка — ровно та же, что
+     *  проекта>/<name(suggestedName)>.<ext>}. Стартовая папка — ровно та же, что
      *  {@code OutputStagePanel.resolveFolder()} подставляет для пакета документации
      *  (см. {@link OutputPaths#defaultFolder} с {@code scene == null}). */
     static File suggestedFile(Project project, SettingsManager settings, String suggestedName, String ext) {
         File dir = OutputPaths.defaultFolder(project, null, settings);
-        return new File(dir, OutputPaths.sanitize(suggestedName) + "." + ext);
+        return new File(dir, OutputPaths.name(suggestedName, settings.getSettings().isEnglishExportNames()) + "." + ext);
     }
 
     /** Гарантирует расширение выбранного формата — пользователь мог стереть его в поле имени
@@ -161,12 +167,6 @@ public final class CurrentSchemeExporter {
             return chosen;
         }
         return new File(chosen.getParentFile(), chosen.getName() + "." + ext);
-    }
-
-    /** Имя файла без расширения {@code ext} — {@link SchemeImageWriter#write} дописывает его сам. */
-    static String baseNameOf(File target, String ext) {
-        String name = target.getName();
-        return name.substring(0, name.length() - ext.length() - 1);
     }
 
     private static void openFolder(File dir) {

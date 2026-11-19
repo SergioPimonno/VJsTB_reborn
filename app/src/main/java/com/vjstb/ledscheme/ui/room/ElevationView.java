@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ControlRoomLayout;
 import com.vjstb.ledscheme.model.RoomLooseItem;
 import com.vjstb.ledscheme.model.RoomPoint;
@@ -123,7 +124,7 @@ final class ElevationView {
             g.setColor(theme.muted);
             right(g, base, String.valueOf(hh), -6, -hh, 11);
         }
-        right(g, base, "см", -6, -266, 11);
+        right(g, base, UiText.get("room", "cm"), -6, -266, 11);
 
         // линии глаз (подпись рисуется поверх всего, ниже)
         List<RoomGeometry.EyeLevel> eyes = RoomGeometry.eyeLevels(all);
@@ -190,9 +191,9 @@ final class ElevationView {
                 }
                 xb = Math.min(rw, hi + 70);
             }
-            String t = "глаза сидя ≈ " + (int) RoomGeometry.EYE_ABOVE_FLOOR_CM + " см от "
-                    + (e.deckHeightCm() > 0
-                    ? "пола станка (" + RoomUnits.num(e.eyeHeightCm(), 0) + " см от земли)" : "пола");
+            String t = UiText.get("room", "elevation.eye",
+                    (int) RoomGeometry.EYE_ABOVE_FLOOR_CM, (e.deckHeightCm() > 0
+                    ? UiText.get("room", "eye.deck", RoomUnits.num(e.eyeHeightCm(), 0)) : UiText.get("room", "eye.floor")));
             g.setFont(base.deriveFont(Font.PLAIN, RoomTheme.fontSize(11f)));
             java.awt.FontMetrics fm = g.getFontMetrics();
             double tw = fm.stringWidth(t) + 8;
@@ -202,7 +203,7 @@ final class ElevationView {
             right(g, base, t, xb - 8, -e.eyeHeightCm() - 12.5, 11);
         }
         g.setColor(theme.muted);
-        centered(g, base, RoomUnits.num(rw, 0) + " см · смотрим от операторов в сторону сцены", rw / 2, 26, 12);
+        centered(g, base, UiText.get("room", "elevation.stage", RoomUnits.num(rw, 0)), rw / 2, 26, 12);
     }
 
     private void paintDeck(Graphics2D g, RoomBounds d) {

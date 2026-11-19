@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
+
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Scene;
 import com.vjstb.ledscheme.model.Screen;
@@ -72,42 +74,41 @@ public final class StructureGroupCalc {
      *  считается. Без Swing — проверяется тестом. */
     public static String specText(String groupName, List<Screen> screens, Result result) {
         StringBuilder msg = new StringBuilder();
-        msg.append("Спецификация конструктива — группа «").append(groupName).append("» (")
-                .append(screens.size()).append(" экр.)\n\n");
+        msg.append(modelMessage("structure.groupHeading", groupName, screens.size()));
         for (Screen s : screens) {
             StructureCalc.Result r = result.perScreen().get(s.getId());
             if (r == null) {
                 continue;
             }
-            msg.append(String.format("«%s»: рам %d, стаканов %d, болтов %d", s.getName(), r.totalFrameCount(),
+            msg.append(String.format(modelMessage("structure.frameCounts"), s.getName(), r.totalFrameCount(),
                     r.cupCount(), r.boltCount()));
             if (r.requiredBallastKg() > 0) {
-                msg.append(String.format(", балласт ≈%.1f кг (%d отгр.)", r.requiredBallastKg(),
+                msg.append(String.format(modelMessage("structure.ballast"), r.requiredBallastKg(),
                         r.ballastContainerCount()));
             }
             msg.append('\n');
         }
         StructureCalc.Result t = result.total();
-        msg.append(String.format("%nИтого по группе:%nРам: %d (вертикальных %d, перемычек %d, секций базы %d)%n",
+        msg.append(String.format(modelMessage("structure.groupTotals"),
                 t.totalFrameCount(), t.verticalFrameCount(), t.peremychkaCount(), t.baseFrameCount()));
-        msg.append(String.format("Стаканов: %d%nБолтов: %d%n", t.cupCount(), t.boltCount()));
+        msg.append(String.format(modelMessage("structure.hardware"), t.cupCount(), t.boltCount()));
         if (t.requiredBallastKg() > 0) {
-            msg.append(String.format("Отгрузов: %d (≈%.1f кг балласта)%n", t.ballastContainerCount(),
+            msg.append(String.format(modelMessage("structure.ballastContainers"), t.ballastContainerCount(),
                     t.requiredBallastKg()));
         }
         for (String w : t.curveWarnings()) {
-            msg.append("\nВНИМАНИЕ: ").append(w).append('\n');
+            msg.append(modelMessage("structure.warning")).append(w).append('\n');
         }
         for (String w : result.groupWarnings()) {
-            msg.append("\nВНИМАНИЕ: ").append(w).append('\n');
+            msg.append(modelMessage("structure.warning")).append(w).append('\n');
         }
         if (result.tieContacts() > 0) {
-            msg.append(String.format("%nСтяжек между встык стоящими башнями: %d (%d стыков)%n", result.tieCount(),
+            msg.append(String.format(modelMessage("structure.tieCounts"), result.tieCount(),
                     result.tieContacts()));
         } else {
-            msg.append("\nКрепление между башнями (стяжки) не считается — включается пометкой «Считать стяжки» у экрана.");
+            msg.append(modelMessage("structure.tiesExcluded"));
         }
-        msg.append("\nТребует независимой инженерной перепроверки перед монтажом — см. STRUCTURE_CALC_NOTES.md.");
+        msg.append(modelMessage("structure.review"));
         return msg.toString();
     }
 

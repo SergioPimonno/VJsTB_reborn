@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.service.NetworkScanService;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -62,9 +63,9 @@ public class NetworkScanDialog extends JDialog {
 
     private final JTextField fromField = new JTextField("192.168.1.1", 14);
     private final JTextField toField = new JTextField("192.168.1.254", 14);
-    private final JButton scanBtn = new JButton("Сканировать");
-    private final JButton stopBtn = new JButton("Остановить");
-    private final JButton addBtn = new JButton("Добавить как устройство");
+    private final JButton scanBtn = new JButton(UiText.get("network", "scan.start"));
+    private final JButton stopBtn = new JButton(UiText.get("network", "stop"));
+    private final JButton addBtn = new JButton(UiText.get("network", "scan.addDevice"));
     private final ResultsModel resultsModel = new ResultsModel();
     private final JTable resultsTable = new JTable(resultsModel);
     private final JLabel statusLabel = UiKit.muted(" ");
@@ -76,7 +77,7 @@ public class NetworkScanDialog extends JDialog {
     private int scanFound;
 
     public NetworkScanDialog(Window owner, Consumer<String> onAddDevice) {
-        super(owner, "Сканирование IP-диапазона", ModalityType.MODELESS);
+        super(owner, UiText.get("network", "scan.title"), ModalityType.MODELESS);
         this.onAddDevice = onAddDevice;
 
         JPanel content = new JPanel(new BorderLayout(8, 8));
@@ -89,9 +90,9 @@ public class NetworkScanDialog extends JDialog {
         // в фиксированный preferredSize диалога, не переносит "лишние" компоненты
         // на видимую вторую строку сама по себе).
         JPanel rangeRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        rangeRow.add(new JLabel("От:"));
+        rangeRow.add(new JLabel(UiText.get("network", "scan.from")));
         rangeRow.add(fromField);
-        rangeRow.add(new JLabel("до:"));
+        rangeRow.add(new JLabel(UiText.get("network", "scan.to")));
         rangeRow.add(toField);
         JPanel scanButtonsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         scanButtonsRow.add(scanBtn);
@@ -120,7 +121,7 @@ public class NetworkScanDialog extends JDialog {
         JPanel statusRow = new JPanel(new BorderLayout());
         statusRow.add(statusLabel, BorderLayout.WEST);
         JPanel closeRow = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(UiText.get("network", "close"));
         close.addActionListener(e -> dispose());
         closeRow.add(close);
         statusRow.add(closeRow, BorderLayout.EAST);
@@ -193,8 +194,8 @@ public class NetworkScanDialog extends JDialog {
     }
 
     private void updateStatus(boolean finished) {
-        String prefix = finished ? " Скан завершён." : " Сканирование…";
-        statusLabel.setText(prefix + " Проверено: " + scanDone + " из " + scanTotal + ", найдено: " + scanFound + ".");
+        String prefix = finished ? UiText.get("network", "scan.finished") : UiText.get("network", "scan.running");
+        statusLabel.setText(UiText.get("network", "scan.progress", prefix, scanDone, scanTotal, scanFound));
     }
 
     private void updateAddButtonState() {
@@ -208,13 +209,12 @@ public class NetworkScanDialog extends JDialog {
             return;
         }
         onAddDevice.accept(resultsModel.ipAt(row));
-        JOptionPane.showMessageDialog(this, "Устройство с адресом " + resultsModel.ipAt(row)
-                        + " добавлено в текущую сеть — задайте ему имя/тип в параметрах на канвасе.",
-                "Добавлено", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(this, UiText.get("network", "scan.addedDevice", resultsModel.ipAt(row)),
+                UiText.get("network", "scan.added"), JOptionPane.INFORMATION_MESSAGE);
     }
 
     private static final class ResultsModel extends AbstractTableModel {
-        private static final String[] COLUMNS = {"IP", "Статус"};
+        private static final String[] COLUMNS = {"IP", UiText.get("network", "status")};
         private final List<NetworkScanService.ScanResult> results = new ArrayList<>();
 
         void clear() {
@@ -259,7 +259,7 @@ public class NetworkScanDialog extends JDialog {
         @Override
         public Object getValueAt(int rowIndex, int columnIndex) {
             NetworkScanService.ScanResult r = results.get(rowIndex);
-            return columnIndex == 0 ? r.ip() : (r.reachable() ? "В сети" : "Нет ответа");
+            return columnIndex == 0 ? r.ip() : (r.reachable() ? UiText.get("network", "online") : UiText.get("network", "noResponse"));
         }
     }
 

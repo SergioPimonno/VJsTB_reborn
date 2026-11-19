@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.util.Locale;
 
 /** Единицы и константы Планера пультовой. Физика библиотеки — миллиметры, геометрия плана —
@@ -26,12 +27,12 @@ public final class RoomUnits {
         return mm / 10.0;
     }
 
-    /** Число с запятой, без лишних нулей: 4,6 · 482,6 · 89. */
+    /** Число для интерфейса без лишних нулей, с десятичным разделителем выбранного языка. */
     public static String num(double v, int decimals) {
         String s = String.format(Locale.ROOT, "%." + decimals + "f", v);
         if (s.contains(".")) {
             s = s.replaceAll("0+$", "").replaceAll("\\.$", "");
         }
-        return s.replace('.', ',');
+        return UiText.en() ? s : s.replace('.', ',');
     }
 }

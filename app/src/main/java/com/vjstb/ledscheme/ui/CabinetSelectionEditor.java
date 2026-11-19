@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Screen;
@@ -147,13 +148,12 @@ public final class CabinetSelectionEditor {
         modePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         modePanel.setOpaque(false);
         modePanel.setAlignmentX(0f);
-        modePanel.add(new JLabel("Режим кабинетов:"));
+        modePanel.add(new JLabel(UiText.get("cabinetControls", "mode")));
         ButtonGroup g = new ButtonGroup();
-        JRadioButton eng = new JRadioButton("Инженер", mode == Mode.ENGINEER);
-        eng.setToolTipText("Как раньше. Рамка — зажать ЛКМ вне кабинетов, Ctrl+клик — выбрать несколько. ПКМ по выделенному кабинету"
-                + " применяется ко всей области.");
-        JRadioButton art = new JRadioButton("Художник", mode == Mode.ARTIST);
-        art.setToolTipText("Кисть, ластик и добавление кабинета в любой точке — плавающая панель инструментов.");
+        JRadioButton eng = new JRadioButton(UiText.get("cabinetControls", "mode.engineer"), mode == Mode.ENGINEER);
+        eng.setToolTipText(UiText.get("cabinetControls", "mode.engineerTip"));
+        JRadioButton art = new JRadioButton(UiText.get("cabinetControls", "mode.artist"), mode == Mode.ARTIST);
+        art.setToolTipText(UiText.get("cabinetControls", "mode.artistTip"));
         for (JRadioButton b : new JRadioButton[]{eng, art}) {
             b.setOpaque(false);
             b.setFocusable(false);
@@ -186,7 +186,7 @@ public final class CabinetSelectionEditor {
 
     /** Размер значков плавающей панели, px (мелкие/средние/крупные); выбор — ПКМ по панели, помнится между запусками. */
     private static final int[] TOOL_SIZES = {16, 20, 28};
-    private static final String[] TOOL_SIZE_NAMES = {"Мелкие", "Средние", "Крупные"};
+    private static final String[] TOOL_SIZE_LABELS = {"tool.size.small", "tool.size.medium", "tool.size.large"};
     private static final String PREF_TOOL_SIZE = "cabinetPaletteIconSize";
     private int toolSize = java.util.prefs.Preferences.userNodeForPackage(CabinetSelectionEditor.class)
             .getInt(PREF_TOOL_SIZE, 20);
@@ -210,21 +210,20 @@ public final class CabinetSelectionEditor {
         box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
         box.setBorder(javax.swing.BorderFactory.createEmptyBorder(3, 3, 3, 3));
         ButtonGroup group = new ButtonGroup();
-        box.add(toolButton(group, ToolIcon.Kind.SELECT, Tool.SELECT, "Выбор: рамка выделения; протяжка выделенного двигает его"
-                + " по сетке, стрелки клавиатуры — на ячейку, Delete — удалить, Esc — снять выделение"));
+        box.add(toolButton(group, ToolIcon.Kind.SELECT, Tool.SELECT, UiText.get("cabinetControls", "tool.selectTip")));
         box.add(javax.swing.Box.createVerticalStrut(3));
         box.add(toolButton(group, ToolIcon.Kind.BRUSH, Tool.BRUSH,
-                "Кисть: закрасьте область, затем выберите тип кабинета"));
+                UiText.get("cabinetControls", "tool.brushTip")));
         box.add(javax.swing.Box.createVerticalStrut(3));
-        box.add(toolButton(group, ToolIcon.Kind.ERASER, Tool.ERASE, "Ластик: протяжка удаляет кабинеты"));
+        box.add(toolButton(group, ToolIcon.Kind.ERASER, Tool.ERASE, UiText.get("cabinetControls", "tool.eraseTip")));
         box.add(javax.swing.Box.createVerticalStrut(3));
         box.add(toolButton(group, ToolIcon.Kind.ADD, Tool.ADD,
-                "Добавить: клик или протяжка ставит кабинеты в любой точке экрана"));
+                UiText.get("cabinetControls", "tool.addTip")));
         javax.swing.JPopupMenu sizes = new javax.swing.JPopupMenu();
         for (int i = 0; i < TOOL_SIZES.length; i++) {
             int size = TOOL_SIZES[i];
             javax.swing.JRadioButtonMenuItem item = new javax.swing.JRadioButtonMenuItem(
-                    "Размер значков: " + TOOL_SIZE_NAMES[i].toLowerCase(), size == toolSize);
+                    UiText.get("cabinetControls", TOOL_SIZE_LABELS[i]), size == toolSize);
             item.addActionListener(e -> {
                 toolSize = size;
                 java.util.prefs.Preferences.userNodeForPackage(CabinetSelectionEditor.class)
@@ -609,7 +608,7 @@ public final class CabinetSelectionEditor {
     /** Кисть: после закрашивания области сразу выпадает список типов кабинета; Esc или клик мимо — отмена. */
     private void showBrushTypeMenu(Set<String> ids, Point at) {
         javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
-        javax.swing.JMenuItem def = new javax.swing.JMenuItem("Тип экрана по умолчанию");
+        javax.swing.JMenuItem def = new javax.swing.JMenuItem(UiText.get("cabinetControls", "brush.defaultType"));
         def.addActionListener(e -> model.setCabinetsType(ids, null));
         menu.add(def);
         for (CabinetType t : model.getPaletteCabinetTypes()) {

@@ -1,26 +1,28 @@
 package com.vjstb.ledscheme.model;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 /** Как слой контента проецируется на экраны («Маппинг», {@code docs/next-version/MAPPING.md}). */
 public enum ContentProjection {
     /** Слой выведен на канвас; экран берёт свой участок по размещению на канвасе. */
-    CANVAS("По канвасу"),
+    CANVAS("projection.canvas"),
     /** Файл целиком растягивается на каждый экран отдельно (вписывание — {@link ContentFit} слоя). */
-    MASK("По маске"),
+    MASK("projection.mask"),
     /** Участок контента для каждого экрана задаёт выбранный {@link ContentMapping}. */
-    MAPPING("По маппингу");
+    MAPPING("projection.mapping");
 
-    private final String label;
+    private final String labelKey;
 
-    ContentProjection(String label) {
-        this.label = label;
+    ContentProjection(String labelKey) {
+        this.labelKey = labelKey;
     }
 
     public String getLabel() {
-        return label;
+        return UiText.get("sceneMedia", labelKey);
     }
 
     @Override
     public String toString() {
-        return label;
+        return getLabel();
     }
 }

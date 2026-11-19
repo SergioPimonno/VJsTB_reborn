@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui.receiver;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.GridRect;
 import com.vjstb.ledscheme.model.PowerSupplyInstance;
 import com.vjstb.ledscheme.model.Screen;
@@ -36,9 +38,9 @@ public class PowerSuppliesView extends ModularEditorView implements PowerAssignP
 
     private final PowerSuppliesCanvas canvas = new PowerSuppliesCanvas();
     private final PowerAssignPanel assign;
-    private final JButton removeBtn = new JButton("Снять блок");
-    private final JToggleButton hostBtn = new JToggleButton("Место блока");
-    private final JCheckBox cablesCheck = new JCheckBox("кабели питания");
+    private final JButton removeBtn = new JButton(UiText.get("moduleWiring", "power.remove"));
+    private final JToggleButton hostBtn = new JToggleButton(UiText.get("moduleWiring", "power.location"));
+    private final JCheckBox cablesCheck = new JCheckBox(UiText.get("moduleWiring", "power.cables"));
 
     private Tool tool = Tool.SELECT;
     private String activeSupplyId;
@@ -49,11 +51,11 @@ public class PowerSuppliesView extends ModularEditorView implements PowerAssignP
         super(model, settings, "receiver.powerSplit", 0.72);
         assign = new PowerAssignPanel(this);
 
-        removeBtn.setToolTipText("Снять выбранный блок: его модули останутся без питания (Delete)");
+        removeBtn.setToolTipText(UiText.get("moduleWiring", "power.removeTip"));
         removeBtn.addActionListener(e -> removeActive());
-        hostBtn.setToolTipText("Модуль, на котором стоит блок: от него по прямой считается длина кабелей питания");
+        hostBtn.setToolTipText(UiText.get("moduleWiring", "power.locationTip"));
         hostBtn.addActionListener(e -> toggleHost());
-        cablesCheck.setToolTipText("Нарисовать кабели от места блока ко всем его модулям и картам (длинные видны всегда)");
+        cablesCheck.setToolTipText(UiText.get("moduleWiring", "power.cablesTip"));
         cablesCheck.addActionListener(e -> canvas.setShowCables(cablesCheck.isSelected()));
         toolbar.add(removeBtn);
         toolbar.add(hostBtn);
@@ -97,21 +99,17 @@ public class PowerSuppliesView extends ModularEditorView implements PowerAssignP
         removeBtn.setEnabled(activeSupplyId != null);
         hostBtn.setEnabled(modular);
         hostBtn.setSelected(tool == Tool.HOST);
-        hostBtn.setText(tool == Tool.HOST ? "Готово" : "Место блока");
+        hostBtn.setText(tool == Tool.HOST ? UiText.get("moduleWiring", "done") : UiText.get("moduleWiring", "power.location"));
         setHint(hintFor());
     }
 
     private String hintFor() {
         if (tool == Tool.HOST) {
-            return "Место блока: клик по модулю внутри области блока — блок встаёт туда, длина кабелей питания "
-                    + "считается от этого места. «Готово» — выйти.";
+            return UiText.get("moduleWiring", "power.locationHint");
         }
         return assign.autoMode()
-                ? "Автоматически: протяните по области — она разобьётся на блоки-прямоугольники подобранного размера. "
-                + "Число на модуле — шлейф его блока; карта питается от своего блока: «+К» — отдельным выходом, иначе "
-                + "забирает один шлейф; красное — шлейфов не хватает или кабель длиннее допустимого."
-                : "Вручную: протяните по модулям — один блок выбранного типа на эти модули (задетые блоки заменяются). "
-                + "Клик по модулю — выбор блока, Delete — снять.";
+                ? UiText.get("moduleWiring", "power.autoHint")
+                : UiText.get("moduleWiring", "power.manualHint");
     }
 
     // ------------------------------------------------------------------ замечания
@@ -121,12 +119,11 @@ public class PowerSuppliesView extends ModularEditorView implements PowerAssignP
         PowerSupplyChecks.Result checks = data.checks();
         if (s.getPowerSupplies().isEmpty()) {
             out.add(new ReceiverWarningsBar.Warning(ReceiverWarningsBar.Level.INFO,
-                    "Блоки питания не назначены: протяните по модулям, чтобы поставить блок.", null));
+                    UiText.get("moduleWiring", "power.emptyHint"), null));
         }
         if (!checks.modulesWithoutSupply().isEmpty()) {
             out.add(new ReceiverWarningsBar.Warning(ReceiverWarningsBar.Level.WARNING,
-                    "Модулей без питания: " + checks.modulesWithoutSupply().size()
-                            + " (оранжевые) — в расключение питания они не попадут.", null));
+                    UiText.get("moduleWiring", "power.unpowered", checks.modulesWithoutSupply().size()), null));
         }
         if (!checks.cardsWithoutSupply().isEmpty()) {
             List<String> names = new ArrayList<>();
@@ -135,21 +132,19 @@ public class PowerSuppliesView extends ModularEditorView implements PowerAssignP
                 names.add(n != null ? n : "?");
             }
             out.add(new ReceiverWarningsBar.Warning(ReceiverWarningsBar.Level.WARNING,
-                    "Карты без питания: " + String.join(", ", names)
-                            + " — место карты вне областей блоков, а карта питается от блока своей области.", null));
+                    UiText.get("moduleWiring", "power.cardsUnpowered", String.join(", ", names)), null));
         }
         for (PowerSupplyChecks.SupplyProblem p : checks.problems()) {
             PowerSupplyLayout.Supply sup = checks.layout().ofSupply(p.supplyId());
             if (p.over() > 0 && sup != null) {
                 out.add(new ReceiverWarningsBar.Warning(ReceiverWarningsBar.Level.ERROR,
-                        p.name() + ": потребителей больше, чем выходов (" + sup.used() + "/" + sup.outputs()
-                                + ") — перегруз блока.", p.supplyId()));
+                        UiText.get("moduleWiring", "power.overload", p.name(), sup.used(), sup.outputs()), p.supplyId()));
             }
             if (!p.longModuleIds().isEmpty() && sup != null && sup.type() != null
                     && sup.type().getCableLengthMm() != null) {
                 out.add(new ReceiverWarningsBar.Warning(ReceiverWarningsBar.Level.ERROR,
-                        p.name() + ": кабелей длиннее " + Math.round(sup.type().getCableLengthMm()) + " мм: "
-                                + p.longModuleIds().size() + " (красные линии).", p.supplyId()));
+                        UiText.get("moduleWiring", "power.long", p.name(), Math.round(sup.type().getCableLengthMm()),
+                                p.longModuleIds().size()), p.supplyId()));
             }
         }
         return out;
@@ -195,7 +190,7 @@ public class PowerSuppliesView extends ModularEditorView implements PowerAssignP
                 if (sup != null) {
                     activeSupplyId = sup.instance().getId();
                     model.setPowerSupplyPlace(sup.instance().getId(), m.id());
-                    setNote(sup.name() + ": место перенесено, кабели считаются от него.", false);
+                    setNote(UiText.get("moduleWiring", "power.moved", sup.name()), false);
                 }
             } else if (sup != null) {
                 selectSupply(sup.instance().getId());
@@ -225,7 +220,7 @@ public class PowerSuppliesView extends ModularEditorView implements PowerAssignP
     private void assign(GridRect rect) {
         String typeId = assign.selectedTypeId();
         if (typeId == null) {
-            setNote("Выберите тип блока питания в списке справа.", true);
+            setNote(UiText.get("moduleWiring", "power.pick"), true);
             return;
         }
         boolean auto = assign.autoMode();
@@ -261,7 +256,7 @@ public class PowerSuppliesView extends ModularEditorView implements PowerAssignP
         if (tool == Tool.HOST) {
             tool = Tool.SELECT;
         } else if (s == null || s.getPowerSupplies().isEmpty()) {
-            setNote("Сначала назначьте блоки питания.", true);
+            setNote(UiText.get("moduleWiring", "power.assignFirst"), true);
         } else {
             tool = Tool.HOST;
         }

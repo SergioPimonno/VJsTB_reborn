@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui.stage;
 
+import com.vjstb.ledscheme.i18n.UiText;
+import com.vjstb.ledscheme.ui.OutputPaths;
+
 import com.vjstb.ledscheme.model.ControllerInstance;
 import com.vjstb.ledscheme.model.EquipmentPreset;
 import com.vjstb.ledscheme.model.Scene;
@@ -74,20 +77,20 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
     private final NetworkManagerPanel networkManagerPanel;
     /** Вид «Приёмные карты» (docs/receiver-cards/PLAN.md, D2): кнопка видна, только если в сцене есть модульный
      *  экран; стоит ПЕРЕД «Расключением экрана». Содержимое вида — {@link ReceiverCardsView} (трек C). */
-    private final JToggleButton cardsViewBtn = new JToggleButton("Приёмные карты");
+    private final JToggleButton cardsViewBtn = new JToggleButton(UiText.get("stageWiring", "cards"));
     private final ReceiverCardsView cardsView;
     /** Подсказка D26: клик по модулю без карты — в цепочку не идёт, ведёт в вид «Приёмные карты». */
     private final JPanel moduleHintBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
-    private final JToggleButton chainViewBtn = new JToggleButton("Расключение экрана", true);
-    private final JToggleButton schemaViewBtn = new JToggleButton("Общая схема сигнала");
-    private final JToggleButton networkViewBtn = new JToggleButton("Сетевой менеджер");
+    private final JToggleButton chainViewBtn = new JToggleButton(UiText.get("stageWiring", "screen.routing"), true);
+    private final JToggleButton schemaViewBtn = new JToggleButton(UiText.get("stageWiring", "signal.diagram"));
+    private final JToggleButton networkViewBtn = new JToggleButton(UiText.get("stageWiring", "network"));
     /** Верхняя строка «Проект / Сцена / Экран|Схема» — в виде общей схемы показывает
      *  «Схема:» вместо «Экран:»; в «Расключении» и «Сетевом менеджере» — обычный вид
      *  с экраном (запрос 2026-09-30, несколько схем на сцену). */
     private final ContextBar contextBar;
-    private final JCheckBox showAllScreens = new JCheckBox("Показать все экраны сцены");
-    private final JToggleButton quickConnectBtn = new JToggleButton("⚡ Быстрое подключение");
-    private final JButton exportSchemeBtn = new JButton("Экспорт схемы");
+    private final JCheckBox showAllScreens = new JCheckBox(UiText.get("stageWiring", "scene.showAll"));
+    private final JToggleButton quickConnectBtn = new JToggleButton(UiText.get("stageWiring", "quick.toggle"));
+    private final JButton exportSchemeBtn = new JButton(UiText.get("stageWiring", "diagram.export"));
     private final SceneCanvasPanel sceneOverview;
     private final JScrollPane canvasScroll;
     private final com.vjstb.ledscheme.settings.SettingsManager settings;
@@ -192,7 +195,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         // ходу построения (клик/протяжка/стрелки) — см. javadoc setOccupancyCheck.
         this.chainCtrl.setOccupancyCheck(model::isCabinetWiredForSignal);
         this.chainCtrl.setOnCommitError(msg ->
-                JOptionPane.showMessageDialog(this, msg, "Не удалось завершить цепочку",
+                JOptionPane.showMessageDialog(this, msg, UiText.get("stageWiring", "chain.finishError"),
                         JOptionPane.ERROR_MESSAGE));
         // Модульный экран: клик по модулю = его приёмная карта; модуль без карты в цепочку не попадает (D26).
         this.chainCtrl.setUnitMode(ChainUnits.Mode.SIGNAL, mode -> showModuleHint());
@@ -240,14 +243,12 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                     if (currentPool != null && currentPool[0] == poolIdx) {
                         currentLocal = currentPool[1];
                     } else {
-                        crossControllerNote = " (сейчас резерв — порт другой карты/контроллера сцены;"
-                                + " это окно назначает резерв только в пределах текущей карты)";
+                        crossControllerNote = UiText.get("stageWiring", "backup.crossController");
                     }
                 }
-                String cardNote = selected.ethernetPoolCount() > 1 ? " (карта " + (poolIdx + 1) + ")" : "";
+                String cardNote = selected.ethernetPoolCount() > 1 ? UiText.get("stageWiring", "backup.card", (poolIdx + 1)) : "";
                 String input = JOptionPane.showInputDialog(SignalStagePanel.this,
-                        "Номер резервного порта" + cardNote + " для порта " + pool[1]
-                                + crossControllerNote + " (пусто — снять):",
+                        UiText.get("stageWiring", "backup.prompt", cardNote, pool[1], crossControllerNote),
                         currentLocal != null ? String.valueOf(currentLocal) : "");
                 if (input == null) return;
                 input = input.trim();
@@ -255,18 +256,18 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                     Integer backupLocal = input.isEmpty() ? null : Integer.valueOf(input);
                     if (backupLocal != null && (backupLocal < 1 || backupLocal > maxLocal)) {
                         JOptionPane.showMessageDialog(SignalStagePanel.this,
-                                "Номер порта должен быть от 1 до " + maxLocal,
-                                "Ошибка", JOptionPane.ERROR_MESSAGE);
+                                UiText.get("stageWiring", "backup.range", maxLocal),
+                                UiText.get("stageWiring", "error"), JOptionPane.ERROR_MESSAGE);
                         return;
                     }
                     Integer backupGlobal = backupLocal != null ? offset + selected.globalPortFor(poolIdx, backupLocal) : null;
                     model.setSignalBackupPortLink(port, backupGlobal);
                 } catch (NumberFormatException ex) {
-                    JOptionPane.showMessageDialog(SignalStagePanel.this, "Введите число порта",
-                            "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(SignalStagePanel.this, UiText.get("stageWiring", "backup.number"),
+                            UiText.get("stageWiring", "error"), JOptionPane.ERROR_MESSAGE);
                 } catch (RuntimeException ex) {
                     JOptionPane.showMessageDialog(SignalStagePanel.this, ex.getMessage(),
-                            "Ошибка", JOptionPane.ERROR_MESSAGE);
+                            UiText.get("stageWiring", "error"), JOptionPane.ERROR_MESSAGE);
                 }
             }
 
@@ -305,7 +306,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                         model.setCardBackupLink(scr, selected.getId(), poolIdx, backupId, backupPoolIdx);
                     } catch (RuntimeException ex) {
                         JOptionPane.showMessageDialog(SignalStagePanel.this, ex.getMessage(),
-                                "Ошибка", JOptionPane.ERROR_MESSAGE);
+                                UiText.get("stageWiring", "error"), JOptionPane.ERROR_MESSAGE);
                     }
                 }
                 refresh();
@@ -418,12 +419,9 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
             viewCards.show(viewContainer, VIEW_NETWORK);
             updateChainOnlyControlsVisibility();
         });
-        quickConnectBtn.setToolTipText("Протяжка ЛКМ по холсту выделяет область — радиальное меню предложит"
-                + " шаблон серпантина для быстрой прописки (как в NovaLCT)");
+        quickConnectBtn.setToolTipText(UiText.get("stageWiring", "quick.tip"));
         quickConnectBtn.addActionListener(e -> canvas.setQuickConnectMode(quickConnectBtn.isSelected()));
-        exportSchemeBtn.setToolTipText("Сохранить текущую открытую схему (расключение экрана, обзор всех"
-                + " экранов сцены или ТЕКУЩУЮ общую схему сигнала) в JPEG — папка спрашивается каждый раз,"
-                + " стартовая папка и качество берутся из настроек пакета документации (этап «Вывод»)");
+        exportSchemeBtn.setToolTipText(UiText.get("stageWiring", "signal.exportTip"));
         exportSchemeBtn.addActionListener(e -> exportCurrentScheme());
         JPanel toggleRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
         toggleRow.add(cardsViewBtn);
@@ -434,11 +432,11 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         toggleRow.add(quickConnectBtn);
         toggleRow.add(exportSchemeBtn);
         cardsViewBtn.setVisible(false);
-        cardsViewBtn.setToolTipText("Назначить модулям экрана приёмные карты и порядок подключения");
+        cardsViewBtn.setToolTipText(UiText.get("stageWiring", "cards.tip"));
 
-        JLabel hintText = new JLabel("Этот модуль без приёмной карты — в цепочку идут карты, а не модули.");
+        JLabel hintText = new JLabel(UiText.get("stageWiring", "cards.missing"));
         hintText.setForeground(Palette.WARN);
-        JButton hintOpen = new JButton("Открыть «Приёмные карты»");
+        JButton hintOpen = new JButton(UiText.get("stageWiring", "cards.open"));
         hintOpen.addActionListener(e -> {
             moduleHintBar.setVisible(false);
             cardsViewBtn.setSelected(true);
@@ -541,7 +539,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                         pattern, cabId -> !model.isCabinetWiredForSignal(cabId));
                 String error = chainCtrl.buildAndCommit(ids);
                 if (error != null) {
-                    JOptionPane.showMessageDialog(this, error, "Быстрое подключение", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(this, error, UiText.get("stageWiring", "quick.title"), JOptionPane.ERROR_MESSAGE);
                 }
             }));
         }
@@ -563,11 +561,12 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
      *  Стартовая папка и качество — те же, что у пакета документации на этапе
      *  «Вывод» (см. {@link CurrentSchemeExporter}). */
     private void exportCurrentScheme() {
+        boolean english = settings.getSettings().isEnglishExportNames();
         Scene scene = model.getCurrentScene();
         if (schemaViewBtn.isSelected()) {
             com.vjstb.ledscheme.model.SchemaSheet sheet = model.currentSchemaSheet(SchemaMode.SIGNAL);
             String name = CurrentSchemeExporter.currentSchemaFileName(scene != null ? scene.getName() : null,
-                    sheet != null ? sheet.getName() : null);
+                    sheet != null ? sheet.getName() : null, english);
             boolean screensAsWiring = settings.activeProfile().isSchemaScreensAsWiringDiagram();
             CurrentSchemeExporter.export(this, model, settings, name, dpiScale -> {
                 com.vjstb.ledscheme.ui.SchemaCanvasPanel c =
@@ -579,12 +578,12 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         }
         Screen scr = screens.get();
         if (scr == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите экран", "Нет экрана",
+            JOptionPane.showMessageDialog(this, UiText.get("stageWiring", "screen.choose"), UiText.get("stageWiring", "screen.none"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (showAllScreens.isSelected() && scene != null && scene.getScreens().size() > 1) {
-            String name = scene.getName() + " Все экраны Сигнал";
+            String name = scene.getName() + " " + OutputPaths.term(english, "Все экраны Сигнал", "All screens Signal");
             CurrentSchemeExporter.export(this, model, settings, name, dpiScale -> {
                 SceneCanvasPanel overview = new SceneCanvasPanel(model, settings);
                 overview.setDetailMode(true, false, false);
@@ -598,7 +597,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         java.util.List<SignalChain> sc = model.signalChainsTouchingScreen(scr);
         java.util.List<ControllerInstance> ctrls = model.controllersInScene(scr);
         boolean kw = settings.activeProfile().isPowerUnitKw();
-        String name = scr.getName() + " Сигнал";
+        String name = scr.getName() + " " + OutputPaths.term(english, "Сигнал", "Signal");
         CurrentSchemeExporter.export(this, model, settings, name, dpiScale ->
                 com.vjstb.ledscheme.ui.SchemeRenderer.renderImage(scr, type, false, 120, model.getWorkspace(),
                         pc, sc, ctrls, kw, dpiScale));
@@ -632,7 +631,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         int[] pool = owner.ethernetPoolLocalPort(controllerLocal);
         String portPart;
         if (pool != null && owner.ethernetPoolCount() > 1) {
-            portPart = "К" + (pool[0] + 1) + "·" + pool[1];
+            portPart = UiText.get("stageWiring", "port.cardNumber", (pool[0] + 1), pool[1]);
         } else {
             portPart = String.valueOf(pool != null ? pool[1] : controllerLocal);
         }
@@ -668,30 +667,29 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         Screen scr = screens.get();
         ControllerInstance current = scr != null ? selectedController(scr) : null;
         if (current == null) {
-            JOptionPane.showMessageDialog(this, "Сначала добавьте контроллер и выберите его в списке.",
-                    "Заменить контроллер", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("stageWiring", "controller.choose"),
+                    UiText.get("stageWiring", "controller.replace"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         var options = model.controllerReplacementOptions(model.getCurrentScene(), current.getId());
         javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
-        javax.swing.JMenuItem header = new javax.swing.JMenuItem("Заменить «" + current.getLabel() + "» на:");
+        javax.swing.JMenuItem header = new javax.swing.JMenuItem(UiText.get("stageWiring", "controller.replaceWith", current.getLabel()));
         header.setEnabled(false);
         menu.add(header);
         menu.addSeparator();
         if (options.suitable().isEmpty()) {
-            javax.swing.JMenuItem none = new javax.swing.JMenuItem("Нет подходящих контроллеров");
+            javax.swing.JMenuItem none = new javax.swing.JMenuItem(UiText.get("stageWiring", "controller.noMatch"));
             none.setEnabled(false);
             menu.add(none);
         }
         for (EquipmentPreset p : options.suitable()) {
-            javax.swing.JMenuItem item = new javax.swing.JMenuItem(p.getName() + " (" + p.previewPortCount() + " п.)");
+            javax.swing.JMenuItem item = new javax.swing.JMenuItem(UiText.get("stageWiring", "controller.portCount", p.getName(), p.previewPortCount()));
             item.addActionListener(e -> replaceControllerWith(current, p));
             menu.add(item);
         }
         if (options.hidden() > 0) {
             menu.addSeparator();
-            javax.swing.JMenuItem hidden = new javax.swing.JMenuItem("Скрыто:" + options.hidden()
-                    + " — мало входов или портов под текущее расключение");
+            javax.swing.JMenuItem hidden = new javax.swing.JMenuItem(UiText.get("stageWiring", "controller.hidden", options.hidden()));
             hidden.setEnabled(false);
             menu.add(hidden);
         }
@@ -699,12 +697,9 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
     }
 
     private static String cardsWord(int n) {
-        int mod100 = n % 100;
-        int mod10 = n % 10;
-        if (mod100 >= 11 && mod100 <= 14) {
-            return "карт";
-        }
-        return mod10 == 1 ? "карту" : (mod10 >= 2 && mod10 <= 4 ? "карты" : "карт");
+        String key = UiText.en() ? (n == 1 ? "cards.one" : "cards.plural")
+                : ChainLinks.plural(n, "cards.one", "cards.few", "cards.plural");
+        return UiText.get("stageWiring", key);
     }
 
     private void replaceControllerWith(ControllerInstance current, EquipmentPreset preset) {
@@ -717,22 +712,19 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
             if (need.occupied() > 0) {
                 String msg;
                 if (need.cardsNeeded() < 0) {
-                    msg = "Занято портов: " + need.occupied() + ". Набрать столько Ethernet-портов у «" + preset.getName()
-                            + "» нельзя" + (need.maxOutputCards() != null
-                            ? " (выходных карт не больше " + need.maxOutputCards() + ")" : "")
-                            + " — если собрать максимум, цепочки этого контроллера будут сброшены.";
+                    msg = UiText.get("stageWiring", "controller.tooFewPorts", need.occupied(), preset.getName(),
+                            (need.maxOutputCards() != null
+                            ? UiText.get("stageWiring", "controller.cardLimit", need.maxOutputCards()) : ""));
                 } else {
-                    msg = "Занято портов: " + need.occupied() + ". Чтобы расключение не сломалось, соберите минимум "
-                            + need.cardsNeeded() + " " + cardsWord(need.cardsNeeded()) + " «" + need.cardName()
-                            + "» (по " + need.portsPerCard() + " портов). При меньшем числе цепочки этого"
-                            + " контроллера будут сброшены.";
+                    msg = UiText.get("stageWiring", "controller.requiredCards", need.occupied(), need.cardsNeeded(),
+                            cardsWord(need.cardsNeeded()), need.cardName(), need.portsPerCard());
                 }
-                JOptionPane.showMessageDialog(this, msg, "Заменить контроллер", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this, msg, UiText.get("stageWiring", "controller.replace"), JOptionPane.WARNING_MESSAGE);
             }
             cardOrder = new com.vjstb.ledscheme.ui.AssembleCardsDialog(
                     javax.swing.SwingUtilities.getWindowAncestor(this), preset, model.cardTemplatesOf(preset),
-                    preset.getDefaultCardTemplateIds(), "Комплектация — " + preset.getName(),
-                    "Заменить контроллер").showDialog();
+                    preset.getDefaultCardTemplateIds(), UiText.get("stageWiring", "controller.configure", preset.getName()),
+                    UiText.get("stageWiring", "controller.replace")).showDialog();
             if (cardOrder == null) {
                 return;
             }
@@ -742,8 +734,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
             String problem = model.controllerReplacementProblem(scene, current.getId(), preset.getId(), cardOrder);
             if (problem != null) {
                 int chains = model.chainsOnController(scene, current.getId());
-                int answer = JOptionPane.showConfirmDialog(this, problem + ".\nЦепочки этого контроллера ("
-                        + chains + ") будут сброшены. Продолжить?", "Заменить контроллер",
+                int answer = JOptionPane.showConfirmDialog(this, UiText.get("stageWiring", "controller.resetPrompt", problem, chains), UiText.get("stageWiring", "controller.replace"),
                         JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
                 if (answer != JOptionPane.YES_OPTION) {
                     return;
@@ -753,18 +744,18 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
             var mapping = model.replaceController(scene, current.getId(), preset.getId(), cardOrder, reset);
             boolean renumbered = mapping.entrySet().stream().anyMatch(en -> !en.getKey().equals(en.getValue()));
             if (renumbered) {
-                StringBuilder sb = new StringBuilder("Занятые порты не помещались на свои номера и уплотнены:\n");
+                StringBuilder sb = new StringBuilder(UiText.get("stageWiring", "controller.remapped"));
                 mapping.forEach((from, to) -> {
                     if (!from.equals(to)) {
-                        sb.append("  порт ").append(from).append(" → ").append(to).append('\n');
+                        sb.append(UiText.get("stageWiring", "controller.remappedPort")).append(from).append(" → ").append(to).append('\n');
                     }
                 });
-                sb.append("Замену можно отменить кнопкой «Отменить».");
-                JOptionPane.showMessageDialog(this, sb.toString(), "Контроллер заменён",
+                sb.append(UiText.get("stageWiring", "controller.canUndo"));
+                JOptionPane.showMessageDialog(this, sb.toString(), UiText.get("stageWiring", "controller.replaced"),
                         JOptionPane.INFORMATION_MESSAGE);
             }
         } catch (RuntimeException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Заменить контроллер", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("stageWiring", "controller.replace"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -796,16 +787,14 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         }
         if (model.controllersInScene(model.getCurrentScene()).isEmpty()) {
             JOptionPane.showMessageDialog(this,
-                    "В сцене нет ни одного контроллера — сначала добавьте контроллер выше,"
-                            + " иначе цепочка будет ссылаться на несуществующий порт.",
-                    "Контроллер не назначен", JOptionPane.WARNING_MESSAGE);
+                    UiText.get("stageWiring", "controller.missing"),
+                    UiText.get("stageWiring", "controller.unassigned"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (model.isPortReservedAsBackup(scr, port)) {
             JOptionPane.showMessageDialog(this,
-                    "Порт " + port + " зарезервирован под резерв другого порта — не может иметь собственную"
-                            + " цепочку.",
-                    "Порт зарезервирован под бэкап", JOptionPane.WARNING_MESSAGE);
+                    UiText.get("stageWiring", "backup.portInUse", port),
+                    UiText.get("stageWiring", "backup.reserved"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         activePort = port;
@@ -901,12 +890,12 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                     int index, boolean isSelected, boolean cellHasFocus) {
                 super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                 if (value instanceof EquipmentPreset ct) {
-                    setText(ct.getName() + " (" + ct.previewPortCount() + " п.)");
+                    setText(UiText.get("stageWiring", "controller.portCount", ct.getName(), ct.previewPortCount()));
                 }
                 return this;
             }
         });
-        JButton addCtrl = new JButton("+ добавить");
+        JButton addCtrl = new JButton(UiText.get("stageWiring", "controller.addShort"));
         addCtrl.addActionListener(e -> {
             Screen scr = screens.get();
             EquipmentPreset sel = (EquipmentPreset) controllerTypeCombo.getSelectedItem();
@@ -923,8 +912,8 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
             if (model.cardTemplatesOf(sel).size() > 1) {
                 cardOrder = new com.vjstb.ledscheme.ui.AssembleCardsDialog(
                         javax.swing.SwingUtilities.getWindowAncestor(this), sel, model.cardTemplatesOf(sel),
-                        sel.getDefaultCardTemplateIds(), "Комплектация — " + sel.getName(),
-                        "Добавить контроллер").showDialog();
+                        sel.getDefaultCardTemplateIds(), UiText.get("stageWiring", "controller.configure", sel.getName()),
+                        UiText.get("stageWiring", "controller.add")).showDialog();
                 if (cardOrder == null) {
                     return;
                 }
@@ -933,18 +922,17 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
             try {
                 model.addControllerToScreen(scr, sel.getId(), finalCardOrder);
             } catch (RuntimeException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("stageWiring", "error"), JOptionPane.ERROR_MESSAGE);
             }
         });
-        JButton editCtrl = new JButton("Скопировать и править");
-        editCtrl.setToolTipText("Создать личную копию выбранного типа контроллера (включая карты) и открыть её"
-                + " на редактирование — исходный образец в библиотеке не меняется");
+        JButton editCtrl = new JButton(UiText.get("stageWiring", "controller.copyEdit"));
+        editCtrl.setToolTipText(UiText.get("stageWiring", "controller.copyTip"));
         editCtrl.addActionListener(e -> {
             EquipmentPreset sel = (EquipmentPreset) controllerTypeCombo.getSelectedItem();
             if (sel == null) {
                 return;
             }
-            EquipmentPreset copy = model.addEquipmentPresetCopy(sel, sel.getName() + " (копия)");
+            EquipmentPreset copy = model.addEquipmentPresetCopy(sel, UiText.get("stageWiring", "controller.copyName", sel.getName()));
             EquipmentPresetDialog.Result r = new EquipmentPresetDialog(
                     javax.swing.SwingUtilities.getWindowAncestor(this), model, copy).showDialog();
             if (r != null) {
@@ -957,15 +945,12 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                                 r.inputPortCount(), r.loopPort());
                     }
                 } catch (RuntimeException ex) {
-                    JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("stageWiring", "error"), JOptionPane.ERROR_MESSAGE);
                 }
             }
         });
-        JButton cardsCtrl = new JButton("Карты");
-        cardsCtrl.setToolTipText("Комплектация карт выбранного (в списке слева) типа контроллера — правит"
-                + " СРАЗУ библиотечный тип (как и одноимённая кнопка в разделе «Библиотеки»), без создания"
-                + " нового типа: раньше собрать карты для контроллера можно было только через отдельный"
-                + " заход в «Библиотеки», что было неудобно прямо во время расключения сцены.");
+        JButton cardsCtrl = new JButton(UiText.get("stageWiring", "controller.cards"));
+        cardsCtrl.setToolTipText(UiText.get("stageWiring", "controller.cardsTip"));
         cardsCtrl.addActionListener(e -> {
             EquipmentPreset sel = (EquipmentPreset) controllerTypeCombo.getSelectedItem();
             if (sel == null) {
@@ -987,10 +972,8 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         addRow.add(controllerTypeCombo, BorderLayout.CENTER);
         JPanel addButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         addButtons.setAlignmentX(LEFT_ALIGNMENT);
-        JButton replaceCtrl = new JButton("Заменить");
-        replaceCtrl.setToolTipText("Заменить выбранный в списке контроллер другой моделью: новая модель встаёт НА ЕГО"
-                + " МЕСТО (в списке остаётся столько же контроллеров), расключение переносится по номерам портов."
-                + " В меню — только модели, где хватает входов и портов под существующие цепочки.");
+        JButton replaceCtrl = new JButton(UiText.get("stageWiring", "controller.replaceShort"));
+        replaceCtrl.setToolTipText(UiText.get("stageWiring", "controller.replaceTip"));
         replaceCtrl.addActionListener(e -> showReplaceControllerMenu(replaceCtrl));
         addButtons.add(addCtrl);
         addButtons.add(replaceCtrl);
@@ -1000,7 +983,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         controllersBody.add(addRow);
         controllersBody.add(UiKit.vgap(4));
         controllersBody.add(addButtons);
-        controllersSection = UiKit.dynamicSection("Контроллеры сцены", controllersBody);
+        controllersSection = UiKit.dynamicSection(UiText.get("stageWiring", "controller.scene"), controllersBody);
         body.add(controllersSection);
         body.add(UiKit.vgap());
 
@@ -1026,7 +1009,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                     // нумерация Ethernet-пулов (см. её javadoc в ControllerInstance).
                     com.vjstb.ledscheme.model.SchemaCard sendingCard = sel != null ? sel.sendingCardAt(poolIdx) : null;
                     String cardName = sendingCard != null ? sendingCard.getName() : "";
-                    setText("Карта " + (poolIdx + 1) + (cardName.isEmpty() ? "" : " — " + cardName));
+                    setText(UiText.get("stageWiring", "card.title", (poolIdx + 1), (cardName.isEmpty() ? "" : " — " + cardName)));
                 }
                 return this;
             }
@@ -1041,20 +1024,20 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         cardPoolRow = new JPanel(new BorderLayout(6, 0));
         cardPoolRow.setAlignmentX(LEFT_ALIGNMENT);
         cardPoolRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
-        cardPoolRow.add(new JLabel("Текущая карта (для хоткеев)"), BorderLayout.WEST);
+        cardPoolRow.add(new JLabel(UiText.get("stageWiring", "card.current")), BorderLayout.WEST);
         cardPoolRow.add(cardPoolCombo, BorderLayout.CENTER);
         body.add(cardPoolRow);
         body.add(UiKit.vgap());
 
         // portPicker наполняется кнопками в rebuild(), уже после первой сборки — динамическая секция.
-        portsSection = UiKit.dynamicSection("Порты контроллера", portPicker);
+        portsSection = UiKit.dynamicSection(UiText.get("stageWiring", "controller.ports"), portPicker);
         body.add(portsSection);
         body.add(UiKit.vgap());
 
-        JButton clear = new JButton("Очистить цепочки сигнала");
+        JButton clear = new JButton(UiText.get("stageWiring", "signal.clear"));
         clear.addActionListener(e -> {
-            if (JOptionPane.showConfirmDialog(this, "Очистить все цепочки сигнала на экране?",
-                    "Подтверждение", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+            if (JOptionPane.showConfirmDialog(this, UiText.get("stageWiring", "signal.clearPrompt"),
+                    UiText.get("stageWiring", "confirm"), JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
                 model.clearChainsOfMode(com.vjstb.ledscheme.model.CanvasKind.SIGNAL);
             }
         });
@@ -1063,29 +1046,29 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
 
         chainListPanel.setLayout(new BoxLayout(chainListPanel, BoxLayout.Y_AXIS));
         body.add(UiKit.vgap());
-        chainsSection = UiKit.dynamicSection("Существующие цепочки", chainListPanel);
+        chainsSection = UiKit.dynamicSection(UiText.get("stageWiring", "chain.list"), chainListPanel);
         body.add(chainsSection);
 
         JPanel statsBody = UiKit.vbox();
-        statsBody.add(statRow("Тип кабинета", statCabinetType));
-        statsBody.add(statRow("Разрешение", statRes));
-        statsBody.add(statRow("Физический размер", statSize));
-        statsBody.add(statRow("Кабинетов", statCount));
-        statsBody.add(statRow("Мощность", statPower));
-        statsBody.add(statRow("Вес", statWeight));
+        statsBody.add(statRow(UiText.get("stageWiring", "stats.type"), statCabinetType));
+        statsBody.add(statRow(UiText.get("stageWiring", "stats.resolution"), statRes));
+        statsBody.add(statRow(UiText.get("stageWiring", "stats.size"), statSize));
+        statsBody.add(statRow(UiText.get("stageWiring", "stats.cabinets"), statCount));
+        statsBody.add(statRow(UiText.get("stageWiring", "stats.power"), statPower));
+        statsBody.add(statRow(UiText.get("stageWiring", "stats.weight"), statWeight));
         body.add(UiKit.vgap());
-        body.add(UiKit.section("Статистика экрана", statsBody));
+        body.add(UiKit.section(UiText.get("stageWiring", "stats.screen"), statsBody));
 
         // Статистика ПО ВСЕЙ СЦЕНЕ, отдельно от статистики активного экрана — см.
         // тот же блок и его javadoc в PowerStagePanel (запрос: «под статистикой
         // экрана показывать ещё статистику по сцене», распространён и на Сигнал).
         JPanel sceneStatsBody = UiKit.vbox();
-        sceneStatsBody.add(statRow("Экранов", sceneStatScreens));
-        sceneStatsBody.add(statRow("Кабинетов", sceneStatCount));
-        sceneStatsBody.add(statRow("Мощность", sceneStatPower));
-        sceneStatsBody.add(statRow("Вес", sceneStatWeight));
+        sceneStatsBody.add(statRow(UiText.get("stageWiring", "stats.screens"), sceneStatScreens));
+        sceneStatsBody.add(statRow(UiText.get("stageWiring", "stats.cabinets"), sceneStatCount));
+        sceneStatsBody.add(statRow(UiText.get("stageWiring", "stats.power"), sceneStatPower));
+        sceneStatsBody.add(statRow(UiText.get("stageWiring", "stats.weight"), sceneStatWeight));
         body.add(UiKit.vgap());
-        sceneStatsSection = UiKit.dynamicSection("Статистика сцены", sceneStatsBody);
+        sceneStatsSection = UiKit.dynamicSection(UiText.get("stageWiring", "stats.scene"), sceneStatsBody);
         body.add(sceneStatsSection);
         body.add(javax.swing.Box.createVerticalGlue());
 
@@ -1113,7 +1096,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                 ? model.controllersInScene(model.getCurrentScene()) : List.of();
         if (has) {
             if (sceneControllers.isEmpty()) {
-                controllerListPanel.add(UiKit.muted("Контроллеры не назначены"));
+                controllerListPanel.add(UiKit.muted(UiText.get("stageWiring", "controller.empty")));
             }
             for (int i = 0; i < sceneControllers.size(); i++) {
                 ControllerInstance ci = sceneControllers.get(i);
@@ -1126,8 +1109,8 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                 String typeName = model.getEquipmentPresets().stream()
                         .filter(p -> p.getId().equals(ci.getControllerTypeId()))
                         .map(EquipmentPreset::getName).findFirst().orElse(null);
-                String label = ci.getLabel() + (typeName != null ? " — " + typeName : "") + " (" + ci.effectivePortCount()
-                        + " п. · до " + px + " px/порт @" + scr.getRefreshRateHz() + "Гц/" + scr.getColorBitDepth() + "бит)";
+                String label = UiText.get("stageWiring", "controller.summary", ci.getLabel(), (typeName != null ? " — " + typeName : ""),
+                        ci.effectivePortCount(), px, scr.getRefreshRateHz(), scr.getColorBitDepth());
                 controllerListPanel.add(controllerRow(scr, ci, label, i));
             }
         }
@@ -1153,10 +1136,10 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
             // явно показываем оба числа, иначе "Портов: 18" выглядит как расхождение
             // с сеткой, где реально доступно меньше (баг-репорт: "всё ещё 18 портов").
             String countText = usable == total ? String.valueOf(total)
-                    : usable + " Ethernet из " + total + " (" + (total - usable) + " fiber/оптика — не для расключения экрана)";
-            portCountLabel.setText("Портов: " + countText + " (контроллер «" + selected.getLabel() + "»)");
+                    : UiText.get("stageWiring", "controller.ethernetPorts", usable, total, (total - usable));
+            portCountLabel.setText(UiText.get("stageWiring", "controller.portSummary", countText, selected.getLabel()));
         } else if (has) {
-            portCountLabel.setText("Контроллеры не назначены — добавьте хотя бы один, чтобы получить порты сигнала");
+            portCountLabel.setText(UiText.get("stageWiring", "controller.addHint"));
         } else {
             portCountLabel.setText(" ");
         }
@@ -1187,7 +1170,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
             // начаться могла на этом.
             var chains = model.signalChainsTouchingScreen(scr);
             if (chains.isEmpty()) {
-                chainListPanel.add(UiKit.muted("Цепочек ещё нет"));
+                chainListPanel.add(UiKit.muted(UiText.get("stageWiring", "chain.empty")));
             }
             boolean trackLoad = settings.activeProfile().isLoadTrackingEnabled();
             Scene scene = model.getCurrentScene();
@@ -1199,13 +1182,13 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                 // нагрузки в Предпочтениях (см. AppModel.signalChainLoadStatus, дублирует
                 // уже готовый паттерн PowerStagePanel.refresh()).
                 AppModel.SignalChainLoadStatus status = model.signalChainLoadStatus(scene, c);
-                String label = (c.getPortNumber() != null ? "Порт " + portDisplayLabel(scr, c.getPortNumber()) : "Без порта")
-                        + (c.isBackup() ? " (бэкап)" : "") + " · "
+                String label = (c.getPortNumber() != null ? UiText.get("stageWiring", "port.label", portDisplayLabel(scr, c.getPortNumber())) : UiText.get("stageWiring", "port.none"))
+                        + (c.isBackup() ? UiText.get("stageWiring", "backup.suffix") : "") + " · "
                         // D4: состав словами, как на экране — «3 карты, 2 каб.»; без карт это прежнее «N каб.»
                         + ChainLinks.countsText(scene, c.getCabinetInstanceIds())
                         + (c.getBackupPortNumber() != null
-                                ? " · резерв: порт " + portDisplayLabel(scr, c.getBackupPortNumber()) : "")
-                        + (crossScreen ? " (продолжается на другом экране)" : "")
+                                ? UiText.get("stageWiring", "backup.port", portDisplayLabel(scr, c.getBackupPortNumber())) : "")
+                        + (crossScreen ? UiText.get("stageWiring", "chain.continued") : "")
                         + " · " + UiKit.fmt(status.loadPixels()) + " px";
                 AppModel.SignalChainLoadStatus warnStatus = trackLoad ? status : null;
                 chainListPanel.add(chainRow(label, com.vjstb.ledscheme.ui.SchemeRenderer.chainColor(c, i), warnStatus,
@@ -1223,21 +1206,21 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
             java.util.List<Screen> screens = model.getCurrentScene().getScreens();
             ScreenStats s = ScreenLogic.aggregateStats(screens, model::typeOf, model.getWorkspace());
             statCabinetType.setText(cabinetTypeSummary(screens));
-            statRes.setText(screens.size() + " экран(ов)");
+            statRes.setText(UiText.get("stageWiring", "stats.screenCount", screens.size()));
             statSize.setText("—");
             statCount.setText(String.valueOf(s.activeCabinetCount()));
-            statPower.setText(UiKit.fmtPower(s.totalPowerW(), settings.activeProfile().isPowerUnitKw()));
-            statWeight.setText(UiKit.fmt(s.totalWeightKg()) + " кг");
+            statPower.setText(UiKit.displayPower(s.totalPowerW(), settings.activeProfile().isPowerUnitKw()));
+            statWeight.setText(UiText.get("stageWiring", "unit.kg", UiKit.fmt(s.totalWeightKg())));
         } else if (has) {
             ScreenStats s = ScreenLogic.stats(scr, model.typeOf(scr), model.getWorkspace());
             com.vjstb.ledscheme.model.CabinetType ct = model.typeOf(scr);
             statCabinetType.setText(ct != null ? ct.getName() : "—");
             statRes.setText(s.resolutionWidthPx() + " × " + s.resolutionHeightPx() + " px");
             double[] physicalMm = ScreenLogic.physicalSizeMm(scr, ct, model.getWorkspace());
-            statSize.setText(UiKit.fmt(physicalMm[0]) + " × " + UiKit.fmt(physicalMm[1]) + " мм");
+            statSize.setText(UiText.get("stageWiring", "unit.dimensions", UiKit.fmt(physicalMm[0]), UiKit.fmt(physicalMm[1])));
             statCount.setText(String.valueOf(s.activeCabinetCount()));
-            statPower.setText(UiKit.fmtPower(s.totalPowerW(), settings.activeProfile().isPowerUnitKw()));
-            statWeight.setText(UiKit.fmt(s.totalWeightKg()) + " кг");
+            statPower.setText(UiKit.displayPower(s.totalPowerW(), settings.activeProfile().isPowerUnitKw()));
+            statWeight.setText(UiText.get("stageWiring", "unit.kg", UiKit.fmt(s.totalWeightKg())));
         } else {
             statCabinetType.setText("—");
             statRes.setText("—");
@@ -1256,8 +1239,8 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                 ScreenStats ss = ScreenLogic.aggregateStats(sceneScreens, model::typeOf, model.getWorkspace());
                 sceneStatScreens.setText(String.valueOf(sceneScreens.size()));
                 sceneStatCount.setText(String.valueOf(ss.activeCabinetCount()));
-                sceneStatPower.setText(UiKit.fmtPower(ss.totalPowerW(), settings.activeProfile().isPowerUnitKw()));
-                sceneStatWeight.setText(UiKit.fmt(ss.totalWeightKg()) + " кг");
+                sceneStatPower.setText(UiKit.displayPower(ss.totalPowerW(), settings.activeProfile().isPowerUnitKw()));
+                sceneStatWeight.setText(UiText.get("stageWiring", "unit.kg", UiKit.fmt(ss.totalWeightKg())));
             } else {
                 sceneStatScreens.setText("—");
                 sceneStatCount.setText("—");
@@ -1287,11 +1270,11 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         String suffix = "";
         if (ci.getBackupControllerId() != null) {
             ControllerInstance backup = findController(sceneControllers, ci.getBackupControllerId());
-            suffix = " → резерв: " + (backup != null ? backup.getLabel() : "?");
+            suffix = UiText.get("stageWiring", "backup.target", (backup != null ? backup.getLabel() : "?"));
         } else {
             for (ControllerInstance other : sceneControllers) {
                 if (ci.getId().equals(other.getBackupControllerId())) {
-                    suffix = " (резерв для " + other.getLabel() + ")";
+                    suffix = UiText.get("stageWiring", "backup.for", other.getLabel());
                     break;
                 }
             }
@@ -1327,8 +1310,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         JLabel dragHandle = new JLabel("⠿");
         dragHandle.setForeground(Palette.MUTED);
         dragHandle.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.MOVE_CURSOR));
-        dragHandle.setToolTipText("Перетащите, чтобы изменить порядок контроллеров"
-                + " (меняет нумерацию их портов)");
+        dragHandle.setToolTipText(UiText.get("stageWiring", "controller.reorder"));
         dragHandle.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
             public void mouseReleased(java.awt.event.MouseEvent e) {
@@ -1348,8 +1330,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         row.add(west, BorderLayout.WEST);
         row.add(text, BorderLayout.CENTER);
         row.add(del, BorderLayout.EAST);
-        row.setToolTipText("ЛКМ — показать/расключать порты этого контроллера в сетке справа"
-                + " · ПКМ — пометить как резервный для другого контроллера");
+        row.setToolTipText(UiText.get("stageWiring", "controller.selectTip"));
 
         row.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
@@ -1365,7 +1346,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                             model.setControllerBackupLink(scr, ci.getId(), backupId);
                         } catch (RuntimeException ex) {
                             JOptionPane.showMessageDialog(SignalStagePanel.this, ex.getMessage(),
-                                    "Ошибка", JOptionPane.ERROR_MESSAGE);
+                                    UiText.get("stageWiring", "error"), JOptionPane.ERROR_MESSAGE);
                         }
                     }
                     refresh();
@@ -1417,12 +1398,12 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         boolean overloaded = status != null && status.overloaded();
         // Подтверждённая перегрузка — серым с пометкой (см. PowerStagePanel.chainRow).
         boolean acknowledged = overloaded && status.acknowledged();
-        JLabel text = new JLabel((overloaded ? "⚠ " : "") + label + (acknowledged ? " (подтверждено)" : ""));
+        JLabel text = new JLabel((overloaded ? "⚠ " : "") + label + (acknowledged ? UiText.get("stageWiring", "chain.acknowledged") : ""));
         if (overloaded) {
             text.setForeground(acknowledged ? Palette.MUTED : Palette.WARN);
-            text.setToolTipText("Превышена ёмкость порта: " + UiKit.fmt(status.loadPixels()) + " px при допустимых "
-                    + UiKit.fmt(status.capacityPixels()) + " px"
-                    + (acknowledged ? " — подтверждено кнопкой «Я знаю», экспорт не блокирует" : ""));
+            text.setToolTipText(UiText.get("stageWiring", "signal.overload", UiKit.fmt(status.loadPixels()),
+                    UiKit.fmt(status.capacityPixels()),
+                    (acknowledged ? UiText.get("stageWiring", "chain.exportAllowed") : "")));
         }
         // ПКМ по строке — свой цвет цепочки вместо цвета по индексу (Task #4), тот же
         // приём, что и в PowerStagePanel.chainRow/SchemaCanvasPanel.showEdgeMenu.
@@ -1451,18 +1432,18 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                     return false;
                 }
                 javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
-                javax.swing.JMenuItem colorItem = new javax.swing.JMenuItem("Цвет цепочки");
+                javax.swing.JMenuItem colorItem = new javax.swing.JMenuItem(UiText.get("stageWiring", "chain.color"));
                 colorItem.addActionListener(ev -> {
                     java.awt.Color initial = chain.getColor() != null ? new java.awt.Color(chain.getColor()) : dot;
                     java.awt.Color chosen = UiKit.showColorChooser(SignalStagePanel.this,
-                            "Цвет цепочки сигнала", initial, settings);
+                            UiText.get("stageWiring", "signal.chainColor"), initial, settings);
                     if (chosen != null) {
                         model.setSignalChainColor(chain, chosen.getRGB());
                     }
                 });
                 menu.add(colorItem);
                 if (chain.getColor() != null) {
-                    javax.swing.JMenuItem reset = new javax.swing.JMenuItem("Сбросить цвет");
+                    javax.swing.JMenuItem reset = new javax.swing.JMenuItem(UiText.get("stageWiring", "chain.resetColor"));
                     reset.addActionListener(ev -> model.setSignalChainColor(chain, null));
                     menu.add(reset);
                 }
@@ -1475,9 +1456,8 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         text.addMouseListener(rowMouse);
         JPanel east = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
         if (overloaded && !status.acknowledged()) {
-            JButton ack = new JButton("Я знаю");
-            ack.setToolTipText("Подтвердить превышение — предупреждение и блокировка экспорта снимутся,"
-                    + " пока нагрузка не вырастет ещё больше");
+            JButton ack = new JButton(UiText.get("stageWiring", "chain.acknowledge"));
+            ack.setToolTipText(UiText.get("stageWiring", "signal.acknowledgeTip"));
             ack.addActionListener(e -> onAcknowledge.run());
             east.add(ack);
         }
@@ -1514,7 +1494,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         if (names.isEmpty()) {
             return "—";
         }
-        return names.size() == 1 ? names.iterator().next() : "разные (" + names.size() + ")";
+        return names.size() == 1 ? names.iterator().next() : UiText.get("stageWiring", "stats.mixedTypes", names.size());
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ControlRoomLayout;
 import com.vjstb.ledscheme.model.RoomFurniture;
 import com.vjstb.ledscheme.model.RoomLooseItem;
@@ -27,40 +28,38 @@ public final class RoomSpecText {
     public static String of(ControlRoomLayout layout, RoomCatalog cat, RoomPlanCalc.Result calc) {
         List<String> out = new ArrayList<>();
         RoomPlanCalc.Totals tot = calc.totals();
-        out.add("ПЛАНЕР ПУЛЬТОВОЙ · площадка " + RoomUnits.num(layout.getRoomWidthCm() / 100, 1) + " × "
-                + RoomUnits.num(layout.getRoomDepthCm() / 100, 1) + " м");
-        out.add("Итого: " + tot.towers() + " башн., " + tot.unitsUsed() + "/" + tot.unitsTotal() + "U, " + tot.cases()
-                + " кофр., " + RoomUnits.num(tot.kg(), 0) + " кг, " + RoomUnits.num(tot.powerW() / 1000, 2) + " кВт ("
-                + RoomUnits.num(tot.powerW() / 230, 1) + " А)");
+        out.add(UiText.get("roomService", "spec.header",
+                RoomUnits.num(layout.getRoomWidthCm() / 100, 1), RoomUnits.num(layout.getRoomDepthCm() / 100, 1)));
+        out.add(UiText.get("roomService", "spec.totals",
+                tot.towers(), tot.unitsUsed(), tot.unitsTotal(), tot.cases(), RoomUnits.num(tot.kg(), 0), RoomUnits.num(tot.powerW() / 1000, 2), RoomUnits.num(tot.powerW() / 230, 1)));
         for (RoomTowerCalc c : calc.towers()) {
             RoomTower t = c.tower();
             out.add("");
-            out.add("Башня " + t.getTag() + " — " + t.getName() + ": " + c.unitsTotal() + "U, "
-                    + RoomUnits.num(c.heightCm(), 0) + " см высота, " + RoomUnits.num(c.widthCm(), 0) + "×"
-                    + RoomUnits.num(c.depthCm(), 0) + " см, " + RoomUnits.num(c.weightKg(), 0) + " кг");
+            out.add(UiText.get("roomService", "spec.tower",
+                    t.getTag(), t.getName(), c.unitsTotal(), RoomUnits.num(c.heightCm(), 0), RoomUnits.num(c.widthCm(), 0), RoomUnits.num(c.depthCm(), 0), RoomUnits.num(c.weightKg(), 0)));
             List<RoomSegment> top = new ArrayList<>(t.getSegments());
             Collections.reverse(top);
             for (RoomSegment seg : top) {
                 if (seg.isStack()) {
-                    out.add("  Без кофра, стопкой (сверху вниз):");
+                    out.add(UiText.get("roomService", "spec.stack"));
                     List<RoomRackItem> items = new ArrayList<>(seg.getItems());
                     Collections.reverse(items);
                     for (RoomRackItem it : items) {
                         RoomItemSpec s = cat.resolve(it.getRef());
-                        out.add("    " + s.name() + "  (" + dim(s) + " см)");
+                        out.add(UiText.get("roomService", "spec.stackItem", s.name(), dim(s)));
                     }
                     continue;
                 }
                 RoomItemSpec k = cat.resolve(seg.getCaseRef());
-                out.add("  Кофр " + k.rackUnits() + "U (снаружи " + dim(k) + " см)");
+                out.add(UiText.get("roomService", "spec.case", k.rackUnits(), dim(k)));
                 List<RoomRackItem> items = new ArrayList<>(seg.getItems());
                 items.sort(Comparator.comparingInt(RoomRackItem::getU0));
                 for (RoomRackItem it : items) {
                     RoomItemSpec s = cat.resolve(it.getRef());
                     String rows = "U" + (it.getU0() + 1) + (s.rackUnits() > 1 ? "–" + (it.getU0() + s.rackUnits()) : "");
                     String frac = fraction(s.widthTwelfths());
-                    out.add("    " + rows + "  " + s.name() + "  (" + s.rackUnits() + "U" + (frac.isEmpty() ? "" : " " + frac)
-                            + ", гл. " + RoomUnits.num(s.depthCm(), 1) + " см)");
+                    out.add(UiText.get("roomService", "spec.caseItem",
+                            rows, s.name(), s.rackUnits(), (frac.isEmpty() ? "" : " " + frac), RoomUnits.num(s.depthCm(), 1)));
                 }
             }
         }
@@ -68,7 +67,7 @@ public final class RoomSpecText {
         monitorLines(layout, cat, out);
         deviceLines(layout, cat, out);
         out.add("");
-        out.add("Мелочь:");
+        out.add(UiText.get("roomService", "spec.accessories"));
         for (RoomRun r : layout.getRuns()) {
             List<RoomLooseItem> onRun = new ArrayList<>();
             for (RoomLooseItem l : layout.getLoose()) {
@@ -78,25 +77,27 @@ public final class RoomSpecText {
             }
             onRun.sort(Comparator.comparingDouble(l -> l.getSCm() != null ? l.getSCm() : 0));
             for (RoomLooseItem l : onRun) {
-                out.add("  " + r.getName() + ", " + RoomUnits.num((l.getSCm() != null ? l.getSCm() : 0) / 100, 1)
-                        + " м от ввода: " + cat.resolve(l.getRef()).name());
+                out.add(UiText.get("roomService", "spec.onRun",
+                        r.getName(), RoomUnits.num((l.getSCm() != null ? l.getSCm() : 0) / 100, 1), cat.resolve(l.getRef()).name()));
             }
         }
         for (RoomLooseItem l : layout.getLoose()) {
             if (l.getMode() == RoomLooseItem.Mode.FREE) {
-                out.add("  свободно: " + cat.resolve(l.getRef()).name());
+                out.add(UiText.get("roomService", "spec.free", cat.resolve(l.getRef()).name()));
             }
         }
         for (RoomLooseItem l : layout.getLoose()) {
             if (l.getMode() == RoomLooseItem.Mode.BOX) {
-                out.add("  в кофре: " + cat.resolve(l.getRef()).name());
+                out.add(UiText.get("roomService", "spec.boxed", cat.resolve(l.getRef()).name()));
             }
         }
         RoomPlanCalc.BoxCalc box = calc.box();
         if (box.count() > 0) {
-            out.add("  Кейс мелочёвки: " + (box.pick() != null
-                    ? (int) box.pick()[0] + "×" + (int) box.pick()[1] + "×" + (int) box.pick()[2] + " см"
-                    : "не помещается в 80×50×30"));
+            out.add(UiText.get("roomService", "spec.accessoryCase",
+                    (box.pick() != null
+                    ? UiText.get("roomService", "spec.caseDimensions",
+                            (int) box.pick()[0], (int) box.pick()[1], (int) box.pick()[2])
+                    : UiText.get("roomService", "spec.tooLarge"))));
         }
         return String.join("\n", out);
     }
@@ -106,14 +107,14 @@ public final class RoomSpecText {
         for (RoomFurniture f : layout.getFurniture()) {
             RoomItemSpec s = RoomGeometry.effective(f, cat);
             if (s.type() == RoomItemSpec.Type.DECK) {
-                decks.merge(s.name() + " · выс. " + RoomUnits.num(s.heightCm(), 0) + " см", 1, Integer::sum);
+                decks.merge(UiText.get("roomService", "spec.deckHeight", s.name(), RoomUnits.num(s.heightCm(), 0)), 1, Integer::sum);
             }
         }
         RoomGeometry.DeckInfo di = calc.totals().deck();
         if (di != null && di.count() > 0) {
             out.add("");
-            out.add("Пол из станков: " + RoomUnits.num(di.widthCm() / 100, 1) + " × " + RoomUnits.num(di.depthCm() / 100, 1)
-                    + " м, " + RoomUnits.num(di.areaM2(), 1) + " м², " + di.count() + " шт.");
+            out.add(UiText.get("roomService", "spec.deckFloor",
+                    RoomUnits.num(di.widthCm() / 100, 1), RoomUnits.num(di.depthCm() / 100, 1), RoomUnits.num(di.areaM2(), 1), di.count()));
             decks.forEach((k, n) -> out.add("  " + n + " × " + k));
         }
     }
@@ -129,7 +130,7 @@ public final class RoomSpecText {
         }
         if (!dev.isEmpty()) {
             out.add("");
-            out.add("Оборудование отдельно:");
+            out.add(UiText.get("roomService", "spec.devices"));
             dev.forEach((k, n) -> out.add("  " + n + " × " + k));
         }
     }
@@ -144,7 +145,7 @@ public final class RoomSpecText {
         }
         if (!mon.isEmpty()) {
             out.add("");
-            out.add("Мониторы:");
+            out.add(UiText.get("roomService", "spec.monitors"));
             mon.forEach((k, n) -> out.add("  " + n + " × " + k));
         }
     }

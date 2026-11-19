@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service.graphimport;
 
+import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
+
 import com.vjstb.ledscheme.model.EquipmentPreset;
 import com.vjstb.ledscheme.model.SchemaMode;
 import java.util.ArrayList;
@@ -35,24 +37,24 @@ public final class NameMatcher {
 
     public enum Reason {
         /** Названия совпали. */
-        EXACT("совпадает"),
+        EXACT("graph.match.exact"),
         /** Те же слова в другом порядке. */
-        WORD_ORDER("те же слова в другом порядке"),
+        WORD_ORDER("graph.match.wordOrder"),
         /** Тот же щит/дистрибьютор и входной ток, но другой состав выходов. */
-        SPEC_NEAR("тот же вход, другие выходы"),
+        SPEC_NEAR("graph.match.outputs"),
         /** Похожее написание. */
-        SIMILAR("похожее название"),
+        SIMILAR("graph.match.similar"),
         /** Общее слово в названии. */
-        SHARED_WORD("общее слово");
+        SHARED_WORD("graph.match.sharedWord");
 
-        private final String label;
+        private final String labelKey;
 
-        Reason(String label) {
-            this.label = label;
+        Reason(String labelKey) {
+            this.labelKey = labelKey;
         }
 
         public String label() {
-            return label;
+            return modelMessage(labelKey);
         }
     }
 

@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.settings.ExportSchemaStyle;
 import com.vjstb.ledscheme.settings.SettingsManager;
 import com.vjstb.ledscheme.settings.UserProfile;
@@ -32,29 +34,23 @@ public final class ExportSettingsDialog extends JDialog {
     private final JComboBox<SchemeImageWriter.Format> formatCombo =
             new JComboBox<>(SchemeImageWriter.Format.values());
     private final JComboBox<Integer> dpiCombo = new JComboBox<>(DPI_CHOICES);
-    private final JComboBox<ExportSchemaStyle> styleCombo = new JComboBox<>(ExportSchemaStyle.values());
+    private final JComboBox<ExportSchemaStyle> styleCombo = SettingsChoices.combo(ExportSchemaStyle.values());
     private final JSlider qualitySlider = new JSlider(10, 100);
     private final JLabel qualityValue = new JLabel();
     private final JLabel formatNote = new JLabel();
     private boolean saved;
 
     private ExportSettingsDialog(Component owner, SettingsManager settings) {
-        super(SwingUtilities.getWindowAncestor(owner), "Параметры экспорта", ModalityType.APPLICATION_MODAL);
+        super(SwingUtilities.getWindowAncestor(owner), UiText.get("stageOutput", "settings.open"), ModalityType.APPLICATION_MODAL);
         this.settings = settings;
         UserProfile p = settings.activeProfile();
 
         formatCombo.setSelectedItem(SchemeImageWriter.Format.fromId(p.getDocExportFormat()));
         dpiCombo.setEditable(true);
         dpiCombo.setSelectedItem(p.getDocExportDpi());
-        dpiCombo.setToolTipText("Плотность пикселей схем — 72 (экран) … 300 (печать). Чем выше, тем крупнее"
-                + " картинка и дольше экспорт. НЕ влияет на PNG-маски — их размер жёстко привязан к реальному"
-                + " разрешению LED-панели.");
+        dpiCombo.setToolTipText(UiText.get("stageOutput", "dpi.tip"));
         styleCombo.setSelectedItem(p.getExportSchemaStyle());
-        styleCombo.setToolTipText("<html>Способ отрисовки экспортируемых схем.<br>«Как в Персонализации» — как раньше"
-                + " (оформление общей схемы из Персонализации, остальные схемы цветами темы интерфейса).<br>"
-                + "«Экранный» — цвета текущей темы.<br>«Печатный» — ВСЕ схемы (общая схема, схемы расключения"
-                + " экранов, обзор сцены, таблица экранов, риггинг, транспорт) на белом фоне, в печатном стиле,"
-                + " независимо от темы интерфейса.</html>");
+        styleCombo.setToolTipText(UiText.get("stageOutput", "style.tip"));
         qualitySlider.setValue(p.getDocExportQuality());
         qualitySlider.addChangeListener(e -> qualityValue.setText(qualitySlider.getValue() + "%"));
         qualityValue.setText(qualitySlider.getValue() + "%");
@@ -70,7 +66,7 @@ public final class ExportSettingsDialog extends JDialog {
         c.gridy = 0;
         c.gridx = 0;
         c.weightx = 0;
-        form.add(new JLabel("Формат схем"), c);
+        form.add(new JLabel(UiText.get("stageOutput", "format")), c);
         c.gridx = 1;
         c.gridwidth = 2;
         c.weightx = 1;
@@ -84,7 +80,7 @@ public final class ExportSettingsDialog extends JDialog {
         c.gridx = 0;
         c.gridwidth = 1;
         c.weightx = 0;
-        form.add(new JLabel("Качество, DPI"), c);
+        form.add(new JLabel(UiText.get("stageOutput", "dpi")), c);
         c.gridx = 1;
         c.gridwidth = 2;
         c.weightx = 1;
@@ -94,7 +90,7 @@ public final class ExportSettingsDialog extends JDialog {
         c.gridx = 0;
         c.gridwidth = 1;
         c.weightx = 0;
-        form.add(new JLabel("Способ отрисовки"), c);
+        form.add(new JLabel(UiText.get("stageOutput", "style")), c);
         c.gridx = 1;
         c.gridwidth = 2;
         c.weightx = 1;
@@ -104,7 +100,7 @@ public final class ExportSettingsDialog extends JDialog {
         c.gridx = 0;
         c.gridwidth = 1;
         c.weightx = 0;
-        form.add(new JLabel("Сжатие (JPG/WebP)"), c);
+        form.add(new JLabel(UiText.get("stageOutput", "compression")), c);
         c.gridx = 1;
         c.weightx = 1;
         form.add(qualitySlider, c);
@@ -115,13 +111,13 @@ public final class ExportSettingsDialog extends JDialog {
         c.gridy = 5;
         c.gridx = 0;
         c.gridwidth = 3;
-        JLabel masksNote = new JLabel("Маски всегда сохраняются в PNG; сводка — TXT, спецификация — XLSX.");
+        JLabel masksNote = new JLabel(UiText.get("stageOutput", "formats.tip"));
         masksNote.setForeground(Palette.MUTED);
         form.add(masksNote, c);
 
-        JButton ok = new JButton("Сохранить");
+        JButton ok = new JButton(UiText.get("stageOutput", "save"));
         ok.addActionListener(e -> save());
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(UiText.get("stageOutput", "cancel"));
         cancel.addActionListener(e -> dispose());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         buttons.add(ok);
@@ -145,9 +141,9 @@ public final class ExportSettingsDialog extends JDialog {
         qualitySlider.setEnabled(lossy);
         qualityValue.setEnabled(lossy);
         formatNote.setText(f == SchemeImageWriter.Format.WEBP
-                ? "Схемы длиннее 16383 px будут уменьшены (ограничение формата)."
+                ? UiText.get("stageOutput", "format.maxSize")
                 : f == SchemeImageWriter.Format.PDF
-                        ? "Одна страница на схему, размер страницы — по DPI."
+                        ? UiText.get("stageOutput", "format.pdf")
                         : " ");
     }
 
@@ -160,8 +156,8 @@ public final class ExportSettingsDialog extends JDialog {
             dpi = -1;
         }
         if (dpi < 36 || dpi > 1200) {
-            javax.swing.JOptionPane.showMessageDialog(this, "DPI — целое число от 36 до 1200.",
-                    "Неверное значение", javax.swing.JOptionPane.WARNING_MESSAGE);
+            javax.swing.JOptionPane.showMessageDialog(this, UiText.get("stageOutput", "dpi.range"),
+                    UiText.get("stageOutput", "invalid"), javax.swing.JOptionPane.WARNING_MESSAGE);
             return;
         }
         SchemeImageWriter.Format f = (SchemeImageWriter.Format) formatCombo.getSelectedItem();

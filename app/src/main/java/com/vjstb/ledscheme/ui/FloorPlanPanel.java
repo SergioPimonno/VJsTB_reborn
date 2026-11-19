@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+import static com.vjstb.ledscheme.ui.StructureText.structureText;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Screen;
@@ -136,8 +139,8 @@ public class FloorPlanPanel extends JPanel {
 
         g.setColor(TEXT);
         g.setFont(g.getFont().deriveFont(Font.BOLD, 13f));
-        g.drawString("План пола «" + screen.getName() + "» — вид сверху (" + screen.getCols() + "×"
-                + screen.getRows() + " кабинетов)", MARGIN, MARGIN + 14);
+        g.drawString(structureText("floor.planHeading", screen.getName(), screen.getCols(), screen.getRows()),
+                MARGIN, MARGIN + 14);
 
         int pad = 1;
         for (int r = 0; r < screen.getRows(); r++) {
@@ -186,22 +189,21 @@ public class FloorPlanPanel extends JPanel {
         g.setFont(g.getFont().deriveFont(Font.PLAIN, 12f));
         FontMetrics fm = g.getFontMetrics();
 
-        x = legendSwatch(g, fm, x, y, CABINET_FILL, false, "Кабинет на раме");
-        x = legendSwatch(g, fm, x, y, UNSUPPORTED_FILL, false, "Без опоры");
-        x = legendSwatch(g, fm, x, y, FRAME_STROKE, true, "Рама");
+        x = legendSwatch(g, fm, x, y, CABINET_FILL, false, structureText("legend.supported"));
+        x = legendSwatch(g, fm, x, y, UNSUPPORTED_FILL, false, structureText("legend.unsupported"));
+        x = legendSwatch(g, fm, x, y, FRAME_STROKE, true, structureText("legend.frame"));
         g.setColor(CUP_FILL);
         g.fillRect(x, y + 3, 8, 8);
         g.setColor(TEXT);
-        g.drawString("Стаканы", x + 14, y + 11);
+        g.drawString(libraryText("spigots"), x + 14, y + 11);
 
         g.setColor(TEXT);
-        String totals = String.format("Рам: %d · Стаканов: %d · Болтов: %d · Ножек: %d · Зубов: %d (%d/каб.)"
-                        + " · Без опоры: %d · Средняя нагрузка: %s кг/м²",
+        String totals = structureText("legend.totals",
                 result.frameCount(), result.cupCount(), result.boltCount(), result.legCount(),
                 result.toothCount(), result.teethPerCabinet(), result.unsupportedCabinetCount(),
-                UiKit.fmt(Math.round(result.averageLoadKgPerM2() * 10) / 10.0));
+                StructureText.decimal(Math.round(result.averageLoadKgPerM2() * 10) / 10.0));
         g.drawString(totals, MARGIN, y + 32);
-        String pitch = String.format("Шаг рам: %.0f × %.0f мм (%d×%d каб. на раму)", result.framePitchXMm(),
+        String pitch = structureText("legend.pitch", result.framePitchXMm(),
                 result.framePitchYMm(), result.cabinetsPerFrameX(), result.cabinetsPerFrameY());
         g.drawString(pitch, MARGIN, y + 50);
     }

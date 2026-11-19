@@ -3,6 +3,9 @@ package com.vjstb.ledscheme.ui.stage;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.vjstb.ledscheme.model.Project;
+import com.vjstb.ledscheme.ui.SchemeImageWriter;
+import java.awt.image.BufferedImage;
+import java.nio.file.Files;
 import com.vjstb.ledscheme.settings.SettingsManager;
 import com.vjstb.ledscheme.settings.SettingsStore;
 import java.io.File;
@@ -39,6 +42,22 @@ class CurrentSchemeExporterTest {
     }
 
     @Test
+    void englishNamesApplyOnlyToTheSuggestion(@TempDir Path dir) throws Exception {
+        SettingsManager settings = freshSettings(dir);
+        settings.setEnglishExportNames(true);
+        settings.setExportRootFolder(dir.toString());
+        File suggested = CurrentSchemeExporter.suggestedFile(new Project("Зал"), settings, "Экран Power", "png");
+        assertEquals(dir.resolve("Zal").resolve("Screen Power.png").toFile(), suggested);
+        File chosen = new File(suggested.getParentFile(), "Мой файл.PNG");
+        assertEquals(chosen, CurrentSchemeExporter.withExtension(chosen, "png"));
+        SchemeImageWriter.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), chosen,
+                SchemeImageWriter.Format.PNG, 72, 90);
+        try (var files = Files.list(chosen.toPath().getParent())) {
+            assertEquals(java.util.List.of("Мой файл.PNG"), files.map(p -> p.getFileName().toString()).toList());
+        }
+    }
+
+    @Test
     void withExtension_appendsGivenExtensionWhenMissing(@TempDir Path dir) {
         File chosen = new File(dir.toFile(), "легенда");
 
@@ -53,12 +72,5 @@ class CurrentSchemeExporterTest {
 
         assertEquals(png, CurrentSchemeExporter.withExtension(png, "png"));
         assertEquals(upper, CurrentSchemeExporter.withExtension(upper, "jpg"));
-    }
-
-    @Test
-    void baseNameOf_stripsTheFormatExtensionThatTheWriterAppendsItself(@TempDir Path dir) {
-        assertEquals("Зал Схема питания",
-                CurrentSchemeExporter.baseNameOf(new File(dir.toFile(), "Зал Схема питания.pdf"), "pdf"));
-        assertEquals("a.b", CurrentSchemeExporter.baseNameOf(new File(dir.toFile(), "a.b.png"), "png"));
     }
 }

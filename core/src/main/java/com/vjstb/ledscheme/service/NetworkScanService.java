@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -180,13 +181,13 @@ public final class NetworkScanService {
         long from = toLong(parseIPv4(fromIp));
         long to = toLong(parseIPv4(toIp));
         if (from > to) {
-            throw new IllegalArgumentException("Начальный адрес должен быть меньше или равен конечному");
+            throw new IllegalArgumentException(UiText.get("networkService", "scan.reversed"));
         }
 
         long count = to - from + 1;
         if (count > MAX_SCAN_ADDRESSES) {
             throw new IllegalArgumentException(
-                    "Диапазон слишком большой (" + count + " адресов, максимум " + MAX_SCAN_ADDRESSES + ") — сузьте его");
+                    UiText.get("networkService", "scan.tooLarge", count, MAX_SCAN_ADDRESSES));
         }
 
         List<String> result = new ArrayList<>();
@@ -200,17 +201,17 @@ public final class NetworkScanService {
         String trimmed = ip == null ? "" : ip.trim();
         String[] parts = trimmed.split("\\.", -1);
         if (parts.length != 4) {
-            throw new IllegalArgumentException("Некорректный IPv4-адрес: \"" + ip + "\"");
+            throw new IllegalArgumentException(UiText.get("networkService", "scan.invalid", ip));
         }
         int[] octets = new int[4];
         for (int i = 0; i < 4; i++) {
             try {
                 octets[i] = Integer.parseInt(parts[i]);
             } catch (NumberFormatException ex) {
-                throw new IllegalArgumentException("Некорректный IPv4-адрес: \"" + ip + "\"");
+                throw new IllegalArgumentException(UiText.get("networkService", "scan.invalid", ip));
             }
             if (octets[i] < 0 || octets[i] > 255) {
-                throw new IllegalArgumentException("Некорректный IPv4-адрес: \"" + ip + "\"");
+                throw new IllegalArgumentException(UiText.get("networkService", "scan.invalid", ip));
             }
         }
         return octets;

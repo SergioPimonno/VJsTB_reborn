@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vjstb.ledscheme.model.CabinetType;
@@ -102,7 +104,7 @@ public final class ProjectionSurfaces {
             scene.getProjectionSurfaces().add(Math.min(at, scene.getProjectionSurfaces().size()), copy);
             return copy;
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Не удалось скопировать поверхность", e);
+            throw new IllegalStateException(modelMessage("surface.copyFailed"), e);
         }
     }
 

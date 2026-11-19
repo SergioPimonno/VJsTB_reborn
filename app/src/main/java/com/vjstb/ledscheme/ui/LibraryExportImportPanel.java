@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.service.LibraryXlsx;
 import java.awt.Dimension;
@@ -32,34 +35,34 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 public class LibraryExportImportPanel extends JPanel {
 
     private enum Kind {
-        CABINET("Кабинеты", "led-cabinet-library.json"),
+        CABINET("transfer.cabinets", "led-cabinet-library.json"),
         // Контроллеры больше не отдельный вид — слиты в EQUIPMENT (category ==
         // CONTROLLER, 2026-09-23), экспортируются/импортируются вместе с остальным
-        // оборудованием; importAllLibraries/exportAllLibraries ("Всё сразу") по-прежнему
+        // оборудованием; importAllLibraries/exportAllLibraries ("transfer.all") по-прежнему
         // читает СТАРЫЕ файлы с отдельным controllerTypes (см. AppModel).
-        EQUIPMENT("Оборудование (пресеты, вкл. контроллеры)", "led-equipment-presets.json"),
-        CABLE("Кабели", "led-cable-library.json"),
-        ALL("Всё сразу", "led-all-libraries.json");
+        EQUIPMENT("transfer.equipment", "led-equipment-presets.json"),
+        CABLE("transfer.cables", "led-cable-library.json"),
+        ALL("transfer.all", "led-all-libraries.json");
 
-        final String label;
+        final String labelKey;
         final String defaultFileName;
 
-        Kind(String label, String defaultFileName) {
-            this.label = label;
+        Kind(String labelKey, String defaultFileName) {
+            this.labelKey = labelKey;
             this.defaultFileName = defaultFileName;
         }
 
         @Override
         public String toString() {
-            return label;
+            return UiText.get("libraryForms", labelKey);
         }
     }
 
     public LibraryExportImportPanel(AppModel model) {
         super(new FlowLayout(FlowLayout.LEFT, 6, 4));
         JComboBox<Kind> kindBox = new JComboBox<>(Kind.values());
-        JButton exportBtn = new JButton("Экспорт");
-        JButton importBtn = new JButton("Импорт");
+        JButton exportBtn = new JButton(libraryText("export"));
+        JButton importBtn = new JButton(libraryText("import"));
 
         exportBtn.addActionListener(e -> {
             Kind kind = (Kind) kindBox.getSelectedItem();
@@ -71,7 +74,7 @@ public class LibraryExportImportPanel extends JPanel {
                 try {
                     exportKind(model, kind, fc.getSelectedFile());
                 } catch (RuntimeException ex) {
-                    JOptionPane.showMessageDialog(owner, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(owner, ex.getMessage(), libraryText("error"), JOptionPane.ERROR_MESSAGE);
                 }
             }
         });
@@ -107,21 +110,21 @@ public class LibraryExportImportPanel extends JPanel {
             }
             try {
                 int n = importKind(model, kind, selected);
-                JOptionPane.showMessageDialog(owner, "Импортировано записей: " + n, "Импорт",
+                JOptionPane.showMessageDialog(owner, UiText.get("libraryForms", "transfer.importCount", n), libraryText("import"),
                         JOptionPane.INFORMATION_MESSAGE);
             } catch (RuntimeException ex) {
-                JOptionPane.showMessageDialog(owner, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(owner, ex.getMessage(), libraryText("error"), JOptionPane.ERROR_MESSAGE);
             }
         });
 
-        JButton xlsxImportBtn = new JButton("Импорт из Excel");
-        xlsxImportBtn.setToolTipText("Загрузить кабинеты, оборудование и кабели из таблицы Excel по шаблону");
+        JButton xlsxImportBtn = new JButton(libraryText("importFromExcel"));
+        xlsxImportBtn.setToolTipText(libraryText("loadCabinetsEquipmentAndCablesFromA"));
         xlsxImportBtn.addActionListener(e -> importFromExcel(model));
-        JButton templateBtn = new JButton("Шаблон Excel");
-        templateBtn.setToolTipText("Сохранить пустой шаблон таблицы со списком оборудования для заполнения");
+        JButton templateBtn = new JButton(libraryText("excelTemplate"));
+        templateBtn.setToolTipText(libraryText("saveABlankEquipmentSpreadsheetToFill"));
         templateBtn.addActionListener(e -> saveTemplate(model));
 
-        add(new JLabel("Библиотека:"));
+        add(new JLabel(libraryText("library")));
         add(kindBox);
         add(exportBtn);
         add(importBtn);
@@ -138,18 +141,16 @@ public class LibraryExportImportPanel extends JPanel {
             return;
         }
         File target = withXlsxExtension(fc.getSelectedFile());
-        if (target.exists() && JOptionPane.showConfirmDialog(owner, "Файл «" + target.getName()
-                + "» уже существует. Заменить?", "Шаблон Excel", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+        if (target.exists() && JOptionPane.showConfirmDialog(owner, UiText.get("libraryForms", "transfer.replace", target.getName()), libraryText("excelTemplate"), JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
             return;
         }
         try {
             // списки категорий, компаний и производителей — из синхронизированной библиотеки приложения
             LibraryXlsx.writeTemplate(target, model.libraryXlsxVocabulary());
-            JOptionPane.showMessageDialog(owner, "Шаблон сохранён: " + target.getAbsolutePath()
-                    + "\nЗаполните листы и загрузите файл кнопкой «Импорт из Excel…».", "Шаблон Excel",
+            JOptionPane.showMessageDialog(owner, UiText.get("libraryForms", "transfer.templateSaved", target.getAbsolutePath()), libraryText("excelTemplate"),
                     JOptionPane.INFORMATION_MESSAGE);
         } catch (IOException | RuntimeException ex) {
-            JOptionPane.showMessageDialog(owner, "Не удалось сохранить шаблон: " + ex.getMessage(), "Ошибка",
+            JOptionPane.showMessageDialog(owner, UiText.get("libraryForms", "transfer.templateFailed", ex.getMessage()), libraryText("error"),
                     JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -165,27 +166,26 @@ public class LibraryExportImportPanel extends JPanel {
             LibraryXlsx.Report report = model.importLibraryXlsx(fc.getSelectedFile());
             showReport(owner, report);
         } catch (RuntimeException ex) {
-            JOptionPane.showMessageDialog(owner, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(owner, ex.getMessage(), libraryText("error"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
     /** Итог импорта: сводка по видам и, если что-то пропущено или применено иначе, прокручиваемый список предупреждений. */
     static void showReport(Window owner, LibraryXlsx.Report report) {
-        String head = report.total() == 0 ? "Ничего не импортировано." : report.summary();
+        String head = report.total() == 0 ? UiText.get("libraryForms", "transfer.none") : report.summary();
         List<String> warnings = report.warnings();
         if (warnings.isEmpty()) {
-            JOptionPane.showMessageDialog(owner, head, "Импорт из Excel", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(owner, head, libraryText("importFromExcel"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        JTextArea area = new JTextArea(head + "\n\nПредупреждения (" + warnings.size() + "):\n• "
-                + String.join("\n• ", warnings));
+        JTextArea area = new JTextArea(UiText.get("libraryForms", "transfer.warnings", head, warnings.size(), String.join("\n• ", warnings)));
         area.setEditable(false);
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
         area.setCaretPosition(0);
         JScrollPane scroll = new JScrollPane(area);
         scroll.setPreferredSize(new Dimension(640, 320));
-        JOptionPane.showMessageDialog(owner, scroll, "Импорт из Excel", report.total() == 0
+        JOptionPane.showMessageDialog(owner, scroll, libraryText("importFromExcel"), report.total() == 0
                 ? JOptionPane.WARNING_MESSAGE : JOptionPane.INFORMATION_MESSAGE);
     }
 

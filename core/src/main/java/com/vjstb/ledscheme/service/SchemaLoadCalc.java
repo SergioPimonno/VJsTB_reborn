@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
+
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.CardPort;
 import com.vjstb.ledscheme.model.PortDirection;
@@ -137,7 +139,7 @@ public final class SchemaLoadCalc {
             if (target.getType() == SchemaNodeType.SCREEN) {
                 watts = screenEdgeShareWatts(target, e, scene, model);
                 Screen scr = screenById(scene, target.getScreenRefId());
-                label = scr != null ? scr.getName() : "(экран удалён)";
+                label = scr != null ? scr.getName() : modelMessage("load.deletedScreen");
             } else {
                 watts = outputLoadWatts(target, scene, model, visited);
                 label = target.getLabel() != null && !target.getLabel().isEmpty()

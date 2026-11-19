@@ -29,6 +29,7 @@ public class ControllerInstance {
     private String id = UUID.randomUUID().toString();
     private String controllerTypeId;
     private String label = "";
+    private String lastAutoLabel;
     /** id ДРУГОГО контроллера этого же экрана, который целиком подхватывает сигнал,
      *  если этот (основной) откажет — резерв на уровне контроллера, а не отдельного
      *  порта: второй контроллер полностью дублирует все порты первого. null — резерв
@@ -128,6 +129,16 @@ public class ControllerInstance {
 
     public void setLabel(String label) {
         this.label = label;
+    }
+
+    /** Tracks generated labels so renumbering can distinguish them from names an engineer entered. */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public String getLastAutoLabel() {
+        return lastAutoLabel;
+    }
+
+    public void setLastAutoLabel(String lastAutoLabel) {
+        this.lastAutoLabel = lastAutoLabel;
     }
 
     public String getBackupControllerId() {
@@ -475,6 +486,7 @@ public class ControllerInstance {
         c.id = id;
         c.controllerTypeId = controllerTypeId;
         c.label = label;
+        c.lastAutoLabel = lastAutoLabel;
         c.backupControllerId = backupControllerId;
         for (java.util.Map.Entry<Integer, CardBackupLink> e : cardBackupLinks.entrySet()) {
             c.cardBackupLinks.put(e.getKey(), e.getValue().copy());

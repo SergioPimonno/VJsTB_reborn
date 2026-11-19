@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -57,8 +58,7 @@ public final class MaskLimits {
      *  текстом (UI показывает {@code getMessage()} как есть). */
     public static void checkCanvasSize(int widthPx, int heightPx) {
         if (exceedsMax(widthPx, heightPx)) {
-            throw new IllegalArgumentException("Канвас " + widthPx + "×" + heightPx + " px больше допустимого:"
-                    + " каждая сторона — не больше " + MAX_SIDE_PX + " px (предел композиции After Effects).");
+            throw new IllegalArgumentException(UiText.get("sceneMedia", "maskLimits.invalid", widthPx, heightPx, MAX_SIDE_PX));
         }
     }
 
@@ -66,11 +66,10 @@ public final class MaskLimits {
      *  размер обычный. Сторона больше {@link #MAX_SIDE_PX} — текст об отказе. */
     public static String canvasSizeHint(int widthPx, int heightPx) {
         if (exceedsMax(widthPx, heightPx)) {
-            return "Сторона больше " + MAX_SIDE_PX + " px — такой канвас создать нельзя (предел After Effects).";
+            return UiText.get("sceneMedia", "maskLimits.tooLarge", MAX_SIDE_PX);
         }
         if (isLarge(widthPx, heightPx)) {
-            return "Сторона ≥ " + WARN_SIDE_PX + " px — не все медиасерверы/GPU откроют такую маску"
-                    + " (Resolume и многие плееры ограничены 16384 px).";
+            return UiText.get("sceneMedia", "maskLimits.large", WARN_SIDE_PX);
         }
         return null;
     }

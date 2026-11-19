@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CaseType;
 import com.vjstb.ledscheme.model.Project;
 import com.vjstb.ledscheme.model.Scene;
@@ -86,7 +87,10 @@ public class VehicleCalculatorDialog extends JDialog {
     /** Область расчёта числа кабинетов для авто-подстановки — см. class-javadoc. */
     private enum CalcScope { SCENE, PROJECT, CUSTOM }
 
-    private static final String[] SCOPE_LABELS = {"Текущая сцена", "Весь проект", "Несколько сцен…"};
+    private static final String[] SCOPE_LABELS = {
+            UiText.get("transport", "scope.scene"), UiText.get("transport", "scope.project"),
+            UiText.get("transport", "scope.selected")
+    };
 
     private final AppModel model;
     private Runnable releaseApiGuard;
@@ -112,10 +116,10 @@ public class VehicleCalculatorDialog extends JDialog {
     private final JLabel sceneInfoLabel = UiKit.muted(" ");
     private final RowsTableModel rowsTableModel = new RowsTableModel();
     private final JTable rowsTable = new JTable(rowsTableModel);
-    private final JCheckBox weightCheck = new JCheckBox("Учитывать вес", true);
-    private final JCheckBox snapCheck = new JCheckBox("Прилипание кофров в визуализаторе", true);
+    private final JCheckBox weightCheck = new JCheckBox(UiText.get("transport", "checkWeight"), true);
+    private final JCheckBox snapCheck = new JCheckBox(UiText.get("transport", "snap"), true);
     private final JLabel resultLabel = new JLabel(" ");
-    private final JButton visualizeBtn = new JButton("Визуализация загрузки");
+    private final JButton visualizeBtn = new JButton(UiText.get("transport", "loadView"));
     private final JComboBox<CaseType> typeCombo = new JComboBox<>();
 
     private CalcScope scope = CalcScope.SCENE;
@@ -134,7 +138,7 @@ public class VehicleCalculatorDialog extends JDialog {
     private VehicleType lastRecommended;
 
     public VehicleCalculatorDialog(Window owner, AppModel model, SettingsManager settings) {
-        super(owner, "Калькулятор транспорта", ModalityType.MODELESS);
+        super(owner, UiText.get("transport", "title"), ModalityType.MODELESS);
         this.model = model;
         this.settings = settings;
 
@@ -296,7 +300,7 @@ public class VehicleCalculatorDialog extends JDialog {
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
 
         JPanel scopeRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        scopeRow.add(new JLabel("Область расчёта:"));
+        scopeRow.add(new JLabel(UiText.get("transport", "scope")));
         scopeCombo.addActionListener(scopeListener);
         scopeRow.add(scopeCombo);
         panel.add(scopeRow);
@@ -313,7 +317,7 @@ public class VehicleCalculatorDialog extends JDialog {
         if (idx == 2) {
             Project project = model.getCurrentProject();
             if (project == null || project.getScenes().isEmpty()) {
-                sceneInfoLabel.setText(" В проекте нет сцен для выбора.");
+                sceneInfoLabel.setText(UiText.get("transport", "scope.empty"));
                 scopeCombo.setSelectedIndex(lastScopeIndex);
                 return;
             }
@@ -347,7 +351,7 @@ public class VehicleCalculatorDialog extends JDialog {
         });
         int[] indices = allScenes.stream().filter(preselected::contains).mapToInt(allScenes::indexOf).toArray();
         list.setSelectedIndices(indices);
-        int result = JOptionPane.showConfirmDialog(this, new JScrollPane(list), "Выберите сцены",
+        int result = JOptionPane.showConfirmDialog(this, new JScrollPane(list), UiText.get("transport", "scope.choose"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         return result == JOptionPane.OK_OPTION ? list.getSelectedValuesList() : null;
     }
@@ -356,7 +360,7 @@ public class VehicleCalculatorDialog extends JDialog {
 
     private JPanel buildRowsPanel() {
         JPanel panel = new JPanel(new BorderLayout(4, 4));
-        panel.setBorder(BorderFactory.createTitledBorder("Кофры"));
+        panel.setBorder(BorderFactory.createTitledBorder(UiText.get("transport", "cases")));
 
         refreshTypeCombo();
         typeCombo.setRenderer((list, value, index, isSelected, cellHasFocus) -> {
@@ -380,16 +384,16 @@ public class VehicleCalculatorDialog extends JDialog {
         panel.add(new JScrollPane(rowsTable), BorderLayout.CENTER);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        JButton add = new JButton("Добавить строку");
+        JButton add = new JButton(UiText.get("transport", "row.add"));
         add.addActionListener(e -> {
             if (model.getCaseTypes().isEmpty()) {
-                resultLabel.setText("Библиотека кофров пуста — сначала добавьте типы кофров.");
+                resultLabel.setText(UiText.get("transport", "cases.empty"));
                 return;
             }
             rowsTableModel.addRow(model.getCaseTypes().get(0));
             recalculate();
         });
-        JButton remove = new JButton("Удалить строку");
+        JButton remove = new JButton(UiText.get("transport", "row.remove"));
         remove.addActionListener(e -> {
             int idx = rowsTable.getSelectedRow();
             if (idx >= 0) {
@@ -397,9 +401,8 @@ public class VehicleCalculatorDialog extends JDialog {
                 recalculate();
             }
         });
-        JButton newType = new JButton("+ Новый тип кофра");
-        newType.setToolTipText("Библиотека не предусмотрела нужный кофр? Задайте свой прямо здесь — сохранится"
-                + " в личную библиотеку и сразу станет доступен ниже, можно предложить в общую на модерацию.");
+        JButton newType = new JButton(UiText.get("transport", "case.add"));
+        newType.setToolTipText(UiText.get("transport", "case.addTip"));
         newType.addActionListener(e -> createCustomCaseType());
         buttons.add(add);
         buttons.add(remove);
@@ -439,7 +442,7 @@ public class VehicleCalculatorDialog extends JDialog {
         try {
             saved = model.addCaseType(created);
         } catch (IllegalStateException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Проверка данных", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("transport", "validation"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         refreshTypeCombo();
@@ -460,16 +463,14 @@ public class VehicleCalculatorDialog extends JDialog {
         checksRow.add(snapCheck);
         topRow.add(checksRow);
         JPanel visRow = new JPanel(new BorderLayout());
-        visualizeBtn.setToolTipText("Открыть визуализатор загрузки — вид сверху на кузов, кофры"
-                + " перетаскиваются мышью (первая версия, цвета по типу кофра пока условные)");
+        visualizeBtn.setToolTipText(UiText.get("transport", "load.tip"));
         visualizeBtn.addActionListener(e -> {
             if (model.getVehicleTypes().isEmpty()) {
-                resultLabel.setText("Библиотека машин пуста — сначала добавьте типы машин.");
+                resultLabel.setText(UiText.get("transport", "vehicles.empty"));
                 return;
             }
             if (lastCaseRows.isEmpty()) {
-                resultLabel.setText("Сначала укажите кофры с количеством больше нуля — визуализатор"
-                        + " использует именно эти строки.");
+                resultLabel.setText(UiText.get("transport", "load.noCases"));
                 return;
             }
             VehicleLoadVisualizerDialog dlg = new VehicleLoadVisualizerDialog(getOwner(), model, settings,
@@ -485,7 +486,7 @@ public class VehicleCalculatorDialog extends JDialog {
         bottom.add(resultLabel, BorderLayout.CENTER);
 
         JPanel closeRow = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(UiText.get("transport", "close"));
         close.addActionListener(e -> dispose());
         closeRow.add(close);
         bottom.add(closeRow, BorderLayout.SOUTH);
@@ -499,27 +500,26 @@ public class VehicleCalculatorDialog extends JDialog {
             case SCENE -> {
                 Scene scene = model.getCurrentScene();
                 if (scene == null) {
-                    sceneInfoLabel.setText(" Сцена не выбрана — авто-подстановка количества для кофров"
-                            + " с кабинетами недоступна, вводите количество вручную.");
+                    sceneInfoLabel.setText(UiText.get("transport", "scope.noScene"));
                     return;
                 }
                 SceneStats stats = ScreenLogic.sceneStats(scene, model.getWorkspace());
-                sceneInfoLabel.setText(" Кабинетов в сцене: " + stats.totalCabinetCount()
-                        + " (экранов: " + stats.screenCount() + ")");
+                sceneInfoLabel.setText(UiText.get("transport", "scope.sceneCount",
+                        stats.totalCabinetCount(), stats.screenCount()));
             }
             case PROJECT -> {
                 Project project = model.getCurrentProject();
                 if (project == null) {
-                    sceneInfoLabel.setText(" Проект не выбран.");
+                    sceneInfoLabel.setText(UiText.get("transport", "scope.noProject"));
                     return;
                 }
                 int total = ScreenLogic.cabinetCountAcross(project.getScenes(), model.getWorkspace());
-                sceneInfoLabel.setText(" Кабинетов в проекте: " + total
-                        + " (сцен: " + project.getScenes().size() + ")");
+                sceneInfoLabel.setText(UiText.get("transport", "scope.projectCount",
+                        total, project.getScenes().size()));
             }
             case CUSTOM -> {
                 int total = ScreenLogic.cabinetCountAcross(customScenes, model.getWorkspace());
-                sceneInfoLabel.setText(" Кабинетов в выбранных сценах (" + customScenes.size() + "): " + total);
+                sceneInfoLabel.setText(UiText.get("transport", "scope.selectedCount", customScenes.size(), total));
             }
         }
     }
@@ -544,7 +544,7 @@ public class VehicleCalculatorDialog extends JDialog {
 
         List<VehicleType> candidates = model.getVehicleTypes();
         if (candidates.isEmpty()) {
-            resultLabel.setText("<html>Библиотека машин пуста — сначала добавьте типы машин.</html>");
+            resultLabel.setText(UiText.get("transport", "vehicles.emptyHtml"));
             lastCaseRows = List.of();
             lastRecommended = null;
             return;
@@ -558,7 +558,7 @@ public class VehicleCalculatorDialog extends JDialog {
         lastCaseRows = caseRows;
         persistRows();
         if (caseRows.isEmpty()) {
-            resultLabel.setText("<html>Добавьте хотя бы один кофр с количеством больше нуля.</html>");
+            resultLabel.setText(UiText.get("transport", "cases.needed"));
             lastRecommended = null;
             return;
         }
@@ -568,16 +568,13 @@ public class VehicleCalculatorDialog extends JDialog {
         lastRecommended = best.orElse(null);
         if (best.isPresent()) {
             VehicleCalc.VehicleFitResult fit = VehicleCalc.checkFit(best.get(), caseRows, checkWeight);
-            StringBuilder sb = new StringBuilder("<html>Минимально достаточная машина: <b>")
-                    .append(best.get().getName()).append("</b><br>")
-                    .append("Требуемая площадь пола: ").append(round1(fit.requiredFloorAreaM2())).append(" м²")
-                    .append(" из ").append(round1(fit.cargoFloorAreaM2())).append(" м² доступных");
+            StringBuilder sb = new StringBuilder(UiText.get("transport", "fit.summary",
+                    htmlText(best.get().getName()), round1(fit.requiredFloorAreaM2()), round1(fit.cargoFloorAreaM2())));
             if (checkWeight && fit.totalWeightKg() != null) {
-                sb.append("<br>Вес: ").append(round1(fit.totalWeightKg())).append(" кг из ")
-                        .append(round1(best.get().getPayloadKg())).append(" кг грузоподъёмности");
+                sb.append(UiText.get("transport", "fit.payload",
+                        round1(fit.totalWeightKg()), round1(best.get().getPayloadKg())));
             }
-            sb.append("<br><i>Площадь — упрощённая оценка (сумма площадей кофров с учётом штабелирования,"
-                    + " без 2D-раскладки и запаса на неидеальную укладку) — см. VEHICLE_CALC_NOTES.md.</i>");
+            sb.append(UiText.get("transport", "fit.estimate"));
             sb.append("</html>");
             resultLabel.setText(sb.toString());
         } else {
@@ -589,9 +586,12 @@ public class VehicleCalculatorDialog extends JDialog {
                     .findFirst().orElseThrow();
             lastRecommended = closest;
             VehicleCalc.VehicleFitResult fit = VehicleCalc.checkFit(closest, caseRows, checkWeight);
-            resultLabel.setText("<html>Ни одна машина из библиотеки не подходит.<br>"
-                    + "Ближайшая по размеру — <b>" + closest.getName() + "</b>: " + fit.failureReason() + ".</html>");
+            resultLabel.setText(UiText.get("transport", "fit.none", htmlText(closest.getName()), htmlText(fit.failureReason())));
         }
+    }
+
+    private static String htmlText(String value) {
+        return value == null ? "" : value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private static String round1(double v) {
@@ -653,7 +653,7 @@ public class VehicleCalculatorDialog extends JDialog {
 
         @Override
         public String getColumnName(int column) {
-            return column == 0 ? "Тип кофра" : "Количество";
+            return column == 0 ? UiText.get("transport", "case.type") : UiText.get("transport", "quantity");
         }
 
         @Override

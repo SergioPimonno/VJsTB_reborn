@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.service.NetworkPingService;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -31,7 +32,7 @@ public class NetworkPingDialog extends JDialog {
     private NetworkPingService.PingSession session;
 
     public NetworkPingDialog(Window owner, String host) {
-        super(owner, "Пинг " + host, ModalityType.MODELESS);
+        super(owner, UiText.get("network", "ping.title", host), ModalityType.MODELESS);
 
         output.setEditable(false);
         output.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
@@ -41,9 +42,9 @@ public class NetworkPingDialog extends JDialog {
         content.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         content.add(scroll, BorderLayout.CENTER);
 
-        JButton stopBtn = new JButton("Остановить");
+        JButton stopBtn = new JButton(UiText.get("network", "stop"));
         stopBtn.addActionListener(e -> stopPing());
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(UiText.get("network", "close"));
         close.addActionListener(e -> dispose());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         buttons.add(stopBtn);
@@ -62,7 +63,7 @@ public class NetworkPingDialog extends JDialog {
         });
 
         session = NetworkPingService.startPing(host, this::appendLine, () -> {
-            appendLine("--- пинг остановлен ---");
+            appendLine(UiText.get("network", "ping.stopped"));
             stopBtn.setEnabled(false);
         });
     }

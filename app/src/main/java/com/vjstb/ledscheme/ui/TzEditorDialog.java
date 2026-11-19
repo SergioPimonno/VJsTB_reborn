@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.Scene;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.service.tz.SceneTzDataSource;
@@ -93,20 +94,20 @@ public class TzEditorDialog extends JDialog {
     private long previewSeq;
 
     // свойства блока
-    private final JCheckBox enabledBox = new JCheckBox("Включён в документ");
+    private final JCheckBox enabledBox = new JCheckBox(UiText.get("sceneMediaUi", "brief.enabled"));
     private final JComboBox<TzBlock.Type> typeCombo = new JComboBox<>(TzBlock.Type.values());
     private final JTextField titleField = new JTextField();
     private final JSpinner levelSpin = new JSpinner(new SpinnerNumberModel(2, 1, 3, 1));
     private final JTextArea textArea = new JTextArea(6, 30);
-    private final JCheckBox bulletsBox = new JCheckBox("Каждая строка — пункт списка");
+    private final JCheckBox bulletsBox = new JCheckBox(UiText.get("sceneMediaUi", "brief.bullets"));
     private final JComboBox<TzBlock.Source> sourceCombo = new JComboBox<>(TzBlock.Source.values());
     private final Map<TzBlock.Column, JCheckBox> columnBoxes = new EnumMap<>(TzBlock.Column.class);
     private final JComboBox<TzBlock.Image> imageCombo = new JComboBox<>(TzBlock.Image.values());
     private final JTextField imagePathField = new JTextField();
     private final JSpinner widthSpin = new JSpinner(new SpinnerNumberModel(100, 10, 100, 5));
-    private final javax.swing.JCheckBox autoLayoutBox = new javax.swing.JCheckBox("Маски по странице автоматически (узкие в ряд, широкие на всю ширину)");
+    private final javax.swing.JCheckBox autoLayoutBox = new javax.swing.JCheckBox(UiText.get("sceneMediaUi", "brief.autoLayout"));
     private final JComboBox<String> cameraCombo = new JComboBox<>();
-    private final JCheckBox contentBox = new JCheckBox("Показать контент на экранах (иначе маски)");
+    private final JCheckBox contentBox = new JCheckBox(UiText.get("sceneMediaUi", "brief.showContent"));
     private final JSpinner timeSpin = new JSpinner(new SpinnerNumberModel(0.0, 0.0, 60.0, 0.5));
     private final JSpinner shotWidthSpin = new JSpinner(new SpinnerNumberModel(1600, 320, 3840, 100));
     private final JTextArea notesArea = new JTextArea(5, 30);
@@ -117,7 +118,7 @@ public class TzEditorDialog extends JDialog {
     private final JTextField fontField = new JTextField();
     private final JTextField accentField = new JTextField();
     private final JTextField logoField = new JTextField();
-    private final DefaultTableModel varModel = new DefaultTableModel(new Object[]{"Переменная", "Значение"}, 0);
+    private final DefaultTableModel varModel = new DefaultTableModel(new Object[]{UiText.get("sceneMediaUi", "brief.variable"), UiText.get("sceneMediaUi", "brief.value")}, 0);
 
     /** API must not overwrite the editor's unsaved working copy. Read/export remain available. */
     public static boolean isEditing(AppModel model) {
@@ -136,7 +137,7 @@ public class TzEditorDialog extends JDialog {
     }
 
     public TzEditorDialog(Window owner, AppModel model, SettingsManager settings) {
-        super(owner, "ТЗ на контент", ModalityType.MODELESS);
+        super(owner, UiText.get("sceneMediaUi", "brief.title"), ModalityType.MODELESS);
         this.model = model;
         this.settings = settings;
         this.templates = store.load();
@@ -168,7 +169,7 @@ public class TzEditorDialog extends JDialog {
         }
         reloadShared();
         templateCombo.setRenderer((list, v, i, sel, f) -> {
-            JLabel l = new JLabel(v == null ? "" : (sharedSet.contains(v) ? "[Команда] " : "") + v.getName());
+            JLabel l = new JLabel(v == null ? "" : (sharedSet.contains(v) ? UiText.get("sceneMediaUi", "brief.team") : "") + v.getName());
             l.setOpaque(true);
             l.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
             l.setBackground(sel ? list.getSelectionBackground() : list.getBackground());
@@ -195,41 +196,41 @@ public class TzEditorDialog extends JDialog {
 
     private JPanel buildTopBar() {
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        bar.add(new JLabel("Шаблон:"));
+        bar.add(new JLabel(UiText.get("sceneMediaUi", "brief.templateLabel")));
         templateCombo.setPreferredSize(new Dimension(320, templateCombo.getPreferredSize().height));
         bar.add(templateCombo);
-        JButton add = new JButton("Новый");
+        JButton add = new JButton(UiText.get("sceneMediaUi", "brief.new"));
         add.addActionListener(e -> {
             TzTemplate t = TzTemplate.defaultTemplate();
-            t.setName("Шаблон ТЗ " + (templates.size() + 1));
+            t.setName(UiText.get("sceneMediaUi", "brief.newTemplateName", templates.size() + 1));
             addTemplate(t);
         });
-        JButton copy = new JButton("Копия");
-        copy.setToolTipText("Личная копия выбранного шаблона (шаблоны команды правятся только через копию)");
+        JButton copy = new JButton(UiText.get("sceneMediaUi", "brief.copy"));
+        copy.setToolTipText(UiText.get("sceneMediaUi", "brief.copyHint"));
         copy.addActionListener(e -> {
             TzTemplate cur = current();
             TzTemplate c = cur.copy();
-            c.setName(cur.getName() + " (копия)");
+            c.setName(UiText.get("sceneMediaUi", "brief.copyName", cur.getName()));
             addTemplate(c);
         });
-        JButton rename = new JButton("Переименовать");
+        JButton rename = new JButton(UiText.get("sceneMediaUi", "brief.rename"));
         editOnlyButtons.add(rename);
         rename.addActionListener(e -> {
-            String name = JOptionPane.showInputDialog(this, "Название шаблона:", current().getName());
+            String name = JOptionPane.showInputDialog(this, UiText.get("sceneMediaUi", "brief.namePrompt"), current().getName());
             if (name != null && !name.isBlank()) {
                 current().setName(name);
                 dirty = true;
                 templateCombo.repaint();
             }
         });
-        JButton del = new JButton("Удалить");
+        JButton del = new JButton(UiText.get("sceneMediaUi", "brief.delete"));
         editOnlyButtons.add(del);
         del.addActionListener(e -> {
             if (templates.size() <= 1) {
-                JOptionPane.showMessageDialog(this, "Нельзя удалить единственный шаблон.");
+                JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "brief.lastTemplate"));
                 return;
             }
-            if (JOptionPane.showConfirmDialog(this, "Удалить шаблон «" + current().getName() + "»?", "ТЗ на контент",
+            if (JOptionPane.showConfirmDialog(this, UiText.get("sceneMediaUi", "brief.deletePrompt", current().getName()), UiText.get("sceneMediaUi", "brief.title"),
                     JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
                 TzTemplate t = current();
                 templates.remove(t);
@@ -240,15 +241,14 @@ public class TzEditorDialog extends JDialog {
                 loadTemplate();
             }
         });
-        JButton save = new JButton("Сохранить шаблоны");
+        JButton save = new JButton(UiText.get("sceneMediaUi", "brief.save"));
         save.addActionListener(e -> saveTemplates());
-        proposeButton = new JButton("Предложить команде");
-        proposeButton.setToolTipText("Отправить личный шаблон модератору команды; после одобрения он появится у всех"
-                + " участников (шаблон с тем же названием, уже есть в команде, будет предложен как правка)");
+        proposeButton = new JButton(UiText.get("sceneMediaUi", "brief.propose"));
+        proposeButton.setToolTipText(UiText.get("sceneMediaUi", "brief.proposeHint"));
         proposeButton.addActionListener(e -> proposeToTeam());
         editOnlyButtons.add(proposeButton);
-        JButton refresh = new JButton("Обновить шаблоны команды");
-        refresh.setToolTipText("Перечитать шаблоны команды из библиотеки (после синхронизации в меню «База данных»)");
+        JButton refresh = new JButton(UiText.get("sceneMediaUi", "brief.refreshTeam"));
+        refresh.setToolTipText(UiText.get("sceneMediaUi", "brief.refreshHint"));
         refresh.addActionListener(e -> reloadShared());
         for (JButton b : new JButton[]{add, copy, rename, del, save, proposeButton, refresh}) {
             bar.add(b);
@@ -313,7 +313,7 @@ public class TzEditorDialog extends JDialog {
             proposeButton.setEnabled(!ro && settings != null && settings.getSettings().getAuthToken() != null);
         }
         if (ro) {
-            status.setText("Шаблон команды: только чтение. «Копия» создаёт личный шаблон для правок.");
+            status.setText(UiText.get("sceneMediaUi", "brief.readOnly"));
         }
     }
 
@@ -332,7 +332,7 @@ public class TzEditorDialog extends JDialog {
             return;
         }
         if (settings == null || settings.getSettings().getAuthToken() == null) {
-            JOptionPane.showMessageDialog(this, "Сначала войдите в аккаунт (Настройки → Аккаунт).", "Нужен вход",
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "brief.signIn"), UiText.get("sceneMediaUi", "brief.signInTitle"),
                     JOptionPane.INFORMATION_MESSAGE);
             return;
         }
@@ -376,13 +376,13 @@ public class TzEditorDialog extends JDialog {
                 showBlock();
             }
         });
-        p.add(new JLabel("Блоки документа"), BorderLayout.NORTH);
+        p.add(new JLabel(UiText.get("sceneMediaUi", "brief.blocks")), BorderLayout.NORTH);
         JScrollPane blocksScroll = new JScrollPane(blockList, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         p.add(blocksScroll, BorderLayout.CENTER);
 
         JPanel btns = new JPanel(new java.awt.GridLayout(0, 2, 4, 4));
-        JButton add = new JButton("Добавить");
+        JButton add = new JButton(UiText.get("sceneMediaUi", "brief.add"));
         add.addActionListener(e -> {
             JPopupMenu menu = new JPopupMenu();
             for (TzBlock.Type t : TzBlock.Type.values()) {
@@ -392,14 +392,14 @@ public class TzEditorDialog extends JDialog {
             }
             menu.show(add, 0, add.getHeight());
         });
-        JButton dup = new JButton("Дублировать");
+        JButton dup = new JButton(UiText.get("sceneMediaUi", "brief.duplicate"));
         dup.addActionListener(e -> {
             TzBlock b = blockList.getSelectedValue();
             if (b != null) {
                 insertBlock(b.copy());
             }
         });
-        JButton del = new JButton("Удалить");
+        JButton del = new JButton(UiText.get("sceneMediaUi", "brief.delete"));
         del.addActionListener(e -> {
             int i = blockList.getSelectedIndex();
             if (i >= 0) {
@@ -409,9 +409,9 @@ public class TzEditorDialog extends JDialog {
                 changed();
             }
         });
-        JButton up = new JButton("Вверх");
+        JButton up = new JButton(UiText.get("sceneMediaUi", "brief.up"));
         up.addActionListener(e -> move(-1));
-        JButton down = new JButton("Вниз");
+        JButton down = new JButton(UiText.get("sceneMediaUi", "brief.down"));
         down.addActionListener(e -> move(1));
         for (JButton b : new JButton[]{add, dup, del, up, down}) {
             btns.add(b);
@@ -446,8 +446,8 @@ public class TzEditorDialog extends JDialog {
 
     private JTabbedPane buildCenter() {
         JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("Блок", UiKit.widthTrackingScroll(buildBlockForm()));
-        tabs.addTab("Шаблон", UiKit.widthTrackingScroll(buildTemplateForm()));
+        tabs.addTab(UiText.get("sceneMediaUi", "brief.blockTab"), UiKit.widthTrackingScroll(buildBlockForm()));
+        tabs.addTab(UiText.get("sceneMediaUi", "brief.templateTab"), UiKit.widthTrackingScroll(buildTemplateForm()));
         centerTabs = tabs;
         return tabs;
     }
@@ -484,17 +484,17 @@ public class TzEditorDialog extends JDialog {
         JPanel form = new JPanel(new GridBagLayout());
         form.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         int y = 0;
-        row(form, y++, "Тип блока", typeCombo);
+        row(form, y++, UiText.get("sceneMediaUi", "brief.blockType"), typeCombo);
         row(form, y++, "", enabledBox);
-        row(form, y++, "Заголовок / подпись", titleField, TzBlock.Type.HEADING, TzBlock.Type.TABLE, TzBlock.Type.IMAGE,
+        row(form, y++, UiText.get("sceneMediaUi", "brief.caption"), titleField, TzBlock.Type.HEADING, TzBlock.Type.TABLE, TzBlock.Type.IMAGE,
                 TzBlock.Type.KEY_VALUE, TzBlock.Type.FILE_NAMING);
-        row(form, y++, "Уровень заголовка", levelSpin, TzBlock.Type.HEADING);
+        row(form, y++, UiText.get("sceneMediaUi", "brief.level"), levelSpin, TzBlock.Type.HEADING);
         textArea.setLineWrap(true);
         textArea.setWrapStyleWord(true);
-        row(form, y++, "Текст (переменные в виде {имя})", new JScrollPane(textArea), TzBlock.Type.TEXT,
+        row(form, y++, UiText.get("sceneMediaUi", "brief.textWithVariables"), new JScrollPane(textArea), TzBlock.Type.TEXT,
                 TzBlock.Type.KEY_VALUE, TzBlock.Type.FILE_NAMING);
         row(form, y++, "", bulletsBox, TzBlock.Type.TEXT);
-        rowIf(form, y++, "Источник", sourceCombo, b -> b.getType() == TzBlock.Type.TABLE || b.getImage() == TzBlock.Image.MASK,
+        rowIf(form, y++, UiText.get("sceneMediaUi", "brief.source"), sourceCombo, b -> b.getType() == TzBlock.Type.TABLE || b.getImage() == TzBlock.Image.MASK,
                 TzBlock.Type.TABLE, TzBlock.Type.IMAGE);
         JPanel cols = new JPanel(new java.awt.GridLayout(0, 2));
         for (TzBlock.Column c : TzBlock.Column.values()) {
@@ -502,30 +502,30 @@ public class TzEditorDialog extends JDialog {
             columnBoxes.put(c, cb);
             cols.add(cb);
         }
-        row(form, y++, "Колонки", cols, TzBlock.Type.TABLE);
-        row(form, y++, "Что показать", imageCombo, TzBlock.Type.IMAGE);
+        row(form, y++, UiText.get("sceneMediaUi", "brief.columns"), cols, TzBlock.Type.TABLE);
+        row(form, y++, UiText.get("sceneMediaUi", "brief.imageType"), imageCombo, TzBlock.Type.IMAGE);
         JPanel file = new JPanel(new BorderLayout(4, 0));
         file.add(imagePathField, BorderLayout.CENTER);
-        JButton pick = new JButton("Выбрать файл");
+        JButton pick = new JButton(UiText.get("sceneMediaUi", "brief.chooseFile"));
         pick.addActionListener(e -> {
             JFileChooser fc = new JFileChooser();
-            fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Изображения", "png", "jpg", "jpeg"));
+            fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(UiText.get("sceneMediaUi", "brief.imageFilter"), "png", "jpg", "jpeg"));
             if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
                 imagePathField.setText(fc.getSelectedFile().getPath());
             }
         });
         file.add(pick, BorderLayout.EAST);
-        rowIf(form, y++, "Файл картинки", file, b -> b.getImage() == TzBlock.Image.FILE, TzBlock.Type.IMAGE);
+        rowIf(form, y++, UiText.get("sceneMediaUi", "brief.imageFile"), file, b -> b.getImage() == TzBlock.Image.FILE, TzBlock.Type.IMAGE);
         cameraCombo.setEditable(true);
-        rowIf(form, y++, "Ракурс (пусто — текущий)", cameraCombo, b -> b.getImage() == TzBlock.Image.PREVIEW_3D, TzBlock.Type.IMAGE);
+        rowIf(form, y++, UiText.get("sceneMediaUi", "brief.view"), cameraCombo, b -> b.getImage() == TzBlock.Image.PREVIEW_3D, TzBlock.Type.IMAGE);
         rowIf(form, y++, "", contentBox, b -> b.getImage() == TzBlock.Image.PREVIEW_3D, TzBlock.Type.IMAGE);
-        rowIf(form, y++, "Момент таймлайна, с", timeSpin, b -> b.getImage() == TzBlock.Image.PREVIEW_3D, TzBlock.Type.IMAGE);
-        rowIf(form, y++, "Ширина кадра, px (высота 16:9)", shotWidthSpin, b -> b.getImage() == TzBlock.Image.PREVIEW_3D, TzBlock.Type.IMAGE);
-        row(form, y++, "Ширина, % страницы", widthSpin, TzBlock.Type.IMAGE);
+        rowIf(form, y++, UiText.get("sceneMediaUi", "brief.time"), timeSpin, b -> b.getImage() == TzBlock.Image.PREVIEW_3D, TzBlock.Type.IMAGE);
+        rowIf(form, y++, UiText.get("sceneMediaUi", "brief.frameWidth"), shotWidthSpin, b -> b.getImage() == TzBlock.Image.PREVIEW_3D, TzBlock.Type.IMAGE);
+        row(form, y++, UiText.get("sceneMediaUi", "brief.pageWidth"), widthSpin, TzBlock.Type.IMAGE);
         row(form, y++, "", autoLayoutBox, TzBlock.Type.IMAGE);
         notesArea.setLineWrap(true);
         notesArea.setWrapStyleWord(true);
-        row(form, y++, "Пояснения (по строке на пункт)", new JScrollPane(notesArea), TzBlock.Type.FILE_NAMING);
+        row(form, y++, UiText.get("sceneMediaUi", "brief.notes"), new JScrollPane(notesArea), TzBlock.Type.FILE_NAMING);
         GridBagConstraints filler = new GridBagConstraints();
         filler.gridy = y;
         filler.weighty = 1;
@@ -539,7 +539,7 @@ public class TzEditorDialog extends JDialog {
         GridBagConstraints c = new GridBagConstraints();
         c.insets = new Insets(3, 4, 3, 4);
         c.anchor = GridBagConstraints.NORTHWEST;
-        String[][] rows = {{"Шрифт"}, {"Акцентный цвет (hex, например 1F4E79)"}, {"Логотип (файл)"}};
+        String[][] rows = {{UiText.get("sceneMediaUi", "brief.font")}, {UiText.get("sceneMediaUi", "brief.accent")}, {UiText.get("sceneMediaUi", "brief.logo")}};
         JComponent[] comps = {fontField, accentField, logoField};
         for (int i = 0; i < rows.length; i++) {
             c.gridy = i;
@@ -556,8 +556,7 @@ public class TzEditorDialog extends JDialog {
         c.gridx = 0;
         c.gridwidth = 2;
         c.fill = GridBagConstraints.HORIZONTAL;
-        form.add(new JLabel("<html>Переменные подставляются в текст блоков как {имя}. Встроенные: {project}, {scene},"
-                + " {date}.</html>"), c);
+        form.add(new JLabel(UiText.get("sceneMediaUi", "brief.variableHint")), c);
         JTable vars = new JTable(varModel);
         vars.setRowHeight(22);
         c.gridy = 4;
@@ -565,9 +564,9 @@ public class TzEditorDialog extends JDialog {
         c.fill = GridBagConstraints.BOTH;
         form.add(new JScrollPane(vars), c);
         JPanel btns = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        JButton add = new JButton("Добавить переменную");
-        add.addActionListener(e -> varModel.addRow(new Object[]{"имя", ""}));
-        JButton del = new JButton("Удалить переменную");
+        JButton add = new JButton(UiText.get("sceneMediaUi", "brief.addVariable"));
+        add.addActionListener(e -> varModel.addRow(new Object[]{UiText.get("sceneMediaUi", "brief.variableName"), ""}));
+        JButton del = new JButton(UiText.get("sceneMediaUi", "brief.removeVariable"));
         del.addActionListener(e -> {
             int r = vars.getSelectedRow();
             if (r >= 0) {
@@ -586,7 +585,7 @@ public class TzEditorDialog extends JDialog {
     private JPanel buildPreview() {
         preview.setEditable(false);
         JPanel p = new JPanel(new BorderLayout(0, 4));
-        p.add(new JLabel("Превью (по текущей сцене)"), BorderLayout.NORTH);
+        p.add(new JLabel(UiText.get("sceneMediaUi", "brief.preview")), BorderLayout.NORTH);
         p.add(new JScrollPane(preview), BorderLayout.CENTER);
         return p;
     }
@@ -595,17 +594,17 @@ public class TzEditorDialog extends JDialog {
         JPanel p = new JPanel(new BorderLayout());
         p.add(status, BorderLayout.CENTER);
         JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        JButton refreshBtn = new JButton("Обновить превью");
-        refreshBtn.setToolTipText("Заново отрисовать кадры 3D-сцены (они кэшируются, пока вы правите текст)");
+        JButton refreshBtn = new JButton(UiText.get("sceneMediaUi", "brief.refreshPreview"));
+        refreshBtn.setToolTipText(UiText.get("sceneMediaUi", "brief.refreshPreviewHint"));
         refreshBtn.addActionListener(e -> {
             shotCache.clear();
             schedulePreview();
         });
-        JButton export = new JButton("Экспорт в Word");
+        JButton export = new JButton(UiText.get("sceneMediaUi", "brief.exportWord"));
         export.addActionListener(e -> exportFile(false));
-        JButton exportPdf = new JButton("Экспорт в PDF");
+        JButton exportPdf = new JButton(UiText.get("sceneMediaUi", "brief.exportPdf"));
         exportPdf.addActionListener(e -> exportFile(true));
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(UiText.get("sceneMediaUi", "brief.close"));
         close.addActionListener(e -> dispose());
         btns.add(refreshBtn);
         btns.add(export);
@@ -920,7 +919,7 @@ public class TzEditorDialog extends JDialog {
         final long seq = ++previewSeq;
         final TzTemplate t = current().copy();
         final TzDataSource data = new CachedShotSource(dataSource());
-        status.setText(model.getCurrentScene() == null ? "Сцена не выбрана: таблицы и картинки пустые." : "Обновление превью");
+        status.setText(model.getCurrentScene() == null ? UiText.get("sceneMediaUi", "brief.noScene") : UiText.get("sceneMediaUi", "brief.refreshing"));
         new SwingWorker<String[], Void>() {
             @Override
             protected String[] doInBackground() throws Exception {
@@ -941,9 +940,9 @@ public class TzEditorDialog extends JDialog {
                     preview.setText(r[0]);
                     SwingUtilities.invokeLater(() -> ((JScrollPane) preview.getParent().getParent()).getViewport().setViewPosition(pos));
                     status.setText(!r[1].isBlank() ? r[1] : model.getCurrentScene() == null
-                            ? "Сцена не выбрана: таблицы и картинки пустые." : " ");
+                            ? UiText.get("sceneMediaUi", "brief.noScene") : " ");
                 } catch (Exception ex) {
-                    status.setText("Превью не построено: " + ex.getMessage());
+                    status.setText(UiText.get("sceneMediaUi", "brief.previewFailed", ex.getMessage()));
                 }
             }
         }.execute();
@@ -953,14 +952,15 @@ public class TzEditorDialog extends JDialog {
         final String ext = pdf ? ".pdf" : ".docx";
         JFileChooser fc = new JFileChooser();
         Scene scene = model.getCurrentScene();
-        String base = "ТЗ на контент" + (scene != null ? " " + scene.getName() : "");
+        boolean english = settings != null && settings.getSettings().isEnglishExportNames();
+        String base = OutputPaths.term(english, "ТЗ на контент", "Content brief") + (scene != null ? " " + scene.getName() : "");
         String root = settings != null ? settings.activeProfile().getExportRootFolder() : null;
         if (root != null && new File(root).isDirectory()) {
             fc.setCurrentDirectory(new File(root));
         }
-        fc.setSelectedFile(new File(base.replaceAll("[\\\\/:*?\"<>|]", "_") + ext));
-        fc.setFileFilter(pdf ? new javax.swing.filechooser.FileNameExtensionFilter("Документ PDF (.pdf)", "pdf")
-                : new javax.swing.filechooser.FileNameExtensionFilter("Документ Word (.docx)", "docx"));
+        fc.setSelectedFile(new File(OutputPaths.name(base, english) + ext));
+        fc.setFileFilter(pdf ? new javax.swing.filechooser.FileNameExtensionFilter(UiText.get("sceneMediaUi", "brief.pdfFilter"), "pdf")
+                : new javax.swing.filechooser.FileNameExtensionFilter(UiText.get("sceneMediaUi", "brief.docxFilter"), "docx"));
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
             return;
         }
@@ -971,7 +971,7 @@ public class TzEditorDialog extends JDialog {
         final File out = target;
         final TzTemplate t = current().copy();
         final TzDataSource data = dataSource();
-        status.setText("Сборка документа");
+        status.setText(UiText.get("sceneMediaUi", "brief.building"));
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() throws Exception {
@@ -988,12 +988,11 @@ public class TzEditorDialog extends JDialog {
             protected void done() {
                 try {
                     get();
-                    status.setText("Сохранено: " + out.getPath());
+                    status.setText(UiText.get("sceneMediaUi", "brief.saved", out.getPath()));
                 } catch (Exception ex) {
                     status.setText(" ");
-                    JOptionPane.showMessageDialog(TzEditorDialog.this, "Не удалось записать документ: "
-                            + (ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage()),
-                            "ТЗ на контент", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(TzEditorDialog.this, UiText.get("sceneMediaUi", "brief.writeFailed", ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage()),
+                            UiText.get("sceneMediaUi", "brief.title"), JOptionPane.ERROR_MESSAGE);
                 }
             }
         }.execute();
@@ -1003,9 +1002,9 @@ public class TzEditorDialog extends JDialog {
         try {
             store.save(templates);
             dirty = false;
-            status.setText("Шаблоны сохранены");
+            status.setText(UiText.get("sceneMediaUi", "brief.templatesSaved"));
         } catch (IOException ex) {
-            JOptionPane.showMessageDialog(this, "Не удалось сохранить шаблоны: " + ex.getMessage(), "ТЗ на контент",
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "brief.saveFailed", ex.getMessage()), UiText.get("sceneMediaUi", "brief.title"),
                     JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -1013,7 +1012,7 @@ public class TzEditorDialog extends JDialog {
     @Override
     public void dispose() {
         if (dirty) {
-            int r = JOptionPane.showConfirmDialog(this, "Сохранить изменения шаблонов?", "ТЗ на контент",
+            int r = JOptionPane.showConfirmDialog(this, UiText.get("sceneMediaUi", "brief.saveChanges"), UiText.get("sceneMediaUi", "brief.title"),
                     JOptionPane.YES_NO_OPTION);
             if (r == JOptionPane.YES_OPTION) {
                 saveTemplates();
@@ -1031,30 +1030,30 @@ public class TzEditorDialog extends JDialog {
 
     private static String typeName(TzBlock.Type t) {
         return switch (t) {
-            case HEADING -> "Заголовок";
-            case TEXT -> "Текст";
-            case TABLE -> "Таблица поверхностей";
-            case IMAGE -> "Картинка";
-            case KEY_VALUE -> "Параметры (ключ — значение)";
-            case FILE_NAMING -> "Правила имени файлов";
-            case PAGE_BREAK -> "Разрыв страницы";
+            case HEADING -> UiText.get("sceneMediaUi", "brief.type.heading");
+            case TEXT -> UiText.get("sceneMediaUi", "brief.type.text");
+            case TABLE -> UiText.get("sceneMediaUi", "brief.type.table");
+            case IMAGE -> UiText.get("sceneMediaUi", "brief.type.picture");
+            case KEY_VALUE -> UiText.get("sceneMediaUi", "brief.type.keyValue");
+            case FILE_NAMING -> UiText.get("sceneMediaUi", "brief.type.fileNaming");
+            case PAGE_BREAK -> UiText.get("sceneMediaUi", "brief.type.pageBreak");
         };
     }
 
     private static String sourceName(TzBlock.Source s) {
         return switch (s) {
-            case SCREENS -> "Экраны";
-            case SURFACES -> "Проекционные плоскости";
-            case CANVASES -> "Канвасы";
+            case SCREENS -> UiText.get("sceneMediaUi", "brief.source.screens");
+            case SURFACES -> UiText.get("sceneMediaUi", "brief.source.surfaces");
+            case CANVASES -> UiText.get("sceneMediaUi", "brief.source.canvases");
         };
     }
 
     private static String imageName(TzBlock.Image i) {
         return switch (i) {
-            case MASK -> "Маска каждого объекта источника";
-            case CANVAS_PLAN -> "Сводная раскладка канвасов";
-            case FILE -> "Свой файл";
-            case PREVIEW_3D -> "Превью 3D-сцены";
+            case MASK -> UiText.get("sceneMediaUi", "brief.image.mask");
+            case CANVAS_PLAN -> UiText.get("sceneMediaUi", "brief.image.canvasPlan");
+            case FILE -> UiText.get("sceneMediaUi", "brief.image.file");
+            case PREVIEW_3D -> UiText.get("sceneMediaUi", "brief.image.scene");
         };
     }
 

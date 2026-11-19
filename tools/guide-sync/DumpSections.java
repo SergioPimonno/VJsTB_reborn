@@ -1,11 +1,11 @@
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vjstb.ledscheme.model.ContentSection;
 import java.io.File;
-import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
 
-/** Выгружает DEFAULT_SECTIONS руководства и приветствия в JSON {"sections":[{title,bodyHtml}]}. */
+/** Выгружает defaultSections руководства и приветствия в JSON {"sections":[{title,bodyHtml}]}. */
 public class DumpSections {
     public static void main(String[] args) throws Exception {
         ObjectMapper m = new ObjectMapper();
@@ -15,9 +15,9 @@ public class DumpSections {
 
     @SuppressWarnings("unchecked")
     static void dump(ObjectMapper m, Class<?> c, File out, boolean stripVersion) throws Exception {
-        Field f = c.getDeclaredField("DEFAULT_SECTIONS");
-        f.setAccessible(true);
-        List<ContentSection> sections = (List<ContentSection>) f.get(null);
+        Method defaults = c.getDeclaredMethod("defaultSections");
+        defaults.setAccessible(true);
+        List<ContentSection> sections = (List<ContentSection>) defaults.invoke(null);
         var list = new java.util.ArrayList<Map<String, String>>();
         for (ContentSection s : sections) {
             String title = s.getTitle();

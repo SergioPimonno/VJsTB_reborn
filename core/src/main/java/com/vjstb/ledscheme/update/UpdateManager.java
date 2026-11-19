@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.update;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.AppInfo;
 import java.io.IOException;
 import java.io.InputStream;
@@ -81,7 +82,7 @@ public final class UpdateManager {
             }
         }
         if (response.statusCode() != 200) {
-            throw new IOException("Сервер вернул код " + response.statusCode() + " при скачивании " + url);
+            throw new IOException(UiText.get("addonUpdates", "update.http", response.statusCode(), url));
         }
         Path dest = Files.createTempFile("led-scheme-update-", "-" + assetName);
         long total = response.headers().firstValueAsLong("Content-Length").orElse(-1);
@@ -99,7 +100,7 @@ public final class UpdateManager {
         }
         if (!validate(dest, assetName)) {
             Files.deleteIfExists(dest);
-            throw new IOException("Скачанный файл повреждён или неполон");
+            throw new IOException(UiText.get("addonUpdates", "update.incomplete"));
         }
         return dest;
     }
@@ -205,7 +206,7 @@ public final class UpdateManager {
     public static void applyAndRestartWindows(Path downloadedJar) throws IOException {
         Path currentJar = currentJarPath();
         if (currentJar == null) {
-            throw new IllegalStateException("Автообновление недоступно — приложение запущено не из jar-файла");
+            throw new IllegalStateException(UiText.get("addonUpdates", "update.applyUnavailable"));
         }
         long pid = ProcessHandle.current().pid();
         Path launcher = appLauncherPath();
@@ -314,7 +315,7 @@ public final class UpdateManager {
         Path currentJar = currentJarPath();
         Path launcher = appLauncherPath();
         if (currentJar == null && launcher == null) {
-            throw new IllegalStateException("Автоперезапуск недоступен — приложение запущено не из jar-файла");
+            throw new IllegalStateException(UiText.get("addonUpdates", "update.restartUnavailable"));
         }
         ProcessBuilder pb = new ProcessBuilder(restartCommand(currentJar, launcher));
         pb.redirectOutput(ProcessBuilder.Redirect.to(new java.io.File("NUL")));
@@ -364,7 +365,7 @@ public final class UpdateManager {
             return List.of(appLauncher.toAbsolutePath().toString());
         }
         if (currentJar == null) {
-            throw new IllegalStateException("Автоперезапуск недоступен — приложение запущено не из jar-файла");
+            throw new IllegalStateException(UiText.get("addonUpdates", "update.restartUnavailable"));
         }
         return List.of("javaw", "-jar", currentJar.toAbsolutePath().toString());
     }

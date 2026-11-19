@@ -1,5 +1,9 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
 import com.vjstb.ledscheme.model.CardPort;
 import com.vjstb.ledscheme.model.EquipmentPreset;
 import com.vjstb.ledscheme.model.PortDirection;
@@ -148,13 +152,13 @@ public class PowerConnectorsConfigDialog extends JDialog {
     private final JLabel totalsLabel = new JLabel();
 
     private final JComboBox<String> connectorCombo = new JComboBox<>();
-    private final JComboBox<PortDirection> directionCombo = new JComboBox<>(PortDirection.values());
+    private final JComboBox<PortDirection> directionCombo = CardsConfigDialog.directionPicker();
     private final JSpinner countSpinner = new JSpinner(new SpinnerNumberModel(1, 1, 64, 1));
     /** Сколько фаз реально разведено на добавляемой группе разъёмов (Task #80) —
      *  физически имеет смысл только 1 или 3 (однофазный/трёхфазный разъём), поэтому
      *  вместо произвольного спиннера — выпадающий список из этих двух вариантов и
      *  «Иное…» для редкого случая (запрашивает число отдельным диалогом). */
-    private final JComboBox<String> phaseCombo = new JComboBox<>(new String[]{"1", "3", "Иное…"});
+    private final JComboBox<String> phaseCombo = new JComboBox<>(new String[]{"1", "3", UiText.get("stageDetails", "connectors.other")});
     private int customPhaseCount = 2;
     private boolean suppressPhaseComboEvents;
     /** Номинал автомата, А — если ниже номинала самого разъёма (Task #86); пусто —
@@ -182,7 +186,8 @@ public class PowerConnectorsConfigDialog extends JDialog {
      *  для общих/расшаренных пресетов: просмотр списка разъёмов без права его менять). */
     public PowerConnectorsConfigDialog(Window owner, String title, PowerConnectorsHost host, AppModel model,
                                         boolean readOnly) {
-        super(owner, "Разъёмы питания — " + title + (readOnly ? " (только просмотр)" : ""),
+        super(owner, UiText.get("stageDetails", "connectors.title", title,
+                (readOnly ? UiText.get("stageDetails", "readOnly") : "")),
                 ModalityType.APPLICATION_MODAL);
         this.host = host;
         this.model = model;
@@ -208,7 +213,7 @@ public class PowerConnectorsConfigDialog extends JDialog {
             public Component getListCellRendererComponent(JList<?> l, Object value, int index,
                     boolean isSelected, boolean cellHasFocus) {
                 super.getListCellRendererComponent(l, value, index, isSelected, cellHasFocus);
-                setText(value == null ? "авто" : Boolean.TRUE.equals(value) ? "да" : "нет");
+                setText(value == null ? libraryText("auto") : Boolean.TRUE.equals(value) ? libraryText("yes") : libraryText("no"));
                 return this;
             }
         });
@@ -225,21 +230,21 @@ public class PowerConnectorsConfigDialog extends JDialog {
                 if (value instanceof CardPort p) {
                     StringBuilder sb = new StringBuilder("<html>");
                     sb.append(p.getCount()).append("× ").append(escape(p.getConnectorType())).append(" (")
-                            .append(p.getDirection().getLabel().toLowerCase()).append(')');
+                            .append(CardsConfigDialog.directionLabel(p.getDirection()).toLowerCase(UiText.locale())).append(')');
                     if (p.getPhaseCount() > 1) {
-                        sb.append(", ").append(p.getPhaseCount()).append(" фазы");
+                        sb.append(", ").append(p.getPhaseCount()).append(UiText.get("stageDetails", "connectors.phases"));
                     }
                     if (p.getBreakerAmps() != null) {
-                        sb.append(", автомат ").append(UiKit.fmt(p.getBreakerAmps())).append('А');
+                        sb.append(UiText.get("stageDetails", "connectors.breaker")).append(UiKit.fmt(p.getBreakerAmps())).append(UiText.get("blockDiagram", "unit.amp"));
                     }
                     // Транзит имеет смысл только для OUT (см. ThruResolver class-javadoc) —
                     // для IN/IN_OUT не показываем вовсе, а не бессмысленное "нет".
                     if (p.getDirection() == PortDirection.OUT) {
                         boolean thru = ThruResolver.isThru(p, host.getConnectors(), null);
                         if (p.getThru() != null) {
-                            sb.append(" · Транзит: ").append(thru ? "да" : "нет");
+                            sb.append(UiText.get("stageDetails", "cards.thru")).append(thru ? UiText.get("stageDetails", "yes") : UiText.get("stageDetails", "no"));
                         } else {
-                            sb.append(" · <i>Транзит: ").append(thru ? "да" : "нет").append(" (авто)</i>");
+                            sb.append(UiText.get("stageDetails", "cards.autoThru")).append(thru ? UiText.get("stageDetails", "yes") : UiText.get("stageDetails", "no")).append(UiText.get("stageDetails", "cards.auto"));
                         }
                     }
                     sb.append("</html>");
@@ -258,27 +263,27 @@ public class PowerConnectorsConfigDialog extends JDialog {
         phaseCombo.addActionListener(e -> onPhaseComboChanged());
 
         JPanel form = new JPanel(new GridLayout(0, 2, 6, 4));
-        form.setBorder(BorderFactory.createTitledBorder("Добавить разъём"));
-        form.add(new JLabel("Тип разъёма"));
+        form.setBorder(BorderFactory.createTitledBorder(libraryText("addConnector")));
+        form.add(new JLabel(libraryText("connectorType")));
         form.add(connectorCombo);
-        form.add(new JLabel("Направление"));
+        form.add(new JLabel(libraryText("direction")));
         form.add(directionCombo);
-        form.add(new JLabel("Количество"));
+        form.add(new JLabel(libraryText("quantity")));
         form.add(countSpinner);
         MathFields.enableExpressions(countSpinner);
-        form.add(new JLabel("Фаз разведено"));
+        form.add(new JLabel(libraryText("wiredPhases")));
         form.add(phaseCombo);
-        form.add(new JLabel("Автомат, А (необязательно)"));
+        form.add(new JLabel(libraryText("circuitBreakerRatingAOptional")));
         form.add(breakerField);
-        form.add(new JLabel("Транзит"));
+        form.add(new JLabel(libraryText("passThrough")));
         form.add(thruCombo);
         mid.add(form);
 
         JPanel addRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        addOrSaveButton = new JButton("+ Добавить разъём");
+        addOrSaveButton = new JButton(libraryText("addConnector2"));
         addOrSaveButton.addActionListener(e -> addOrSaveConnector());
         addRow.add(addOrSaveButton);
-        editButton = new JButton("✎ Редактировать выбранный разъём");
+        editButton = new JButton(libraryText("editSelectedConnector"));
         editButton.addActionListener(e -> toggleEditSelected());
         addRow.add(editButton);
         mid.add(Box.createVerticalStrut(4));
@@ -287,14 +292,13 @@ public class PowerConnectorsConfigDialog extends JDialog {
         if (host.supportsDerating()) {
             mid.add(Box.createVerticalStrut(8));
             JPanel deratingRow = new JPanel(new BorderLayout(6, 0));
-            deratingRow.setBorder(BorderFactory.createTitledBorder("Запас нагрузки для этого блока"));
+            deratingRow.setBorder(BorderFactory.createTitledBorder(libraryText("loadMarginForThisBlock")));
             deratingField = new javax.swing.JTextField();
             Double d = host.getLoadDeratingPercent();
             deratingField.setText(d != null ? UiKit.fmt(d) : "");
-            JButton applyDerating = new JButton("Применить");
+            JButton applyDerating = new JButton(libraryText("apply"));
             applyDerating.addActionListener(e -> applyDerating());
-            deratingRow.add(new JLabel("%, пусто — по умолчанию для этого типа узла ("
-                    + UiKit.fmt(host.defaultDeratingPercent()) + "%): "),
+            deratingRow.add(new JLabel(UiText.get("stageDetails", "connectors.margin", UiKit.fmt(host.defaultDeratingPercent()))),
                     BorderLayout.WEST);
             deratingRow.add(deratingField, BorderLayout.CENTER);
             deratingRow.add(applyDerating, BorderLayout.EAST);
@@ -307,10 +311,10 @@ public class PowerConnectorsConfigDialog extends JDialog {
         bottom.add(totalsLabel, BorderLayout.WEST);
 
         JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        JButton remove = new JButton("Удалить выбранный разъём");
+        JButton remove = new JButton(libraryText("removeSelectedConnector"));
         remove.addActionListener(e -> removeSelected());
         UiKit.bindDeleteKey(list, this::removeSelected);
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(libraryText("close"));
         close.addActionListener(e -> dispose());
         btns.add(remove);
         btns.add(close);
@@ -341,8 +345,8 @@ public class PowerConnectorsConfigDialog extends JDialog {
         if (suppressPhaseComboEvents) {
             return;
         }
-        if ("Иное…".equals(phaseCombo.getSelectedItem())) {
-            String input = JOptionPane.showInputDialog(this, "Число фаз:", customPhaseCount);
+        if (UiText.get("stageDetails", "connectors.other").equals(phaseCombo.getSelectedItem())) {
+            String input = JOptionPane.showInputDialog(this, libraryText("numberOfPhases"), customPhaseCount);
             if (input == null) {
                 // Отмена — возвращаем предыдущий выбор, а не оставляем "Иное…" без числа.
                 setPhaseCountField(customPhaseCount == 1 || customPhaseCount == 3 ? customPhaseCount : 1);
@@ -355,8 +359,8 @@ public class PowerConnectorsConfigDialog extends JDialog {
                 }
                 customPhaseCount = n;
             } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(this, "Введите целое число фаз (не меньше 1)",
-                        "Проверка данных", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this, libraryText("enterAWholeNumberOfPhasesAt"),
+                        libraryText("checkInput"), JOptionPane.WARNING_MESSAGE);
                 setPhaseCountField(1);
             }
         }
@@ -382,7 +386,7 @@ public class PowerConnectorsConfigDialog extends JDialog {
                 phaseCombo.setSelectedItem("3");
             } else {
                 customPhaseCount = phases;
-                phaseCombo.setSelectedItem("Иное…");
+                phaseCombo.setSelectedItem(UiText.get("stageDetails", "connectors.other"));
             }
         } finally {
             suppressPhaseComboEvents = false;
@@ -399,8 +403,8 @@ public class PowerConnectorsConfigDialog extends JDialog {
         }
         CardPort sel = list.getSelectedValue();
         if (sel == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите разъём в списке выше",
-                    "Редактирование", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, libraryText("selectAConnectorInTheListAbove"),
+                    libraryText("edit"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         editingPortId = sel.getId();
@@ -410,8 +414,8 @@ public class PowerConnectorsConfigDialog extends JDialog {
         setPhaseCountField(sel.getPhaseCount());
         breakerField.setText(sel.getBreakerAmps() != null ? UiKit.fmt(sel.getBreakerAmps()) : "");
         thruCombo.setSelectedItem(sel.getThru());
-        addOrSaveButton.setText("💾 Сохранить изменения");
-        editButton.setText("✖ Отменить редактирование");
+        addOrSaveButton.setText(libraryText("saveChanges"));
+        editButton.setText(libraryText("cancelEditing"));
     }
 
     private void cancelEdit() {
@@ -419,14 +423,14 @@ public class PowerConnectorsConfigDialog extends JDialog {
         connectorCombo.getEditor().setItem("");
         breakerField.setText("");
         thruCombo.setSelectedItem(null);
-        addOrSaveButton.setText("+ Добавить разъём");
-        editButton.setText("✎ Редактировать выбранный разъём");
+        addOrSaveButton.setText(libraryText("addConnector2"));
+        editButton.setText(libraryText("editSelectedConnector"));
     }
 
     private void addOrSaveConnector() {
         String connector = String.valueOf(connectorCombo.getEditor().getItem()).trim();
         if (connector.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Укажите тип разъёма", "Проверка данных", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, libraryText("specifyAConnectorType"), libraryText("checkInput"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         String breakerText = breakerField.getText().trim().replace(',', '.');
@@ -435,8 +439,8 @@ public class PowerConnectorsConfigDialog extends JDialog {
             try {
                 breakerAmps = Double.parseDouble(breakerText);
             } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(this, "Автомат: введите число (А) или оставьте пустым",
-                        "Проверка данных", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this, libraryText("enterABreakerRatingInAmpsOr"),
+                        libraryText("checkInput"), JOptionPane.WARNING_MESSAGE);
                 return;
             }
         }
@@ -463,7 +467,7 @@ public class PowerConnectorsConfigDialog extends JDialog {
             try {
                 host.updateConnector(portId, connector, dir, count, phases, breakerAmps);
             } catch (RuntimeException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, ex.getMessage(), libraryText("error"), JOptionPane.ERROR_MESSAGE);
                 return;
             }
             cancelEdit();
@@ -501,8 +505,7 @@ public class PowerConnectorsConfigDialog extends JDialog {
         try {
             host.setLoadDeratingPercent(Double.parseDouble(text));
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this, "Запас: введите число (%) или оставьте пустым для значения"
-                    + " по умолчанию", "Проверка данных", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, libraryText("enterAPercentageOrLeaveBlankTo"), libraryText("checkInput"), JOptionPane.WARNING_MESSAGE);
         }
     }
 
@@ -526,8 +529,7 @@ public class PowerConnectorsConfigDialog extends JDialog {
                 totalOut += p.getCount();
             }
         }
-        totalsLabel.setText("Итого: вход " + totalIn + " · выход " + totalOut
-                + " · разъёмов: " + host.getConnectors().size());
+        totalsLabel.setText(UiText.get("stageDetails", "connectors.totals", totalIn, totalOut, host.getConnectors().size()));
     }
 
     private static String escape(String s) {

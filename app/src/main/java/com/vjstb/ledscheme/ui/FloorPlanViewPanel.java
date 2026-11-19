@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+import static com.vjstb.ledscheme.ui.StructureText.structureText;
+
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.service.AppModel;
@@ -47,12 +50,11 @@ public class FloorPlanViewPanel extends JPanel {
     private final JPanel center = new JPanel(cards);
     private final FloorPlanPanel plan2d;
     private FloorPlan3DPanel view3d;
-    private final JToggleButton mode2dBtn = new JToggleButton(FloorPlanViewMode.PLAN_2D.getLabel());
-    private final JToggleButton mode3dBtn = new JToggleButton(FloorPlanViewMode.EDITOR_3D.getLabel());
+    private final JToggleButton mode2dBtn = new JToggleButton(structureText("floor.mode.plan"));
+    private final JToggleButton mode3dBtn = new JToggleButton(structureText("floor.mode.editor"));
     private final JPanel controls3d = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-    private final JCheckBox showCabinets = new JCheckBox("Кабинеты", true);
-    private final JLabel hint3d = new JLabel("ЛКМ по раме — убрать · Ctrl+ЛКМ по зелёному призраку — вернуть/добавить"
-            + " · перетаскивание — вращать, средняя кнопка — сдвиг, колесо — масштаб · Ctrl+Z — отменить");
+    private final JCheckBox showCabinets = new JCheckBox(libraryText("cabinets"), true);
+    private final JLabel hint3d = new JLabel(libraryText("clickAFrameToRemoveItCtrl"));
     private final JLabel totals = new JLabel(" ");
     private final JLabel status = new JLabel(" ");
     private FloorPlanViewMode mode;
@@ -75,21 +77,21 @@ public class FloorPlanViewPanel extends JPanel {
         ButtonGroup group = new ButtonGroup();
         group.add(mode2dBtn);
         group.add(mode3dBtn);
-        mode2dBtn.setToolTipText("Плоский план сверху — как раньше: рамы, стаканы, кабинеты без опоры оранжевым.");
-        mode3dBtn.setToolTipText("3D-вид пола с редактированием рам кликом, как у наземного конструктива.");
+        mode2dBtn.setToolTipText(libraryText("topViewOfFramesAndSpigotsUnsupported"));
+        mode3dBtn.setToolTipText(libraryText("clickFramesToEditTheFloorStructure"));
         mode2dBtn.addActionListener(e -> setMode(FloorPlanViewMode.PLAN_2D, true));
         mode3dBtn.addActionListener(e -> setMode(FloorPlanViewMode.EDITOR_3D, true));
 
         JPanel modeRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        modeRow.add(new JLabel("Вид:"));
+        modeRow.add(new JLabel(libraryText("view")));
         modeRow.add(mode2dBtn);
         modeRow.add(mode3dBtn);
-        controls3d.add(new JLabel("   Камера:"));
-        controls3d.add(viewButton("Сверху", 0, 89));
-        controls3d.add(viewButton("Спереди", 0, 30));
-        controls3d.add(viewButton("Сбоку", 90, 30));
+        controls3d.add(new JLabel(libraryText("camera")));
+        controls3d.add(viewButton(structureText("view.top"), 0, 89));
+        controls3d.add(viewButton(structureText("view.front"), 0, 30));
+        controls3d.add(viewButton(structureText("view.side"), 90, 30));
         controls3d.add(viewButton("3/4", -25, 35));
-        showCabinets.setToolTipText("Скрыть плитки кабинетов, чтобы увидеть рамы, стаканы, ножки и зубы.");
+        showCabinets.setToolTipText(libraryText("hideCabinetTilesToSeeTheFrames"));
         showCabinets.addActionListener(e -> {
             if (view3d != null) {
                 view3d.setShowCabinets(showCabinets.isSelected());
@@ -173,10 +175,9 @@ public class FloorPlanViewPanel extends JPanel {
     /** Строка итогов под видом — та же сводка, что в легенде 2D-плана, чтобы в 3D-режиме
      *  было видно, как правка рамы меняет железо. */
     static String totalsText(FloorCalc.Result r) {
-        return String.format("Рам: %d · Стаканов: %d · Болтов: %d · Ножек: %d · Зубов: %d · Без опоры: %d"
-                        + " · Средняя нагрузка: %s кг/м²", r.frameCount(), r.cupCount(), r.boltCount(), r.legCount(),
+        return structureText("floor.totals", r.frameCount(), r.cupCount(), r.boltCount(), r.legCount(),
                 r.toothCount(), r.unsupportedCabinetCount(),
-                UiKit.fmt(Math.round(r.averageLoadKgPerM2() * 10) / 10.0));
+                StructureText.decimal(Math.round(r.averageLoadKgPerM2() * 10) / 10.0));
     }
 
     private void showStatus(String text) {

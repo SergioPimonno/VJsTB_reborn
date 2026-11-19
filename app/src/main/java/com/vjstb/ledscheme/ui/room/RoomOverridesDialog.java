@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.RoomFurniture;
 import com.vjstb.ledscheme.model.RoomOverrides;
 import com.vjstb.ledscheme.service.room.RoomGeometry;
@@ -41,7 +42,7 @@ final class RoomOverridesDialog extends JDialog {
     }
 
     private RoomOverridesDialog(Window owner, PlannerSession session, RoomFurniture f) {
-        super(owner, "Параметры объекта", ModalityType.APPLICATION_MODAL);
+        super(owner, UiText.get("room", "object.title"), ModalityType.APPLICATION_MODAL);
         this.session = session;
         this.furniture = f;
         this.base = RoomGeometry.effective(f, session.catalog());
@@ -55,24 +56,24 @@ final class RoomOverridesDialog extends JDialog {
         power.setText(RoomUnits.num(base.powerW(), 0));
 
         JPanel grid = new JPanel(new GridLayout(0, 2, 8, 6));
-        grid.add(new JLabel("Название"));
+        grid.add(new JLabel(UiText.get("room", "name")));
         grid.add(name);
-        grid.add(new JLabel("Ширина, см"));
+        grid.add(new JLabel(UiText.get("room", "widthCm")));
         grid.add(width);
-        grid.add(new JLabel("Глубина, см"));
+        grid.add(new JLabel(UiText.get("room", "depthCm")));
         grid.add(depth);
-        grid.add(new JLabel("Высота, см"));
+        grid.add(new JLabel(UiText.get("room", "heightCm")));
         grid.add(height);
-        grid.add(new JLabel("Вес, кг"));
+        grid.add(new JLabel(UiText.get("room", "weightKg")));
         grid.add(weight);
         if (base.type() == RoomItemSpec.Type.MONITOR) {
-            grid.add(new JLabel("Мощность, Вт"));
+            grid.add(new JLabel(UiText.get("room", "powerW")));
             grid.add(power);
         }
 
-        JButton apply = new JButton("Применить");
-        JButton preset = new JButton("Сохранить как позицию");
-        JButton cancel = new JButton("Отмена");
+        JButton apply = new JButton(UiText.get("room", "apply"));
+        JButton preset = new JButton(UiText.get("room", "saveAsItem"));
+        JButton cancel = new JButton(UiText.get("room", "cancel"));
         apply.addActionListener(e -> apply());
         preset.addActionListener(e -> saveAsPreset());
         cancel.addActionListener(e -> dispose());
@@ -83,9 +84,7 @@ final class RoomOverridesDialog extends JDialog {
 
         JPanel content = new JPanel(new BorderLayout(0, 10));
         content.setBorder(BorderFactory.createEmptyBorder(14, 16, 12, 16));
-        JLabel hint = new JLabel("<html><div style='width:360px'>Основа в библиотеке: «" + escape(lib.name())
-                + "». «Применить» меняет только этот объект на плане. «Сохранить как позицию» добавляет новую личную "
-                + "позицию в библиотеку и ставит её на место этого объекта.</div></html>");
+        JLabel hint = new JLabel(UiText.get("room", "object.hint", escape(lib.name())));
         content.add(hint, BorderLayout.NORTH);
         content.add(grid, BorderLayout.CENTER);
         content.add(buttons, BorderLayout.SOUTH);
@@ -103,12 +102,12 @@ final class RoomOverridesDialog extends JDialog {
     private RoomOverrides read() {
         RoomOverrides o = new RoomOverrides();
         String n = name.getText().trim();
-        o.setName(n.isEmpty() ? "Без названия" : n);
-        o.setWidthCm(number(width, "Ширина", true));
-        o.setDepthCm(number(depth, "Глубина", true));
-        o.setHeightCm(number(height, "Высота", true));
-        o.setWeightKg(number(weight, "Вес", false));
-        o.setPowerW(base.type() == RoomItemSpec.Type.MONITOR ? number(power, "Мощность", false) : base.powerW());
+        o.setName(n.isEmpty() ? UiText.get("room", "unnamed") : n);
+        o.setWidthCm(number(width, UiText.get("room", "width"), true));
+        o.setDepthCm(number(depth, UiText.get("room", "depth"), true));
+        o.setHeightCm(number(height, UiText.get("room", "height"), true));
+        o.setWeightKg(number(weight, UiText.get("room", "weight"), false));
+        o.setPowerW(base.type() == RoomItemSpec.Type.MONITOR ? number(power, UiText.get("room", "power"), false) : base.powerW());
         return o;
     }
 
@@ -121,10 +120,11 @@ final class RoomOverridesDialog extends JDialog {
         try {
             v = Double.parseDouble(t);
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(what + ": «" + f.getText().trim() + "» — не число");
+            throw new IllegalArgumentException(UiText.get("room", "invalidNumber", what, f.getText().trim()));
         }
         if (v < 0 || (positive && v == 0)) {
-            throw new IllegalArgumentException(what + ": число должно быть " + (positive ? "больше нуля" : "неотрицательным"));
+            throw new IllegalArgumentException(UiText.get("room", "range",
+                    what, (positive ? UiText.get("room", "range.positive") : UiText.get("room", "range.nonnegative"))));
         }
         return v;
     }
@@ -134,7 +134,7 @@ final class RoomOverridesDialog extends JDialog {
         try {
             o = read();
         } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Параметры", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("room", "properties"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         session.edit(() -> furniture.setOverrides(o));
@@ -146,7 +146,7 @@ final class RoomOverridesDialog extends JDialog {
         try {
             o = read();
         } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Параметры", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("room", "properties"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         try {
@@ -156,7 +156,7 @@ final class RoomOverridesDialog extends JDialog {
                 RoomLibraryEdit.saveFurnitureAsPreset(session.model(), furniture, eff);
             });
         } catch (RuntimeException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Не удалось сохранить", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("room", "saveFailed"), JOptionPane.ERROR_MESSAGE);
             return;
         }
         dispose();

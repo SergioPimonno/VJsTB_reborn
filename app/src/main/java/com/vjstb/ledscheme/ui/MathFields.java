@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
 import java.awt.Color;
 import java.text.ParseException;
 import javax.swing.BorderFactory;
@@ -53,7 +55,7 @@ public final class MathFields {
                     Comparable<Object> min = uncheckedComparable(getMinimum());
                     Comparable<Object> max = uncheckedComparable(getMaximum());
                     if ((min != null && min.compareTo(converted) > 0) || (max != null && max.compareTo(converted) < 0)) {
-                        throw new ParseException("Значение вне диапазона: " + text, 0);
+                        throw new ParseException(libraryText("number.range", text), 0);
                     }
                     return converted;
                 }

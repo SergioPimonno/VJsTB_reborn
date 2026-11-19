@@ -1,7 +1,9 @@
 package com.vjstb.ledscheme.addon;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.Project;
 import com.vjstb.ledscheme.model.Scene;
+import com.vjstb.ledscheme.model.SchemaMode;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.service.OneCSceneDemand;
 import com.vjstb.ledscheme.service.SceneSpecCalc;
@@ -27,7 +29,7 @@ final class ModelAddonHost implements AddonHost {
 
     private AppModel model() {
         AppModel result = model.get();
-        if (result == null) throw new AddonException("host_closed", "Приложение уже закрыло проект.");
+        if (result == null) throw new AddonException("host_closed", UiText.get("equipmentDemand", "project.closed"));
         return result;
     }
 
@@ -49,7 +51,9 @@ final class ModelAddonHost implements AddonHost {
             if (project == null || scene == null) return List.of();
             return SceneSpecCalc.sheetsOf(app, scene).stream()
                     .map(sheet -> new DemandSource(project.getId() + "/" + scene.getId() + "/" + sheet.sheetId(),
-                            SceneSpecCalc.modeLabel(sheet.mode()) + ": " + sheet.name(), project.getId(), scene.getId()))
+                            sheet.mode() == SchemaMode.POWER
+                                    ? UiText.get("equipmentDemand", "sheet.power", sheet.name())
+                                    : UiText.get("equipmentDemand", "sheet.signal", sheet.name()), project.getId(), scene.getId()))
                     .toList();
         });
     }
@@ -60,14 +64,14 @@ final class ModelAddonHost implements AddonHost {
             Project project = app.getCurrentProject();
             Scene scene = app.getCurrentScene();
             if (project == null || scene == null)
-                throw new AddonException("invalid_state", "Сначала выберите проект и сцену AVE_TB.");
+                throw new AddonException("invalid_state", UiText.get("equipmentDemand", "project.select"));
             String prefix = project.getId() + "/" + scene.getId() + "/";
             if (sourceId == null || !sourceId.startsWith(prefix))
-                throw new AddonException("source_changed", "Текущий проект или сцена изменились. Выберите лист заново.");
+                throw new AddonException("source_changed", UiText.get("equipmentDemand", "project.changed"));
             String sheetId = sourceId.substring(prefix.length());
             var source = SceneSpecCalc.sheetsOf(app, scene).stream()
                     .filter(sheet -> sheet.sheetId().equals(sheetId)).findFirst()
-                    .orElseThrow(() -> new AddonException("not_found", "Лист схемы больше не существует."));
+                    .orElseThrow(() -> new AddonException("not_found", UiText.get("equipmentDemand", "sheet.deleted")));
             var demand = OneCSceneDemand.extract(app, scene, sheetId);
             return new DemandSnapshot(project.getId(), scene.getId(), scene.getName() + " / " + source.name(),
                     demand.lines(), demand.warnings());
@@ -82,11 +86,11 @@ final class ModelAddonHost implements AddonHost {
             return task.get();
         } catch (InterruptedException failure) {
             Thread.currentThread().interrupt();
-            throw new AddonException("interrupted", "Чтение проекта прервано.");
+            throw new AddonException("interrupted", UiText.get("equipmentDemand", "project.interrupted"));
         } catch (Exception failure) {
             Throwable cause = failure instanceof ExecutionException ? failure.getCause() : failure;
             if (cause instanceof RuntimeException runtime) throw runtime;
-            throw new AddonException("host_error", "Не удалось прочитать проект: " + cause.getMessage());
+            throw new AddonException("host_error", UiText.get("equipmentDemand", "project.readError", cause.getMessage()));
         }
     }
 }

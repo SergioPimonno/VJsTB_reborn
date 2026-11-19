@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
+import com.vjstb.ledscheme.model.NetworkDeviceCategory;
 import com.vjstb.ledscheme.model.NetworkDevicePlacement;
 import com.vjstb.ledscheme.model.NetworkDeviceType;
 import com.vjstb.ledscheme.model.SchemaNode;
@@ -18,6 +20,10 @@ import com.vjstb.ledscheme.model.SchemaNode;
 public final class NetworkDeviceLabels {
 
     private NetworkDeviceLabels() {
+    }
+
+    public static String categoryLabel(NetworkDeviceCategory category) {
+        return category == null ? "" : UiText.get("networkService", "category." + category.name());
     }
 
     /** {@code null}-scene (ничего не выбрано) обрабатывается так же, как
@@ -43,7 +49,7 @@ public final class NetworkDeviceLabels {
                 return type.getName();
             }
         }
-        return "(устройство)";
+        return UiText.get("networkService", "fallbackDevice");
     }
 
     /** Узел ищется по id во ВСЕХ схемах сцены ({@code Scene#getSchemaNodes()} — плоский

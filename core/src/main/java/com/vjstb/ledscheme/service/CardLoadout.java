@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.CardKind;
 import com.vjstb.ledscheme.model.EquipmentPreset;
 import com.vjstb.ledscheme.model.SchemaCard;
@@ -52,24 +54,21 @@ public final class CardLoadout {
         Counts c = count(cards);
         StringBuilder sb = new StringBuilder();
         if (preset.getMaxInputCards() != null && c.input() > preset.getMaxInputCards()) {
-            sb.append("входных карт ").append(c.input()).append(" (максимум ").append(preset.getMaxInputCards())
-                    .append(')');
+            sb.append(UiText.get("stageModel", "cards.inputs", c.input(), preset.getMaxInputCards()));
         }
         if (preset.getMaxOutputCards() != null && c.output() > preset.getMaxOutputCards()) {
             if (sb.length() > 0) {
                 sb.append(", ");
             }
-            sb.append("выходных карт ").append(c.output()).append(" (максимум ").append(preset.getMaxOutputCards())
-                    .append(')');
+            sb.append(UiText.get("stageModel", "cards.outputs", c.output(), preset.getMaxOutputCards()));
         }
-        return sb.length() == 0 ? null : "У «" + preset.getName() + "» превышен лимит: " + sb;
+        return sb.length() == 0 ? null : UiText.get("stageModel", "cards.exceeded", preset.getName(), sb);
     }
 
     /** Строка счётчиков для диалога сборки: «Входные 2/4 · Выходные 1/2» ({@code ∞} — лимита нет). */
     public static String summary(EquipmentPreset preset, List<SchemaCard> cards) {
         Counts c = count(cards);
-        return "Входные " + c.input() + "/" + limit(preset.getMaxInputCards())
-                + " · Выходные " + c.output() + "/" + limit(preset.getMaxOutputCards());
+        return UiText.get("stageModel", "cards.summary", c.input(), limit(preset.getMaxInputCards()), c.output(), limit(preset.getMaxOutputCards()));
     }
 
     private static String limit(Integer max) {

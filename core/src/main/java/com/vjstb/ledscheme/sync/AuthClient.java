@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.sync;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
@@ -90,9 +91,9 @@ public class AuthClient {
                 return message.toString();
             }
             Object error = parsed.get("error");
-            return error != null ? error.toString() : "неизвестная ошибка";
+            return error != null ? error.toString() : UiText.get("clientErrors", "server.unknown");
         } catch (Exception malformedErrorBody) {
-            return "неизвестная ошибка";
+            return UiText.get("clientErrors", "server.unknown");
         }
     }
 }

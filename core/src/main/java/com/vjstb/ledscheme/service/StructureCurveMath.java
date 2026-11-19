@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.model.ScreenCurveType;
@@ -721,13 +722,13 @@ public final class StructureCurveMath {
         List<Placement> ps = placements(c, t, s.towerCount(), s.gapMm());
         if (!c.valid()) {
             warnings.add(c.arcAngleRad() >= 2 * Math.PI - EPS
-                    ? "Дуга экрана получается не меньше 360° — уменьшите изгиб (увеличьте радиус)."
-                    : String.format("Радиус %.0f мм меньше половины кабинета — такой изгиб невозможен.",
+                    ? UiText.get("structureService", "structure.fullCircle")
+                    : String.format(UiText.locale(), UiText.get("structureService", "structure.radiusBelowHalf"),
                             c.radiusMm()));
         }
         if (c.type() == ScreenCurveType.CONVEX && c.backRadiusMm() <= t.outerWidthMm() / 2.0) {
-            warnings.add(String.format("Радиус %.0f мм слишком мал: башня шириной %.0f мм не помещается за"
-                    + " выпуклым экраном.", c.radiusMm(), t.outerWidthMm()));
+            warnings.add(String.format(UiText.locale(),
+                    UiText.get("structureService", "structure.noClearance"), c.radiusMm(), t.outerWidthMm()));
         }
         List<int[]> col = collisions(c, t, s.towerCount(), s.gapMm());
         double minGap = Double.NaN;
@@ -745,13 +746,13 @@ public final class StructureCurveMath {
             if (col.size() > 4) {
                 pairs.append(", …");
             }
-            StringBuilder msg = new StringBuilder(String.format(
-                    "Основания соседних башен пересекаются (башни %s). ", pairs));
-            msg.append(Double.isNaN(minGap) ? "Подходящий зазор не найден."
-                    : String.format("Минимальный зазор без пересечения: %.0f мм.", minGap));
+            StringBuilder msg = new StringBuilder(String.format(UiText.locale(),
+                    UiText.get("structureService", "structure.basesOverlap"), pairs));
+            msg.append(Double.isNaN(minGap) ? UiText.get("structureService", "structure.noClearGap")
+                    : String.format(UiText.locale(), UiText.get("structureService", "structure.minGap"), minGap));
             if (maxDepth > 0 && Double.isFinite(maxDepth)) {
                 int sections = (int) Math.floor(maxDepth / t.sectionDepthMm());
-                msg.append(String.format(" При зазоре %.0f мм глубина башни — не больше %.0f мм (%d секц. по %.0f мм).",
+                msg.append(String.format(UiText.locale(), UiText.get("structureService", "structure.depthLimit"),
                         s.gapMm(), maxDepth, sections, t.sectionDepthMm()));
             }
             warnings.add(msg.toString());
@@ -759,14 +760,15 @@ public final class StructureCurveMath {
         double margin = edgeMarginMm(c, t, s.towerCount(), s.gapMm());
         double pitch = t.outerWidthMm() + s.gapMm();
         if (margin < -1) {
-            warnings.add(String.format("Крайние башни выходят за край экрана на %.0f мм с каждой стороны.", -margin));
+            warnings.add(String.format(UiText.locale(),
+                    UiText.get("structureService", "structure.outerOverhang"), -margin));
         } else if (margin > pitch / 2.0) {
-            warnings.add(String.format("Башни не доходят до краёв экрана на %.0f мм с каждой стороны"
-                    + " — можно добавить башню или уменьшить зазор.", margin));
+            warnings.add(String.format(UiText.locale(),
+                    UiText.get("structureService", "structure.shortOfEdges"), margin));
         }
         boolean clear = towersClearOfScreen(c, t, s.towerCount(), s.gapMm());
         if (!clear) {
-            warnings.add("Башня заходит в объём экрана — проверьте радиус и глубину кабинета.");
+            warnings.add(UiText.get("structureService", "structure.insideScreen"));
         }
         return new Report(s, ps, col, minGap, maxDepth, margin, clear, warnings);
     }

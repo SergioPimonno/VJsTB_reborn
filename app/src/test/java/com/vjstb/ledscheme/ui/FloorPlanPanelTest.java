@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.model.ScreenMountType;
@@ -84,5 +85,25 @@ class FloorPlanPanelTest {
         assertTrue(text.contains("Ножек: 48"), text);
         assertTrue(text.contains("Кабинетов без опоры: 2"), text);
         assertTrue(text.contains("кг/м²"), text);
+    }
+
+    @Test
+    void englishSummaryIncludesCalculationWarningsAndKeepsTheScreenName(@TempDir Path dir) {
+        AppModel[] holder = new AppModel[1];
+        Screen screen = screen13x2(dir, holder);
+        screen.setName("Пол A — 50% {1}");
+        String prior = UiText.locale().getLanguage();
+        try {
+            UiText.initialize("en");
+            FloorCalc.Result result = FloorCalc.compute(screen, holder[0].typeOf(screen), holder[0].getWorkspace());
+            String summary = FloorPlanDialog.summaryText(screen.getName(), result);
+            assertTrue(summary.contains("Floor frame — screen “Пол A — 50% {1}”"), summary);
+            assertTrue(summary.contains("Frames: 12"), summary);
+            assertTrue(summary.contains("Short-side joints (with spigots): 10"), summary);
+            assertTrue(summary.contains("Cabinets with no supporting frame: 2"), summary);
+            assertTrue(FloorPlanViewPanel.totalsText(result).contains("Unsupported: 2"));
+        } finally {
+            UiText.initialize(prior);
+        }
     }
 }

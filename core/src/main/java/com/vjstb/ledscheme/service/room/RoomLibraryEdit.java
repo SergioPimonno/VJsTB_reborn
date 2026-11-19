@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CaseType;
 import com.vjstb.ledscheme.model.EquipmentPreset;
 import com.vjstb.ledscheme.model.NetworkDeviceType;
@@ -51,7 +52,7 @@ public final class RoomLibraryEdit {
      */
     public static java.util.List<String> knownCategories(AppModel model) {
         java.util.TreeSet<String> set = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        set.add("Прочее оборудование");
+        set.add(UiText.get("roomService", "group.CUSTOM"));
         for (RoomItemSpec s : RoomLibraryAdapter.of(model).all()) {
             if (s.category() != null && !s.category().isBlank()) {
                 set.add(s.category());
@@ -181,7 +182,7 @@ public final class RoomLibraryEdit {
                 }
                 return d;
             }
-            default -> throw new IllegalArgumentException("Неизвестный вид записи: " + item);
+            default -> throw new IllegalArgumentException(UiText.get("roomService", "unknownKind", item));
         }
     }
 
@@ -236,13 +237,13 @@ public final class RoomLibraryEdit {
     public static RoomFurnitureType saveFurnitureAsPreset(AppModel m, com.vjstb.ledscheme.model.RoomFurniture f,
                                                           RoomItemSpec effective) {
         RoomFurnitureType t = new RoomFurnitureType();
-        String name = effective.name() == null || effective.name().isBlank() ? "Без названия" : effective.name();
+        String name = effective.name() == null || effective.name().isBlank() ? UiText.get("roomService", "unnamed") : effective.name();
         java.util.Set<String> taken = new java.util.HashSet<>();
         for (RoomFurnitureType x : m.getRoomFurnitureTypes()) {
             taken.add(x.getName().toLowerCase(java.util.Locale.ROOT));
         }
         while (taken.contains(name.toLowerCase(java.util.Locale.ROOT))) {
-            name = name + " (своё)";
+            name = UiText.get("roomService", "personalCopy", name);
         }
         t.setName(name);
         t.setKind(switch (effective.type()) {

@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.service.AppModel;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -36,16 +39,14 @@ public class ControllerLibraryMigrationDialog extends JDialog {
     private boolean migrated;
 
     public ControllerLibraryMigrationDialog(Window owner, AppModel model) {
-        super(owner, "Перенос библиотеки контроллеров в оборудование", ModalityType.APPLICATION_MODAL);
+        super(owner, libraryText("migrateControllerLibrary"), ModalityType.APPLICATION_MODAL);
 
         AppModel.ControllerMigrationPreview preview = model.controllerLibraryMigrationPreview();
 
         JPanel content = new JPanel(new BorderLayout(8, 8));
         content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
-        JLabel intro = new JLabel("<html>Библиотека контроллеров теперь — часть библиотеки оборудования"
-                + " сигнала (раздел «Оборудование сигнала», категория «Контроллер»), вместо отдельной"
-                + " «Библиотеки контроллеров». Ниже — что произойдёт при переносе.</html>");
+        JLabel intro = new JLabel(libraryText("controllersAreNowPartOfTheSignal"));
         intro.setBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0));
         content.add(intro, BorderLayout.NORTH);
 
@@ -53,20 +54,19 @@ public class ControllerLibraryMigrationDialog extends JDialog {
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
 
         body.add(sectionLabel(preview.types().isEmpty()
-                ? "Типов контроллеров для переноса нет."
-                : "Станут пресетами оборудования (" + preview.types().size() + "):"));
+                ? UiText.get("libraryForms", "migration.noTypes")
+                : UiText.get("libraryForms", "migration.types", preview.types().size())));
         for (AppModel.ControllerMigrationPreviewItem item : preview.types()) {
-            JLabel row = new JLabel("• " + item.name() + " — " + item.portCount() + " вых. портов"
-                    + (item.shared() ? " (общий)" : " (личный)"));
+            JLabel row = new JLabel(UiText.get("libraryForms", "migration.controller", item.name(), item.portCount(),
+                    item.shared() ? UiText.get("libraryForms", "migration.shared") : UiText.get("libraryForms", "migration.personal")));
             row.setBorder(BorderFactory.createEmptyBorder(0, 8, 2, 0));
             body.add(row);
         }
         body.add(Box.createVerticalStrut(10));
 
         body.add(sectionLabel(preview.affectedControllerLabels().isEmpty()
-                ? "Уже размещённых на экранах контроллеров нет."
-                : "Уже размещённые контроллеры (их текущая нумерация портов не изменится, "
-                        + preview.affectedControllerLabels().size() + "):"));
+                ? UiText.get("libraryForms", "migration.noInstances")
+                : UiText.get("libraryForms", "migration.affected", preview.affectedControllerLabels().size())));
         for (String label : preview.affectedControllerLabels()) {
             JLabel row = new JLabel("• " + label);
             row.setBorder(BorderFactory.createEmptyBorder(0, 8, 2, 0));
@@ -77,7 +77,7 @@ public class ControllerLibraryMigrationDialog extends JDialog {
         scroll.setPreferredSize(new Dimension(460, 320));
         content.add(scroll, BorderLayout.CENTER);
 
-        JButton apply = new JButton("Выполнить перенос");
+        JButton apply = new JButton(libraryText("migrate"));
         apply.setEnabled(!preview.isEmpty());
         apply.addActionListener(e -> {
             try {
@@ -85,10 +85,10 @@ public class ControllerLibraryMigrationDialog extends JDialog {
                 migrated = true;
                 dispose();
             } catch (RuntimeException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, ex.getMessage(), libraryText("error"), JOptionPane.ERROR_MESSAGE);
             }
         });
-        JButton skip = new JButton(preview.isEmpty() ? "Закрыть" : "Не сейчас");
+        JButton skip = new JButton(preview.isEmpty() ? libraryText("close") : libraryText("notNow"));
         skip.addActionListener(e -> dispose());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         buttons.add(skip);

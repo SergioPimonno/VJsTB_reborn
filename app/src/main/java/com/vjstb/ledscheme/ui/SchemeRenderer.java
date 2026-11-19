@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.CabinetShape;
 import com.vjstb.ledscheme.model.CabinetType;
@@ -451,7 +453,7 @@ public final class SchemeRenderer {
                         : portLabel(sceneControllers, workspace, m.port() != null ? m.port() : 0, false));
                 lines.add("#" + m.seq());
                 if (effective != null) {
-                    lines.add(power ? UiKit.fmtPower(effective.getPowerConsumptionW(), powerUnitKw)
+                    lines.add(power ? UiKit.displayPower(effective.getPowerConsumptionW(), powerUnitKw)
                             : effective.getResolutionWidth() + "×" + effective.getResolutionHeight());
                 }
                 // Непрямоугольная ячейка закрашена не целиком (треугольник/круг —
@@ -1271,16 +1273,17 @@ public final class SchemeRenderer {
         // за кадр, а плавно уменьшаем шрифт под конкретный случай.
         ScreenStats stats = ScreenLogic.stats(scr, type, workspace);
         int availW = w - pad * 2;
-        String title = "Экран «" + scr.getName() + "» — " + (power ? "Питание" : "Сигнал");
+        String title = UiText.get("exportDialogs", "scheme.title", scr.getName(),
+                power ? UiText.get("exportDialogs", "scheme.power") : UiText.get("exportDialogs", "scheme.signal"));
         float titleSize = fitFontToWidth(g2, title, Font.BOLD, 32f, 16f, availW);
         g2.setColor(Palette.TEXT);
         g2.setFont(g2.getFont().deriveFont(Font.BOLD, titleSize));
         g2.drawString(title, pad, 48);
         double[] physicalMm = ScreenLogic.physicalSizeMm(scr, type, workspace);
-        String sub = scr.getCols() + "×" + scr.getRows() + " каб. · "
-                + stats.resolutionWidthPx() + "×" + stats.resolutionHeightPx() + " px · "
-                + trim(physicalMm[0]) + "×" + trim(physicalMm[1]) + " мм · "
-                + UiKit.fmtPower(stats.totalPowerW(), powerUnitKw) + " · " + trim(stats.totalWeightKg()) + " кг";
+        String sub = UiText.get("exportDialogs", "scheme.summary", scr.getCols(), scr.getRows(),
+                String.valueOf(stats.resolutionWidthPx()), String.valueOf(stats.resolutionHeightPx()),
+                trim(physicalMm[0]), trim(physicalMm[1]), UiKit.displayPower(stats.totalPowerW(), powerUnitKw),
+                trim(stats.totalWeightKg()));
         float subSize = fitFontToWidth(g2, sub, Font.PLAIN, 24f, 11f, availW);
         g2.setColor(Palette.MUTED);
         g2.setFont(g2.getFont().deriveFont(Font.PLAIN, subSize));
@@ -1364,14 +1367,14 @@ public final class SchemeRenderer {
         Graphics2D pg = probe.createGraphics();
         pg.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
-        String title = "Легенда портов" + (sceneName != null && !sceneName.isEmpty() ? " — " + sceneName : "");
+        String title = UiText.get("exportDialogs", "scheme.portLegend") + (sceneName != null && !sceneName.isEmpty() ? " — " + sceneName : "");
         pg.setFont(titleFont);
         int titleW = pg.getFontMetrics().stringWidth(title);
         int titleH = pg.getFontMetrics().getHeight();
 
         pg.setFont(headerFont);
         java.awt.FontMetrics headerFm = pg.getFontMetrics();
-        int col1W = headerFm.stringWidth("Экран");
+        int col1W = headerFm.stringWidth(UiText.get("exportDialogs", "scheme.screen"));
         int col2W = headerFm.stringWidth("Main");
         int col3W = headerFm.stringWidth("Backup");
         int headerH = headerFm.getHeight();
@@ -1420,7 +1423,7 @@ public final class SchemeRenderer {
         g2.drawString(title, pad, titleY);
 
         g2.setFont(headerFont);
-        g2.drawString("Экран", col1X, headerY);
+        g2.drawString(UiText.get("exportDialogs", "scheme.screen"), col1X, headerY);
         g2.drawString("Main", col2X, headerY);
         g2.drawString("Backup", col3X, headerY);
         g2.setColor(new Color(0, 0, 0, 120));
@@ -1497,11 +1500,11 @@ public final class SchemeRenderer {
             String notes = s.getNotes();
             rows.add(new Row(String.valueOf(i + 1),
                     s.getName() == null || s.getName().isEmpty() ? "—" : s.getName(),
-                    trim(physical[0]) + "×" + trim(physical[1]) + " мм",
+                    UiText.get("exportDialogs", "scheme.size", trim(physical[0]), trim(physical[1])),
                     st.resolutionWidthPx() + "×" + st.resolutionHeightPx() + " px",
-                    trim(st.totalWeightKg()) + " кг",
+                    UiText.get("exportDialogs", "scheme.kg", trim(st.totalWeightKg())),
                     formatLoad(st.totalPowerW()),
-                    s.getMountType().getLabel(),
+                    s.getMountType().toString(),
                     notes == null || notes.isBlank() ? "—" : notes,
                     physical[0], physical[1]));
         }
@@ -1590,14 +1593,22 @@ public final class SchemeRenderer {
         Graphics2D pg = probe.createGraphics();
         pg.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
-        String title = "Экраны" + (sceneName != null && !sceneName.isEmpty() ? " — " + sceneName : "");
+        String title = UiText.get("exportDialogs", "scheme.screens") + (sceneName != null && !sceneName.isEmpty() ? " — " + sceneName : "");
         pg.setFont(titleFont);
         int titleW = pg.getFontMetrics().stringWidth(title);
         int titleH = pg.getFontMetrics().getHeight();
 
         pg.setFont(headerFont);
         java.awt.FontMetrics headerFm = pg.getFontMetrics();
-        String[] headers = {"№", "Экран", "Размеры", "Разрешение", "Вес", "Нагрузка", "Тип монтажа", "Примечания"};
+        String[] headers = {
+                "№", UiText.get("exportDialogs", "scheme.screen"),
+                UiText.get("exportDialogs", "scheme.dimensions"),
+                UiText.get("exportDialogs", "scheme.resolution"),
+                UiText.get("exportDialogs", "scheme.weight"),
+                UiText.get("exportDialogs", "scheme.load"),
+                UiText.get("exportDialogs", "scheme.mount"),
+                UiText.get("exportDialogs", "scheme.notes")
+        };
         int[] colW = new int[headers.length];
         for (int i = 0; i < headers.length; i++) {
             colW[i] = headerFm.stringWidth(headers[i]);
@@ -1638,32 +1649,33 @@ public final class SchemeRenderer {
         if (hasPanel) {
             if (showLegend) {
                 for (CabinetType t : typesById.values()) {
-                    String name = t.getName() == null || t.getName().isBlank() ? "(без названия)" : t.getName();
-                    typeLines.add(name + " — " + countByTypeId.getOrDefault(t.getId(), 0) + " шт.");
+                    String name = t.getName() == null || t.getName().isBlank() ? UiText.get("exportDialogs", "scheme.unnamed") : t.getName();
+                    typeLines.add(UiText.get("exportDialogs", "scheme.typeCount", name, countByTypeId.getOrDefault(t.getId(), 0)));
                 }
             }
             if (trussLegendOn) {
                 for (var te : trussTotals.entrySet()) {
                     String name = trussProfiles.get(te.getKey()).getName();
-                    trussLines.add((name == null || name.isBlank() ? "(без названия)" : name) + " — "
-                            + (int) te.getValue()[0] + " шт., " + trim(te.getValue()[1]) + " м");
+                    trussLines.add(UiText.get("exportDialogs", "scheme.trussCount",
+                            name == null || name.isBlank() ? UiText.get("exportDialogs", "scheme.unnamed") : name,
+                            (int) te.getValue()[0], trim(te.getValue()[1])));
                 }
             }
             if (showStats) {
-                statLines.add("Экранов: " + screens.size());
-                statLines.add("Кабинетов: " + totalCabinets);
-                statLines.add("Вес: " + trim(totalWeightKg) + " кг");
-                statLines.add("Нагрузка: " + formatLoad(totalPowerW));
+                statLines.add(UiText.get("exportDialogs", "stats.screens", screens.size()));
+                statLines.add(UiText.get("exportDialogs", "stats.cabinets", totalCabinets));
+                statLines.add(UiText.get("exportDialogs", "stats.weight", trim(totalWeightKg)));
+                statLines.add(UiText.get("exportDialogs", "stats.load", formatLoad(totalPowerW)));
             }
             int content = 0;
             if (showStats) {
-                content = Math.max(content, headerFm.stringWidth("Статистика сцены"));
+                content = Math.max(content, headerFm.stringWidth(UiText.get("exportDialogs", "scheme.sceneStats")));
             }
             if (showLegend) {
-                content = Math.max(content, headerFm.stringWidth("Типы кабинетов"));
+                content = Math.max(content, headerFm.stringWidth(UiText.get("exportDialogs", "scheme.cabinetTypes")));
             }
             if (trussLegendOn) {
-                content = Math.max(content, headerFm.stringWidth("Фермы"));
+                content = Math.max(content, headerFm.stringWidth(UiText.get("exportDialogs", "scheme.trusses")));
             }
             for (String l : trussLines) {
                 content = Math.max(content, swatchSize + swatchGap + rowFm.stringWidth(l));
@@ -1913,7 +1925,7 @@ public final class SchemeRenderer {
             if (showLegend) {
                 g2.setFont(headerFont);
                 g2.setColor(Palette.TEXT);
-                g2.drawString("Типы кабинетов", px + panelPad, ty);
+                g2.drawString(UiText.get("exportDialogs", "scheme.cabinetTypes"), px + panelPad, ty);
                 ty += 6 + rowH - 4;
                 g2.setFont(rowFont);
                 int ti = 0;
@@ -1940,7 +1952,7 @@ public final class SchemeRenderer {
             if (trussLegendOn) {
                 g2.setFont(headerFont);
                 g2.setColor(Palette.TEXT);
-                g2.drawString("Фермы", px + panelPad, ty);
+                g2.drawString(UiText.get("exportDialogs", "scheme.trusses"), px + panelPad, ty);
                 ty += 6 + rowH - 4;
                 g2.setFont(rowFont);
                 int fi = 0;
@@ -1963,7 +1975,7 @@ public final class SchemeRenderer {
             if (showStats) {
                 g2.setFont(headerFont);
                 g2.setColor(Palette.TEXT);
-                g2.drawString("Статистика сцены", px + panelPad, ty);
+                g2.drawString(UiText.get("exportDialogs", "scheme.sceneStats"), px + panelPad, ty);
                 ty += 6 + rowH - 4;
                 g2.setFont(rowFont);
                 for (String l : statLines) {
@@ -2003,7 +2015,9 @@ public final class SchemeRenderer {
      *  значению, а не по глобальной настройке юнита (у {@link SchemeRenderer} нет
      *  доступа к {@code SettingsManager}, как и у остального этого класса). */
     private static String formatLoad(double watts) {
-        return watts >= 1000 ? String.format("%.1f кВт", watts / 1000.0) : Math.round(watts) + " Вт";
+        return watts >= 1000
+                ? UiText.get("exportDialogs", "unit.kilowatts", String.format("%.1f", watts / 1000.0))
+                : UiText.get("exportDialogs", "unit.watts", String.valueOf(Math.round(watts)));
     }
 
     /** Известный рецепт для javax.imageio (нет прямого API "setDpi") — JFIF-узел
@@ -2050,7 +2064,7 @@ public final class SchemeRenderer {
         try {
             metadata.mergeTree(format, root);
         } catch (javax.imageio.metadata.IIOInvalidTreeException ex) {
-            throw new IOException("Не удалось записать DPI в метаданные JPEG", ex);
+            throw new IOException(UiText.get("stageOutput", "format.jpegMetadata"), ex);
         }
     }
 

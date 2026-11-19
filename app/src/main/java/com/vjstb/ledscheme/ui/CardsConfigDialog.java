@@ -1,5 +1,9 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
 import com.vjstb.ledscheme.model.CardPort;
 import com.vjstb.ledscheme.model.InterfaceRole;
 import com.vjstb.ledscheme.model.PortDirection;
@@ -69,6 +73,19 @@ public class CardsConfigDialog extends JDialog {
         default SchemaNodeType nodeTypeOrNull() {
             return null;
         }
+    }
+
+    static JComboBox<PortDirection> directionPicker() {
+        JComboBox<PortDirection> combo = new JComboBox<>(PortDirection.values());
+        javax.swing.DefaultListCellRenderer renderer = new javax.swing.DefaultListCellRenderer();
+        combo.setRenderer((list, value, index, selected, focus) ->
+                renderer.getListCellRendererComponent(list, value == null ? "" : directionLabel(value),
+                        index, selected, focus));
+        return combo;
+    }
+
+    static String directionLabel(PortDirection direction) {
+        return UiText.get("stageDetails", "direction." + direction.name());
     }
 
     public static CardsHost forNode(AppModel model, SchemaNode node) {
@@ -152,9 +169,9 @@ public class CardsConfigDialog extends JDialog {
 
     private final JTextField nameField = new JTextField();
     /** To-Do v3.0, п. 14: при установке такой карты в блок её название дописывается к названию блока. */
-    private final javax.swing.JCheckBox appendToNodeNameBox = new javax.swing.JCheckBox("Добавлять название карты к названию блока");
+    private final javax.swing.JCheckBox appendToNodeNameBox = new javax.swing.JCheckBox(libraryText("appendCardNameToBlockName"));
     final InterfaceTypeVersionPicker connectorPicker;
-    final javax.swing.JComboBox<PortDirection> directionCombo = new javax.swing.JComboBox<>(PortDirection.values());
+    final javax.swing.JComboBox<PortDirection> directionCombo = directionPicker();
     final JSpinner countSpinner = new JSpinner(new SpinnerNumberModel(1, 1, 64, 1));
     /** Роль и транзит добавляемой ПРЯМО СЕЙЧАС группы разъёмов (docs/schema-ports-
      *  rework/PLAN.md, задача T5.1) — по умолчанию "не задана"/"авто", т.е. группа
@@ -181,7 +198,7 @@ public class CardsConfigDialog extends JDialog {
     private JButton editButton;
 
     public CardsConfigDialog(Window owner, AppModel model, SchemaNode node) {
-        this(owner, labelOf(node), forNode(model, node), model);
+        this(owner, labelOf(model, node), forNode(model, node), model);
     }
 
     public CardsConfigDialog(Window owner, String title, CardsHost host, AppModel model) {
@@ -194,7 +211,7 @@ public class CardsConfigDialog extends JDialog {
      *  хотя бы посмотреть комплектацию — правка идёт через отдельную личную копию,
      *  см. LibrariesStagePanel — «Скопировать и править…»). */
     public CardsConfigDialog(Window owner, String title, CardsHost host, AppModel model, boolean readOnly) {
-        super(owner, "Комплектация карт — " + title + (readOnly ? " (только просмотр)" : ""),
+        super(owner, UiText.get("stageDetails", "cards.title", title, (readOnly ? UiText.get("stageDetails", "readOnly") : "")),
                 ModalityType.APPLICATION_MODAL);
         this.host = host;
         this.model = model;
@@ -227,7 +244,7 @@ public class CardsConfigDialog extends JDialog {
             public Component getListCellRendererComponent(JList<?> l, Object value, int index,
                     boolean isSelected, boolean cellHasFocus) {
                 super.getListCellRendererComponent(l, value, index, isSelected, cellHasFocus);
-                setText(value == null ? "по умолчанию (из библиотеки)" : ((InterfaceRole) value).getLabel());
+                setText(value == null ? libraryText("defaultFromLibrary") : SettingsChoices.label((InterfaceRole) value));
                 return this;
             }
         });
@@ -236,27 +253,27 @@ public class CardsConfigDialog extends JDialog {
             public Component getListCellRendererComponent(JList<?> l, Object value, int index,
                     boolean isSelected, boolean cellHasFocus) {
                 super.getListCellRendererComponent(l, value, index, isSelected, cellHasFocus);
-                setText(value == null ? "авто" : Boolean.TRUE.equals(value) ? "да" : "нет");
+                setText(value == null ? libraryText("auto") : Boolean.TRUE.equals(value) ? libraryText("yes") : libraryText("no"));
                 return this;
             }
         });
 
         JPanel portForm = new JPanel(new GridLayout(0, 2, 6, 4));
-        portForm.setBorder(BorderFactory.createTitledBorder("Добавить группу разъёмов в карту"));
-        portForm.add(new JLabel("Разъём"));
+        portForm.setBorder(BorderFactory.createTitledBorder(libraryText("addAConnectorGroupToTheCard")));
+        portForm.add(new JLabel(libraryText("connector")));
         portForm.add(connectorPicker);
-        portForm.add(new JLabel("Направление"));
+        portForm.add(new JLabel(libraryText("direction")));
         portForm.add(directionCombo);
-        portForm.add(new JLabel("Количество"));
+        portForm.add(new JLabel(libraryText("quantity")));
         portForm.add(countSpinner);
         MathFields.enableExpressions(countSpinner);
-        portForm.add(new JLabel("Роль"));
+        portForm.add(new JLabel(libraryText("role")));
         portForm.add(roleCombo);
-        portForm.add(new JLabel("Транзит"));
+        portForm.add(new JLabel(libraryText("passThrough")));
         portForm.add(thruCombo);
         mid.add(portForm);
 
-        JButton addPort = new JButton("+ Добавить группу разъёмов");
+        JButton addPort = new JButton(libraryText("addConnectorGroup"));
         addPort.addActionListener(e -> addPendingPort());
         mid.add(Box.createVerticalStrut(4));
         mid.add(addPort);
@@ -281,15 +298,15 @@ public class CardsConfigDialog extends JDialog {
         pendingScroll.setPreferredSize(new Dimension(420, 70));
         mid.add(Box.createVerticalStrut(6));
         mid.add(pendingScroll);
-        JButton removePort = new JButton("Убрать выбранную группу");
+        JButton removePort = new JButton(libraryText("removeSelectedGroup"));
         removePort.addActionListener(e -> removePendingPort());
         UiKit.bindDeleteKey(pendingList, this::removePendingPort);
         mid.add(Box.createVerticalStrut(4));
         mid.add(removePort);
 
-        JButton assignRoleBtn = new JButton("Назначить роль выделенным ▸");
+        JButton assignRoleBtn = new JButton(libraryText("assignRoleToSelection"));
         assignRoleBtn.addActionListener(e -> showAssignRoleMenu(assignRoleBtn));
-        JButton assignThruBtn = new JButton("Транзит выделенным ▸");
+        JButton assignThruBtn = new JButton(libraryText("setPassThroughForSelection"));
         assignThruBtn.addActionListener(e -> showAssignThruMenu(assignThruBtn));
         JPanel massAssignRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         massAssignRow.add(assignRoleBtn);
@@ -298,16 +315,16 @@ public class CardsConfigDialog extends JDialog {
         mid.add(massAssignRow);
 
         JPanel nameForm = new JPanel(new GridLayout(0, 2, 6, 4));
-        nameForm.setBorder(BorderFactory.createTitledBorder("Название и сохранение карты"));
-        nameField.putClientProperty("JTextField.placeholderText", "например, «Видеовход 1»…");
-        nameForm.add(new JLabel("Название карты"));
+        nameForm.setBorder(BorderFactory.createTitledBorder(libraryText("cardNameAndSaveOptions")));
+        nameField.putClientProperty("JTextField.placeholderText", UiText.get("stageDetails", "cards.example"));
+        nameForm.add(new JLabel(libraryText("cardName")));
         nameForm.add(nameField);
         nameForm.add(new JLabel(""));
         nameForm.add(appendToNodeNameBox);
         mid.add(Box.createVerticalStrut(6));
         mid.add(nameForm);
 
-        saveButton = new JButton("+ Сохранить карту");
+        saveButton = new JButton(libraryText("saveCard"));
         saveButton.addActionListener(e -> addCard());
         mid.add(Box.createVerticalStrut(4));
         mid.add(saveButton);
@@ -318,12 +335,12 @@ public class CardsConfigDialog extends JDialog {
         bottom.add(totalsLabel, BorderLayout.WEST);
 
         JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        editButton = new JButton("✎ Редактировать выбранную карту");
+        editButton = new JButton(libraryText("editSelectedCard"));
         editButton.addActionListener(e -> toggleEditSelected());
-        JButton remove = new JButton("Удалить выбранную карту");
+        JButton remove = new JButton(libraryText("deleteSelectedCard"));
         remove.addActionListener(e -> removeSelected());
         UiKit.bindDeleteKey(list, this::removeSelected);
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(libraryText("close"));
         close.addActionListener(e -> dispose());
         btns.add(editButton);
         btns.add(remove);
@@ -355,7 +372,7 @@ public class CardsConfigDialog extends JDialog {
     void addPendingPort() {
         String connector = connectorPicker.getValue();
         if (connector.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Укажите тип разъёма", "Проверка данных", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, libraryText("specifyAConnectorType"), libraryText("checkInput"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         PortDirection dir = (PortDirection) directionCombo.getSelectedItem();
@@ -401,19 +418,19 @@ public class CardsConfigDialog extends JDialog {
     String pendingPortLabel(CardPort p) {
         StringBuilder sb = new StringBuilder("<html>");
         sb.append(p.getCount()).append("× ").append(escape(p.getConnectorType()))
-                .append(" (").append(p.getDirection().getLabel().toLowerCase()).append(')');
+                .append(" (").append(directionLabel(p.getDirection()).toLowerCase(UiText.locale())).append(')');
         InterfaceRole role = PortRoleResolver.resolveForLibrary(p, host.nodeTypeOrNull(), model.getInterfaceTypes());
         if (p.getRole() != null) {
-            sb.append(" · Роль: ").append(role.getLabel());
+            sb.append(UiText.get("stageDetails", "cards.role")).append(SettingsChoices.label(role));
         } else {
-            sb.append(" · <i>Роль: ").append(role.getLabel()).append(" (угадано)</i>");
+            sb.append(UiText.get("stageDetails", "cards.inferredRole")).append(SettingsChoices.label(role)).append(UiText.get("stageDetails", "cards.inferred"));
         }
         if (p.getDirection() == PortDirection.OUT) {
             boolean thru = ThruResolver.isThru(p, pendingPorts, null);
             if (p.getThru() != null) {
-                sb.append(" · Транзит: ").append(thru ? "да" : "нет");
+                sb.append(UiText.get("stageDetails", "cards.thru")).append(thru ? UiText.get("stageDetails", "yes") : UiText.get("stageDetails", "no"));
             } else {
-                sb.append(" · <i>Транзит: ").append(thru ? "да" : "нет").append(" (авто)</i>");
+                sb.append(UiText.get("stageDetails", "cards.autoThru")).append(thru ? UiText.get("stageDetails", "yes") : UiText.get("stageDetails", "no")).append(UiText.get("stageDetails", "cards.auto"));
             }
         }
         sb.append("</html>");
@@ -427,17 +444,17 @@ public class CardsConfigDialog extends JDialog {
     void showAssignRoleMenu(Component invoker) {
         List<CardPort> selected = pendingList.getSelectedValuesList();
         if (selected.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Сначала выделите группы разъёмов в списке выше",
-                    "Назначение роли", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, libraryText("selectConnectorGroupsInTheListAbove"),
+                    libraryText("assignRole"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         JPopupMenu menu = new JPopupMenu();
-        JMenuItem byDefault = new JMenuItem("по умолчанию (из библиотеки)");
+        JMenuItem byDefault = new JMenuItem(libraryText("defaultFromLibrary"));
         byDefault.addActionListener(e -> applyRoleToSelectedPending(selected, null));
         menu.add(byDefault);
         menu.addSeparator();
         for (InterfaceRole role : InterfaceRole.values()) {
-            JMenuItem item = new JMenuItem(role.getLabel());
+            JMenuItem item = new JMenuItem(SettingsChoices.label(role));
             item.addActionListener(e -> applyRoleToSelectedPending(selected, role));
             menu.add(item);
         }
@@ -456,16 +473,16 @@ public class CardsConfigDialog extends JDialog {
     void showAssignThruMenu(Component invoker) {
         List<CardPort> selected = pendingList.getSelectedValuesList();
         if (selected.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Сначала выделите группы разъёмов в списке выше",
-                    "Назначение транзита", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, libraryText("selectConnectorGroupsInTheListAbove"),
+                    libraryText("setPassThrough"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         JPopupMenu menu = new JPopupMenu();
-        JMenuItem auto = new JMenuItem("авто");
+        JMenuItem auto = new JMenuItem(libraryText("auto"));
         auto.addActionListener(e -> applyThruToSelectedPending(selected, null));
-        JMenuItem yes = new JMenuItem("да");
+        JMenuItem yes = new JMenuItem(libraryText("yes"));
         yes.addActionListener(e -> applyThruToSelectedPending(selected, Boolean.TRUE));
-        JMenuItem no = new JMenuItem("нет");
+        JMenuItem no = new JMenuItem(libraryText("no"));
         no.addActionListener(e -> applyThruToSelectedPending(selected, Boolean.FALSE));
         menu.add(auto);
         menu.add(yes);
@@ -483,12 +500,12 @@ public class CardsConfigDialog extends JDialog {
     private void addCard() {
         String name = nameField.getText().trim();
         if (name.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Укажите название карты", "Проверка данных",
+            JOptionPane.showMessageDialog(this, libraryText("enterACardName"), libraryText("checkInput"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (pendingPorts.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Добавьте хотя бы одну группу разъёмов", "Проверка данных",
+            JOptionPane.showMessageDialog(this, libraryText("addAtLeastOneConnectorGroup"), libraryText("checkInput"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -501,7 +518,7 @@ public class CardsConfigDialog extends JDialog {
                 }
                 host.updateCard(cardId, name, new ArrayList<>(pendingPorts));
             } catch (RuntimeException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, ex.getMessage(), libraryText("error"), JOptionPane.ERROR_MESSAGE);
                 return;
             }
             cancelEdit();
@@ -531,8 +548,8 @@ public class CardsConfigDialog extends JDialog {
         }
         SchemaCard sel = list.getSelectedValue();
         if (sel == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите карту в списке выше",
-                    "Редактирование", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, libraryText("selectACardInTheListAbove"),
+                    libraryText("edit"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         editingCardId = sel.getId();
@@ -543,8 +560,8 @@ public class CardsConfigDialog extends JDialog {
             pendingPorts.add(p.copy());
         }
         refreshPending();
-        saveButton.setText("💾 Сохранить изменения карты");
-        editButton.setText("✖ Отменить редактирование");
+        saveButton.setText(libraryText("saveCardChanges"));
+        editButton.setText(libraryText("cancelEditing"));
     }
 
     /** Открывает диалог сразу на правке карты {@code cardId} (запрос 2026-11-16: «в клиенте нельзя править созданные
@@ -578,8 +595,8 @@ public class CardsConfigDialog extends JDialog {
         appendToNodeNameBox.setSelected(false);
         pendingPorts.clear();
         refreshPending();
-        saveButton.setText("+ Сохранить карту");
-        editButton.setText("✎ Редактировать выбранную карту");
+        saveButton.setText(libraryText("saveCard"));
+        editButton.setText(libraryText("editSelectedCard"));
     }
 
     private void removeSelected() {
@@ -598,11 +615,11 @@ public class CardsConfigDialog extends JDialog {
             totalIn += c.totalInputs();
             totalOut += c.totalOutputs();
         }
-        totalsLabel.setText("Итого: IN " + totalIn + " · OUT " + totalOut + " · карт: " + host.getCards().size());
+        totalsLabel.setText(UiText.get("stageDetails", "cards.totals", totalIn, totalOut, host.getCards().size()));
     }
 
-    private static String labelOf(SchemaNode node) {
-        return node.getLabel() == null || node.getLabel().isEmpty() ? node.getType().getLabel() : node.getLabel();
+    private static String labelOf(AppModel model, SchemaNode node) {
+        return node.getLabel() == null || node.getLabel().isEmpty() ? model.categoryDisplayLabel(node.getType()) : node.getLabel();
     }
 
     private static String escape(String s) {

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CaseType;
 import com.vjstb.ledscheme.model.VehicleType;
 import java.awt.BasicStroke;
@@ -299,7 +300,7 @@ public class VehicleLoadCanvasPanel extends JPanel {
      *  пустая строка/Отмена — примечание убирается/не меняется. */
     private void editNote(Placement p) {
         Object result = JOptionPane.showInputDialog(this,
-                "Примечание к кофру \"" + p.type.getName() + "\":", "Примечание",
+                UiText.get("transport", "note.prompt", p.type.getName()), UiText.get("transport", "note"),
                 JOptionPane.PLAIN_MESSAGE, null, null, p.note);
         if (result == null) {
             return;
@@ -734,7 +735,7 @@ public class VehicleLoadCanvasPanel extends JPanel {
         if (vehicle == null) {
             g2.setColor(Palette.MUTED);
             g2.setFont(getFont().deriveFont(14f));
-            g2.drawString("Выберите машину.", PADDING, PADDING + 20);
+            g2.drawString(UiText.get("transport", "selectVehicle"), PADDING, PADDING + 20);
             g2.dispose();
             return;
         }
@@ -829,8 +830,8 @@ public class VehicleLoadCanvasPanel extends JPanel {
 
         g2.setColor(Palette.MUTED);
         g2.setFont(getFont().deriveFont(clampF(10f * zoomF, 8f, 20f)));
-        g2.drawString(vehicle.getName() + " — кузов " + (int) vehicle.getCargoLengthMm() + "×"
-                + (int) vehicle.getCargoWidthMm() + " мм", PADDING, PADDING + ch + 16);
+        g2.drawString(UiText.get("transport", "cargo.label",
+                vehicle.getName(), (int) vehicle.getCargoLengthMm(), (int) vehicle.getCargoWidthMm()), PADDING, PADDING + ch + 16);
 
         g2.dispose();
     }

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.util.LinkedHashMap;
@@ -35,6 +36,20 @@ public class StageSwitcher extends JPanel {
         build();
     }
 
+    /** Stage IDs are stored in workspace profiles. Only their presentation is localized. */
+    public static String displayName(String stage) {
+        return switch (stage) {
+            case SETUP -> UiText.get("stageNavigation", "stage.setup");
+            case POWER -> UiText.get("stageNavigation", "stage.power");
+            case SIGNAL -> UiText.get("stageNavigation", "stage.signal");
+            case VISUALIZATION -> UiText.get("stageNavigation", "stage.masks");
+            case SCENE_3D -> UiText.get("stageNavigation", "stage.scene3d");
+            case OUTPUT -> UiText.get("stageNavigation", "stage.output");
+            case LIBRARIES -> UiText.get("stageNavigation", "stage.libraries");
+            default -> stage;
+        };
+    }
+
     private void build() {
         removeAll();
         buttons.clear();
@@ -46,7 +61,7 @@ public class StageSwitcher extends JPanel {
             if (!with3d && SCENE_3D.equals(stage)) {
                 continue; // модуль «3D-сцена» выключен — этапа нет
             }
-            JToggleButton b = new JToggleButton(stage);
+            JToggleButton b = new JToggleButton(displayName(stage));
             b.setFocusPainted(false);
             b.setPreferredSize(new Dimension(120, 34));
             b.addActionListener(e -> {

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.formdev.flatlaf.FlatDarculaLaf;
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatIntelliJLaf;
@@ -15,18 +16,18 @@ import javax.swing.LookAndFeel;
  *  стандартные Dark/Light варианты (наши собственные панели красятся Palette,
  *  а не читают цвета из UIManager). */
 public enum LafStyle {
-    FLAT_DARK("flatdark", "Тёмная (стандарт)", true),
-    DARCULA("darcula", "Тёмная (Darcula)", true),
-    FLAT_LIGHT("flatlight", "Светлая (стандарт)", false),
-    INTELLIJ("intellij", "Светлая (IntelliJ)", false);
+    FLAT_DARK("flatdark", "theme.dark", true),
+    DARCULA("darcula", "theme.darcula", true),
+    FLAT_LIGHT("flatlight", "theme.light", false),
+    INTELLIJ("intellij", "theme.intellij", false);
 
     private final String id;
-    private final String label;
+    private final String labelKey;
     private final boolean dark;
 
-    LafStyle(String id, String label, boolean dark) {
+    LafStyle(String id, String labelKey, boolean dark) {
         this.id = id;
-        this.label = label;
+        this.labelKey = labelKey;
         this.dark = dark;
     }
 
@@ -40,7 +41,7 @@ public enum LafStyle {
 
     @Override
     public String toString() {
-        return label;
+        return UiText.get("appearanceDialog", labelKey);
     }
 
     public LookAndFeel createLaf() {

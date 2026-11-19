@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.content;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.awt.AlphaComposite;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -101,7 +102,7 @@ public final class GifContentSource implements ContentSource {
             }
         }
         if (frames.isEmpty()) {
-            throw new IOException("В GIF нет кадров");
+            throw new IOException(UiText.get("sceneMedia", "gif.empty"));
         }
     }
 

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.service.Modules;
 import com.vjstb.ledscheme.service.content.FfmpegInstaller;
 import com.vjstb.ledscheme.service.content.FfmpegTool;
@@ -29,19 +30,18 @@ public class ModulesDialog extends JDialog {
 
     private final Map<String, JCheckBox> boxes = new LinkedHashMap<>();
     private final JLabel ffmpegLabel = new JLabel();
-    private final JButton downloadBtn = new JButton("Скачать ffmpeg");
+    private final JButton downloadBtn = new JButton(UiText.get("optionalModules", "ffmpeg.download"));
     private final javax.swing.JTextField pathField = new javax.swing.JTextField();
     private final JLabel checkLabel = new JLabel(" ");
-    private final JButton completeBtn = new JButton("Докачать недостающее");
-    private final JButton ourBuildBtn = new JButton("Использовать нашу сборку");
+    private final JButton completeBtn = new JButton(UiText.get("optionalModules", "ffmpeg.complete"));
+    private final JButton ourBuildBtn = new JButton(UiText.get("optionalModules", "ffmpeg.bundled"));
 
     public ModulesDialog(Window owner) {
-        super(owner, "Модули", ModalityType.APPLICATION_MODAL);
+        super(owner, UiText.get("optionalModules", "modules"), ModalityType.APPLICATION_MODAL);
         JPanel body = new JPanel();
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
         body.setBorder(BorderFactory.createEmptyBorder(12, 14, 8, 14));
-        body.add(new JLabel("Основной комплект (Сетап, Питание, Сигнал, Генерация масок, Вывод, Библиотеки, импорт, облако) "
-                + "включён всегда."));
+        body.add(new JLabel(UiText.get("optionalModules", "modules.base")));
         body.add(javax.swing.Box.createVerticalStrut(8));
         for (Modules.Info i : Modules.optional()) {
             JCheckBox cb = new JCheckBox("<html><b>" + i.title() + "</b> — " + i.description() + "</html>",
@@ -58,15 +58,15 @@ public class ModulesDialog extends JDialog {
         body.add(ff);
         JPanel own = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         own.setAlignmentX(LEFT_ALIGNMENT);
-        own.add(new JLabel("Свой ffmpeg (папка):"));
+        own.add(new JLabel(UiText.get("optionalModules", "ffmpeg.custom")));
         pathField.setColumns(28);
         pathField.setText(Modules.ffmpegDir() != null ? Modules.ffmpegDir() : "");
         own.add(pathField);
-        JButton browse = new JButton("Обзор");
+        JButton browse = new JButton(UiText.get("optionalModules", "browse"));
         browse.addActionListener(e -> browseFfmpeg());
         own.add(browse);
-        JButton check = new JButton("Проверить");
-        check.setToolTipText("Есть ли ffmpeg и ffprobe, запускается ли сборка и умеет ли она кадры JPEG, DXV, HAP, H.264, HEVC, ProRes");
+        JButton check = new JButton(UiText.get("optionalModules", "check"));
+        check.setToolTipText(UiText.get("optionalModules", "ffmpeg.check.tip"));
         check.addActionListener(e -> checkFfmpeg());
         own.add(check);
         body.add(own);
@@ -77,17 +77,17 @@ public class ModulesDialog extends JDialog {
         fix.add(ourBuildBtn);
         completeBtn.setVisible(false);
         ourBuildBtn.setVisible(false);
-        completeBtn.setToolTipText("Скачивает только недостающие файлы (ffmpeg, ffprobe, DLL); ваши файлы не трогаются");
+        completeBtn.setToolTipText(UiText.get("optionalModules", "ffmpeg.complete.tip"));
         completeBtn.addActionListener(e -> completeMissing());
-        ourBuildBtn.setToolTipText("Скачивает нашу проверенную сборку в каталог данных и использует её вместо своей");
+        ourBuildBtn.setToolTipText(UiText.get("optionalModules", "ffmpeg.bundled.tip"));
         ourBuildBtn.addActionListener(e -> useOurBuild());
         body.add(fix);
         downloadBtn.addActionListener(e -> downloadFfmpeg());
         refreshFfmpegStatus();
 
-        JButton save = new JButton("Сохранить");
+        JButton save = new JButton(UiText.get("optionalModules", "save"));
         save.addActionListener(e -> save());
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(UiText.get("optionalModules", "cancel"));
         cancel.addActionListener(e -> dispose());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         buttons.add(save);
@@ -101,18 +101,18 @@ public class ModulesDialog extends JDialog {
 
     private void refreshFfmpegStatus() {
         FfmpegTool t = FfmpegTool.locate();
-        ffmpegLabel.setText(t != null ? "ffmpeg найден: " + t.ffmpegFile().getParent() : "ffmpeg не найден (нужен для видео)");
+        ffmpegLabel.setText(t != null ? UiText.get("optionalModules", "ffmpeg.found", t.ffmpegFile().getParent()) : UiText.get("optionalModules", "ffmpeg.missing"));
         downloadBtn.setVisible(t == null);
     }
 
     private void downloadFfmpeg() {
         downloadBtn.setEnabled(false);
-        ffmpegLabel.setText("Скачивание ffmpeg…");
+        ffmpegLabel.setText(UiText.get("optionalModules", "ffmpeg.downloading"));
         Thread t = new Thread(() -> {
             String result;
             try {
                 FfmpegInstaller.install(p -> SwingUtilities.invokeLater(
-                        () -> ffmpegLabel.setText("Скачивание ffmpeg… " + Math.round(p * 100) + " %")));
+                        () -> ffmpegLabel.setText(UiText.get("optionalModules", "ffmpeg.progress", Math.round(p * 100)))));
                 result = null;
             } catch (IOException ex) {
                 result = ex.getMessage();
@@ -122,7 +122,7 @@ public class ModulesDialog extends JDialog {
                 downloadBtn.setEnabled(true);
                 refreshFfmpegStatus();
                 if (err != null) {
-                    JOptionPane.showMessageDialog(this, err, "ffmpeg не скачан", JOptionPane.WARNING_MESSAGE);
+                    JOptionPane.showMessageDialog(this, err, UiText.get("optionalModules", "ffmpeg.failed"), JOptionPane.WARNING_MESSAGE);
                 }
             });
         }, "ffmpeg-download");
@@ -133,7 +133,7 @@ public class ModulesDialog extends JDialog {
     private void browseFfmpeg() {
         javax.swing.JFileChooser fc = new javax.swing.JFileChooser(pathField.getText().isBlank() ? null : new java.io.File(pathField.getText()));
         fc.setFileSelectionMode(javax.swing.JFileChooser.DIRECTORIES_ONLY);
-        fc.setDialogTitle("Папка с ffmpeg.exe и ffprobe.exe");
+        fc.setDialogTitle(UiText.get("optionalModules", "ffmpeg.chooseFolder"));
         if (fc.showOpenDialog(this) == javax.swing.JFileChooser.APPROVE_OPTION) {
             pathField.setText(fc.getSelectedFile().getAbsolutePath());
             checkFfmpeg();
@@ -144,10 +144,10 @@ public class ModulesDialog extends JDialog {
     private void checkFfmpeg() {
         String path = pathField.getText().trim();
         if (path.isEmpty()) {
-            checkLabel.setText("Укажите папку со своим ffmpeg");
+            checkLabel.setText(UiText.get("optionalModules", "ffmpeg.specifyFolder"));
             return;
         }
-        checkLabel.setText("Проверка…");
+        checkLabel.setText(UiText.get("optionalModules", "ffmpeg.checking"));
         completeBtn.setVisible(false);
         ourBuildBtn.setVisible(false);
         Thread t = new Thread(() -> {
@@ -168,7 +168,7 @@ public class ModulesDialog extends JDialog {
     private void completeMissing() {
         String path = pathField.getText().trim();
         completeBtn.setEnabled(false);
-        checkLabel.setText("Докачка недостающего…");
+        checkLabel.setText(UiText.get("optionalModules", "ffmpeg.completing"));
         Thread t = new Thread(() -> {
             String err = null;
             java.util.List<String> added = java.util.List.of();
@@ -182,10 +182,10 @@ public class ModulesDialog extends JDialog {
             SwingUtilities.invokeLater(() -> {
                 completeBtn.setEnabled(true);
                 if (e2 != null) {
-                    JOptionPane.showMessageDialog(this, e2, "Не удалось докачать", JOptionPane.WARNING_MESSAGE);
+                    JOptionPane.showMessageDialog(this, e2, UiText.get("optionalModules", "ffmpeg.completeFailed"), JOptionPane.WARNING_MESSAGE);
                 } else {
-                    JOptionPane.showMessageDialog(this, a2.isEmpty() ? "Недостающих файлов в нашем архиве нет."
-                            : "Добавлено: " + String.join(", ", a2), "Докачка", JOptionPane.INFORMATION_MESSAGE);
+                    JOptionPane.showMessageDialog(this, a2.isEmpty() ? UiText.get("optionalModules", "ffmpeg.noneInArchive")
+                            : UiText.get("optionalModules", "ffmpeg.added", String.join(", ", a2)), UiText.get("optionalModules", "ffmpeg.missingDownload"), JOptionPane.INFORMATION_MESSAGE);
                 }
                 checkFfmpeg();
             });
@@ -208,12 +208,12 @@ public class ModulesDialog extends JDialog {
         try {
             Modules.save(flags, pathField.getText().trim());
         } catch (IOException ex) {
-            JOptionPane.showMessageDialog(this, "Не удалось сохранить: " + ex.getMessage(), "Ошибка",
+            JOptionPane.showMessageDialog(this, UiText.get("optionalModules", "save.failed", ex.getMessage()), UiText.get("optionalModules", "error"),
                     JOptionPane.ERROR_MESSAGE);
             return;
         }
-        JOptionPane.showMessageDialog(this, "Выбор сохранён. Меню и этапы обновлены; отдельные окна, уже открытые сейчас, подхватят его при следующем открытии.",
-                "Модули", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(this, UiText.get("optionalModules", "modules.saved"),
+                UiText.get("optionalModules", "modules"), JOptionPane.INFORMATION_MESSAGE);
         dispose();
     }
 }

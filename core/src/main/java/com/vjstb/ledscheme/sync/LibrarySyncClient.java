@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.sync;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vjstb.ledscheme.settings.SettingsManager;
@@ -94,7 +95,7 @@ public class LibrarySyncClient {
         HttpRequest request = builder.build();
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() != 200) {
-            throw new IOException("Сервер вернул код " + response.statusCode());
+            throw new IOException(UiText.get("clientErrors", "sync.status", response.statusCode()));
         }
         return parse(response.body());
     }

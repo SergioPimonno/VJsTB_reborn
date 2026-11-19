@@ -1,6 +1,7 @@
 package com.vjstb.ledscheme;
 
 import com.formdev.flatlaf.FlatLaf;
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.ui.ShellTheme;
 import com.vjstb.ledscheme.ui.UiShellKind;
 import com.vjstb.ledscheme.service.AppModel;
@@ -42,7 +43,12 @@ public class App {
         startupLog.writeEnvironment();
         SwingUtilities.invokeLater(() -> {
             try {
-                startUi(startupLog);
+                SettingsManager settings = new SettingsManager(new SettingsStore());
+                UiText.initialize(settings.getSettings().getInterfaceLanguage());
+                java.util.Locale.setDefault(java.util.Locale.Category.DISPLAY, UiText.locale());
+                javax.swing.JComponent.setDefaultLocale(UiText.locale());
+                UIManager.getDefaults().setDefaultLocale(UiText.locale());
+                startUi(startupLog, settings);
             } catch (Throwable ex) {
                 // Throwable, а не RuntimeException: сбой загрузки нативной
                 // библиотеки/класса (UnsatisfiedLinkError, NoClassDefFoundError) — это
@@ -51,19 +57,17 @@ public class App {
                 // мог сразу прислать файл.
                 startupLog.writeThrowable("Не удалось запустить приложение", ex);
                 JOptionPane.showMessageDialog(null,
-                        "Не удалось запустить приложение: " + ex
-                                + "\n\nПодробности записаны в файл:\n" + startupLog.file(),
-                        "Ошибка", JOptionPane.ERROR_MESSAGE);
+                        UiText.get("application", "startup.failure", ex.toString(), startupLog.file()),
+                        UiText.get("application", "error"), JOptionPane.ERROR_MESSAGE);
                 ex.printStackTrace();
             }
         });
     }
 
-    private static void startUi(StartupLog startupLog) {
+    private static void startUi(StartupLog startupLog, SettingsManager settings) {
         // Настройки читаются ДО выбора L&F — стиль оформления (Тёмная/Светлая/
         // Darcula/IntelliJ, см. ui.LafStyle) и шрифт персистентны по профилю,
         // больше не жёстко FlatDarkLaf при каждом запуске.
-        SettingsManager settings = new SettingsManager(new SettingsStore());
         UserProfile activeProfile = settings.activeProfile();
         LafStyle style = LafStyle.byId(activeProfile.getLafStyle());
         if (activeProfile.getFontFamily() != null) {

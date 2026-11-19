@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.PhysicalSpec;
 import com.vjstb.ledscheme.model.RoomLibRef;
 import com.vjstb.ledscheme.service.AppModel;
@@ -37,15 +38,15 @@ final class RoomDimensionsDialog extends JDialog {
     static void show(Window owner, AppModel model, SettingsManager settings, RoomLibRef ref) {
         RoomLibraryEdit.Found found = RoomLibraryEdit.find(model, ref);
         if (found == null) {
-            JOptionPane.showMessageDialog(owner, "Позиции нет в библиотеке (удалена или ещё не синхронизирована).",
-                    "Габариты", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(owner, UiText.get("room", "item.missing"),
+                    UiText.get("room", "dimensions"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         new RoomDimensionsDialog(owner, model, settings, found).setVisible(true);
     }
 
     private RoomDimensionsDialog(Window owner, AppModel model, SettingsManager settings, RoomLibraryEdit.Found found) {
-        super(owner, "Габариты: " + found.name(), ModalityType.APPLICATION_MODAL);
+        super(owner, UiText.get("room", "dimensions.title", found.name()), ModalityType.APPLICATION_MODAL);
         this.model = model;
         this.settings = settings;
         this.found = found;
@@ -61,20 +62,18 @@ final class RoomDimensionsDialog extends JDialog {
 
         String note;
         if (mode == RoomDimensionsPanel.Mode.CASE) {
-            note = "Кофр считается рэк-кофром, когда известна высота в юнитах и внутренняя глубина. "
-                    + "Наружные размеры и вес кофра правятся в его собственной карточке библиотеки.";
+            note = UiText.get("room", "dimensions.caseHint");
         } else if (found.shared() || own != null || !isPersonalRoomItem()) {
-            note = "Эти габариты сохранятся у вас и будут действовать, пока администратор не заполнит позицию в общей "
-                    + "библиотеке. Хотите, чтобы они появились у всех — нажмите «Сохранить и предложить…».";
+            note = UiText.get("room", "dimensions.overrideHint");
         } else {
-            note = "Позиция ваша личная: габариты сохранятся прямо в ней.";
+            note = UiText.get("room", "dimensions.personalHint");
         }
         JLabel noteLabel = UiKit.muted(UiKit.wrapHtml(note));
 
-        JButton save = new JButton("Сохранить");
-        JButton propose = new JButton("Сохранить и предложить");
-        JButton clear = new JButton("Убрать мои габариты");
-        JButton cancel = new JButton("Отмена");
+        JButton save = new JButton(UiText.get("room", "save"));
+        JButton propose = new JButton(UiText.get("room", "saveAndSubmit"));
+        JButton clear = new JButton(UiText.get("room", "dimensions.clear"));
+        JButton cancel = new JButton(UiText.get("room", "cancel"));
         save.addActionListener(e -> save(false));
         propose.addActionListener(e -> save(true));
         clear.addActionListener(e -> {
@@ -84,7 +83,7 @@ final class RoomDimensionsDialog extends JDialog {
         cancel.addActionListener(e -> dispose());
         clear.setEnabled(own != null);
         propose.setEnabled(settings != null);
-        propose.setToolTipText(settings == null ? "Нужны настройки приложения" : "Отправить эти габариты администратору на проверку");
+        propose.setToolTipText(settings == null ? UiText.get("room", "settingsRequired") : UiText.get("room", "dimensions.submitTip"));
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         buttons.add(clear);
@@ -115,21 +114,21 @@ final class RoomDimensionsDialog extends JDialog {
         try {
             spec = panel.read();
         } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Габариты", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("room", "dimensions"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         boolean complete = RoomLibraryEdit.isComplete(found.item(), spec);
         if (thenPropose && !complete) {
             JOptionPane.showMessageDialog(this,
-                    "Заполните все нужные поля — неполные габариты на сервер не предлагаются.",
-                    "Предложить на сервер", JOptionPane.WARNING_MESSAGE);
+                    UiText.get("room", "dimensions.incomplete"),
+                    UiText.get("room", "submit"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         Object draft;
         try {
             draft = RoomLibraryEdit.saveDimensions(model, found, spec);
         } catch (RuntimeException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Не удалось сохранить", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("room", "saveFailed"), JOptionPane.ERROR_MESSAGE);
             return;
         }
         dispose();

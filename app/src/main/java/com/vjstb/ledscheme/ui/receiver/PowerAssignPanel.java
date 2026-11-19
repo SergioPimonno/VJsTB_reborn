@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui.receiver;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.PowerSupplyType;
 import com.vjstb.ledscheme.model.Workspace;
 import com.vjstb.ledscheme.service.PowerSupplyLayout;
@@ -60,7 +62,7 @@ final class PowerAssignPanel extends JPanel {
     private final JLabel emptyTypes = new JLabel();
     private final DefaultListModel<SupplyRow> supplyModel = new DefaultListModel<>();
     private final JList<SupplyRow> supplyList = new JList<>(supplyModel);
-    private final JLabel emptySupplies = new JLabel("Пока нет блоков");
+    private final JLabel emptySupplies = new JLabel(UiText.get("moduleWiring", "power.empty"));
     private boolean updating;
 
     PowerAssignPanel(Host host) {
@@ -76,8 +78,7 @@ final class PowerAssignPanel extends JPanel {
         });
         typeScroll.setPreferredSize(new Dimension(200, 120));
         emptyTypes.setForeground(Palette.MUTED);
-        emptyTypes.setText("<html><div style='width:210px'>В библиотеке нет блоков питания. Добавьте их в «Библиотеки» → "
-                + "«Блоки питания».</div></html>");
+        emptyTypes.setText(UiText.get("moduleWiring", "power.noLibrary"));
         JPanel typeBody = new JPanel(new BorderLayout(0, 4));
         typeBody.add(typeScroll, BorderLayout.CENTER);
         typeBody.add(emptyTypes, BorderLayout.SOUTH);
@@ -88,29 +89,27 @@ final class PowerAssignPanel extends JPanel {
         manual.setSelected(true);
         manual.addActionListener(e -> host.assignSettingsChanged());
         auto.addActionListener(e -> host.assignSettingsChanged());
-        JLabel autoHelp = new JLabel("<html><div style='width:210px'>размер блока подбирается сам: прямоугольники не больше "
-                + "числа шлейфов, все модули в пределах кабеля, картам хватает выходов; из подходящих — где блоков "
-                + "меньше всего (если не проходит — блоки мельче, их больше)</div></html>");
+        JLabel autoHelp = new JLabel(UiText.get("moduleWiring", "power.autoTip"));
         autoHelp.setForeground(Palette.MUTED);
         autoHelp.setFont(autoHelp.getFont().deriveFont(autoHelp.getFont().getSize2D() - 1f));
         autoHelp.setBorder(BorderFactory.createEmptyBorder(2, 24, 0, 0));
         autoInfo.setBorder(BorderFactory.createEmptyBorder(2, 24, 0, 0));
         JPanel how = UiKit.vbox();
-        how.add(AssignParts.optionRow(manual, "Вручную", "один блок на выделенные модули"));
+        how.add(AssignParts.optionRow(manual, UiText.get("moduleWiring", "manual"), UiText.get("moduleWiring", "power.manualTip")));
         how.add(new JSeparator());
-        how.add(AssignParts.optionRow(auto, "Автоматически", "область разбивается на блоки по числу модулей"));
-        maxWField.setToolTipText("Блок не шире стольких модулей. Пусто — не ограничивать (подбор сам)");
-        maxHField.setToolTipText("Блок не выше стольких модулей. Пусто — не ограничивать (подбор сам)");
+        how.add(AssignParts.optionRow(auto, UiText.get("moduleWiring", "auto"), UiText.get("moduleWiring", "power.autoSizeTip")));
+        maxWField.setToolTipText(UiText.get("moduleWiring", "power.maxWidthTip"));
+        maxHField.setToolTipText(UiText.get("moduleWiring", "power.maxHeightTip"));
         JPanel limits = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         limits.setOpaque(false);
         limits.setBorder(BorderFactory.createEmptyBorder(2, 20, 0, 0));
-        limits.add(new JLabel("не больше: Г"));
+        limits.add(new JLabel(UiText.get("moduleWiring", "max.width")));
         limits.add(maxWField);
-        limits.add(new JLabel("× В"));
+        limits.add(new JLabel(UiText.get("moduleWiring", "height")));
         limits.add(maxHField);
-        limits.add(new JLabel("мод."));
+        limits.add(new JLabel(UiText.get("moduleWiring", "modules.abbr")));
         limits.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JLabel limitHint = new JLabel("пусто — размер подбирается полностью автоматически");
+        JLabel limitHint = new JLabel(UiText.get("moduleWiring", "power.noLimit"));
         limitHint.setForeground(Palette.MUTED);
         limitHint.setFont(limitHint.getFont().deriveFont(limitHint.getFont().getSize2D() - 1f));
         limitHint.setBorder(BorderFactory.createEmptyBorder(2, 24, 0, 0));
@@ -167,11 +166,11 @@ final class PowerAssignPanel extends JPanel {
         supplyBody.add(emptySupplies, BorderLayout.SOUTH);
 
         JPanel column = UiKit.vbox();
-        column.add(UiKit.dynamicSection("Тип блока питания", typeBody));
+        column.add(UiKit.dynamicSection(UiText.get("moduleWiring", "power.type"), typeBody));
         column.add(UiKit.vgap(8));
-        column.add(UiKit.dynamicSection("Как назначать", how));
+        column.add(UiKit.dynamicSection(UiText.get("moduleWiring", "assignment"), how));
         column.add(UiKit.vgap(8));
-        column.add(UiKit.dynamicSection("Блоки питания экрана", supplyBody));
+        column.add(UiKit.dynamicSection(UiText.get("moduleWiring", "power.screen"), supplyBody));
         add(column, BorderLayout.NORTH);
     }
 
@@ -181,17 +180,18 @@ final class PowerAssignPanel extends JPanel {
         // Число шлейфов — главное, по чему выбирают блок (баг-репорт: в списке были видны только ватты), поэтому
         // оно есть в строке всегда: не указано в библиотеке — «шлейфов: ?», чтобы было видно, что поле надо заполнить.
         if (t.getOutputs() != null) {
-            parts.add(t.getOutputs() + (t.isCardOutput() ? "+К" : "") + " шл.");
+            parts.add(UiText.get("moduleWiring", "power.feedCount", t.getOutputs(),
+                    (t.isCardOutput() ? UiText.get("moduleWiring", "cardOutput") : "")));
         } else {
-            parts.add(t.isCardOutput() ? "шлейфов: ? +К" : "шлейфов: ?");
+            parts.add(t.isCardOutput() ? UiText.get("moduleWiring", "power.unknownFeedsCard") : UiText.get("moduleWiring", "power.unknownFeeds"));
         }
         if (t.getRatedPowerW() != null) {
-            parts.add(Math.round(t.getRatedPowerW()) + " Вт");
+            parts.add(UiText.get("moduleWiring", "watts", Math.round(t.getRatedPowerW())));
         }
         if (t.getCableLengthMm() != null) {
-            parts.add(Math.round(t.getCableLengthMm()) + " мм");
+            parts.add(UiText.get("moduleWiring", "mm", Math.round(t.getCableLengthMm())));
         }
-        return parts.isEmpty() ? "не указано" : String.join(" · ", parts);
+        return parts.isEmpty() ? UiText.get("moduleWiring", "unspecified") : String.join(" · ", parts);
     }
 
     void setTypes(List<PowerSupplyType> types) {
@@ -251,7 +251,7 @@ final class PowerAssignPanel extends JPanel {
         }
         boolean bad = (!maxWField.getText().isBlank() && maxWidth() == null)
                 || (!maxHField.getText().isBlank() && maxHeight() == null);
-        limitError.setText(bad ? "Укажите целое число от 1 или оставьте пусто" : " ");
+        limitError.setText(bad ? UiText.get("moduleWiring", "validation.optional") : " ");
         host.assignSettingsChanged();
     }
 
@@ -287,17 +287,17 @@ final class PowerAssignPanel extends JPanel {
                     cards.add(n);
                 }
             }
-            String left = s.name() + " · " + (s.type() != null ? s.type().getName() : "тип не найден")
+            String left = s.name() + " · " + (s.type() != null ? s.type().getName() : UiText.get("moduleWiring", "type.missing"))
                     + (cards.isEmpty() ? "" : " · " + String.join(", ", cards));
             int longN = s.longModuleIds().size();
             String right = s.used() + (s.outputs() != null ? "/" + s.outputs() : "")
-                    + (s.hasDedicatedCard() ? " +К" : "") + (longN > 0 ? " ⚠" + longN : "");
+                    + (s.hasDedicatedCard() ? UiText.get("moduleWiring", "power.cardOutput") : "") + (longN > 0 ? " ⚠" + longN : "");
             StringBuilder tip = new StringBuilder();
             if (s.over() > 0) {
-                tip.append("Потребителей больше, чем выходов. ");
+                tip.append(UiText.get("moduleWiring", "power.tooManyLoads"));
             }
             if (longN > 0 && s.type() != null && s.type().getCableLengthMm() != null) {
-                tip.append(longN).append(" мод. дальше ").append(Math.round(s.type().getCableLengthMm())).append(" мм");
+                tip.append(longN).append(UiText.get("moduleWiring", "power.modulesFar")).append(Math.round(s.type().getCableLengthMm())).append(UiText.get("moduleWiring", "unit.mm"));
             }
             if (s.instance().getId().equals(activeId)) {
                 sel = supplyModel.size();

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -60,7 +61,7 @@ public final class NetworkPingService {
     public static PingSession startPing(String host, Consumer<String> onLine, Runnable onExit) {
         String trimmed = host == null ? "" : host.trim();
         if (!HOST_PATTERN.matcher(trimmed).matches()) {
-            onLine.accept("Некорректный адрес: \"" + host + "\"");
+            onLine.accept(UiText.get("networkService", "ping.invalid", host));
             onExit.run();
             return () -> { };
         }
@@ -69,7 +70,7 @@ public final class NetworkPingService {
             List<String> cmd = buildPingCommand(System.getProperty("os.name", ""), trimmed);
             process = new ProcessBuilder(cmd).redirectErrorStream(true).start();
         } catch (IOException e) {
-            onLine.accept("Не удалось запустить ping: " + e.getMessage());
+            onLine.accept(UiText.get("networkService", "ping.failed", e.getMessage()));
             onExit.run();
             return () -> { };
         }

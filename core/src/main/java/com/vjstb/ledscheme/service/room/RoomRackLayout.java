@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ControlRoomLayout;
 import com.vjstb.ledscheme.model.RoomLibRef;
 import com.vjstb.ledscheme.model.RoomRackItem;
@@ -258,7 +259,7 @@ public final class RoomRackLayout {
     private static RoomTower baseTower(ControlRoomLayout layout, double xCm, double yCm) {
         RoomTower t = new RoomTower();
         t.setTag(nextTag(layout));
-        t.setName("Башня " + t.getTag());
+        t.setName(UiText.get("roomService", "tower.name", t.getTag()));
         t.setXCm(xCm);
         t.setYCm(yCm);
         return t;

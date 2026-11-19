@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CaseType;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -32,13 +33,13 @@ public class CaseTypeDialog extends JDialog {
     private final JSpinner weightSpinner = new JSpinner(new SpinnerNumberModel(20.0, 0.0, 1_000_000.0, 1.0));
     private final JSpinner maxStackSpinner = new JSpinner(new SpinnerNumberModel(1, 1, 1000, 1));
     private final JSpinner clearanceSpinner = new JSpinner(new SpinnerNumberModel(50.0, 0.0, 10_000.0, 5.0));
-    private final JCheckBox carriesCabinetsBox = new JCheckBox("Несёт кабинеты/модули");
+    private final JCheckBox carriesCabinetsBox = new JCheckBox(UiText.get("transport", "case.carriesCabinets"));
     private final JSpinner cabinetsPerCaseSpinner = new JSpinner(new SpinnerNumberModel(1, 1, 10_000, 1));
     private final String existingId;
     private CaseType result;
 
     public CaseTypeDialog(Window owner, CaseType existing) {
-        super(owner, existing == null ? "Новый тип кофра" : "Редактирование типа кофра",
+        super(owner, existing == null ? UiText.get("transport", "case.newTitle") : UiText.get("transport", "case.editTitle"),
                 ModalityType.APPLICATION_MODAL);
         existingId = existing != null ? existing.getId() : null;
         if (existing != null) {
@@ -61,22 +62,22 @@ public class CaseTypeDialog extends JDialog {
 
         JPanel top = new JPanel();
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
-        top.add(row("Название", nameField));
-        top.add(row("Длина, мм", lengthSpinner));
-        top.add(row("Ширина, мм", widthSpinner));
-        top.add(row("Высота, мм", heightSpinner));
-        top.add(row("Вес гружёного кофра, кг", weightSpinner));
-        top.add(row("Макс. штук друг на друга", maxStackSpinner));
-        top.add(row("Запас по периметру (между кофрами), мм", clearanceSpinner));
+        top.add(row(UiText.get("transport", "name"), nameField));
+        top.add(row(UiText.get("transport", "case.length"), lengthSpinner));
+        top.add(row(UiText.get("transport", "case.width"), widthSpinner));
+        top.add(row(UiText.get("transport", "case.height"), heightSpinner));
+        top.add(row(UiText.get("transport", "case.weight"), weightSpinner));
+        top.add(row(UiText.get("transport", "case.stack"), maxStackSpinner));
+        top.add(row(UiText.get("transport", "case.clearance"), clearanceSpinner));
         JPanel carriesRow = new JPanel(new BorderLayout(6, 0));
         carriesRow.add(carriesCabinetsBox, BorderLayout.WEST);
         top.add(carriesRow);
-        top.add(row("Кабинетов в кофре", cabinetsPerCaseSpinner));
+        top.add(row(UiText.get("transport", "case.capacity"), cabinetsPerCaseSpinner));
         content.add(top, BorderLayout.NORTH);
 
-        JButton ok = new JButton("Сохранить");
+        JButton ok = new JButton(UiText.get("transport", "save"));
         ok.addActionListener(e -> onOk());
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(UiText.get("transport", "cancel"));
         cancel.addActionListener(e -> {
             result = null;
             dispose();
@@ -108,7 +109,7 @@ public class CaseTypeDialog extends JDialog {
     private void onOk() {
         String name = nameField.getText().trim();
         if (name.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Укажите название кофра", "Проверка данных",
+            JOptionPane.showMessageDialog(this, UiText.get("transport", "case.nameRequired"), UiText.get("transport", "validation"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }

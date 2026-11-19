@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.service.NovaLctScrParser;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -26,7 +27,7 @@ public final class NovaLctImportDialog {
 
     public static void showImportFlow(Frame owner) {
         JFileChooser chooser = new JFileChooser();
-        chooser.setFileFilter(new FileNameExtensionFilter("Файлы прописи NovaLCT (*.scr)", "scr"));
+        chooser.setFileFilter(new FileNameExtensionFilter(UiText.get("exportDialogs", "nova.filter"), "scr"));
         if (chooser.showOpenDialog(owner) != JFileChooser.APPROVE_OPTION) {
             return;
         }
@@ -34,16 +35,16 @@ public final class NovaLctImportDialog {
         try {
             data = Files.readAllBytes(chooser.getSelectedFile().toPath());
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(owner, "Не удалось прочитать файл:\n" + ex.getMessage(),
-                    "Импорт из NovaLCT", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(owner, UiText.get("exportDialogs", "import.readFailed", ex.getMessage()),
+                    UiText.get("exportDialogs", "import.title"), JOptionPane.ERROR_MESSAGE);
             return;
         }
         NovaLctScrParser.ImportResult result;
         try {
             result = NovaLctScrParser.parse(data);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(owner, "Не удалось разобрать файл:\n" + ex.getMessage(),
-                    "Импорт из NovaLCT", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(owner, UiText.get("exportDialogs", "import.parseFailed", ex.getMessage()),
+                    UiText.get("exportDialogs", "import.title"), JOptionPane.ERROR_MESSAGE);
             return;
         }
         showSummary(owner, chooser.getSelectedFile().getName(), result);
@@ -51,20 +52,18 @@ public final class NovaLctImportDialog {
 
     private static void showSummary(Frame owner, String fileName, NovaLctScrParser.ImportResult result) {
         StringBuilder sb = new StringBuilder();
-        sb.append("Файл: ").append(fileName).append('\n');
-        sb.append("Найдено экранов: ").append(result.screens().size()).append("\n\n");
+        sb.append(UiText.get("exportDialogs", "import.file", fileName)).append('\n');
+        sb.append(UiText.get("exportDialogs", "import.screenCount", result.screens().size())).append("\n\n");
         for (NovaLctScrParser.ImportedScreen scr : result.screens()) {
             int expected = scr.width * scr.height;
-            sb.append("Экран #").append(scr.index + 1).append(": ").append(scr.width).append('×')
-                    .append(scr.height).append(" (").append(scr.cabinets.size()).append('/').append(expected)
-                    .append(" кабинетов распознано)\n");
+            sb.append(UiText.get("exportDialogs", "import.screen", scr.index + 1, scr.width,
+                    scr.height, scr.cabinets.size(), expected));
             Map<String, List<NovaLctScrParser.CabinetEntry>> chains = scr.chainsByCardPort();
             for (Map.Entry<String, List<NovaLctScrParser.CabinetEntry>> e : chains.entrySet()) {
                 String[] parts = e.getKey().split("/");
                 int card = Integer.parseInt(parts[0]) + 1;
                 int port = Integer.parseInt(parts[1]) + 1;
-                sb.append("  Карта ").append(card).append(", порт ").append(port).append(": ")
-                        .append(e.getValue().size()).append(" кабинетов, порядок прописи: ");
+                sb.append(UiText.get("exportDialogs", "import.port", card, port, e.getValue().size()));
                 List<NovaLctScrParser.CabinetEntry> list = e.getValue();
                 int show = Math.min(list.size(), 6);
                 for (int i = 0; i < show; i++) {
@@ -75,14 +74,13 @@ public final class NovaLctImportDialog {
                     }
                 }
                 if (list.size() > show) {
-                    sb.append("→…(ещё ").append(list.size() - show).append(')');
+                    sb.append(UiText.get("exportDialogs", "import.more", list.size() - show));
                 }
                 sb.append('\n');
             }
             sb.append('\n');
         }
-        sb.append("Это просмотр разобранной структуры — создание экранов и цепочек расключения\n"
-                + "в проекте по этим данным ещё не реализовано (заготовка).");
+        sb.append(UiText.get("exportDialogs", "import.previewOnly"));
 
         JTextArea area = new JTextArea(sb.toString());
         area.setEditable(false);
@@ -91,7 +89,7 @@ public final class NovaLctImportDialog {
         scroll.setPreferredSize(new Dimension(640, 480));
         javax.swing.JPanel panel = new javax.swing.JPanel(new BorderLayout());
         panel.add(scroll, BorderLayout.CENTER);
-        JOptionPane.showMessageDialog(owner, panel, "Импорт из NovaLCT — предпросмотр",
+        JOptionPane.showMessageDialog(owner, panel, UiText.get("exportDialogs", "import.preview"),
                 JOptionPane.PLAIN_MESSAGE);
     }
 }

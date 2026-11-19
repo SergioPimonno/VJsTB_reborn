@@ -1,5 +1,9 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
+
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.ControllerInstance;
@@ -223,14 +227,12 @@ public final class ScreenLogic {
         for (String port : badPorts) {
             String[] cp = port.split(":");
             String label = cp.length == 2
-                    ? "Sending Card " + (Integer.parseInt(cp[0]) + 1) + ", порт " + (Integer.parseInt(cp[1]) + 1)
+                    ? modelMessage("nova.senderPort", (Integer.parseInt(cp[0]) + 1), (Integer.parseInt(cp[1]) + 1))
                     : port;
-            reasons.add("на одном порту (" + label + ") кабинеты разных размеров: "
-                    + String.join(", ", sizeNamesByPort.get(port)) + " — Standard хранит один размер на порт");
+            reasons.add(modelMessage("nova.mixedPortCabinets", label, String.join(", ", sizeNamesByPort.get(port))));
         }
         if (s.getCabinets().size() != s.getRows() * s.getCols()) {
-            reasons.add("в сетке экрана существуют не все ячейки (" + s.getCabinets().size() + " из "
-                    + (s.getRows() * s.getCols()) + ")");
+            reasons.add(modelMessage("nova.incompleteGrid", s.getCabinets().size(), (s.getRows() * s.getCols())));
         }
         String grid = gridProblem(s, defaultType, workspace);
         if (grid != null) {
@@ -241,20 +243,17 @@ public final class ScreenLogic {
 
     private static String describeTypeProblem(CabinetType eff, CabinetType def, boolean perPort) {
         if (!eff.isExportAsStandardCabinet() && !def.isExportAsStandardCabinet()) {
-            return "тип «" + eff.getName() + "» отличается от типа экрана «" + def.getName()
-                    + "», а ни у одного из них не включено «прописывать как стандартный кабинет»";
+            return modelMessage("nova.differentTypes", eff.getName(), def.getName());
         }
         if (!isWritableAsStandard(eff)) {
-            return "тип «" + eff.getName()
-                    + "» непрямоугольный, а «прописывать как стандартный кабинет» у него выключено";
+            return modelMessage("nova.irregularCabinet", eff.getName());
         }
         if (!isWritableAsStandard(def)) {
-            return "тип экрана «" + def.getName()
-                    + "» непрямоугольный, а «прописывать как стандартный кабинет» у него выключено";
+            return modelMessage("nova.irregularScreenType", def.getName());
         }
-        return "разное разрешение: «" + eff.getName() + "» " + eff.getResolutionWidth() + "×"
-                + eff.getResolutionHeight() + " и «" + def.getName() + "» " + def.getResolutionWidth() + "×"
-                + def.getResolutionHeight() + (perPort ? "" : " — в этом режиме один размер на весь экран");
+        return modelMessage("nova.mixedResolution", eff.getName(), eff.getResolutionWidth(), eff.getResolutionHeight(),
+                def.getName(), def.getResolutionWidth(), def.getResolutionHeight(),
+                perPort ? "" : modelMessage("nova.oneScreenSize"));
     }
 
     /** Кабинеты стоят ВСТЫК? Standard раскладывает ячейки сам (x = сумма ширин левее в ряду,
@@ -308,7 +307,7 @@ public final class ScreenLogic {
             y0[r][c] = r * defaultType.getHeightMm() + cab.getOffsetYMm();
         }
         if (hasOffsets && hasHidden) {
-            return "есть вырезанные (скрытые) ячейки и смещения кабинетов — плотность сетки проверить нельзя";
+            return modelMessage("nova.hiddenOffsets");
         }
         final double eps = 0.5;
         double firstColX = Double.NaN;
@@ -318,38 +317,40 @@ public final class ScreenLogic {
                 if (!vis[r][c]) {
                     continue;
                 }
-                String at = "ряд " + (r + 1) + ", столбец " + (c + 1);
                 if (c == 0) {
                     if (Double.isNaN(firstColX)) {
                         firstColX = x0[r][0];
                     } else if (Math.abs(x0[r][0] - firstColX) > eps) {
-                        return "левый край кабинетов первого столбца не на одной линии (" + at + ")";
+                        return modelMessage("grid.leftEdge", modelMessage("grid.cell", r + 1, c + 1));
                     }
                 }
                 if (r == 0) {
                     if (Double.isNaN(firstRowY)) {
                         firstRowY = y0[0][c];
                     } else if (Math.abs(y0[0][c] - firstRowY) > eps) {
-                        return "верхний край кабинетов первого ряда не на одной линии (" + at + ")";
+                        return modelMessage("grid.topEdge", modelMessage("grid.cell", r + 1, c + 1));
                     }
                 }
                 if (c > 0 && vis[r][c - 1]) {
                     double gap = x0[r][c] - (x0[r][c - 1] + w[r][c - 1]);
                     if (Math.abs(gap) > eps) {
-                        return "кабинеты не стоят встык по горизонтали (" + at + "): "
-                                + (gap > 0 ? "зазор " : "наезд ") + Math.round(Math.abs(gap)) + " мм";
+                        return gridGap("grid.horizontal", r, c, gap);
                     }
                 }
                 if (r > 0 && vis[r - 1][c]) {
                     double gap = y0[r][c] - (y0[r - 1][c] + h[r - 1][c]);
                     if (Math.abs(gap) > eps) {
-                        return "кабинеты не стоят встык по вертикали (" + at + "): "
-                                + (gap > 0 ? "зазор " : "наезд ") + Math.round(Math.abs(gap)) + " мм";
+                        return gridGap("grid.vertical", r, c, gap);
                     }
                 }
             }
         }
         return null;
+    }
+
+    private static String gridGap(String key, int row, int column, double gap) {
+        return modelMessage(key, modelMessage("grid.cell", row + 1, column + 1),
+                gap > 0 ? modelMessage("grid.gap") : modelMessage("grid.overlap"), Math.round(Math.abs(gap)));
     }
 
     /** Два РАЗНЫХ типа кабинета в NovaLCT-экспорте неотличимы — оба пишутся как
@@ -579,7 +580,7 @@ public final class ScreenLogic {
      */
     public static CabinetInstance addCabinetAt(Screen screen, CabinetType defaultType, int row, int col) {
         if (row < -1 || col < -1 || row > screen.getRows() || col > screen.getCols()) {
-            throw new CabinetAddException("Кабинет можно добавить только рядом с экраном (на одну ячейку за границей).");
+            throw new CabinetAddException(UiText.get("stageModel", "cabinet.adjacent"));
         }
         int shiftRows = row < 0 ? 1 : 0;
         int shiftCols = col < 0 ? 1 : 0;
@@ -1469,7 +1470,7 @@ public final class ScreenLogic {
         }
         long total = (long) (maxR - minR + 1) * (maxC - minC + 1);
         if (total > 20000) {
-            throw new CabinetAddException("Экран получился бы слишком большим. Добавляйте кабинеты ближе к экрану.");
+            throw new CabinetAddException(UiText.get("stageModel", "cabinet.tooFar"));
         }
         int shiftRows = -minR;
         int shiftCols = -minC;

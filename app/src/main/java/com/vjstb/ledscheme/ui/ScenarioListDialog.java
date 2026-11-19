@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.Scenario;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -28,13 +29,13 @@ public class ScenarioListDialog extends JDialog {
     }
 
     public ScenarioListDialog(Window owner, List<Scenario> scenarios) {
-        super(owner, "Интерактивные примеры", ModalityType.MODELESS);
+        super(owner, UiText.get("helpUi", "scenarios.title"), ModalityType.MODELESS);
 
         JPanel content = new JPanel(new BorderLayout(8, 8));
         content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
         if (scenarios.isEmpty()) {
-            content.add(UiKit.muted("Пока нет интерактивных примеров."), BorderLayout.CENTER);
+            content.add(UiKit.muted(UiText.get("helpUi", "scenarios.empty")), BorderLayout.CENTER);
         } else {
             DefaultListModel<Scenario> listModel = new DefaultListModel<>();
             scenarios.forEach(listModel::addElement);
@@ -47,7 +48,11 @@ public class ScenarioListDialog extends JDialog {
                         boolean isSelected, boolean cellHasFocus) {
                     super.getListCellRendererComponent(l, value, index, isSelected, cellHasFocus);
                     if (value instanceof Scenario s) {
-                        setText(s.getTitle() == null || s.getTitle().isBlank() ? "(без названия)" : s.getTitle());
+                        String title = s.getTitle() == null || s.getTitle().isBlank()
+                                ? UiText.get("helpUi", "scenarios.untitled") : s.getTitle();
+                        java.util.Locale language = HelpSections.language(s.getLanguage());
+                        setText(language.getLanguage().equals(UiText.locale().getLanguage()) ? title
+                                : UiText.get("helpUi", "scenario.language", title, language.getDisplayName(UiText.locale())));
                     }
                     return this;
                 }
@@ -72,7 +77,7 @@ public class ScenarioListDialog extends JDialog {
             });
 
             JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 4));
-            JButton openBtn = new JButton("Открыть");
+            JButton openBtn = new JButton(UiText.get("helpUi", "open"));
             openBtn.addActionListener(e -> openSelected.run());
             bottom.add(openBtn);
             content.add(bottom, BorderLayout.SOUTH);
@@ -80,7 +85,7 @@ public class ScenarioListDialog extends JDialog {
 
         add(content, BorderLayout.CENTER);
         JPanel closeRow = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(UiText.get("helpUi", "close"));
         close.addActionListener(e -> dispose());
         closeRow.add(close);
         add(closeRow, BorderLayout.SOUTH);

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.vjstb.ledscheme.service.Modules;
 import com.vjstb.ledscheme.settings.SettingsManager;
@@ -98,8 +99,7 @@ public class SettingsDialog extends JDialog {
     }
 
     /** Слова, по которым находится раздел «Внешний вид»: его содержимое — прежнее окно целиком, поштучно не ищется. */
-    private static final String LOOK_KEYWORDS = "облик интерфейс маршрут рабочие столы профиль профили тема стиль шрифт масштаб цвета цвет палитра фаза акцент"
-            + " оформление схемы отрисовка прокрутка палитра кабинетов внешний вид";
+    private static final String LOOK_KEYWORDS = UiText.get("settingsDialog", "appearance.search");
 
     private final SettingsManager settings;
     private final PreferencesDialog prefs;
@@ -108,20 +108,21 @@ public class SettingsDialog extends JDialog {
     private final List<Row> rows = new ArrayList<>();
 
     private final JTextField searchField = new JTextField();
+    private final javax.swing.JComboBox<String> language = new javax.swing.JComboBox<>(new String[]{"Русский", "English"});
     private final JList<Section> nav = new JList<>();
     private final javax.swing.DefaultListModel<Section> navModel = new javax.swing.DefaultListModel<>();
     private final ScrollPanel content = new ScrollPanel();
     private final JScrollPane contentScroll = new JScrollPane(content);
     private final JLabel footer = new JLabel();
-    private final JToggleButton signalBtn = new JToggleButton("Сигнал", true);
-    private final JToggleButton powerBtn = new JToggleButton("Питание");
+    private final JToggleButton signalBtn = new JToggleButton(UiText.get("settingsDialog", "signal"), true);
+    private final JToggleButton powerBtn = new JToggleButton(UiText.get("settingsDialog", "power"));
 
     private boolean powerMode;
     private String currentSection = GENERAL;
     private boolean updatingNav;
 
     public SettingsDialog(Window owner, SettingsManager settings) {
-        super(owner, "Настройки", ModalityType.MODELESS);
+        super(owner, UiText.get("settingsDialog", "title"), ModalityType.MODELESS);
         this.settings = settings;
         this.prefs = new PreferencesDialog(owner, settings, true);
         this.look = new PersonalizationDialog(owner, settings, true);
@@ -130,7 +131,7 @@ public class SettingsDialog extends JDialog {
         registerRows();
 
         // ---- шапка: поиск ----
-        searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Поиск по всем настройкам");
+        searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, UiText.get("settingsDialog", "search"));
         searchField.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
@@ -150,7 +151,7 @@ public class SettingsDialog extends JDialog {
         });
         JPanel head = new JPanel(new BorderLayout(10, 0));
         head.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
-        JLabel title = new JLabel("Настройки");
+        JLabel title = new JLabel(UiText.get("settingsDialog", "title"));
         title.setFont(title.getFont().deriveFont(Font.BOLD, title.getFont().getSize2D() + 3f));
         head.add(title, BorderLayout.WEST);
         searchField.setPreferredSize(new Dimension(340, 28));
@@ -191,7 +192,7 @@ public class SettingsDialog extends JDialog {
 
         // ---- подвал ----
         footer.setForeground(UIManager.getColor("Label.disabledForeground"));
-        JButton close = new JButton("Готово");
+        JButton close = new JButton(UiText.get("settingsDialog", "done"));
         close.addActionListener(e -> setVisible(false));
         JPanel foot = new JPanel(new BorderLayout());
         foot.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, borderColor()),
@@ -229,13 +230,13 @@ public class SettingsDialog extends JDialog {
     // ==================================================================
 
     private void registerSections() {
-        sections.add(new Section(GENERAL, "Общее", null));
-        sections.add(new Section(SCHEME, "Схема", null));
-        sections.add(new Section(WIRING, "Коммутация гнёзд", null));
-        sections.add(new Section(MODULAR, "Модульные экраны", Modules.RECEIVERS));
-        sections.add(new Section(EXPORT, "Экспорт и файлы", null));
-        sections.add(new Section(SERVER, "Сервер", null));
-        sections.add(new Section(LOOK, "Внешний вид", null));
+        sections.add(new Section(GENERAL, UiText.get("settingsDialog", "general"), null));
+        sections.add(new Section(SCHEME, UiText.get("settingsDialog", "diagram"), null));
+        sections.add(new Section(WIRING, UiText.get("settingsDialog", "wiring"), null));
+        sections.add(new Section(MODULAR, UiText.get("settingsDialog", "modular"), Modules.RECEIVERS));
+        sections.add(new Section(EXPORT, UiText.get("settingsDialog", "export"), null));
+        sections.add(new Section(SERVER, UiText.get("settingsDialog", "server"), null));
+        sections.add(new Section(LOOK, UiText.get("settingsDialog", "appearance"), null));
     }
 
     private void plain(String section, String label, String hint, String keywords, JComponent ctl, String module) {
@@ -248,67 +249,79 @@ public class SettingsDialog extends JDialog {
 
     private void registerRows() {
         // ---- Общее ----
-        plain(GENERAL, "Мини-превью сцены", "Уменьшенная схема всех экранов в углу холста (Питание, Сигнал)",
-                "виджет превью обзор", prefs.previewWidgetCheck, null);
-        plain(GENERAL, "Прилипание к центру холста", "В «Генерации масок» при перетаскивании экрана с Shift",
-                "snap привязка маски центр", prefs.canvasSnapToCenterCheck, null);
-        plain(GENERAL, "Прилипание: порог, px", "С какого расстояния Shift-перетаскивание начинает притягивать",
-                "snap привязка расстояние", prefs.snapThresholdSpinner, null);
-        plain(GENERAL, "Прилипание: сила, %", "100% прилипает точно, меньше — тянется лишь частично",
-                "snap привязка жёсткость", prefs.snapStrengthSpinner, null);
-        plain(GENERAL, "Защита от ошибок коммутации", "Нельзя соединить вход со входом и выход с выходом",
-                "защита от дурака вход выход линия", prefs.foolProofWiringCheck, null);
-        plain(GENERAL, "Гизмо в 3D-сцене", "Стрелки и кольцо поворота у выбранных экранов",
-                "3d сцена стрелки поворот перемещение", prefs.stageVizGizmoCheck, Modules.SCENE_3D);
+        syncLanguageSelection();
+        language.addActionListener(e -> {
+            String code = language.getSelectedIndex() == 1 ? "en" : "ru";
+            if (!code.equals(settings.getSettings().getInterfaceLanguage())) settings.setInterfaceLanguage(code);
+        });
+        plain(GENERAL, UiText.get("application", "language.menu"), UiText.get("application", "language.restart"),
+                "язык русский английский language russian english", language, null);
+        plain(GENERAL, UiText.get("settingsDialog", "overview"), UiText.get("settingsDialog", "overview.hint"),
+                UiText.get("settingsDialog", "overview.search"), prefs.previewWidgetCheck, null);
+        plain(GENERAL, UiText.get("settingsDialog", "snap"), UiText.get("settingsDialog", "snap.hint"),
+                UiText.get("settingsDialog", "snap.search"), prefs.canvasSnapToCenterCheck, null);
+        plain(GENERAL, UiText.get("settingsDialog", "snap.threshold"), UiText.get("settingsDialog", "snap.threshold.hint"),
+                UiText.get("settingsDialog", "snap.threshold.search"), prefs.snapThresholdSpinner, null);
+        plain(GENERAL, UiText.get("settingsDialog", "snap.strength"), UiText.get("settingsDialog", "snap.strength.hint"),
+                UiText.get("settingsDialog", "snap.strength.search"), prefs.snapStrengthSpinner, null);
+        plain(GENERAL, UiText.get("settingsDialog", "wiring.guard"), UiText.get("settingsDialog", "wiring.guard.hint"),
+                UiText.get("settingsDialog", "wiring.guard.search"), prefs.foolProofWiringCheck, null);
+        plain(GENERAL, UiText.get("settingsDialog", "gizmo"), UiText.get("settingsDialog", "gizmo.hint"),
+                UiText.get("settingsDialog", "gizmo.search"), prefs.stageVizGizmoCheck, Modules.SCENE_3D);
 
         // ---- Схема ----
-        plain(SCHEME, "Узел экрана как схема расключения", "Блок экрана на общей схеме рисует расключение кабинетов",
-                "общая схема узел миниатюра", prefs.schemaScreensAsWiringCheck, null);
-        plain(SCHEME, "Мостики на пересечениях", "Как рисуется обход, когда две линии связи пересекаются",
-                "дуга перекрестье линии пересечение", prefs.wireHopStyleCombo, null);
-        plain(SCHEME, "Отступ связей от блоков, px", "Прямой отрезок у блока до первого поворота линии",
-                "маршрут ус отступ", prefs.schemaRouteStubSpinner, null);
-        plain(SCHEME, "Отступ подписей, px", "Расстояние подписи от края блока или гнезда",
-                "текст поля подпись", prefs.schemaLabelPaddingSpinner, null);
+        plain(SCHEME, UiText.get("settingsDialog", "screenNode"), UiText.get("settingsDialog", "screenNode.hint"),
+                UiText.get("settingsDialog", "screenNode.search"), prefs.schemaScreensAsWiringCheck, null);
+        plain(SCHEME, UiText.get("settingsDialog", "crossing"), UiText.get("settingsDialog", "crossing.hint"),
+                UiText.get("settingsDialog", "crossing.search"), prefs.wireHopStyleCombo, null);
+        plain(SCHEME, UiText.get("settingsDialog", "stub"), UiText.get("settingsDialog", "stub.hint"),
+                UiText.get("settingsDialog", "stub.search"), prefs.schemaRouteStubSpinner, null);
+        plain(SCHEME, UiText.get("settingsDialog", "padding"), UiText.get("settingsDialog", "padding.hint"),
+                UiText.get("settingsDialog", "padding.search"), prefs.schemaLabelPaddingSpinner, null);
 
         // ---- Коммутация гнёзд: одинаковые для сигнала и питания ----
-        pair("Линия цепляется за разъём", "Конец линии стоит на гнезде, а не на блоке целиком",
-                "гнездо разъём порт привязка", prefs.signalSocketWiringCheck, prefs.powerSocketWiringCheck);
-        pair("Ориентация блоков по умолчанию", "Как блоки ставятся на новой схеме, поворот отдельного блока Ctrl+R",
-                "поворот горизонтально вертикально сверху снизу", prefs.signalOrientationCombo, prefs.powerOrientationCombo);
-        pair("Незанятые группы гнёзд", "Сворачивать ли группы разъёмов, к которым не подведены связи",
-                "группа свернуть развернуть", prefs.signalGroupDisplayCombo, prefs.powerGroupDisplayCombo);
-        pair("Вход связей в блоки экранов", "С какой стороны линия подходит к блоку экрана в режиме «Авто под 90°»",
-                "сторона вход грань снизу", prefs.signalScreenEntryCombo, prefs.powerScreenEntryCombo);
-        pair("Вводные кабинеты как гнёзда", "Вводной кабинет цепочки становится гнездом подключения",
-                "цепочка ввод кабинет", prefs.signalChainEndpointSocketsCheck, prefs.powerChainEndpointSocketsCheck);
-        pair("Автозаполнение схемы", "При переходе на общую схему добавлять уже расключённые экраны",
-                "авто заполнить контроллеры щиты", prefs.signalSchemaAutoPopulateCheck, prefs.powerSchemaAutoPopulateCheck);
-        pair("Статистика сцены", "Блок с итогами по всей сцене под статистикой экрана",
-                "итоги суммарно", prefs.signalSceneStatsCheck, prefs.powerSceneStatsCheck);
-        rows.add(new Row(WIRING, "Контроль нагрузки", "Предупреждать о перегрузе силовых цепочек и щитов", "перегруз ампер",
+        pair(UiText.get("settingsDialog", "socket"), UiText.get("settingsDialog", "socket.hint"),
+                UiText.get("settingsDialog", "socket.search"), prefs.signalSocketWiringCheck, prefs.powerSocketWiringCheck);
+        pair(UiText.get("settingsDialog", "orientation"), UiText.get("settingsDialog", "orientation.hint"),
+                UiText.get("settingsDialog", "orientation.search"), prefs.signalOrientationCombo, prefs.powerOrientationCombo);
+        pair(UiText.get("settingsDialog", "groups"), UiText.get("settingsDialog", "groups.hint"),
+                UiText.get("settingsDialog", "groups.search"), prefs.signalGroupDisplayCombo, prefs.powerGroupDisplayCombo);
+        pair(UiText.get("settingsDialog", "entry"), UiText.get("settingsDialog", "entry.hint"),
+                UiText.get("settingsDialog", "entry.search"), prefs.signalScreenEntryCombo, prefs.powerScreenEntryCombo);
+        pair(UiText.get("settingsDialog", "endpoints"), UiText.get("settingsDialog", "endpoints.hint"),
+                UiText.get("settingsDialog", "endpoints.search"), prefs.signalChainEndpointSocketsCheck, prefs.powerChainEndpointSocketsCheck);
+        pair(UiText.get("settingsDialog", "populate"), UiText.get("settingsDialog", "populate.hint"),
+                UiText.get("settingsDialog", "populate.search"), prefs.signalSchemaAutoPopulateCheck, prefs.powerSchemaAutoPopulateCheck);
+        pair(UiText.get("settingsDialog", "stats"), UiText.get("settingsDialog", "stats.hint"),
+                UiText.get("settingsDialog", "stats.search"), prefs.signalSceneStatsCheck, prefs.powerSceneStatsCheck);
+        rows.add(new Row(WIRING, UiText.get("settingsDialog", "load"), UiText.get("settingsDialog", "load.hint"), UiText.get("settingsDialog", "load.search"),
                 Kind.POWER_ONLY, prefs.loadTrackingCheck, null, null));
-        rows.add(new Row(WIRING, "Кольца нагрузки в экспорте", "Рисовать индикатор загрузки на выгруженной силовой схеме",
-                "экспорт pdf png индикатор", Kind.POWER_ONLY, prefs.exportLoadRingsCheck, null, null));
-        rows.add(new Row(WIRING, "Мощность в киловаттах", "Показывать кВт вместо Вт во всём приложении",
-                "единицы квт ватт", Kind.POWER_ONLY, prefs.powerUnitKwCheck, null, null));
+        rows.add(new Row(WIRING, UiText.get("settingsDialog", "rings"), UiText.get("settingsDialog", "rings.hint"),
+                UiText.get("settingsDialog", "rings.search"), Kind.POWER_ONLY, prefs.exportLoadRingsCheck, null, null));
+        rows.add(new Row(WIRING, UiText.get("settingsDialog", "kilowatts"), UiText.get("settingsDialog", "kilowatts.hint"),
+                UiText.get("settingsDialog", "kilowatts.search"), Kind.POWER_ONLY, prefs.powerUnitKwCheck, null, null));
 
         // ---- Модульные экраны ----
-        plain(MODULAR, "Обозначение номера модуля", "Шаблон подписи: {n} — номер выхода, {card} — имя карты",
-                "приёмная карта шаблон j1", prefs.moduleNumberFormatCombo, Modules.RECEIVERS);
-        plain(MODULAR, "Нумерация приёмных карт", "Порядок имён К1…КN; так же нумеруются блоки питания",
-                "приёмная карта порядок угол", prefs.receiverCardNumberingCombo, Modules.RECEIVERS);
+        plain(MODULAR, UiText.get("settingsDialog", "moduleFormat"), UiText.get("settingsDialog", "moduleFormat.hint"),
+                UiText.get("settingsDialog", "moduleFormat.search"), prefs.moduleNumberFormatCombo, Modules.RECEIVERS);
+        plain(MODULAR, UiText.get("settingsDialog", "numbering"), UiText.get("settingsDialog", "numbering.hint"),
+                UiText.get("settingsDialog", "numbering.search"), prefs.receiverCardNumberingCombo, Modules.RECEIVERS);
 
         // ---- Экспорт и файлы ----
-        plain(EXPORT, "Папка экспорта", "Куда по умолчанию сохраняются схемы, маски и пресеты",
-                "каталог папка путь", prefs.exportRow, null);
-        plain(EXPORT, "Логотип для масок", "Картинка, которая кладётся на маски, где включено «Лого»",
-                "лого изображение", prefs.logoRow, null);
+        var englishNames = new javax.swing.JCheckBox();
+        englishNames.setSelected(settings.getSettings().isEnglishExportNames());
+        englishNames.addActionListener(e -> settings.setEnglishExportNames(englishNames.isSelected()));
+        plain(EXPORT, UiText.get("settingsDialog", "exportNames"), UiText.get("settingsDialog", "exportNames.hint"),
+                "d3 disguise ascii english latin английский транслитерация латиница", englishNames, null);
+        plain(EXPORT, UiText.get("settingsDialog", "exportFolder"), UiText.get("settingsDialog", "exportFolder.hint"),
+                UiText.get("settingsDialog", "exportFolder.search"), prefs.exportRow, null);
+        plain(EXPORT, UiText.get("settingsDialog", "logo"), UiText.get("settingsDialog", "logo.hint"),
+                UiText.get("settingsDialog", "logo.search"), prefs.logoRow, null);
 
         // ---- Сервер ----
         prefs.syncServerUrlField.setColumns(22);
-        plain(SERVER, "Адрес сервера", "Только если обычное подключение не проходит; пусто — адрес по умолчанию",
-                "синхронизация url библиотека облако", prefs.syncServerUrlField, null);
+        plain(SERVER, UiText.get("settingsDialog", "serverUrl"), UiText.get("settingsDialog", "serverUrl.hint"),
+                UiText.get("settingsDialog", "serverUrl.search"), prefs.syncServerUrlField, null);
     }
 
     // ==================================================================
@@ -399,8 +412,7 @@ public class SettingsDialog extends JDialog {
         }
         content.add(head);
         if (WIRING.equals(s.id())) {
-            content.add(note("Те же настройки для сигнала и питания. Переключатель справа выбирает, какую схему вы"
-                    + " настраиваете."));
+            content.add(note(UiText.get("settingsDialog", "wiring.help")));
         }
         if (LOOK.equals(s.id())) {
             content.add(shellRow());
@@ -436,19 +448,19 @@ public class SettingsDialog extends JDialog {
             }
         }
         if (matches(LOOK_KEYWORDS, q)) {
-            content.add(sectionLabel("Внешний вид"));
-            JButton open = new JButton("Открыть раздел «Внешний вид»");
+            content.add(sectionLabel(UiText.get("settingsDialog", "appearance")));
+            JButton open = new JButton(UiText.get("settingsDialog", "appearance.open"));
             open.addActionListener(e -> showSection(LOOK));
             JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 20, 8));
             p.setOpaque(false);
             p.setAlignmentX(Component.LEFT_ALIGNMENT);
             p.add(open);
-            p.add(new JLabel("Профили, стиль оформления, шрифт, масштаб, цвета, оформление схемы, палитра кабинетов"));
+            p.add(new JLabel(UiText.get("settingsDialog", "appearance.hint")));
             content.add(p);
             any = true;
         }
         if (!any) {
-            JLabel none = new JLabel("Ничего не найдено по запросу «" + q + "»");
+            JLabel none = new JLabel(UiText.get("settingsDialog", "empty", q));
             none.setForeground(UIManager.getColor("Label.disabledForeground"));
             none.setBorder(BorderFactory.createEmptyBorder(24, 20, 0, 20));
             none.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -492,7 +504,7 @@ public class SettingsDialog extends JDialog {
                 BorderFactory.createMatteBorder(0, 0, 1, 0, borderColor()),
                 BorderFactory.createEmptyBorder(9, 20, 9, 20)));
 
-        String modeTag = tagMode && r.kind() != Kind.PLAIN ? "  ·  " + (powerMode ? "Питание" : "Сигнал") : "";
+        String modeTag = tagMode && r.kind() != Kind.PLAIN ? "  ·  " + (powerMode ? UiText.get("settingsDialog", "power") : UiText.get("settingsDialog", "signal")) : "";
         JLabel name = new JLabel(r.label() + modeTag);
         name.setAlignmentX(Component.LEFT_ALIGNMENT);
         JLabel hint = new JLabel("<html><body style='width:400px'>" + r.hint() + "</body></html>");
@@ -535,11 +547,10 @@ public class SettingsDialog extends JDialog {
             UiShellKind k = (UiShellKind) combo.getSelectedItem();
             if (k != null && !k.id().equals(settings.activeProfile().getUiShell())) {
                 settings.setUiShell(k.id());
-                UiKit.promptRestartRequired(this, "Облик «" + k.title() + "» будет применён при следующем запуске.");
+                UiKit.promptRestartRequired(this, UiText.get("settingsDialog", "layout.restart", k.title()));
             }
         });
-        Row r = new Row(LOOK, "Облик интерфейса", "Как расположены этапы и панели: классический, «Маршрут» (шаги слева) или"
-                + " «Рабочие столы» (несколько этапов рядом)", "облик интерфейс маршрут столы вкладки", Kind.PLAIN, combo,
+        Row r = new Row(LOOK, UiText.get("settingsDialog", "layout"), UiText.get("settingsDialog", "layout.hint"), UiText.get("settingsDialog", "layout.search"), Kind.PLAIN, combo,
                 null, null);
         return rowPanel(r, false);
     }
@@ -616,7 +627,13 @@ public class SettingsDialog extends JDialog {
     }
 
     private void updateFooter() {
-        footer.setText("Профиль «" + settings.activeProfile().getName() + "»  ·  изменения применяются сразу");
+        syncLanguageSelection();
+        footer.setText(UiText.get("settingsDialog", "profile.active", settings.activeProfile().getName()));
+    }
+
+    private void syncLanguageSelection() {
+        int index = "en".equals(settings.getSettings().getInterfaceLanguage()) ? 1 : 0;
+        if (language.getSelectedIndex() != index) language.setSelectedIndex(index);
     }
 
     /** Поиск: каждое слово запроса должно встретиться в подписи, подсказке, ключевых словах или названии раздела. */

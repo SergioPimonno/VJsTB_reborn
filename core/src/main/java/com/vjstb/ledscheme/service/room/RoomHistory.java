@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -31,7 +32,7 @@ public final class RoomHistory {
 
     /** Commit one API edit to this shared stack, or restore everything without consuming undo/redo entries. */
     public <T> T editAtomically(ControlRoomLayout layout, java.util.function.Supplier<T> edit) {
-        if (live) throw new IllegalStateException("Раскладка редактируется перетаскиванием");
+        if (live) throw new IllegalStateException(UiText.get("roomService", "history.drag"));
         String before = snapshot(layout);
         try {
             T result = edit.get();
@@ -90,7 +91,7 @@ public final class RoomHistory {
         try {
             return MAPPER.writeValueAsString(layout);
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Не удалось запомнить раскладку", e);
+            throw new IllegalStateException(UiText.get("roomService", "history.capture"), e);
         }
     }
 
@@ -104,7 +105,7 @@ public final class RoomHistory {
             target.setFurniture(from.getFurniture());
             target.setRuns(from.getRuns());
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Не удалось восстановить раскладку", e);
+            throw new IllegalStateException(UiText.get("roomService", "history.restore"), e);
         }
     }
 }

@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+import static com.vjstb.ledscheme.ui.StructureText.structureText;
+
 import com.vjstb.ledscheme.model.StructureFrameType;
 import com.vjstb.ledscheme.service.AppModel;
 import java.awt.BorderLayout;
@@ -66,7 +69,7 @@ public class Structure3DDialog extends JDialog {
     /** {@code settings} — для переназначаемых горячих клавиш окна (Персонализация → «Горячие клавиши»); {@code null} —
      *  значения по умолчанию. */
     public Structure3DDialog(Window owner, AppModel model, com.vjstb.ledscheme.settings.SettingsManager settings) {
-        super(owner, "3D-превью конструктива", ModalityType.MODELESS);
+        super(owner, libraryText("3dGroundSupportPreview"), ModalityType.MODELESS);
         this.model = model;
         this.settings = settings;
 
@@ -92,11 +95,11 @@ public class Structure3DDialog extends JDialog {
         // изменения зума/панорамирования), тот же смысл, что navcube/view-cube в CAD-пакетах,
         // просто кнопками, а не 3D-виджетом (в проекте нет готовых иконок под него).
         JPanel viewRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        viewRow.add(new JLabel("Вид:"));
-        viewRow.add(viewButton(panel, "Спереди", 0, 0));
-        viewRow.add(viewButton(panel, "Сбоку", 90, 0));
-        viewRow.add(viewButton(panel, "Сзади", 180, 0));
-        viewRow.add(viewButton(panel, "Сверху", 0, 89));
+        viewRow.add(new JLabel(libraryText("view")));
+        viewRow.add(viewButton(panel, structureText("view.front"), 0, 0));
+        viewRow.add(viewButton(panel, structureText("view.side"), 90, 0));
+        viewRow.add(viewButton(panel, structureText("view.rear"), 180, 0));
+        viewRow.add(viewButton(panel, structureText("view.top"), 0, 89));
 
         // Легенда цветов индикатора осей в углу вида (Structure3DPanel.drawAxisGizmo) --
         // обычным Swing-текстом, не GL-шрифтом (в этом проекте GL-текст нигде не рендерится,
@@ -105,9 +108,7 @@ public class Structure3DDialog extends JDialog {
         // FlowLayout-ряду с кнопками видов -- баг-репорт "легенда не видна": в узком окне
         // FlowLayout сжимал/переносил её так, что она пропадала из видимой области.
         JPanel legendRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        JLabel axisLegend = new JLabel("<html>Оси: X — <b><font color='#F24D4D'>красный</font></b>"
-                + " (право/лево), Y — <b><font color='#39C639'>зелёный</font></b> (верх/низ),"
-                + " Z — <b><font color='#4D8CFF'>синий</font></b> (к экрану/вглубь башни)</html>");
+        JLabel axisLegend = new JLabel(libraryText("axesXRedLeftRightYGreen"));
         legendRow.add(axisLegend);
 
         JPanel topStack = new JPanel();
@@ -121,7 +122,7 @@ public class Structure3DDialog extends JDialog {
         content.add(topStack, BorderLayout.NORTH);
 
         JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        bottom.add(new JLabel("Рама для добавления:"));
+        bottom.add(new JLabel(libraryText("frameToAdd")));
         JComboBox<StructureFrameType> frameTypeCombo = new JComboBox<>();
         DefaultComboBoxModel<StructureFrameType> comboModel = new DefaultComboBoxModel<>();
         comboModel.addElement(null);
@@ -135,7 +136,7 @@ public class Structure3DDialog extends JDialog {
             @Override
             public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> list, Object value,
                     int index, boolean isSelected, boolean cellHasFocus) {
-                Object display = value instanceof StructureFrameType t ? t.getName() : "(как обычно)";
+                Object display = value instanceof StructureFrameType t ? t.getName() : structureText("frame.default");
                 return super.getListCellRendererComponent(list, display, index, isSelected, cellHasFocus);
             }
         });
@@ -145,7 +146,7 @@ public class Structure3DDialog extends JDialog {
         });
         bottom.add(frameTypeCombo);
 
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(libraryText("close"));
         close.addActionListener(e -> dispose());
         bottom.add(close);
         content.add(bottom, BorderLayout.SOUTH);

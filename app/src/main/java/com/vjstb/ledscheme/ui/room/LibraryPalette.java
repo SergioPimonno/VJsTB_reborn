@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ControlRoomLayout;
 import com.vjstb.ledscheme.model.RoomFurnitureType;
 import com.vjstb.ledscheme.service.room.RoomEditor;
@@ -56,8 +57,14 @@ import javax.swing.event.DocumentListener;
 final class LibraryPalette extends JPanel implements RoomDnd.Target, PlannerSession.Listener {
 
     private enum Filter {
-        ALL("Всё"), CASE("Кофры"), RACK("В стойку"), LOOSE("Мелочь"), FURNITURE("Мебель"), DECK("Станки"), MONITOR("Мониторы"),
-        DEVICE("Отдельно");
+        ALL(UiText.get("room", "filter.all")),
+        CASE(UiText.get("room", "cases")),
+        RACK(UiText.get("room", "rack")),
+        LOOSE(UiText.get("room", "small")),
+        FURNITURE(UiText.get("room", "furniture")),
+        DECK(UiText.get("room", "decks")),
+        MONITOR(UiText.get("room", "monitors")),
+        DEVICE(UiText.get("room", "standalone"));
 
         final String label;
 
@@ -100,14 +107,14 @@ final class LibraryPalette extends JPanel implements RoomDnd.Target, PlannerSess
     };
     private final JTextField search = new JTextField();
     private final Map<Filter, JToggleButton> chips = new EnumMap<>(Filter.class);
-    private final JToggleButton missingChip = chip("Без габаритов");
+    private final JToggleButton missingChip = chip(UiText.get("room", "missing"));
     private final JLabel count = new JLabel(" ");
-    private final JButton addBtn = new JButton("Добавить");
-    private final JButton dimsBtn = new JButton("Габариты");
-    private final JButton newBtn = new JButton("Новая ▾");
-    private final JButton editBtn = new JButton("Изменить");
-    private final JButton deleteBtn = new JButton("Удалить");
-    private final JButton proposeBtn = new JButton("Предложить");
+    private final JButton addBtn = new JButton(UiText.get("room", "add"));
+    private final JButton dimsBtn = new JButton(UiText.get("room", "dimensions"));
+    private final JButton newBtn = new JButton(UiText.get("room", "palette.new"));
+    private final JButton editBtn = new JButton(UiText.get("room", "edit"));
+    private final JButton deleteBtn = new JButton(UiText.get("room", "delete"));
+    private final JButton proposeBtn = new JButton(UiText.get("room", "propose"));
     private final Set<String> collapsed = new HashSet<>();
     private Filter filter = Filter.ALL;
     private boolean trashHot;
@@ -126,8 +133,8 @@ final class LibraryPalette extends JPanel implements RoomDnd.Target, PlannerSess
         setPreferredSize(new Dimension(RoomTheme.scale(300), 400));
         session.addListener(this);
 
-        search.putClientProperty("JTextField.placeholderText", "Поиск по названию");
-        search.setToolTipText("Поиск по названию и категории");
+        search.putClientProperty("JTextField.placeholderText", UiText.get("room", "search"));
+        search.setToolTipText(UiText.get("room", "search.tip"));
         search.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
@@ -158,7 +165,7 @@ final class LibraryPalette extends JPanel implements RoomDnd.Target, PlannerSess
             chips.put(f, b);
             chipRow.add(b);
         }
-        missingChip.setToolTipText("Показать только позиции, для которых не указаны габариты");
+        missingChip.setToolTipText(UiText.get("room", "filter.missingTip"));
         missingChip.addActionListener(e -> refill());
         chipRow.add(missingChip);
         // высота ряда зависит от его ширины: когда ширина стала известна (или изменилась), пересчитываем перенос строк
@@ -279,11 +286,11 @@ final class LibraryPalette extends JPanel implements RoomDnd.Target, PlannerSess
             }
         });
         javax.swing.JPopupMenu newMenu = new javax.swing.JPopupMenu();
-        javax.swing.JMenuItem miDeck = new javax.swing.JMenuItem("Станок");
-        javax.swing.JMenuItem miFurn = new javax.swing.JMenuItem("Стол, стул, мебель");
-        javax.swing.JMenuItem miMon = new javax.swing.JMenuItem("Монитор");
-        javax.swing.JMenuItem miBlock = new javax.swing.JMenuItem("Блок в стойку или мелочь");
-        javax.swing.JMenuItem miCase = new javax.swing.JMenuItem("Рэк-кофр");
+        javax.swing.JMenuItem miDeck = new javax.swing.JMenuItem(UiText.get("room", "deck"));
+        javax.swing.JMenuItem miFurn = new javax.swing.JMenuItem(UiText.get("room", "type.furniture"));
+        javax.swing.JMenuItem miMon = new javax.swing.JMenuItem(UiText.get("room", "monitor"));
+        javax.swing.JMenuItem miBlock = new javax.swing.JMenuItem(UiText.get("room", "type.rackOrSmall"));
+        javax.swing.JMenuItem miCase = new javax.swing.JMenuItem(UiText.get("room", "rackCase"));
         miDeck.addActionListener(e -> actions.createFurniture(RoomFurnitureType.Kind.DECK));
         miFurn.addActionListener(e -> actions.createFurniture(RoomFurnitureType.Kind.FURNITURE));
         miMon.addActionListener(e -> actions.createFurniture(RoomFurnitureType.Kind.MONITOR));
@@ -296,12 +303,12 @@ final class LibraryPalette extends JPanel implements RoomDnd.Target, PlannerSess
         newMenu.add(miBlock);
         newMenu.add(miCase);
         newBtn.addActionListener(e -> newMenu.show(newBtn, 0, newBtn.getHeight()));
-        newBtn.setToolTipText("Создать свою позицию, если нужной нет в библиотеке");
-        editBtn.setToolTipText("Изменить свою позицию (общие правит администратор — для них «Габариты…»)");
-        deleteBtn.setToolTipText("Удалить свою позицию из личной библиотеки");
-        proposeBtn.setToolTipText("Предложить эту позицию на сервер: после проверки администратором она появится у всех");
-        addBtn.setToolTipText("Добавить выбранную позицию в раскладку (или перетащите карточку)");
-        dimsBtn.setToolTipText("Указать или поправить габариты выбранной позиции");
+        newBtn.setToolTipText(UiText.get("room", "palette.newTip"));
+        editBtn.setToolTipText(UiText.get("room", "palette.editTip"));
+        deleteBtn.setToolTipText(UiText.get("room", "palette.deleteTip"));
+        proposeBtn.setToolTipText(UiText.get("room", "palette.submitTip"));
+        addBtn.setToolTipText(UiText.get("room", "palette.addTip"));
+        dimsBtn.setToolTipText(UiText.get("room", "palette.dimensionsTip"));
         JPanel bottom = new JPanel(new java.awt.GridLayout(0, 2, 4, 4));
         bottom.add(addBtn);
         bottom.add(dimsBtn);
@@ -362,13 +369,13 @@ final class LibraryPalette extends JPanel implements RoomDnd.Target, PlannerSess
             return c;
         }
         return switch (s.type()) {
-            case CASE -> "Кофры";
-            case RACK -> "В стойку";
-            case LOOSE -> "Мелочь";
-            case FURNITURE -> "Мебель";
-            case DECK -> "Станки";
-            case MONITOR -> "Мониторы";
-            case DEVICE -> "Отдельно";
+            case CASE -> UiText.get("room", "cases");
+            case RACK -> UiText.get("room", "rack");
+            case LOOSE -> UiText.get("room", "small");
+            case FURNITURE -> UiText.get("room", "furniture");
+            case DECK -> UiText.get("room", "decks");
+            case MONITOR -> UiText.get("room", "monitors");
+            case DEVICE -> UiText.get("room", "standalone");
         };
     }
 
@@ -411,7 +418,7 @@ final class LibraryPalette extends JPanel implements RoomDnd.Target, PlannerSess
             b.setText(f.label + (f == Filter.ALL ? "" : " " + n));
             b.setEnabled(n > 0 || f == filter || f == Filter.ALL);
         }
-        missingChip.setText("Без габаритов " + missingShown);
+        missingChip.setText(UiText.get("room", "palette.missingCount", missingShown));
 
         // группы по категориям: сначала по виду (кофры, блоки, мелочь, мебель…), потом по названию категории
         Map<String, List<RoomItemSpec>> groups = new LinkedHashMap<>();
@@ -437,10 +444,11 @@ final class LibraryPalette extends JPanel implements RoomDnd.Target, PlannerSess
         }
         if (shown.isEmpty()) {
             listModel.addElement(filter == Filter.ALL && q.isEmpty() && !missingChip.isSelected()
-                    ? "В библиотеке пока ничего нет. Создайте позицию кнопкой «Новая ▾»."
-                    : "Ничего не найдено. Нужной позиции нет — создайте её кнопкой «Новая ▾».");
+                    ? UiText.get("room", "palette.empty")
+                    : UiText.get("room", "palette.noMatch"));
         }
-        count.setText(all.size() + " поз." + (missing > 0 ? ", без габаритов: " + missing : ""));
+        count.setText(UiText.get("room", "palette.count",
+                all.size(), (missing > 0 ? UiText.get("room", "palette.missingSuffix", missing) : "")));
         if (keep != null) {
             for (int i = 0; i < listModel.size(); i++) {
                 if (listModel.get(i) instanceof RoomItemSpec s && s.ref().equals(keep.ref())) {
@@ -466,7 +474,7 @@ final class LibraryPalette extends JPanel implements RoomDnd.Target, PlannerSess
         ControlRoomLayout l = session.layout();
         if (s == null || l == null) {
             if (l == null) {
-                toast.accept("Сначала создайте раскладку");
+                toast.accept(UiText.get("room", "layout.required"));
             }
             return;
         }
@@ -509,7 +517,7 @@ final class LibraryPalette extends JPanel implements RoomDnd.Target, PlannerSess
         if (sel != null) {
             session.edit(() -> RoomEditor.removeSelection(l, sel));
             session.select(null);
-            toast.accept("Удалено: «" + info.label() + "». Отменить: Ctrl+Z");
+            toast.accept(UiText.get("room", "palette.deleted", info.label()));
         }
     }
 
@@ -640,7 +648,7 @@ final class LibraryPalette extends JPanel implements RoomDnd.Target, PlannerSess
             g.drawString(fit(s.name(), fm, right - tx), tx, getHeight() / 2 - RoomTheme.scale(3));
             g.setFont(RoomFonts.derive(getFont(), Font.PLAIN, RoomTheme.fontSize(10.5f)));
             fm = g.getFontMetrics();
-            String line2 = complete ? dims(s) : "нет габаритов: " + String.join(", ", s.missing());
+            String line2 = complete ? dims(s) : UiText.get("room", "palette.missing", String.join(", ", s.missing()));
             g.setColor(complete ? theme.muted : theme.warn);
             g.drawString(fit(line2, fm, right - tx), tx, getHeight() / 2 + fm.getAscent() + RoomTheme.scale(1));
 
@@ -726,12 +734,12 @@ final class LibraryPalette extends JPanel implements RoomDnd.Target, PlannerSess
 
     private static String dims(RoomItemSpec s) {
         return switch (s.type()) {
-            case RACK -> s.rackUnits() + "U" + (s.widthTwelfths() < 12 ? " " + s.widthTwelfths() + "/12" : "") + " · гл. "
-                    + RoomUnits.num(s.depthCm(), 0) + " см";
-            case CASE -> s.rackUnits() + "U · " + RoomUnits.num(s.widthCm(), 0) + "×" + RoomUnits.num(s.heightCm(), 0) + "×"
-                    + RoomUnits.num(s.depthCm(), 0) + " см";
-            default -> RoomUnits.num(s.widthCm(), 0) + "×" + RoomUnits.num(s.depthCm(), 0) + "×"
-                    + RoomUnits.num(s.heightCm(), 0) + " см";
+            case RACK -> UiText.get("room", "palette.rack",
+                    s.rackUnits(), (s.widthTwelfths() < 12 ? " " + s.widthTwelfths() + "/12" : ""), RoomUnits.num(s.depthCm(), 0));
+            case CASE -> UiText.get("room", "palette.case",
+                    s.rackUnits(), RoomUnits.num(s.widthCm(), 0), RoomUnits.num(s.heightCm(), 0), RoomUnits.num(s.depthCm(), 0));
+            default -> UiText.get("room", "dimensions.cm",
+                    RoomUnits.num(s.widthCm(), 0), RoomUnits.num(s.depthCm(), 0), RoomUnits.num(s.heightCm(), 0));
         };
     }
 }

@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.SchemaMode;
 import com.vjstb.ledscheme.model.SchemaSheet;
 import com.vjstb.ledscheme.service.AppModel;
@@ -56,11 +58,11 @@ public final class SchemaSheetNameDialog extends JDialog {
 
         JPanel body = new JPanel(new BorderLayout(0, 4));
         body.setBorder(BorderFactory.createEmptyBorder(12, 14, 6, 14));
-        body.add(new JLabel("Название схемы:"), BorderLayout.NORTH);
+        body.add(new JLabel(UiText.get("blockDiagram", "sheet.name")), BorderLayout.NORTH);
         body.add(field, BorderLayout.CENTER);
         body.add(errorLabel, BorderLayout.SOUTH);
 
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(UiText.get("blockDiagram", "cancel"));
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6));
         buttons.setBorder(BorderFactory.createEmptyBorder(0, 8, 4, 8));
         buttons.add(okButton);

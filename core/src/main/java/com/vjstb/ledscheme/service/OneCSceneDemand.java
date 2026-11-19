@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.*;
 import com.vjstb.ledscheme.addon.AddonHost.DemandLine;
 import java.util.ArrayList;
@@ -36,7 +37,7 @@ public final class OneCSceneDemand {
 
     public static Snapshot extract(AppModel model, Scene scene, String sheetId) {
         if (scene == null || sheetId == null || model.schemaSheetById(scene, sheetId) == null) {
-            return new Snapshot(List.of(), List.of("Выберите существующий лист схемы."));
+            return new Snapshot(List.of(), List.of(UiText.get("equipmentDemand", "sheet.select")));
         }
         Map<String, Accumulator> items = new LinkedHashMap<>();
         List<String> warnings = new ArrayList<>();
@@ -50,14 +51,14 @@ public final class OneCSceneDemand {
             String source = "scene:" + scene.getId() + "/sheet:" + sheetId + "/node:" + node.getId();
             if (node.getType() == SchemaNodeType.SCREEN) {
                 if (node.getScreenRefId() == null) {
-                    warnings.add("Блок экрана «" + label(node, model) + "» не связан с экраном сцены.");
+                    warnings.add(UiText.get("equipmentDemand", "screen.unlinked", label(node, model)));
                     continue;
                 }
                 if (!screens.add(node.getScreenRefId())) continue;
                 Screen screen = scene.getScreens().stream()
                         .filter(s -> node.getScreenRefId().equals(s.getId())).findFirst().orElse(null);
                 if (screen == null) {
-                    warnings.add("Экран «" + label(node, model) + "» не найден: кабинеты не учтены.");
+                    warnings.add(UiText.get("equipmentDemand", "screen.missing", label(node, model)));
                     continue;
                 }
                 for (CabinetInstance cabinet : screen.getCabinets()) {
@@ -65,13 +66,12 @@ public final class OneCSceneDemand {
                     CabinetType type = cabinet.getCabinetTypeId() == null ? model.typeOf(screen)
                             : model.getWorkspace().cabinetTypeById(cabinet.getCabinetTypeId());
                     if (type == null) {
-                        warnings.add("Не определён тип кабинета экрана «" + screen.getName() + "».");
+                        warnings.add(UiText.get("equipmentDemand", "screen.unknownCabinet", screen.getName()));
                     } else {
                         add(items, "cabinet:" + type.getId(), type.getName(), 1,
                                 "scene:" + scene.getId() + "/screen:" + screen.getId() + "/cabinet:" + cabinet.getId());
                         if (type.isReceiverCardSeparate()) {
-                            warnings.add("Экран «" + screen.getName()
-                                    + "»: карты, БП и комплектующие модульных экранов в этот прототип не включены.");
+                            warnings.add(UiText.get("equipmentDemand", "screen.modularComponents", screen.getName()));
                         }
                     }
                 }
@@ -89,7 +89,7 @@ public final class OneCSceneDemand {
                 add(items, key, label(node, model), 1, source);
             } else {
                 if (node.getControllerInstanceRefId() != null) {
-                    warnings.add("«" + label(node, model) + "»: связанный контроллер не найден; проверьте комплектацию блока.");
+                    warnings.add(UiText.get("equipmentDemand", "controller.missing", label(node, model)));
                 }
                 String key = node.getNetworkDeviceTypeId() != null
                         ? "network:" + node.getNetworkDeviceTypeId()
@@ -101,12 +101,12 @@ public final class OneCSceneDemand {
         for (SchemaEdge edge : model.schemaEdgesOfSheet(scene, sheetId)) {
             String source = "scene:" + scene.getId() + "/sheet:" + sheetId + "/edge:" + edge.getId();
             if (!edge.hasStructuredWire()) {
-                warnings.add("Связь " + shortId(edge.getId()) + ": не задан тип кабеля; укажите его в схеме.");
+                warnings.add(UiText.get("equipmentDemand", "cable.noType", shortId(edge.getId())));
                 continue;
             }
             int count = edge.getWireCount();
             if (count <= 0) {
-                warnings.add("Связь " + shortId(edge.getId()) + ": неверное количество кабелей.");
+                warnings.add(UiText.get("equipmentDemand", "cable.invalidCount", shortId(edge.getId())));
                 continue;
             }
             List<CableLengthProfile> profiles = model.cableLengthProfilesForMode(edge.getMode()).stream()
@@ -114,7 +114,7 @@ public final class OneCSceneDemand {
             List<CableType> adapters = model.cableTypesForMode(edge.getMode()).stream()
                     .filter(p -> edge.getWireType().trim().equals(p.getLabel())).toList();
             if (profiles.size() + adapters.size() > 1) {
-                warnings.add("«" + edge.getWireType() + "»: несколько типов с одинаковым именем, требуется уточнение.");
+                warnings.add(UiText.get("equipmentDemand", "cable.ambiguous", edge.getWireType()));
                 continue;
             }
             CableLengthProfile profile = profiles.isEmpty() ? null : profiles.getFirst();
@@ -122,28 +122,28 @@ public final class OneCSceneDemand {
             if (profile != null) {
                 Double length = edge.getLengthM();
                 if (length == null || !Double.isFinite(length) || length <= 0) {
-                    warnings.add("«" + edge.getWireType() + "», связь " + shortId(edge.getId()) + ": не задана длина.");
+                    warnings.add(UiText.get("equipmentDemand", "cable.noLength", edge.getWireType(), shortId(edge.getId())));
                     continue;
                 }
                 List<CableSpecCalc.Piece> kit = CableSpecCalc.minimalKit(length, profile);
                 if (kit == null || kit.isEmpty()) {
-                    warnings.add("«" + edge.getWireType() + "»: каталог длин не позволяет собрать линию.");
+                    warnings.add(UiText.get("equipmentDemand", "cable.noKit", edge.getWireType()));
                     continue;
                 }
                 for (CableSpecCalc.Piece piece : kit) {
                     long millimetres = Math.round(piece.lengthM() * 1000);
                     add(items, "cable:" + profile.getId() + ":mm:" + millimetres,
-                            edge.getWireType() + " — " + piece.lengthM() + " м",
+                            UiText.get("equipmentDemand", "cable.length", edge.getWireType(), String.valueOf(piece.lengthM())),
                             Math.multiplyExact(count, piece.count()), source);
                 }
             } else if (adapter != null) {
                 String lengthKey = adapter.getFixedLengthM() == null ? "unspecified"
                         : Long.toString(Math.round(adapter.getFixedLengthM() * 1000));
                 add(items, "adapter:" + adapter.getId() + ":mm:" + lengthKey,
-                        adapter.getLabel() + (adapter.getFixedLengthM() == null ? "" : " — " + adapter.getFixedLengthM() + " м"),
+                        adapter.getLabel() + (adapter.getFixedLengthM() == null ? "" : UiText.get("equipmentDemand", "cable.lengthSuffix", String.valueOf(adapter.getFixedLengthM()))),
                         count, source);
             } else {
-                warnings.add("«" + edge.getWireType() + "»: тип отсутствует в библиотеке кабелей этого режима.");
+                warnings.add(UiText.get("equipmentDemand", "cable.missing", edge.getWireType()));
             }
         }
         List<DemandLine> lines = items.entrySet().stream()
@@ -168,5 +168,5 @@ public final class OneCSceneDemand {
         row.sources.add(source);
     }
 
-    private static String shortId(String id) { return id == null ? "без ID" : id.substring(0, Math.min(8, id.length())); }
+    private static String shortId(String id) { return id == null ? UiText.get("equipmentDemand", "value.noId") : id.substring(0, Math.min(8, id.length())); }
 }

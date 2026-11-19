@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
 import com.vjstb.ledscheme.settings.SettingsManager;
 import com.vjstb.ledscheme.sync.LibrarySyncClient;
 import com.vjstb.ledscheme.update.UpdateManager;
@@ -33,27 +35,27 @@ public class UpdateDialog extends JDialog {
     private final JComboBox<VersionManifest.Entry> versionCombo = new JComboBox<>();
     private final JProgressBar progress = new JProgressBar(0, 100);
     private final JLabel status = new JLabel(" ");
-    private final JButton updateBtn = new JButton("Обновить");
+    private final JButton updateBtn = new JButton(libraryText("update"));
 
     public static void show(Window owner, SettingsManager settings) {
         new UpdateDialog(owner, settings).setVisible(true);
     }
 
     private UpdateDialog(Window owner, SettingsManager settings) {
-        super(owner, "Обновление версии", ModalityType.APPLICATION_MODAL);
+        super(owner, libraryText("applicationUpdate"), ModalityType.APPLICATION_MODAL);
 
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
 
-        JLabel currentLabel = new JLabel("Текущая версия: " + UpdateManager.currentVersion());
+        JLabel currentLabel = new JLabel(libraryText("update.current", UpdateManager.currentVersion()));
         currentLabel.setAlignmentX(LEFT_ALIGNMENT);
         content.add(currentLabel);
         content.add(Box.createVerticalStrut(10));
 
         JPanel comboRow = new JPanel(new BorderLayout(6, 0));
         comboRow.setAlignmentX(LEFT_ALIGNMENT);
-        comboRow.add(new JLabel("Доступные версии:"), BorderLayout.WEST);
+        comboRow.add(new JLabel(libraryText("availableVersions")), BorderLayout.WEST);
         versionCombo.setEnabled(false);
         comboRow.add(versionCombo, BorderLayout.CENTER);
         content.add(comboRow);
@@ -61,7 +63,7 @@ public class UpdateDialog extends JDialog {
 
         status.setForeground(Palette.MUTED);
         status.setAlignmentX(LEFT_ALIGNMENT);
-        status.setText("Загрузка списка версий…");
+        status.setText(libraryText("loadingVersions"));
         content.add(status);
 
         progress.setAlignmentX(LEFT_ALIGNMENT);
@@ -70,7 +72,7 @@ public class UpdateDialog extends JDialog {
         content.add(Box.createVerticalStrut(10));
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(libraryText("close"));
         close.addActionListener(e -> dispose());
         updateBtn.setEnabled(false);
         updateBtn.addActionListener(e -> onUpdateClicked(owner));
@@ -97,7 +99,7 @@ public class UpdateDialog extends JDialog {
                 try {
                     List<VersionManifest.Entry> entries = get();
                     if (entries.isEmpty()) {
-                        status.setText("Список версий пуст или недоступен.");
+                        status.setText(libraryText("theVersionListIsEmptyOrUnavailable"));
                         return;
                     }
                     for (VersionManifest.Entry e : entries) {
@@ -105,9 +107,9 @@ public class UpdateDialog extends JDialog {
                     }
                     versionCombo.setEnabled(true);
                     updateBtn.setEnabled(true);
-                    status.setText("Выберите версию и нажмите «Обновить».");
+                    status.setText(libraryText("selectAVersionAndClickUpdate"));
                 } catch (Exception ex) {
-                    status.setText("Не удалось получить список версий: " + rootMessage(ex));
+                    status.setText(libraryText("update.versionsFailed", rootMessage(ex)));
                 }
             }
         }.execute();
@@ -120,10 +122,9 @@ public class UpdateDialog extends JDialog {
         }
         boolean autoApply = UpdateManager.supportsAutoApply();
         String question = autoApply
-                ? "<html>Скачать версию " + entry.version() + " и перезапустить приложение автоматически?</html>"
-                : "<html>Скачать версию " + entry.version() + "? Скачанный файл откроется для ручной установки"
-                        + " (автоматический перезапуск поддерживается только на Windows при запуске из jar-файла).</html>";
-        int confirm = JOptionPane.showConfirmDialog(this, question, "Подтверждение",
+                ? libraryText("update.restart", entry.version())
+                : libraryText("update.manual", entry.version());
+        int confirm = JOptionPane.showConfirmDialog(this, question, libraryText("confirm"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (confirm != JOptionPane.OK_OPTION) {
             return;
@@ -133,7 +134,7 @@ public class UpdateDialog extends JDialog {
         versionCombo.setEnabled(false);
         progress.setVisible(true);
         progress.setIndeterminate(true);
-        status.setText("Скачивание…");
+        status.setText(libraryText("downloading"));
 
         new SwingWorker<Path, Long>() {
             @Override
@@ -159,20 +160,20 @@ public class UpdateDialog extends JDialog {
                     if (autoApply) {
                         UpdateManager.applyAndRestartWindows(downloaded);
                         JOptionPane.showMessageDialog(UpdateDialog.this,
-                                "Приложение перезапустится с новой версией.", "Обновление",
+                                libraryText("theApplicationWillRestartWithTheNew"), libraryText("update2"),
                                 JOptionPane.INFORMATION_MESSAGE);
                         System.exit(0);
                     } else {
                         UpdateManager.openDownloaded(downloaded);
-                        status.setText("Скачано. Установите вручную из открывшегося файла.");
+                        status.setText(libraryText("downloadCompleteUseTheFileThatOpens"));
                         progress.setVisible(false);
                         updateBtn.setEnabled(true);
                         versionCombo.setEnabled(true);
                     }
                 } catch (Exception ex) {
                     JOptionPane.showMessageDialog(UpdateDialog.this,
-                            "Не удалось обновиться: " + rootMessage(ex), "Ошибка", JOptionPane.ERROR_MESSAGE);
-                    status.setText("Ошибка обновления.");
+                            libraryText("update.error", rootMessage(ex)), libraryText("error"), JOptionPane.ERROR_MESSAGE);
+                    status.setText(libraryText("updateFailed"));
                     progress.setVisible(false);
                     updateBtn.setEnabled(true);
                     versionCombo.setEnabled(true);

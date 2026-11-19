@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.Network;
 import com.vjstb.ledscheme.model.NetworkDeviceType;
 import com.vjstb.ledscheme.model.NetworkManagerPlan;
@@ -7,6 +8,7 @@ import com.vjstb.ledscheme.model.Scene;
 import com.vjstb.ledscheme.model.SchemaMode;
 import com.vjstb.ledscheme.model.SchemaNode;
 import com.vjstb.ledscheme.service.AppModel;
+import com.vjstb.ledscheme.service.NetworkDeviceLabels;
 import com.vjstb.ledscheme.service.NetworkScanService;
 import com.vjstb.ledscheme.service.NetworkTopology;
 import com.vjstb.ledscheme.model.NetworkDevicePlacement;
@@ -138,8 +140,8 @@ public class NetworkManagerPanel extends JPanel {
                     // Все сети теперь на одном канвасе (см. NETWORK_MANAGER_NOTES.md Round 7) --
                     // без выбранной слева сети непонятно, в какую из них добавлять перетащенное.
                     JOptionPane.showMessageDialog(NetworkManagerPanel.this,
-                            "Сначала выберите сеть слева — устройство добавляется в неё.",
-                            "Нет выбранной сети", JOptionPane.WARNING_MESSAGE);
+                            UiText.get("network", "selectNetwork.hint"),
+                            UiText.get("network", "selectNetwork.title"), JOptionPane.WARNING_MESSAGE);
                     return false;
                 }
                 Point dropPoint = support.getDropLocation().getDropPoint();
@@ -213,35 +215,28 @@ public class NetworkManagerPanel extends JPanel {
 
     private JPanel buildToolbar() {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        JButton addressTable = new JButton("Таблица адресов");
-        addressTable.setToolTipText("Сводная таблица всех устройств всех сетей текущей сцены (с подсветкой"
-                + " конфликтующих IP) — держите открытой рядом как шпаргалку во время настройки.");
+        JButton addressTable = new JButton(UiText.get("network", "addresses.title"));
+        addressTable.setToolTipText(UiText.get("network", "addresses.tip"));
         addressTable.addActionListener(e -> openAddressTable());
         row.add(addressTable);
 
-        JButton scan = new JButton("Найти устройства (скан IP)");
-        scan.setToolTipText("Пингует диапазон IP-адресов и находит отвечающие — удобно для устройств"
-                + " с неизвестным/забытым адресом. Найденное можно сразу добавить в выбранную слева сеть.");
+        JButton scan = new JButton(UiText.get("network", "scan.open"));
+        scan.setToolTipText(UiText.get("network", "scan.tip"));
         scan.addActionListener(e -> openScanDialog());
         row.add(scan);
 
-        JButton importFromSchema = new JButton("Перенести из схемы");
-        importFromSchema.setToolTipText("Ищет на общей схеме сигнала устройства и коммутаторы, соединённые"
-                + " сетевыми (Ethernet/Fiber) связями, и предлагает перенести их в менеджер группами —"
-                + " по одной сети на связную группу. Уже перенесённые устройства повторно не предлагаются.");
+        JButton importFromSchema = new JButton(UiText.get("network", "import.open"));
+        importFromSchema.setToolTipText(UiText.get("network", "import.tip"));
         importFromSchema.addActionListener(e -> openSchemaImportDialog());
         row.add(importFromSchema);
 
-        JButton adminLaptop = new JButton("+ Мой компьютер");
-        adminLaptop.setToolTipText("Добавляет блок, представляющий эту машину (имя и текущий IP — живьём"
-                + " с неё) — пинг и так всегда идёт отсюда, блок просто показывает это место в топологии.");
+        JButton adminLaptop = new JButton(UiText.get("network", "computer.add"));
+        adminLaptop.setToolTipText(UiText.get("network", "computer.tip"));
         adminLaptop.addActionListener(e -> addAdminLaptop());
         row.add(adminLaptop);
 
-        JButton exportScheme = new JButton("Экспорт карты сети");
-        exportScheme.setToolTipText("Сохранить карту ВСЕХ сетей текущей сцены (как сейчас на канвасе) в JPEG —"
-                + " папка спрашивается каждый раз, стартовая папка и качество берутся из настроек пакета"
-                + " документации (этап «Вывод»).");
+        JButton exportScheme = new JButton(UiText.get("network", "export"));
+        exportScheme.setToolTipText(UiText.get("network", "export.tip"));
         exportScheme.addActionListener(e -> exportSchemeToJpeg());
         row.add(exportScheme);
         return row;
@@ -260,12 +255,14 @@ public class NetworkManagerPanel extends JPanel {
      *  сохранённого снимка). */
     private void exportSchemeToJpeg() {
         if (currentPlan == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите сцену", "Нет сцены",
+            JOptionPane.showMessageDialog(this, UiText.get("network", "selectScene"), UiText.get("network", "noScene.title"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
         Scene scene = model.getCurrentScene();
-        String name = (scene != null ? scene.getName() : "Сцена") + " Сетевой менеджер";
+        boolean english = settings.getSettings().isEnglishExportNames();
+        String sceneName = scene != null ? scene.getName() : OutputPaths.term(english, "Сцена", "Scene");
+        String name = sceneName + " " + OutputPaths.term(english, "Сетевой менеджер", "Network Manager");
         com.vjstb.ledscheme.ui.stage.CurrentSchemeExporter.export(this, model, settings, name, dpiScale -> {
             NetworkCanvasPanel export = new NetworkCanvasPanel(model, settings);
             export.setPlan(currentPlan, null);
@@ -282,13 +279,13 @@ public class NetworkManagerPanel extends JPanel {
             return;
         }
         if (canvas.hasAdminLaptop()) {
-            JOptionPane.showMessageDialog(this, "Блок «Мой компьютер» уже есть на поле.",
-                    "Мой компьютер", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("network", "computer.exists"),
+                    UiText.get("network", "computer"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         if (networkList.getSelectedValue() == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите сеть слева — устройство добавляется в неё.",
-                    "Нет выбранной сети", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("network", "selectNetwork.hint"),
+                    UiText.get("network", "selectNetwork.title"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         canvas.addAdminLaptop();
@@ -316,8 +313,8 @@ public class NetworkManagerPanel extends JPanel {
      *  добавление молча терялось бы при следующем переключении. */
     private void addDiscoveredDevice(String ip) {
         if (networkList.getSelectedValue() == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите сеть слева — устройство добавляется в неё.",
-                    "Нет выбранной сети", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("network", "selectNetwork.hint"),
+                    UiText.get("network", "selectNetwork.title"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         canvas.addDiscoveredDevice(ip);
@@ -335,7 +332,7 @@ public class NetworkManagerPanel extends JPanel {
         Runnable release=model.holdNetworkEditor();
         try {
         if (currentPlan == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите сцену", "Нет сцены",
+            JOptionPane.showMessageDialog(this, UiText.get("network", "selectScene"), UiText.get("network", "noScene.title"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -358,9 +355,8 @@ public class NetworkManagerPanel extends JPanel {
         persistPlan();
         if (!skipped.isEmpty()) {
             JOptionPane.showMessageDialog(this,
-                    skipped.size() + " связей не удалось перенести — на одном из устройств не осталось"
-                            + " свободных портов. Устройства и сети перенесены, эти связи достройте вручную.",
-                    "Перенесено частично", JOptionPane.INFORMATION_MESSAGE);
+                    UiText.get("network", "import.skippedLinks", skipped.size()),
+                    UiText.get("network", "import.partial"), JOptionPane.INFORMATION_MESSAGE);
         }
 
         } finally { release.run(); }
@@ -370,12 +366,12 @@ public class NetworkManagerPanel extends JPanel {
 
     private JPanel buildNetworkListPanel() {
         JPanel panel = new JPanel(new BorderLayout(4, 4));
-        panel.setBorder(BorderFactory.createTitledBorder("Сети"));
+        panel.setBorder(BorderFactory.createTitledBorder(UiText.get("network", "networks")));
         panel.setPreferredSize(new Dimension(200, 300));
 
         networkList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         networkList.setCellRenderer((list, value, index, isSelected, cellHasFocus) -> {
-            JLabel label = new JLabel(value.getName().isBlank() ? "(без названия)" : value.getName());
+            JLabel label = new JLabel(value.getName().isBlank() ? UiText.get("network", "unnamed") : value.getName());
             label.setIcon(new ColorSwatchIcon(networkColor(value)));
             label.setIconTextGap(6);
             label.setOpaque(true);
@@ -392,17 +388,16 @@ public class NetworkManagerPanel extends JPanel {
 
         JPanel buttons = new JPanel();
         buttons.setLayout(new BoxLayout(buttons, BoxLayout.Y_AXIS));
-        JButton add = new JButton("+ Сеть");
+        JButton add = new JButton(UiText.get("network", "addNetwork"));
         add.addActionListener(e -> addNetwork());
-        JButton rename = new JButton("Переименовать");
+        JButton rename = new JButton(UiText.get("network", "rename"));
         rename.addActionListener(e -> renameSelectedNetwork());
-        JButton color = new JButton("Цвет");
+        JButton color = new JButton(UiText.get("network", "color"));
         color.addActionListener(e -> pickNetworkColor());
-        JButton arrange = new JButton("Выровнять сеть");
-        arrange.setToolTipText("Расставляет устройства ЭТОЙ сети аккуратной сеткой — другие сети на канвасе"
-                + " не трогает.");
+        JButton arrange = new JButton(UiText.get("network", "arrange"));
+        arrange.setToolTipText(UiText.get("network", "arrange.tip"));
         arrange.addActionListener(e -> arrangeSelectedNetwork());
-        JButton remove = new JButton("Удалить сеть");
+        JButton remove = new JButton(UiText.get("network", "removeNetwork"));
         remove.addActionListener(e -> removeSelectedNetwork());
         buttons.add(add);
         buttons.add(rename);
@@ -427,7 +422,7 @@ public class NetworkManagerPanel extends JPanel {
         if (currentPlan == null) {
             return;
         }
-        String name = JOptionPane.showInputDialog(this, "Название сети:", "Новая сеть", JOptionPane.PLAIN_MESSAGE);
+        String name = JOptionPane.showInputDialog(this, UiText.get("network", "network.name"), UiText.get("network", "newNetwork"), JOptionPane.PLAIN_MESSAGE);
         if (name == null || name.isBlank()) {
             return;
         }
@@ -462,7 +457,7 @@ public class NetworkManagerPanel extends JPanel {
         if (selected == null) {
             return;
         }
-        Color chosen = UiKit.showColorChooser(this, "Цвет линий связи сети «" + selected.getName() + "»",
+        Color chosen = UiKit.showColorChooser(this, UiText.get("network", "linkColor", selected.getName()),
                 networkColor(selected), settings);
         if (chosen == null) {
             return;
@@ -482,7 +477,7 @@ public class NetworkManagerPanel extends JPanel {
         if (selected == null) {
             return;
         }
-        String name = JOptionPane.showInputDialog(this, "Название сети:", selected.getName());
+        String name = JOptionPane.showInputDialog(this, UiText.get("network", "network.name"), selected.getName());
         if (name == null || name.isBlank()) {
             return;
         }
@@ -512,8 +507,8 @@ public class NetworkManagerPanel extends JPanel {
         List<NetworkDevicePlacement> devicesInNetwork = NetworkTopology.devicesInNetwork(currentPlan, networkId);
         if (!devicesInNetwork.isEmpty()) {
             int result = JOptionPane.showConfirmDialog(this,
-                    "В сети «" + selected.getName() + "» есть устройства — удалить её вместе с ними?",
-                    "Удалить сеть", JOptionPane.YES_NO_OPTION);
+                    UiText.get("network", "confirmDeleteNetwork", selected.getName()),
+                    UiText.get("network", "removeNetwork"), JOptionPane.YES_NO_OPTION);
             if (result != JOptionPane.YES_OPTION) {
                 return;
             }
@@ -554,7 +549,7 @@ public class NetworkManagerPanel extends JPanel {
         panel.setPreferredSize(new Dimension(260, 300));
 
         JPanel schemaSection = new JPanel(new BorderLayout(4, 4));
-        schemaSection.setBorder(BorderFactory.createTitledBorder("Узлы общей схемы сигнала"));
+        schemaSection.setBorder(BorderFactory.createTitledBorder(UiText.get("network", "schemaNodes")));
         schemaPaletteList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         schemaPaletteList.setCellRenderer((list, value, index, isSelected, cellHasFocus) ->
                 cellLabel(value.getLabel() + schemaSheetSuffix(value), list, isSelected));
@@ -572,7 +567,7 @@ public class NetworkManagerPanel extends JPanel {
             }
         });
         schemaSection.add(new JScrollPane(schemaPaletteList), BorderLayout.CENTER);
-        JButton addSchemaNode = new JButton("Добавить в сеть");
+        JButton addSchemaNode = new JButton(UiText.get("network", "addToNetwork"));
         addSchemaNode.addActionListener(e -> {
             SchemaNode sel = schemaPaletteList.getSelectedValue();
             Network net = networkList.getSelectedValue();
@@ -585,10 +580,10 @@ public class NetworkManagerPanel extends JPanel {
         schemaSection.add(addSchemaNode, BorderLayout.SOUTH);
 
         JPanel deviceSection = new JPanel(new BorderLayout(4, 4));
-        deviceSection.setBorder(BorderFactory.createTitledBorder("Каталог сетевого оборудования"));
+        deviceSection.setBorder(BorderFactory.createTitledBorder(UiText.get("network", "equipmentCatalog")));
         devicePaletteList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         devicePaletteList.setCellRenderer((list, value, index, isSelected, cellHasFocus) ->
-                cellLabel(value.getName() + " (" + value.getCategory().getLabel() + ")", list, isSelected));
+                cellLabel(value.getName() + " (" + NetworkDeviceLabels.categoryLabel(value.getCategory()) + ")", list, isSelected));
         devicePaletteList.setDragEnabled(true);
         devicePaletteList.setTransferHandler(new TransferHandler() {
             @Override
@@ -604,7 +599,7 @@ public class NetworkManagerPanel extends JPanel {
         });
         deviceSection.add(new JScrollPane(devicePaletteList), BorderLayout.CENTER);
         JPanel deviceButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
-        JButton addDevice = new JButton("Добавить в сеть");
+        JButton addDevice = new JButton(UiText.get("network", "addToNetwork"));
         addDevice.addActionListener(e -> {
             NetworkDeviceType sel = devicePaletteList.getSelectedValue();
             Network net = networkList.getSelectedValue();
@@ -613,9 +608,8 @@ public class NetworkManagerPanel extends JPanel {
             }
             canvas.addCatalogDevice(sel);
         });
-        JButton newType = new JButton("+ Новый тип");
-        newType.setToolTipText("Библиотека не предусмотрела нужное оборудование? Задайте свой тип прямо здесь —"
-                + " сохранится в личную библиотеку и сразу станет доступен, можно предложить в общую на модерацию.");
+        JButton newType = new JButton(UiText.get("network", "type.add"));
+        newType.setToolTipText(UiText.get("network", "type.tip"));
         newType.addActionListener(e -> createCustomDeviceType());
         deviceButtons.add(addDevice);
         deviceButtons.add(newType);
@@ -646,7 +640,7 @@ public class NetworkManagerPanel extends JPanel {
         try {
             saved = model.addNetworkDeviceType(created);
         } catch (IllegalStateException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Проверка данных", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("network", "validation"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         refreshDevicePalette();
@@ -674,8 +668,8 @@ public class NetworkManagerPanel extends JPanel {
         }
         model.saveNetworkManagerPlan(scene, currentPlan);
         refreshPaletteAvailability();
-        statusLabel.setText(" Сетей: " + currentPlan.getNetworks().size()
-                + ", устройств всего: " + currentPlan.getDevices().size());
+        statusLabel.setText(UiText.get("network", "counts",
+                currentPlan.getNetworks().size(), currentPlan.getDevices().size()));
     }
 
     /** Единая точка обновления — вызывается из {@code model.addListener}, то есть
@@ -711,7 +705,7 @@ public class NetworkManagerPanel extends JPanel {
         if (scene == null) {
             currentPlan = null;
             canvas.setPlan(null, null);
-            statusLabel.setText(" Сцена не выбрана.");
+            statusLabel.setText(UiText.get("network", "noScene"));
             return;
         }
         NetworkManagerPlan plan = scene.getNetworkManagerPlan();
@@ -724,7 +718,7 @@ public class NetworkManagerPanel extends JPanel {
         } else {
             canvas.setPlan(currentPlan, null);
         }
-        statusLabel.setText(" Сетей: " + currentPlan.getNetworks().size());
+        statusLabel.setText(UiText.get("network", "networkCount", currentPlan.getNetworks().size()));
     }
 
     private void refreshDevicePalette() {

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CaseType;
 import com.vjstb.ledscheme.model.Scene;
 import com.vjstb.ledscheme.model.VehicleLoadPlacement;
@@ -143,7 +144,7 @@ public class VehicleLoadVisualizerDialog extends JDialog {
 
     public VehicleLoadVisualizerDialog(Window owner, AppModel model, SettingsManager settings, Scene scene,
                                         VehicleType initialVehicle, List<VehicleCalc.CaseRow> initialRows) {
-        super(owner, "Визуализация загрузки машины", ModalityType.MODELESS);
+        super(owner, UiText.get("transport", "layout.title"), ModalityType.MODELESS);
         this.model = model;
         this.settings = settings;
         this.scene = scene;
@@ -250,13 +251,11 @@ public class VehicleLoadVisualizerDialog extends JDialog {
 
     private JPanel buildTopPanel() {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        JButton addVehicle = new JButton("+ Добавить машину");
-        addVehicle.setToolTipText("Одну сцену иногда нужно грузить в несколько машин — добавляет ещё"
-                + " один кузов ниже, кофры распределяются между машинами вручную (кнопка"
-                + " «Добавить сюда» в карточке каждой машины).");
+        JButton addVehicle = new JButton(UiText.get("transport", "vehicle.add"));
+        addVehicle.setToolTipText(UiText.get("transport", "vehicle.addTip"));
         addVehicle.addActionListener(e -> {
             if (model.getVehicleTypes().isEmpty()) {
-                statusLabel.setText(" Библиотека машин пуста.");
+                statusLabel.setText(UiText.get("transport", "vehicles.emptyStatus"));
                 return;
             }
             addSection(null);
@@ -277,13 +276,13 @@ public class VehicleLoadVisualizerDialog extends JDialog {
 
     private void removeSection(VehicleSection section) {
         if (sections.size() <= 1) {
-            statusLabel.setText(" Нужна хотя бы одна машина.");
+            statusLabel.setText(UiText.get("transport", "vehicle.required"));
             return;
         }
         if (!section.canvas.getPlacements().isEmpty()) {
             int result = JOptionPane.showConfirmDialog(this,
-                    "В этой машине есть размещённые кофры — убрать её вместе с ними?",
-                    "Убрать машину", JOptionPane.YES_NO_OPTION);
+                    UiText.get("transport", "vehicle.removeConfirm"),
+                    UiText.get("transport", "vehicle.remove"), JOptionPane.YES_NO_OPTION);
             if (result != JOptionPane.YES_OPTION) {
                 return;
             }
@@ -297,7 +296,8 @@ public class VehicleLoadVisualizerDialog extends JDialog {
     private void rebuildSectionsContainer() {
         sectionsContainer.removeAll();
         for (int i = 0; i < sections.size(); i++) {
-            sections.get(i).wrapper.setBorder(BorderFactory.createTitledBorder("Машина " + (i + 1)));
+            sections.get(i).wrapper.setBorder(BorderFactory.createTitledBorder(UiText.get("transport", "vehicle.number",
+                    (i + 1))));
             sectionsContainer.add(sections.get(i).wrapper);
             sectionsContainer.add(Box.createVerticalStrut(8));
         }
@@ -314,14 +314,14 @@ public class VehicleLoadVisualizerDialog extends JDialog {
     private final class VehicleSection {
         final JComboBox<VehicleType> vehicleCombo = new JComboBox<>();
         final VehicleLoadCanvasPanel canvas = new VehicleLoadCanvasPanel();
-        final JButton addHereBtn = new JButton("Добавить сюда");
-        final JButton placeAllBtn = new JButton("Разместить всё");
+        final JButton addHereBtn = new JButton(UiText.get("transport", "place.here"));
+        final JButton placeAllBtn = new JButton(UiText.get("transport", "place.all"));
         /** Запрос пользователя: "опция для автозаполнения... для заполнения машины
          *  кофрами в вертикальной ориентации" — см. {@link
          *  VehicleLoadCanvasPanel#autoPlaceAll(Map, boolean)}. */
-        final JCheckBox verticalCheck = new JCheckBox("Вертикально");
-        final JButton clearAllBtn = new JButton("Убрать все");
-        final JButton newVehicleTypeBtn = new JButton("+ Новый тип машины");
+        final JCheckBox verticalCheck = new JCheckBox(UiText.get("transport", "place.upright"));
+        final JButton clearAllBtn = new JButton(UiText.get("transport", "clear"));
+        final JButton newVehicleTypeBtn = new JButton(UiText.get("transport", "vehicle.new"));
         final JPanel wrapper = new JPanel(new BorderLayout(4, 4));
         /** Именованный листенер (не инлайн-лямбда) — {@link #refreshVehicleCombos}
          *  должен уметь временно снять его перед программной перестройкой пунктов
@@ -360,9 +360,7 @@ public class VehicleLoadVisualizerDialog extends JDialog {
             }
             canvas.setVehicle((VehicleType) vehicleCombo.getSelectedItem());
 
-            newVehicleTypeBtn.setToolTipText("Библиотека не предусмотрела нужную машину? Задайте свою прямо здесь —"
-                    + " сохранится в личную библиотеку и сразу станет доступна во всех карточках, можно"
-                    + " предложить в общую на модерацию.");
+            newVehicleTypeBtn.setToolTipText(UiText.get("transport", "vehicle.newTip"));
             newVehicleTypeBtn.addActionListener(e -> createCustomVehicleType(this));
 
             addHereBtn.addActionListener(e -> {
@@ -373,21 +371,15 @@ public class VehicleLoadVisualizerDialog extends JDialog {
                 canvas.addPlacement(sel); // triggers onChanged -> refreshAll()
             });
 
-            placeAllBtn.setToolTipText("Автоматически расставить в эту машину максимум ещё не размещённых"
-                    + " кофров (по всем типам разом, с учётом штабелирования) — простая раскладка рядами,"
-                    + " без ручной подгонки. Заменяет текущую раскладку именно этой машины.");
+            placeAllBtn.setToolTipText(UiText.get("transport", "place.allTip"));
             placeAllBtn.addActionListener(e -> autoPlaceAllInSection(this));
 
             // Состояние читается прямо в autoPlaceAllInSection по клику "Разместить
             // всё" — отдельный слушатель не нужен, галочка ничего не пересчитывает
             // сама по себе.
-            verticalCheck.setToolTipText("Ставить кофры «на попа» (длина торчит вверх, площадь пола — ширина×высота)"
-                    + " вместо обычного лежачего положения — экономит площадь пола ценой высоты кузова."
-                    + " Штабелирование в этом положении не применяется. Тип, который стоя не помещается под"
-                    + " потолок кузова, всё равно ляжет как обычно (со штабелированием).");
+            verticalCheck.setToolTipText(UiText.get("transport", "place.uprightTip"));
 
-            clearAllBtn.setToolTipText("Убрать все размещённые кофры из этой машины"
-                    + " (спросит подтверждение, если что-то уже размещено).");
+            clearAllBtn.setToolTipText(UiText.get("transport", "clear.tip"));
             clearAllBtn.addActionListener(e -> clearAllInSection(this));
 
             // Приём drag-n-drop из палитры слева — кофр падает туда, куда его бросили
@@ -420,19 +412,19 @@ public class VehicleLoadVisualizerDialog extends JDialog {
                 }
             });
 
-            JButton removeBtn = new JButton("Убрать машину");
+            JButton removeBtn = new JButton(UiText.get("transport", "vehicle.remove"));
             removeBtn.addActionListener(e -> removeSection(this));
 
             // Приближение (запрос пользователя) — кнопки для discoverability, Ctrl+колесо
             // тоже работает (см. VehicleLoadCanvasPanel), но не все догадаются держать Ctrl.
             JButton zoomOut = new JButton("−");
-            zoomOut.setToolTipText("Отдалить (Ctrl+колесо мыши тоже работает)");
+            zoomOut.setToolTipText(UiText.get("transport", "zoom.out"));
             zoomOut.addActionListener(e -> canvas.zoomBy(1 / 1.25));
             JButton zoomReset = new JButton("100%");
-            zoomReset.setToolTipText("Сбросить масштаб");
+            zoomReset.setToolTipText(UiText.get("transport", "zoom.reset"));
             zoomReset.addActionListener(e -> canvas.setZoom(1.0));
             JButton zoomIn = new JButton("+");
-            zoomIn.setToolTipText("Приблизить (Ctrl+колесо мыши тоже работает)");
+            zoomIn.setToolTipText(UiText.get("transport", "zoom.in"));
             zoomIn.addActionListener(e -> canvas.zoomBy(1.25));
 
             // ТРИ строки, не одна и не две (баг-репорт со скриншотом: "+ Новый тип
@@ -450,7 +442,7 @@ public class VehicleLoadVisualizerDialog extends JDialog {
             // сидит последней кнопкой в строке действий, обычным FlowLayout-
             // отступом от остальных, без искусственного разрыва.
             JPanel vehicleRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-            vehicleRow.add(new JLabel("Машина:"));
+            vehicleRow.add(new JLabel(UiText.get("transport", "vehicle.label")));
             vehicleRow.add(vehicleCombo);
             vehicleRow.add(newVehicleTypeBtn);
 
@@ -533,17 +525,17 @@ public class VehicleLoadVisualizerDialog extends JDialog {
      *  раскладка. */
     private void autoPlaceAllInSection(VehicleSection section) {
         if (section.canvas.getVehicle() == null) {
-            statusLabel.setText(" Сначала выберите машину для этой карточки.");
+            statusLabel.setText(UiText.get("transport", "vehicle.selectFirst"));
             return;
         }
         if (neededCounts.isEmpty()) {
-            statusLabel.setText(" Нет данных из расчёта — сначала укажите кофры в калькуляторе.");
+            statusLabel.setText(UiText.get("transport", "palette.noCalculation"));
             return;
         }
         if (!section.canvas.getPlacements().isEmpty()) {
             int result = JOptionPane.showConfirmDialog(this,
-                    "Автоматическая раскладка заменит текущее размещение кофров в этой машине. Продолжить?",
-                    "Разместить всё", JOptionPane.YES_NO_OPTION);
+                    UiText.get("transport", "place.replace"),
+                    UiText.get("transport", "place.all"), JOptionPane.YES_NO_OPTION);
             if (result != JOptionPane.YES_OPTION) {
                 return;
             }
@@ -565,8 +557,7 @@ public class VehicleLoadVisualizerDialog extends JDialog {
             String details = leftover.entrySet().stream()
                     .map(e -> e.getKey().getName() + " × " + e.getValue())
                     .collect(Collectors.joining(", "));
-            statusLabel.setText(" Не поместилось в эту машину: " + leftoverTotal + " шт. (" + details
-                    + ") — добавьте ещё одну машину и повторите «Разместить всё».");
+            statusLabel.setText(UiText.get("transport", "place.leftover", leftoverTotal, details));
         }
     }
 
@@ -582,8 +573,8 @@ public class VehicleLoadVisualizerDialog extends JDialog {
             return;
         }
         int result = JOptionPane.showConfirmDialog(this,
-                "Убрать все размещённые кофры из этой машины?",
-                "Убрать все", JOptionPane.YES_NO_OPTION);
+                UiText.get("transport", "clear.confirm"),
+                UiText.get("transport", "clear"), JOptionPane.YES_NO_OPTION);
         if (result != JOptionPane.YES_OPTION) {
             return;
         }
@@ -613,7 +604,7 @@ public class VehicleLoadVisualizerDialog extends JDialog {
         try {
             saved = model.addVehicleType(created);
         } catch (IllegalStateException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Проверка данных", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("transport", "validation"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         refreshVehicleCombos();
@@ -649,7 +640,7 @@ public class VehicleLoadVisualizerDialog extends JDialog {
 
     private JPanel buildPalettePanel() {
         JPanel panel = new JPanel(new BorderLayout(4, 4));
-        panel.setBorder(BorderFactory.createTitledBorder("Кофры (по расчёту)"));
+        panel.setBorder(BorderFactory.createTitledBorder(UiText.get("transport", "palette.title")));
         panel.setPreferredSize(new Dimension(280, 300)); // начальная ширина — растягивается сплиттером (см. constructor)
 
         paletteList.setListData(neededCounts.keySet().toArray(new CaseType[0]));
@@ -664,8 +655,8 @@ public class VehicleLoadVisualizerDialog extends JDialog {
                 JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected,
                         cellHasFocus);
                 if (value instanceof CaseType t) {
-                    label.setText(t.getName() + "  (нужно: " + neededCounts.get(t)
-                            + ", осталось: " + remainingFor(t) + ")");
+                    label.setText(UiText.get("transport", "palette.item",
+                            t.getName(), neededCounts.get(t), remainingFor(t)));
                     label.setIcon(new ColorSwatchIcon(t.isCarriesCabinets()
                             ? VehicleLoadCanvasPanel.COLOR_CARRIES_CABINETS : VehicleLoadCanvasPanel.COLOR_OTHER));
                 }
@@ -699,15 +690,13 @@ public class VehicleLoadVisualizerDialog extends JDialog {
         paletteSummaryLabel.setFont(paletteSummaryLabel.getFont().deriveFont(java.awt.Font.BOLD));
         top.add(paletteSummaryLabel);
         if (neededCounts.isEmpty()) {
-            top.add(UiKit.muted("Нет данных из расчёта — сначала укажите кофры"
-                    + " с количеством больше нуля в калькуляторе."));
+            top.add(UiKit.muted(UiText.get("transport", "palette.empty")));
         }
         panel.add(top, BorderLayout.NORTH);
         panel.add(new JScrollPane(paletteList), BorderLayout.CENTER);
 
         if (!neededCounts.isEmpty()) {
-            panel.add(UiKit.muted("Перетащите тип на нужную машину (или выберите здесь"
-                    + " и нажмите «Добавить сюда» в её карточке)."), BorderLayout.SOUTH);
+            panel.add(UiKit.muted(UiText.get("transport", "palette.hint")), BorderLayout.SOUTH);
         }
         return panel;
     }
@@ -743,8 +732,8 @@ public class VehicleLoadVisualizerDialog extends JDialog {
         bottom.setLayout(new BoxLayout(bottom, BoxLayout.Y_AXIS));
 
         JPanel legend = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 2));
-        legend.add(legendEntry("Кабинеты", VehicleLoadCanvasPanel.COLOR_CARRIES_CABINETS));
-        legend.add(legendEntry("Коммутация / прочее", VehicleLoadCanvasPanel.COLOR_OTHER));
+        legend.add(legendEntry(UiText.get("transport", "legend.cabinets"), VehicleLoadCanvasPanel.COLOR_CARRIES_CABINETS));
+        legend.add(legendEntry(UiText.get("transport", "legend.other"), VehicleLoadCanvasPanel.COLOR_OTHER));
         bottom.add(legend);
 
         // Баг-репорт со скриншотом: обычный однострочный JLabel (через UiKit.muted без
@@ -752,19 +741,14 @@ public class VehicleLoadVisualizerDialog extends JDialog {
         // включает перенос ТОЛЬКО если строка сама начинается с "<html>" (см. её javadoc),
         // а её встроенная ширина (220px) рассчитана на узкие боковые панели, не на широкую
         // нижнюю плашку этого диалога — оборачиваем сами с более подходящей шириной.
-        JLabel hint = new JLabel("<html><div style='width:900px'>Перетащите кофр мышью (за пределы кузова"
-                + " или на чужой кофр — не встанет, прилипание к соседним кофрам — переключатель в окне"
-                + " калькулятора). R — повернуть на 90°. Delete — убрать один уровень штабеля (или сам кофр,"
-                + " если уровень один). Кофр того же типа, брошенный почти точно на другой такой же — уходит"
-                + " в штабель. ПКМ по кофру — примечание менеджера (показывается под именем кофра)."
-                + " Ctrl+колесо мыши — приблизить/отдалить.</div></html>");
+        JLabel hint = new JLabel(UiText.get("transport", "layout.help"));
         hint.setForeground(Palette.MUTED);
         bottom.add(hint);
 
         JPanel statusRow = new JPanel(new BorderLayout());
         statusRow.add(statusLabel, BorderLayout.WEST);
         JPanel closeRow = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(UiText.get("transport", "close"));
         close.addActionListener(e -> dispose());
         closeRow.add(close);
         statusRow.add(closeRow, BorderLayout.EAST);
@@ -792,11 +776,11 @@ public class VehicleLoadVisualizerDialog extends JDialog {
                 .flatMap(s -> s.canvas.getPlacements().stream())
                 .mapToInt(p -> p.stackCount)
                 .sum();
-        statusLabel.setText(" Размещено кофров всего: " + placedTotal + " (машин: " + sections.size() + ")");
+        statusLabel.setText(UiText.get("transport", "layout.placed", placedTotal, sections.size()));
 
         int totalNeeded = neededCounts.values().stream().mapToInt(Integer::intValue).sum();
         int totalRemaining = neededCounts.keySet().stream().mapToInt(this::remainingFor).sum();
-        paletteSummaryLabel.setText(" Осталось разместить: " + totalRemaining + " из " + totalNeeded);
+        paletteSummaryLabel.setText(UiText.get("transport", "layout.remaining", totalRemaining, totalNeeded));
 
         CaseType sel = paletteList.getSelectedValue();
         boolean canAdd = sel != null && remainingFor(sel) > 0;

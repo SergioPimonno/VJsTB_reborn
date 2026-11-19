@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.VehicleType;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -37,7 +38,7 @@ public class VehicleTypeDialog extends JDialog {
     private VehicleType result;
 
     public VehicleTypeDialog(Window owner, VehicleType existing) {
-        super(owner, existing == null ? "Новый тип машины" : "Редактирование типа машины",
+        super(owner, existing == null ? UiText.get("transport", "vehicle.newTitle") : UiText.get("transport", "vehicle.editTitle"),
                 ModalityType.APPLICATION_MODAL);
         existingId = existing != null ? existing.getId() : null;
         if (existing != null) {
@@ -53,16 +54,16 @@ public class VehicleTypeDialog extends JDialog {
 
         JPanel top = new JPanel();
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
-        top.add(row("Название", nameField));
-        top.add(row("Длина кузова, мм", cargoLengthSpinner));
-        top.add(row("Ширина кузова, мм", cargoWidthSpinner));
-        top.add(row("Высота кузова, мм", cargoHeightSpinner));
-        top.add(row("Грузоподъёмность, кг", payloadSpinner));
+        top.add(row(UiText.get("transport", "name"), nameField));
+        top.add(row(UiText.get("transport", "vehicle.length"), cargoLengthSpinner));
+        top.add(row(UiText.get("transport", "vehicle.width"), cargoWidthSpinner));
+        top.add(row(UiText.get("transport", "vehicle.height"), cargoHeightSpinner));
+        top.add(row(UiText.get("transport", "vehicle.payload"), payloadSpinner));
         content.add(top, BorderLayout.NORTH);
 
-        JButton ok = new JButton("Сохранить");
+        JButton ok = new JButton(UiText.get("transport", "save"));
         ok.addActionListener(e -> onOk());
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(UiText.get("transport", "cancel"));
         cancel.addActionListener(e -> {
             result = null;
             dispose();
@@ -94,7 +95,7 @@ public class VehicleTypeDialog extends JDialog {
     private void onOk() {
         String name = nameField.getText().trim();
         if (name.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Укажите название машины", "Проверка данных",
+            JOptionPane.showMessageDialog(this, UiText.get("transport", "vehicle.nameRequired"), UiText.get("transport", "validation"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }

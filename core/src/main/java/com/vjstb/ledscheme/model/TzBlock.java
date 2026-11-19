@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.model;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -47,17 +48,17 @@ public class TzBlock {
 
     /** Колонка таблицы. */
     public enum Column {
-        NUMBER("№"), NAME("Название"), SURFACE_NAME("Surface name"), RESOLUTION("Разрешение(px)"),
-        WIDTH("Ширина, px"), HEIGHT("Высота, px"), NOTES("Примечания");
+        NUMBER("briefColumn.number"), NAME("briefColumn.name"), SURFACE_NAME("briefColumn.surface_name"), RESOLUTION("briefColumn.resolution"),
+        WIDTH("briefColumn.width"), HEIGHT("briefColumn.height"), NOTES("briefColumn.notes");
 
-        private final String title;
+        private final String labelKey;
 
-        Column(String title) {
-            this.title = title;
+        Column(String labelKey) {
+            this.labelKey = labelKey;
         }
 
         public String title() {
-            return title;
+            return UiText.get("sceneMedia", labelKey);
         }
     }
 

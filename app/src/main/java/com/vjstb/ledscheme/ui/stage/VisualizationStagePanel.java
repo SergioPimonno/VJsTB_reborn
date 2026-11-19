@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui.stage;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.CanvasPlacement;
 import com.vjstb.ledscheme.model.ContentCanvas;
@@ -30,7 +31,12 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.io.File;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Function;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -84,9 +90,9 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
     private final JComboBox<ContentCanvas> canvasCombo = new JComboBox<>();
     private final JComboBox<Screen> addScreenCombo = new JComboBox<>();
 
-    private final JCheckBox largeGridNamesCheck = new JCheckBox("Крупные имена гридов");
-    private final JCheckBox dropShadowCheck = new JCheckBox("Тень текста");
-    private final JButton textColorBtn = new JButton("Цвет текста");
+    private final JCheckBox largeGridNamesCheck = new JCheckBox(UiText.get("sceneMediaUi", "masks.largeNames"));
+    private final JCheckBox dropShadowCheck = new JCheckBox(UiText.get("sceneMediaUi", "masks.shadow"));
+    private final JButton textColorBtn = new JButton(UiText.get("sceneMediaUi", "masks.textColor"));
     private Color currentTextColor = Color.WHITE;
     /** Подавляет обратные вызовы в AppModel при программной синхронизации контролов
      *  глобальных настроек маски под смену выбранного канваса (см. syncCanvasMaskSettingsControls) —
@@ -135,10 +141,7 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
     private JPanel buildPreviewResolutionBar() {
         JComboBox<MaskPreviewResolution> combo = new JComboBox<>(MaskPreviewResolution.values());
         combo.setSelectedItem(MaskPreviewResolution.fromName(settings.activeProfile().getMaskPreviewResolution()));
-        combo.setToolTipText("<html>Как «Resolution» в After Effects: «Авто» — маски рисуются в размере"
-                + " отображения;<br>дробь — в доле реального разрешения (видно, что теряется при уменьшении)."
-                + "<br>Превью одного экрана больше ~64 Мпикс автоматически понижается до следующей дроби."
-                + "<br>На экспорт не влияет — файлы всегда пишутся в полном разрешении.</html>");
+        combo.setToolTipText(UiText.get("sceneMediaUi", "masks.previewHint"));
         combo.addActionListener(e -> {
             MaskPreviewResolution r = (MaskPreviewResolution) combo.getSelectedItem();
             if (r != null && !r.name().equals(settings.activeProfile().getMaskPreviewResolution())) {
@@ -146,7 +149,7 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
             }
         });
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        bar.add(new JLabel("Разрешение превью:"));
+        bar.add(new JLabel(UiText.get("sceneMediaUi", "masks.previewResolution")));
         bar.add(combo);
         return bar;
     }
@@ -155,8 +158,8 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
     private void editPlacementTransform() {
         int row = placementsTable.getSelectedRow();
         if (currentCanvas == null || row < 0 || row >= currentCanvas.getPlacements().size()) {
-            JOptionPane.showMessageDialog(this, "Выберите строку (размещённый экран) в таблице ниже",
-                    "Нет выбранного экрана", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.selectPlacement"),
+                    UiText.get("sceneMediaUi", "masks.noScreen"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         CanvasPlacement pl = currentCanvas.getPlacements().get(row);
@@ -166,18 +169,18 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
         com.vjstb.ledscheme.ui.MathFields.enableExpressions(h);
         JComboBox<Integer> rot = new JComboBox<>(new Integer[]{0, 90, 180, 270});
         rot.setSelectedItem(pl.getRotation());
-        javax.swing.JCheckBox fx = new javax.swing.JCheckBox("Зеркало по горизонтали", pl.isFlipX());
-        javax.swing.JCheckBox fy = new javax.swing.JCheckBox("Зеркало по вертикали", pl.isFlipY());
+        javax.swing.JCheckBox fx = new javax.swing.JCheckBox(UiText.get("sceneMediaUi", "masks.flipX"), pl.isFlipX());
+        javax.swing.JCheckBox fy = new javax.swing.JCheckBox(UiText.get("sceneMediaUi", "masks.flipY"), pl.isFlipY());
         JPanel form = new JPanel(new java.awt.GridLayout(0, 2, 8, 6));
-        form.add(new JLabel("Участок канваса: ширина, px (0 = как маска)"));
+        form.add(new JLabel(UiText.get("sceneMediaUi", "masks.regionWidth")));
         form.add(w);
-        form.add(new JLabel("Участок канваса: высота, px (0 = как маска)"));
+        form.add(new JLabel(UiText.get("sceneMediaUi", "masks.regionHeight")));
         form.add(h);
-        form.add(new JLabel("Поворот контента, °"));
+        form.add(new JLabel(UiText.get("sceneMediaUi", "masks.rotation")));
         form.add(rot);
         form.add(fx);
         form.add(fy);
-        if (JOptionPane.showConfirmDialog(this, form, "Трансформация контента на экране", JOptionPane.OK_CANCEL_OPTION,
+        if (JOptionPane.showConfirmDialog(this, form, UiText.get("sceneMediaUi", "masks.screenTransform"), JOptionPane.OK_CANCEL_OPTION,
                 JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
             return;
         }
@@ -218,9 +221,9 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
         });
 
         JPanel canvasRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        canvasRow.add(new JLabel("Канвас:"));
+        canvasRow.add(new JLabel(UiText.get("sceneMediaUi", "masks.canvasLabel")));
         canvasRow.add(canvasCombo);
-        JTextField nameField = new JTextField("Резолюм 1080p", 14);
+        JTextField nameField = new JTextField(UiText.get("sceneMediaUi", "masks.default1080"), 14);
         // 2026-09-30 (запрос «убрать ограничение 16k», решение D7): предел спиннеров — 30000
         // (MaskLimits.MAX_SIDE_PX, предел композиции After Effects) вместо 16384; сторона
         // ≥ 16384 — только предупреждение (строка ниже + подтверждение при создании/изменении).
@@ -233,31 +236,31 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
         canvasSizeHintLabel.setAlignmentX(LEFT_ALIGNMENT);
         canvasSizeHintLabel.setVisible(false);
         installCanvasSizeHint(wSpin, hSpin);
-        canvasRow.add(new JLabel("Имя"));
+        canvasRow.add(new JLabel(UiText.get("sceneMediaUi", "masks.name")));
         canvasRow.add(nameField);
-        canvasRow.add(new JLabel("Ширина, px"));
+        canvasRow.add(new JLabel(UiText.get("sceneMediaUi", "masks.width")));
         canvasRow.add(wSpin);
-        canvasRow.add(new JLabel("Высота, px"));
+        canvasRow.add(new JLabel(UiText.get("sceneMediaUi", "masks.height")));
         canvasRow.add(hSpin);
-        JButton addCanvasBtn = new JButton("+ Новый канвас");
+        JButton addCanvasBtn = new JButton(UiText.get("sceneMediaUi", "masks.newCanvas"));
         addCanvasBtn.addActionListener(e -> {
             int nw = (Integer) wSpin.getValue();
             int nh = (Integer) hSpin.getValue();
-            if (MaskLimits.isLarge(nw, nh) && !MaskLimits.exceedsMax(nw, nh) && !confirmText("Большой канвас",
-                    "Сторона канваса ≥ " + MaskLimits.WARN_SIDE_PX + " px:",
-                    largeCanvasDetails(nw, nh), "Всё равно создать канвас?")) {
+            if (MaskLimits.isLarge(nw, nh) && !MaskLimits.exceedsMax(nw, nh) && !confirmText(UiText.get("sceneMediaUi", "masks.largeCanvas"),
+                    UiText.get("sceneMediaUi", "masks.largeSide", MaskLimits.WARN_SIDE_PX),
+                    largeCanvasDetails(nw, nh), UiText.get("sceneMediaUi", "masks.createAnyway"))) {
                 return;
             }
             try {
                 ContentCanvas c = model.addCanvas(nameField.getText().trim().isEmpty()
-                                ? "Канвас" : nameField.getText().trim(),
+                                ? UiText.get("sceneMediaUi", "masks.canvas") : nameField.getText().trim(),
                         (Integer) wSpin.getValue(), (Integer) hSpin.getValue());
                 currentCanvas = c;
             } catch (RuntimeException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("sceneMediaUi", "masks.error"), JOptionPane.ERROR_MESSAGE);
             }
         });
-        JButton resizeBtn = new JButton("Применить размер/имя");
+        JButton resizeBtn = new JButton(UiText.get("sceneMediaUi", "masks.applySize"));
         resizeBtn.addActionListener(e -> {
             if (currentCanvas == null) return;
             // Запрос 2026-09-30: если НОВЫЙ размер обрежет уже размещённые маски -- предупредить
@@ -273,7 +276,7 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
             if (!willCrop.isEmpty() || large) {
                 StringBuilder details = new StringBuilder();
                 if (!willCrop.isEmpty()) {
-                    details.append("Маски выйдут за границы канваса и в его экспорте будут обрезаны:\n")
+                    details.append(UiText.get("sceneMediaUi", "masks.croppedList"))
                             .append(CanvasFit.describe(willCrop).replaceAll("(?m)^", "    "));
                 }
                 if (large) {
@@ -282,22 +285,21 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
                     }
                     details.append(largeCanvasDetails(nw, nh));
                 }
-                if (!confirmText(willCrop.isEmpty() ? "Большой канвас" : "Новый размер канваса обрежет маски",
-                        "Новый размер канваса " + nw + "×" + nh + " px:", details.toString(),
-                        "Всё равно применить размер?")) {
+                if (!confirmText(willCrop.isEmpty() ? UiText.get("sceneMediaUi", "masks.largeCanvas") : UiText.get("sceneMediaUi", "masks.cropTitle"),
+                        UiText.get("sceneMediaUi", "masks.newSize", nw, nh), details.toString(),
+                        UiText.get("sceneMediaUi", "masks.applyAnyway"))) {
                     return;
                 }
             }
             try {
                 model.updateCanvas(currentCanvas, nameField.getText().trim(), nw, nh);
             } catch (RuntimeException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("sceneMediaUi", "masks.error"), JOptionPane.ERROR_MESSAGE);
             }
         });
-        JButton deleteCanvasBtn = new JButton("Удалить канвас");
+        JButton deleteCanvasBtn = new JButton(UiText.get("sceneMediaUi", "masks.deleteCanvas"));
         deleteCanvasBtn.addActionListener(e -> {
-            if (currentCanvas != null && JOptionPane.showConfirmDialog(this, "Удалить канвас «"
-                    + currentCanvas.getName() + "»?", "Подтверждение", JOptionPane.OK_CANCEL_OPTION)
+            if (currentCanvas != null && JOptionPane.showConfirmDialog(this, UiText.get("sceneMediaUi", "masks.confirmDelete", currentCanvas.getName()), UiText.get("sceneMediaUi", "masks.confirm"), JOptionPane.OK_CANCEL_OPTION)
                     == JOptionPane.OK_OPTION) {
                 model.deleteCanvas(currentCanvas);
                 currentCanvas = null;
@@ -326,14 +328,14 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
                 return this;
             }
         });
-        JButton addScreenBtn = new JButton("+ Разместить экран в канвасе");
+        JButton addScreenBtn = new JButton(UiText.get("sceneMediaUi", "masks.placeScreen"));
         addScreenBtn.addActionListener(e -> {
             Screen sel = (Screen) addScreenCombo.getSelectedItem();
             if (currentCanvas != null && sel != null) {
                 model.addScreenToCanvas(currentCanvas, sel.getId(), 0, 0);
             }
         });
-        JButton removeSelectedBtn = new JButton("Убрать выбранный грид (строку) из канваса");
+        JButton removeSelectedBtn = new JButton(UiText.get("sceneMediaUi", "masks.removeGrid"));
         removeSelectedBtn.addActionListener(e -> {
             int row = placementsTable.getSelectedRow();
             if (currentCanvas == null || row < 0 || row >= currentCanvas.getPlacements().size()) {
@@ -343,19 +345,18 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
             model.removePlacement(currentCanvas, pl.getId());
         });
         JPanel placeRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        placeRow.add(new JLabel("Добавить экран:"));
+        placeRow.add(new JLabel(UiText.get("sceneMediaUi", "masks.addScreen")));
         placeRow.add(addScreenCombo);
         placeRow.add(addScreenBtn);
         placeRow.add(removeSelectedBtn);
-        JButton transformBtn = new JButton("Трансформация контента");
-        transformBtn.setToolTipText("<html>Для режима слоя «По канвасу»: какой участок канваса видит выбранный экран<br>"
-                + "(масштаб), поворот контента на экране и зеркала. На маску и её экспорт не влияет.</html>");
+        JButton transformBtn = new JButton(UiText.get("sceneMediaUi", "masks.transform"));
+        transformBtn.setToolTipText(UiText.get("sceneMediaUi", "masks.transformHint"));
         transformBtn.addActionListener(e -> editPlacementTransform());
         placeRow.add(transformBtn);
         controls.add(placeRow);
 
         textColorBtn.addActionListener(e -> {
-            Color chosen = JColorChooser.showDialog(this, "Цвет имени грида", currentTextColor);
+            Color chosen = JColorChooser.showDialog(this, UiText.get("sceneMediaUi", "masks.nameColor"), currentTextColor);
             if (chosen != null) {
                 currentTextColor = chosen;
                 pushCanvasMaskSettings();
@@ -363,7 +364,7 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
         });
         largeGridNamesCheck.addActionListener(e -> pushCanvasMaskSettings());
         dropShadowCheck.addActionListener(e -> pushCanvasMaskSettings());
-        JButton logoPrefsBtn = new JButton("Логотип маски (в «Настройках»)");
+        JButton logoPrefsBtn = new JButton(UiText.get("sceneMediaUi", "masks.logoSettings"));
         logoPrefsBtn.addActionListener(e -> com.vjstb.ledscheme.ui.SettingsDialog.open(
                 SwingUtilities.getWindowAncestor(this), settings, com.vjstb.ledscheme.ui.SettingsDialog.EXPORT));
         JPanel maskGlobalsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
@@ -412,28 +413,23 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
         body.add(UiKit.vgap(4));
         JPanel folderRow = new JPanel(new BorderLayout(6, 0));
         folderField.setEditable(false);
-        JButton chooseFolderBtn = new JButton("Папка");
+        JButton chooseFolderBtn = new JButton(UiText.get("sceneMediaUi", "masks.folder"));
         chooseFolderBtn.addActionListener(e -> chooseFolder());
         folderRow.add(folderField, BorderLayout.CENTER);
         folderRow.add(chooseFolderBtn, BorderLayout.EAST);
-        body.add(UiKit.section("Папка для масок/пресетов", folderRow));
+        body.add(UiKit.section(UiText.get("sceneMediaUi", "masks.outputFolder"), folderRow));
 
         JPanel exportRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
-        JButton exportMasks = new JButton("Экспорт масок (экраны + канвасы)");
+        JButton exportMasks = new JButton(UiText.get("sceneMediaUi", "masks.exportMasks"));
         exportMasks.addActionListener(e -> exportMasks());
-        JButton exportSelectedCanvas = new JButton("Экспорт текущего канваса");
-        exportSelectedCanvas.setToolTipText("Маска только ВЫБРАННОГО сейчас в списке выше канваса (плюс маски"
-                + " экранов, размещённых именно на нём) — без остальных канвасов и сцен проекта, в отличие от"
-                + " «Экспорт масок» (та выгружает всё сразу).");
+        JButton exportSelectedCanvas = new JButton(UiText.get("sceneMediaUi", "masks.exportCanvas"));
+        exportSelectedCanvas.setToolTipText(UiText.get("sceneMediaUi", "masks.exportCanvasHint"));
         exportSelectedCanvas.addActionListener(e -> exportSelectedCanvasMask());
-        JButton exportResolume = new JButton("Экспорт под Resolume");
+        JButton exportResolume = new JButton(UiText.get("sceneMediaUi", "masks.exportResolume"));
         exportResolume.addActionListener(e -> exportResolumePreset());
-        JButton exportAfterEffects = new JButton("Экспорт под After Effects");
+        JButton exportAfterEffects = new JButton(UiText.get("sceneMediaUi", "masks.exportAe"));
         exportAfterEffects.addActionListener(e -> exportAfterEffectsPreset());
-        exportAfterEffects.setToolTipText("По .jsx-скрипту на каждый канвас текущей сцены — при запуске в AE"
-                + " (File → Scripts → Run Script File) создаёт композицию размером с канвас, в ней по прекомпозиции"
-                + " на каждый экран (внутри — PNG-маска экрана) и guide-слои с маской пустот и разметкой"
-                + " координат. Все PNG сохраняются рядом со скриптом.");
+        exportAfterEffects.setToolTipText(UiText.get("sceneMediaUi", "masks.exportAeHint"));
         exportRow.add(exportMasks);
         exportRow.add(exportSelectedCanvas);
         exportRow.add(exportResolume);
@@ -500,7 +496,7 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
             Project project = model.getCurrentProject();
             folderField.setText(project != null
                     ? OutputPaths.defaultFolder(project, model.getCurrentScene(), settings).getAbsolutePath()
-                    : "(сначала выберите проект)");
+                    : UiText.get("sceneMediaUi", "masks.chooseProjectHint"));
         }
     }
 
@@ -515,8 +511,7 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
             canvasOverflowLabel.setText("");
             return;
         }
-        canvasOverflowLabel.setText("<html>⚠ Канвас меньше размещённых в нём масок — в экспорте канваса они"
-                + " будут обрезаны: " + CanvasFit.describe(over).replace("\n", "; ") + "</html>");
+        canvasOverflowLabel.setText(UiText.get("sceneMediaUi", "masks.overflow", CanvasFit.describe(over).replace("\n", "; ")));
         canvasOverflowLabel.setVisible(true);
     }
 
@@ -568,9 +563,7 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
     }
 
     private static String largeCanvasDetails(int w, int h) {
-        return w + "×" + h + " px — сторона ≥ " + MaskLimits.WARN_SIDE_PX + " px. Маски такого размера экспортируются"
-                + " (потоково, без ограничения 16k), но не все медиасерверы и видеокарты их откроют:"
-                + " Resolume и многие плееры ограничены 16384 px на сторону.";
+        return UiText.get("sceneMediaUi", "masks.largeDetails", w, h, MaskLimits.WARN_SIDE_PX);
     }
 
     /** Подтверждение с прокручиваемым списком (предупреждения про обрезку масок). */
@@ -619,10 +612,15 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
          *  — одинаково во всех канвасах). «Сетка» — по-прежнему рамки кабинетов (showGrid),
          *  не путать с «Экран-сетка». */
         private final String[] columns = {
-                "Экран", "Кабинет X,px", "Кабинет Y,px", "Колонн", "Строк",
-                "X,px", "Y,px", "Имя", "Фон",
-                "Экран-сетка", "Высота ×",
-                "Сетка", "Плашка", "Разрешение", "Номера", "Круг", "Крест", "Угол", "Лого"
+                UiText.get("sceneMediaUi", "masks.screen"), UiText.get("sceneMediaUi", "masks.cabinetX"),
+                UiText.get("sceneMediaUi", "masks.cabinetY"), UiText.get("sceneMediaUi", "masks.columns"),
+                UiText.get("sceneMediaUi", "masks.rows"), "X,px", "Y,px", UiText.get("sceneMediaUi", "masks.name"),
+                UiText.get("sceneMediaUi", "masks.background"), UiText.get("sceneMediaUi", "masks.mesh"),
+                UiText.get("sceneMediaUi", "masks.heightFactor"), UiText.get("sceneMediaUi", "masks.grid"),
+                UiText.get("sceneMediaUi", "masks.plate"), UiText.get("sceneMediaUi", "masks.resolution"),
+                UiText.get("sceneMediaUi", "masks.numbers"), UiText.get("sceneMediaUi", "masks.circle"),
+                UiText.get("sceneMediaUi", "masks.cross"), UiText.get("sceneMediaUi", "masks.corner"),
+                UiText.get("sceneMediaUi", "masks.logo")
         };
 
         private List<CanvasPlacement> placements() {
@@ -816,15 +814,13 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
                 if (!isSelected) {
                     setForeground(new Color(0xf85149));
                 }
-                setToolTipText("Маска " + geo.sizeLabel() + " — сторона больше " + MaskLimits.MAX_SIDE_PX
-                        + " px: при экспорте этот экран будет пропущен (предел After Effects).");
+                setToolTipText(UiText.get("sceneMediaUi", "masks.tooLarge", geo.sizeLabel(), MaskLimits.MAX_SIDE_PX));
             } else if (MaskLimits.isLarge(geo.width(), geo.height())) {
                 setText("⚠ " + value);
                 if (!isSelected) {
                     setForeground(Palette.WARN);
                 }
-                setToolTipText("Маска " + geo.sizeLabel() + " — сторона ≥ " + MaskLimits.WARN_SIDE_PX
-                        + " px: не все медиасерверы/GPU откроют такой файл.");
+                setToolTipText(UiText.get("sceneMediaUi", "masks.largeMask", geo.sizeLabel(), MaskLimits.WARN_SIDE_PX));
             }
             return this;
         }
@@ -859,7 +855,7 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
     private void chooseFolder() {
         JFileChooser fc = new JFileChooser();
         fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        fc.setDialogTitle("Выберите папку");
+        fc.setDialogTitle(UiText.get("sceneMediaUi", "masks.chooseFolder"));
         // Баг-репорт: с настроенной папкой экспорта по умолчанию в «Предпочтения →
         // Экспорт» диалог всё равно открывался в Documents — chosenFolder тут пуст,
         // пока пользователь ХОТЬ РАЗ не выбрал папку САМ в этой сессии, поэтому
@@ -875,20 +871,83 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
         }
     }
 
+    private boolean englishExportNames() {
+        return settings != null && settings.getSettings().isEnglishExportNames();
+    }
+
+    /** Reserve names in project order even for a single canvas, so separate exports agree. */
+    static final class SceneExportNames {
+        final String sceneName;
+        final Map<String, String> screens = new HashMap<>();
+        final Map<String, String> canvases = new HashMap<>();
+
+        private SceneExportNames(String sceneName) {
+            this.sceneName = sceneName;
+        }
+
+        static Map<Scene, SceneExportNames> forProject(Project project, AppModel model, boolean english) {
+            Map<Scene, SceneExportNames> result = new HashMap<>();
+            Set<String> sceneNames = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+            Set<String> fileStems = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+            for (Scene scene : project.getScenes()) {
+                String prefix = reserve(OutputPaths.name(scene.getName(), english), sceneNames, List::of);
+                SceneExportNames names = new SceneExportNames(prefix);
+                result.put(scene, names);
+                for (Screen screen : model.screensWithSurfaces(scene)) {
+                    String alias = reserve(OutputPaths.name(screen.getName(), english), fileStems,
+                            n -> List.of(prefix + "_" + n + "_" + OutputPaths.term(english, "Маска", "Mask")));
+                    names.screens.put(screen.getId(), alias);
+                }
+                for (ContentCanvas canvas : scene.getCanvases()) {
+                    String alias = reserve(OutputPaths.name(canvas.getName(), english), fileStems, n -> List.of(
+                            prefix + "_" + OutputPaths.term(english, "канвас", "Canvas") + "_" + n,
+                            prefix + "_" + n + "_" + OutputPaths.term(english, "Пустоты", "Gaps"),
+                            prefix + "_" + n + "_" + OutputPaths.term(english, "Разметка", "Layout"),
+                            "AE_" + prefix + "_" + n + ".jsx", "Resolume_" + prefix + "_" + n + ".xml"));
+                    names.canvases.put(canvas.getId(), alias);
+                }
+            }
+            return result;
+        }
+
+        private static String reserve(String base, Set<String> used, Function<String, List<String>> stems) {
+            String candidate = base;
+            for (int i = 2; ; i++) {
+                List<String> keys = stems.apply(candidate);
+                if (keys.stream().noneMatch(used::contains)) {
+                    used.addAll(keys);
+                    return candidate;
+                }
+                candidate = base + " (" + i + ")";
+            }
+        }
+
+        String screenName(Screen screen) {
+            return screens.get(screen.getId());
+        }
+
+        String canvasName(ContentCanvas canvas) {
+            return canvases.get(canvas.getId());
+        }
+    }
+
     /** Файлы масок экранов сцены — общий для {@link #exportMasks()} и
      *  {@link #exportSelectedCanvasMask()} (одинаковые имена файлов). */
-    private void addScreenMask(MaskExportSet set, Scene scene, Screen scr, boolean labelWithScene) {
+    private void addScreenMask(MaskExportSet set, Scene scene, Screen scr, boolean labelWithScene,
+                               SceneExportNames names, boolean english) {
         CabinetType type = model.typeOf(scr);
         MaskImage img = MaskImage.screen(scr, type, model.getWorkspace(),
                 PixelGridRenderer.GridRenderOptions.defaultForScreen(scr));
-        String fname = OutputPaths.sanitize(scene.getName()) + "_" + OutputPaths.sanitize(scr.getName())
-                + "_Маска_" + img.width() + "x" + img.height() + ".png";
+        String fname = AfterEffectsJsxWriter.maskFilenameForName(names.sceneName, names.screenName(scr),
+                img.width(), img.height(), english);
         set.add(fname, MaskExportSet.screenLabel(scene, scr, labelWithScene), img);
     }
 
-    private void addCanvasMask(MaskExportSet set, Scene scene, ContentCanvas c, boolean labelWithScene) {
+    private void addCanvasMask(MaskExportSet set, Scene scene, ContentCanvas c, boolean labelWithScene,
+                               SceneExportNames names, boolean english) {
         MaskImage img = MaskImage.canvas(c, scene, model, settings);
-        String fname = OutputPaths.sanitize(scene.getName()) + "_канвас_" + OutputPaths.sanitize(c.getName())
+        String fname = names.sceneName + "_" + OutputPaths.term(english, "канвас", "Canvas")
+                + "_" + names.canvasName(c)
                 + "_" + img.width() + "x" + img.height() + ".png";
         set.add(fname, MaskExportSet.canvasLabel(scene, c, labelWithScene), img);
     }
@@ -905,28 +964,30 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
     private void exportMasks() {
         Project project = model.getCurrentProject();
         if (project == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите проект", "Нет проекта", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.chooseProject"), UiText.get("sceneMediaUi", "masks.noProject"), JOptionPane.WARNING_MESSAGE);
             return;
         }
+        boolean english = englishExportNames();
+        Map<Scene, SceneExportNames> names = SceneExportNames.forProject(model.getCurrentProject(), model, english);
         MaskExportSet set = new MaskExportSet();
         try {
             for (Scene scene : project.getScenes()) {
                 for (Screen scr : model.screensWithSurfaces(scene)) {
-                    addScreenMask(set, scene, scr, true);
+                    addScreenMask(set, scene, scr, true, names.get(scene), english);
                 }
                 for (ContentCanvas c : scene.getCanvases()) {
-                    addCanvasMask(set, scene, c, true);
+                    addCanvasMask(set, scene, c, true, names.get(scene), english);
                 }
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Ошибка формирования масок: " + ex.getMessage(), "Ошибка",
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.failed", ex.getMessage()), UiText.get("sceneMediaUi", "masks.error"),
                     JOptionPane.ERROR_MESSAGE);
             return;
         }
-        if (!confirmExport(project.getScenes(), null, true, set, "Всё равно экспортировать?")) {
+        if (!confirmExport(project.getScenes(), null, true, set, UiText.get("sceneMediaUi", "masks.exportAnyway"))) {
             return;
         }
-        showMaskPreviewDialog("Предпросмотр масок (экраны + канвасы)", set);
+        showMaskPreviewDialog(UiText.get("sceneMediaUi", "masks.previewTitle"), set);
     }
 
     /** Маски ТОЛЬКО выбранного сейчас канваса ({@link #currentCanvas}) + маски
@@ -938,33 +999,35 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
      *  файлов и то же превью-перед-сохранением, что и у {@link #exportMasks()}. */
     private void exportSelectedCanvasMask() {
         if (currentCanvas == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите канвас", "Нет канваса", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.chooseCanvas"), UiText.get("sceneMediaUi", "masks.noCanvas"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         Scene scene = model.getCurrentScene();
         if (scene == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите сцену", "Нет сцены", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.chooseScene"), UiText.get("sceneMediaUi", "masks.noScene"), JOptionPane.WARNING_MESSAGE);
             return;
         }
+        boolean english = englishExportNames();
+        Map<Scene, SceneExportNames> names = SceneExportNames.forProject(model.getCurrentProject(), model, english);
         MaskExportSet set = new MaskExportSet();
         try {
-            addCanvasMask(set, scene, currentCanvas, false);
+            addCanvasMask(set, scene, currentCanvas, false, names.get(scene), english);
             for (CanvasPlacement placement : currentCanvas.getPlacements()) {
                 Screen scr = screenById(placement.getScreenId());
                 if (scr == null) {
                     continue; // экран с тех пор удалён из сцены -- та же защита, что и в exportMasks()
                 }
-                addScreenMask(set, scene, scr, false);
+                addScreenMask(set, scene, scr, false, names.get(scene), english);
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Ошибка формирования масок: " + ex.getMessage(), "Ошибка",
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.failed", ex.getMessage()), UiText.get("sceneMediaUi", "masks.error"),
                     JOptionPane.ERROR_MESSAGE);
             return;
         }
-        if (!confirmExport(List.of(scene), List.of(currentCanvas), false, set, "Всё равно экспортировать?")) {
+        if (!confirmExport(List.of(scene), List.of(currentCanvas), false, set, UiText.get("sceneMediaUi", "masks.exportAnyway"))) {
             return;
         }
-        showMaskPreviewDialog("Предпросмотр маски канваса «" + currentCanvas.getName() + "»", set);
+        showMaskPreviewDialog(UiText.get("sceneMediaUi", "masks.canvasPreviewTitle", currentCanvas.getName()), set);
     }
 
     /** Отдельная кнопка-пресет (не входит в общий пакет и НЕ генерирует маску —
@@ -979,18 +1042,18 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
     private void exportResolumePreset() {
         Scene scene = model.getCurrentScene();
         if (scene == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите сцену", "Нет сцены", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.chooseScene"), UiText.get("sceneMediaUi", "masks.noScene"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (scene.getCanvases().isEmpty()) {
-            JOptionPane.showMessageDialog(this, "В сцене нет ни одного канваса", "Нечего экспортировать",
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.noCanvases"), UiText.get("sceneMediaUi", "masks.nothingToExport"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
         File folder = resolveFolder();
         if (folder == null) {
-            JOptionPane.showMessageDialog(this, "Не удалось определить папку сохранения — выберите её вручную",
-                    "Нет папки", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.folderUnknown"),
+                    UiText.get("sceneMediaUi", "masks.noFolder"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         // Пресет -- текст, PNG не пишется; проверяем только размеры канвасов (≥ 16k -- Resolume
@@ -999,31 +1062,40 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
         for (ContentCanvas c : scene.getCanvases()) {
             sizes.addSizeOnly(MaskExportSet.canvasLabel(scene, c, false), c.getWidthPx(), c.getHeightPx());
         }
-        if (!confirmExport(List.of(scene), null, false, sizes, "Всё равно экспортировать пресет?")) {
+        if (!confirmExport(List.of(scene), null, false, sizes, UiText.get("sceneMediaUi", "masks.exportPresetAnyway"))) {
             return;
         }
         folder.mkdirs();
         int count = 0;
+        boolean english = englishExportNames();
+        SceneExportNames names = SceneExportNames.forProject(model.getCurrentProject(), model, english).get(scene);
         try {
-            for (ContentCanvas c : scene.getCanvases()) {
-                String xml = ResolumePresetExporter.buildXml(c, scene, model);
-                String fname = "Resolume_" + OutputPaths.sanitize(scene.getName()) + "_"
-                        + OutputPaths.sanitize(c.getName()) + ".xml";
-                java.nio.file.Files.writeString(new File(folder, fname).toPath(), xml,
-                        java.nio.charset.StandardCharsets.UTF_8);
-                count++;
-            }
+            count = writeResolumePresets(folder, model, scene, names);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Ошибка формирования пресета: " + ex.getMessage(), "Ошибка",
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.presetFailed", ex.getMessage()), UiText.get("sceneMediaUi", "masks.error"),
                     JOptionPane.ERROR_MESSAGE);
             return;
         }
         int answer = JOptionPane.showConfirmDialog(this,
-                "Готово.\nФайлов Resolume Screen Setup сохранено: " + count + "\n\nОткрыть папку?",
-                "Пресет Resolume сформирован", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
+                UiText.get("sceneMediaUi", "masks.resolumeDone", count),
+                UiText.get("sceneMediaUi", "masks.resolumeTitle"), JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
         if (answer == JOptionPane.YES_OPTION) {
             openFolder(folder);
         }
+    }
+
+    static int writeResolumePresets(File folder, AppModel model, Scene scene, SceneExportNames names)
+            throws java.io.IOException {
+        int count = 0;
+        for (ContentCanvas c : scene.getCanvases()) {
+            String xml = ResolumePresetExporter.buildXml(c, scene, model);
+            String fname = "Resolume_" + names.sceneName + "_"
+                    + names.canvasName(c) + ".xml";
+            java.nio.file.Files.writeString(new File(folder, fname).toPath(), xml,
+                    java.nio.charset.StandardCharsets.UTF_8);
+            count++;
+        }
+        return count;
     }
 
     /** Экспорт под After Effects — по прямому запросу пользователя ("jsx скрипт, который
@@ -1040,77 +1112,95 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
     private void exportAfterEffectsPreset() {
         Scene scene = model.getCurrentScene();
         if (scene == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите сцену", "Нет сцены", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.chooseScene"), UiText.get("sceneMediaUi", "masks.noScene"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (scene.getCanvases().isEmpty()) {
-            JOptionPane.showMessageDialog(this, "В сцене нет ни одного канваса", "Нечего экспортировать",
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.noCanvases"), UiText.get("sceneMediaUi", "masks.nothingToExport"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
         File folder = resolveFolder();
         if (folder == null) {
-            JOptionPane.showMessageDialog(this, "Не удалось определить папку сохранения — выберите её вручную",
-                    "Нет папки", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.folderUnknown"),
+                    UiText.get("sceneMediaUi", "masks.noFolder"), JOptionPane.WARNING_MESSAGE);
             return;
         }
-        String sceneNameSanitized = OutputPaths.sanitize(scene.getName());
+        boolean english = englishExportNames();
+        SceneExportNames names = SceneExportNames.forProject(model.getCurrentProject(), model, english).get(scene);
         MaskExportSet set = new MaskExportSet();
+        int maskCount = collectAeMasks(model, scene, names, english, set);
+        if (!confirmExport(List.of(scene), null, false, set, UiText.get("sceneMediaUi", "masks.exportPresetAnyway"))) {
+            return;
+        }
+        folder.mkdirs();
+        int scriptCount = 0;
+        try {
+            set.writeAll(this, UiText.get("sceneMediaUi", "masks.exportAe"), folder);
+            scriptCount = writeAeScripts(folder, model, scene, names, english);
+        } catch (java.util.concurrent.CancellationException cancelled) {
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.cancelledFile"), UiText.get("sceneMediaUi", "masks.cancelled"),
+                    JOptionPane.INFORMATION_MESSAGE);
+            return;
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.presetFailed", ex.getMessage()), UiText.get("sceneMediaUi", "masks.error"),
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        String skippedNote = set.skipped().isEmpty() ? ""
+                : UiText.get("sceneMediaUi", "masks.skippedNote", MaskLimits.MAX_SIDE_PX, set.skipped().size());
+        int answer = JOptionPane.showConfirmDialog(this,
+                UiText.get("sceneMediaUi", "masks.aeDone", scriptCount, maskCount, skippedNote),
+                UiText.get("sceneMediaUi", "masks.aeTitle"), JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
+        if (answer == JOptionPane.YES_OPTION) {
+            openFolder(folder);
+        }
+    }
+
+    static int collectAeMasks(AppModel model, Scene scene, SceneExportNames names, boolean english, MaskExportSet set) {
+        String sceneNameSanitized = names.sceneName;
         int maskCount = 0;
         for (ContentCanvas c : scene.getCanvases()) {
             for (CanvasPlacement pl : c.getPlacements()) {
-                Screen scr = screenById(pl.getScreenId());
+                Screen scr = model.screenOrSurfaceById(scene, pl.getScreenId());
                 if (scr == null) {
                     continue;
                 }
                 MaskImage img = MaskImage.screen(scr, model.typeOf(scr), model.getWorkspace(),
                         PixelGridRenderer.GridRenderOptions.defaultForScreen(scr));
                 int before = set.entries().size();
-                set.add(AfterEffectsJsxWriter.maskFilename(sceneNameSanitized, scr, img.width(), img.height()),
+                set.add(AfterEffectsJsxWriter.maskFilenameForName(sceneNameSanitized, names.screenName(scr),
+                                img.width(), img.height(), english),
                         MaskExportSet.screenLabel(scene, scr, false), img);
                 maskCount += set.entries().size() - before;
             }
-            set.add(AfterEffectsJsxWriter.gapMaskFilename(sceneNameSanitized, c),
-                    MaskExportSet.canvasLabel(scene, c, false) + " (пустоты)", MaskImage.canvasGap(c, scene, model));
-            set.add(AfterEffectsJsxWriter.overlayFilename(sceneNameSanitized, c),
-                    MaskExportSet.canvasLabel(scene, c, false) + " (разметка)", MaskImage.canvasOverlay(c, scene, model));
+            set.add(AfterEffectsJsxWriter.gapMaskFilename(sceneNameSanitized, c, names.canvasName(c), english),
+                    MaskExportSet.canvasLabel(scene, c, false) + UiText.get("sceneMediaUi", "masks.gaps"), MaskImage.canvasGap(c, scene, model));
+            set.add(AfterEffectsJsxWriter.overlayFilename(sceneNameSanitized, c, names.canvasName(c), english),
+                    MaskExportSet.canvasLabel(scene, c, false) + UiText.get("sceneMediaUi", "masks.guides"), MaskImage.canvasOverlay(c, scene, model));
         }
-        if (!confirmExport(List.of(scene), null, false, set, "Всё равно экспортировать пресет?")) {
-            return;
-        }
-        folder.mkdirs();
+        return maskCount;
+    }
+
+    static int writeAeScripts(File folder, AppModel model, Scene scene, SceneExportNames names, boolean english)
+            throws java.io.IOException {
         int scriptCount = 0;
-        try {
-            set.writeAll(this, "Экспорт под After Effects", folder);
-            for (ContentCanvas c : scene.getCanvases()) {
-                String jsx = AfterEffectsJsxWriter.buildJsx(c, scene, model, sceneNameSanitized);
-                String jsxName = "AE_" + sceneNameSanitized + "_" + OutputPaths.sanitize(c.getName()) + ".jsx";
-                // BOM обязателен: без него ExtendScript читает файл в системной кодировке, и
-                // кириллица в именах PNG («Маска», «Пустоты») превращается в мусор -> «файл не найден».
-                java.nio.file.Files.writeString(new File(folder, jsxName).toPath(), "\uFEFF" + jsx,
-                        java.nio.charset.StandardCharsets.UTF_8);
-                scriptCount++;
-            }
-        } catch (java.util.concurrent.CancellationException cancelled) {
-            JOptionPane.showMessageDialog(this, "Экспорт отменён — недописанный файл удалён.", "Отменено",
-                    JOptionPane.INFORMATION_MESSAGE);
-            return;
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Ошибка формирования пресета: " + ex.getMessage(), "Ошибка",
-                    JOptionPane.ERROR_MESSAGE);
-            return;
+        for (ContentCanvas c : scene.getCanvases()) {
+            String jsx = AfterEffectsJsxWriter.buildJsx(c, scene, model, names.sceneName,
+                    displayName(c.getName(), names.canvasName(c), english),
+                    scr -> displayName(scr.getName(), names.screenName(scr), english), english);
+            String jsxName = "AE_" + names.sceneName + "_" + names.canvasName(c) + ".jsx";
+            // BOM обязателен: без него ExtendScript читает файл в системной кодировке, и
+            // кириллица в именах PNG («Маска», «Пустоты») превращается в мусор -> «файл не найден».
+            java.nio.file.Files.writeString(new File(folder, jsxName).toPath(), "\uFEFF" + jsx,
+                    java.nio.charset.StandardCharsets.UTF_8);
+            scriptCount++;
         }
-        String skippedNote = set.skipped().isEmpty() ? ""
-                : "\nНе экспортировано (сторона больше " + MaskLimits.MAX_SIDE_PX + " px): " + set.skipped().size();
-        int answer = JOptionPane.showConfirmDialog(this,
-                "Готово.\nСкриптов .jsx сохранено: " + scriptCount + "\nМасок сохранено: " + maskCount
-                        + skippedNote
-                        + "\n\nЗапустите .jsx через File → Scripts → Run Script File в After Effects.\n\n"
-                        + "Открыть папку?",
-                "Пресет After Effects сформирован", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
-        if (answer == JOptionPane.YES_OPTION) {
-            openFolder(folder);
-        }
+        return scriptCount;
+    }
+
+    private static String displayName(String raw, String alias, boolean english) {
+        return !english && OutputPaths.sanitize(raw).equals(alias) ? raw : alias;
     }
 
     private static void openFolder(File folder) {
@@ -1137,9 +1227,9 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
         List<MaskExportSet.Entry> entries = set.entries();
         if (entries.isEmpty()) {
             JOptionPane.showMessageDialog(this, set.skipped().isEmpty()
-                            ? "Нечего показывать — нет ни экранов, ни канвасов."
-                            : "Нечего сохранять — все маски больше " + MaskLimits.MAX_SIDE_PX + " px.",
-                    "Пусто", JOptionPane.WARNING_MESSAGE);
+                            ? UiText.get("sceneMediaUi", "masks.nothingToShow")
+                            : UiText.get("sceneMediaUi", "masks.allTooLarge", MaskLimits.MAX_SIDE_PX),
+                    UiText.get("sceneMediaUi", "masks.empty"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         File folder = resolveFolder();
@@ -1149,8 +1239,8 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
             // (например, папка установки), ImageIO падает с нечитаемым "Can't
             // create an ImageOutputStream!" без объяснения причины. Явно и заранее
             // требуем выбранную папку вместо того чтобы разбираться с этим позже.
-            JOptionPane.showMessageDialog(this, "Не удалось определить папку сохранения — выберите её вручную",
-                    "Нет папки", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.folderUnknown"),
+                    UiText.get("sceneMediaUi", "masks.noFolder"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         JDialog dlg = new JDialog(SwingUtilities.getWindowAncestor(this), title, JDialog.ModalityType.APPLICATION_MODAL);
@@ -1168,7 +1258,7 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
             row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 160));
             JLabel thumbLabel = new JLabel(new ImageIcon(img.thumbnail(220, 150)));
             thumbLabel.setBorder(BorderFactory.createLineBorder(Palette.BORDER));
-            thumbLabel.setToolTipText("Двойной клик — просмотр крупно");
+            thumbLabel.setToolTipText(UiText.get("sceneMediaUi", "masks.zoomHint"));
             thumbLabel.addMouseListener(new java.awt.event.MouseAdapter() {
                 @Override
                 public void mouseClicked(java.awt.event.MouseEvent e) {
@@ -1180,8 +1270,8 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
             boolean large = MaskLimits.isLarge(img.width(), img.height());
             JLabel nameLabel = new JLabel("<html>" + entry.filename() + "<br><span style='color:"
                     + (large ? "#f0883e" : "#8b949e") + "'>" + img.width() + "×" + img.height() + " px"
-                    + (large ? " — сторона ≥ " + MaskLimits.WARN_SIDE_PX : "") + "</span></html>");
-            JButton viewBtn = new JButton("Просмотр");
+                    + (large ? UiText.get("sceneMediaUi", "masks.largeBadge", MaskLimits.WARN_SIDE_PX) : "") + "</span></html>");
+            JButton viewBtn = new JButton(UiText.get("sceneMediaUi", "masks.view"));
             viewBtn.addActionListener(e -> openViewer.run());
             JPanel viewWrap = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
             viewWrap.add(viewBtn);
@@ -1195,28 +1285,26 @@ public class VisualizationStagePanel extends JPanel implements com.vjstb.ledsche
         scroll.setPreferredSize(new Dimension(640, 560));
         scroll.getVerticalScrollBar().setUnitIncrement(16);
 
-        JLabel folderLabel = new JLabel("Папка: " + folder.getAbsolutePath()
-                + (set.skipped().isEmpty() ? "" : "   (пропущено масок больше " + MaskLimits.MAX_SIDE_PX + " px: "
-                + set.skipped().size() + ")"));
+        JLabel folderLabel = new JLabel(UiText.get("sceneMediaUi", "masks.folderPath", folder.getAbsolutePath())
+                + (set.skipped().isEmpty() ? "" : UiText.get("sceneMediaUi", "masks.skippedCount", MaskLimits.MAX_SIDE_PX, set.skipped().size())));
         folderLabel.setForeground(Palette.MUTED);
         folderLabel.setBorder(BorderFactory.createEmptyBorder(0, 10, 6, 10));
 
-        JButton save = new JButton("Сохранить всё в папку (" + entries.size() + ")");
+        JButton save = new JButton(UiText.get("sceneMediaUi", "masks.saveAll", entries.size()));
         save.addActionListener(e -> {
             try {
-                int written = set.writeAll(dlg, "Сохранение масок", folder);
+                int written = set.writeAll(dlg, UiText.get("sceneMediaUi", "masks.saving"), folder);
                 dlg.dispose();
-                JOptionPane.showMessageDialog(this, "Сохранено файлов: " + written, "Готово",
+                JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "masks.filesSaved", written), UiText.get("sceneMediaUi", "masks.done"),
                         JOptionPane.INFORMATION_MESSAGE);
             } catch (java.util.concurrent.CancellationException cancelled) {
-                JOptionPane.showMessageDialog(dlg, "Сохранение отменено — недописанный файл удалён,"
-                        + " уже записанные остались в папке.", "Отменено", JOptionPane.INFORMATION_MESSAGE);
+                JOptionPane.showMessageDialog(dlg, UiText.get("sceneMediaUi", "masks.cancelledPartial"), UiText.get("sceneMediaUi", "masks.cancelled"), JOptionPane.INFORMATION_MESSAGE);
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(dlg, "Ошибка сохранения: " + ex.getMessage(), "Ошибка",
+                JOptionPane.showMessageDialog(dlg, UiText.get("sceneMediaUi", "masks.saveFailed", ex.getMessage()), UiText.get("sceneMediaUi", "masks.error"),
                         JOptionPane.ERROR_MESSAGE);
             }
         });
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(UiText.get("sceneMediaUi", "masks.cancel"));
         cancel.addActionListener(e -> dlg.dispose());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 8));
         buttons.add(cancel);

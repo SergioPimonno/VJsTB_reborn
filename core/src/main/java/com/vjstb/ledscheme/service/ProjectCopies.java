@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
+import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
+
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -31,8 +34,8 @@ public final class ProjectCopies {
             "presetId", "lensCardId", "cloudId");
 
     public static Project copy(Project source, String name) {
-        Objects.requireNonNull(source, "source");
-        if (name == null || name.isBlank() || name.trim().length() > 200) throw new IllegalArgumentException("Имя проекта: 1–200 символов");
+        Objects.requireNonNull(source, () -> UiText.get("clientErrors", "copy.missingProject"));
+        if (name == null || name.isBlank() || name.trim().length() > 200) throw new IllegalArgumentException(modelMessage("project.nameLength"));
         ObjectNode tree = JSON.valueToTree(source);
         Map<String, String> ids = new LinkedHashMap<>();
         collect(tree, ids);
@@ -49,9 +52,9 @@ public final class ProjectCopies {
     /** Same ownership/reference rules for a single scene; its new owner is chosen by AppModel. */
     public static Scene copyScene(Scene source, String name) {
         Project envelope = new Project("Scene copy");
-        envelope.getScenes().add(Objects.requireNonNull(source, "source"));
+        envelope.getScenes().add(Objects.requireNonNull(source, () -> UiText.get("clientErrors", "copy.missingScene")));
         Scene copy = copy(envelope, "Scene copy").getScenes().get(0);
-        if (name == null || name.isBlank() || name.trim().length() > 200) throw new IllegalArgumentException("Имя сцены: 1–200 символов");
+        if (name == null || name.isBlank() || name.trim().length() > 200) throw new IllegalArgumentException(modelMessage("scene.nameLength"));
         copy.setName(name.trim());
         return copy;
     }
@@ -66,7 +69,7 @@ public final class ProjectCopies {
         if (node.isObject()) {
             JsonNode id = node.get("id");
             if (id != null) {
-                if (!id.isTextual() || id.asText().isBlank()) throw new IllegalArgumentException("В проекте есть объект без id");
+                if (!id.isTextual() || id.asText().isBlank()) throw new IllegalArgumentException(modelMessage("project.objectId"));
                 // Identical port ids in independent frozen equipment/sheet copies are intentionally scoped by node.
                 ids.computeIfAbsent(id.asText(), ignored -> UUID.randomUUID().toString());
             }
@@ -96,9 +99,9 @@ public final class ProjectCopies {
             } else {
                 // A new FK must be classified, rather than silently leaving a reference to the source project.
                 if (field.endsWith("Id") && value.isTextual() && ids.containsKey(value.asText()) && !LIBRARY_REFERENCES.contains(field))
-                    throw new IllegalArgumentException("Не описано копирование ссылки " + field);
+                    throw new IllegalArgumentException(modelMessage("project.copyReference", field));
                 if (field.endsWith("Ids") && value.isArray() && !REFERENCE_LISTS.contains(field))
-                    throw new IllegalArgumentException("Не описано копирование ссылок " + field);
+                    throw new IllegalArgumentException(modelMessage("project.copyReferences", field));
                 rewrite(value, ids);
             }
         }

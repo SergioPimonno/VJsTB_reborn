@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
+
+import com.vjstb.ledscheme.i18n.UiText;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -391,7 +394,7 @@ public class AppModel {
     }
 
     private void persist() {
-        if (store == null) throw new IllegalStateException("A render snapshot cannot be saved");
+        if (store == null) throw new IllegalStateException(modelMessage("model.renderReadOnly"));
         if (layoutSaveTimer != null) {
             layoutSaveTimer.stop();
         }
@@ -465,7 +468,7 @@ public class AppModel {
     public <T> T runAtomicBatch(String label, boolean structural, List<Screen> screens, Runnable prepare,
                                java.util.function.Supplier<T> body) {
         if (batchDepth != 0 || currentScene == null) {
-            throw new IllegalStateException("Atomic scene edit requires a current scene and no active batch");
+            throw new IllegalStateException(modelMessage("model.atomicScene"));
         }
         var history = new java.util.ArrayDeque<>(undoStack);
         Screen selected = currentScreen;
@@ -582,7 +585,7 @@ public class AppModel {
 
     public com.vjstb.ledscheme.model.ProjectionSurface addProjectionSurface(String name) {
         requireSceneForLayouts();
-        pushUndo("Новая проекционная плоскость", true);
+        pushUndo(UiText.get("stageActions", "surface.new"), true);
         com.vjstb.ledscheme.model.ProjectionSurface s =
                 ProjectionSurfaces.create(currentScene, name, ProjectionSurfaces.nextFreeX(currentScene));
         changed();
@@ -592,7 +595,7 @@ public class AppModel {
     public com.vjstb.ledscheme.model.ProjectionSurface duplicateProjectionSurface(
             com.vjstb.ledscheme.model.ProjectionSurface source) {
         requireSceneForLayouts();
-        pushUndo("Копия проекционной плоскости", true);
+        pushUndo(UiText.get("stageActions", "surface.copy"), true);
         com.vjstb.ledscheme.model.ProjectionSurface copy = ProjectionSurfaces.duplicate(currentScene, source);
         changed();
         return copy;
@@ -608,14 +611,14 @@ public class AppModel {
     }
 
     public void renameProjectionSurface(com.vjstb.ledscheme.model.ProjectionSurface surface, String name) {
-        updateProjectionSurface(surface, "Переименование поверхности",
+        updateProjectionSurface(surface, modelMessage("undo.surface.rename"),
                 () -> ProjectionSurfaces.rename(currentScene, surface, name));
     }
 
     /** Удаляет поверхность вместе с её размещениями на канвасах и в раскладках 3D-сцены. */
     public void deleteProjectionSurface(com.vjstb.ledscheme.model.ProjectionSurface surface) {
         requireSceneForLayouts();
-        pushUndo("Удаление проекционной плоскости", true);
+        pushUndo(UiText.get("stageActions", "surface.delete"), true);
         String id = surface.getId();
         currentScene.getProjectionSurfaces().remove(surface);
         removeTargetPlacements(id);
@@ -651,7 +654,7 @@ public class AppModel {
 
     public com.vjstb.ledscheme.model.SurfaceGroup groupSurfaces(Scene scene,
             List<com.vjstb.ledscheme.model.ProjectionSurface> members, String name) {
-        pushUndo("Группа плоскостей", true, scene);
+        pushUndo(UiText.get("stageActions", "surface.group"), true, scene);
         com.vjstb.ledscheme.model.SurfaceGroup g = new com.vjstb.ledscheme.model.SurfaceGroup(name);
         scene.getSurfaceGroups().add(g);
         for (com.vjstb.ledscheme.model.ProjectionSurface s : members) {
@@ -664,7 +667,7 @@ public class AppModel {
 
     public void addSurfacesToGroup(Scene scene, List<com.vjstb.ledscheme.model.ProjectionSurface> surfaces,
                                    com.vjstb.ledscheme.model.SurfaceGroup group) {
-        pushUndo("Плоскости в группу", true, scene);
+        pushUndo(UiText.get("stageActions", "surface.addToGroup"), true, scene);
         for (com.vjstb.ledscheme.model.ProjectionSurface s : surfaces) {
             s.setGroupId(group.getId());
             if (group.getTagColor() != com.vjstb.ledscheme.model.ScreenTagColor.NONE) {
@@ -676,7 +679,7 @@ public class AppModel {
     }
 
     public void ungroupSurfaces(Scene scene, List<com.vjstb.ledscheme.model.ProjectionSurface> surfaces) {
-        pushUndo("Плоскости из группы", true, scene);
+        pushUndo(UiText.get("stageActions", "surface.removeFromGroup"), true, scene);
         for (com.vjstb.ledscheme.model.ProjectionSurface s : surfaces) {
             s.setGroupId(null);
         }
@@ -685,7 +688,7 @@ public class AppModel {
     }
 
     public void dissolveSurfaceGroups(Scene scene, List<com.vjstb.ledscheme.model.SurfaceGroup> groups) {
-        pushUndo("Разгруппировать плоскости", true, scene);
+        pushUndo(UiText.get("stageActions", "surface.ungroup"), true, scene);
         for (com.vjstb.ledscheme.model.SurfaceGroup g : groups) {
             for (com.vjstb.ledscheme.model.ProjectionSurface s : scene.surfacesOf(g)) {
                 s.setGroupId(null);
@@ -696,7 +699,7 @@ public class AppModel {
     }
 
     public void renameSurfaceGroup(com.vjstb.ledscheme.model.SurfaceGroup group, String name) {
-        pushUndo("Переименование группы плоскостей", true);
+        pushUndo(UiText.get("stageActions", "surface.renameGroup"), true);
         group.setName(name);
         changed();
     }
@@ -705,7 +708,7 @@ public class AppModel {
     public void setSurfaceGroupColor(Scene scene, com.vjstb.ledscheme.model.SurfaceGroup group,
                                      com.vjstb.ledscheme.model.ScreenTagColor color) {
         com.vjstb.ledscheme.model.ScreenTagColor c = color != null ? color : com.vjstb.ledscheme.model.ScreenTagColor.NONE;
-        pushUndo("Цвет группы плоскостей", true, scene);
+        pushUndo(UiText.get("stageActions", "surface.groupColor"), true, scene);
         group.setTagColor(c);
         for (com.vjstb.ledscheme.model.ProjectionSurface s : scene.surfacesOf(group)) {
             s.setTagColor(c);
@@ -716,7 +719,7 @@ public class AppModel {
     /** Скрыть/показать плоскости на плане Сетапа (только вид: на канвасы, 3D и экспорты не влияет). */
     public void setSurfacesHiddenInSetup(Scene scene, List<com.vjstb.ledscheme.model.ProjectionSurface> surfaces,
                                          boolean hidden) {
-        pushUndo(hidden ? "Скрыть плоскости на плане" : "Показать плоскости на плане", true, scene);
+        pushUndo(hidden ? UiText.get("stageActions", "surface.hide") : UiText.get("stageActions", "surface.show"), true, scene);
         for (com.vjstb.ledscheme.model.ProjectionSurface s : surfaces) {
             s.setHiddenInSetup(hidden);
         }
@@ -746,10 +749,10 @@ public class AppModel {
         requireSceneForLayouts();
         for (Screen s : screens) {
             if (typeOf(s) == null) {
-                throw new IllegalStateException("У экрана «" + s.getName() + "» не найден тип кабинета");
+                throw new IllegalStateException(UiText.get("stageModel", "screen.noCabinetType", s.getName()));
             }
         }
-        pushUndo(screens.size() == 1 ? "Экран → поверхность" : "Экраны → поверхности", true);
+        pushUndo(screens.size() == 1 ? UiText.get("stageActions", "screen.toSurface") : UiText.get("stageActions", "screen.toSurfaces"), true);
         List<com.vjstb.ledscheme.model.ProjectionSurface> result = new ArrayList<>();
         for (Screen s : new ArrayList<>(screens)) {
             result.add(screenToSurfaceNoNotify(s));
@@ -812,9 +815,9 @@ public class AppModel {
                                          ScreenMountType mountType) {
         requireSceneForLayouts();
         if (workspace.cabinetTypeById(cabinetTypeId) == null) {
-            throw new IllegalArgumentException("Не выбран тип кабинета");
+            throw new IllegalArgumentException(UiText.get("stageModel", "screen.pickCabinet"));
         }
-        pushUndo("Поверхность → экран", true);
+        pushUndo(UiText.get("stageActions", "surface.toScreen"), true);
         Screen scr = buildNewScreen(currentScene, name, cabinetTypeId, rows, cols, posX, posY, mountType);
         scr.setId(surface.getId());
         scr.setBackground(surface.getBackground());
@@ -889,7 +892,7 @@ public class AppModel {
 
     private void requireSceneForLayouts() {
         if (currentScene == null) {
-            throw new IllegalStateException("Не выбрана сцена");
+            throw new IllegalStateException(UiText.get("sceneMedia", "edit.noScene"));
         }
     }
 
@@ -1089,7 +1092,7 @@ public class AppModel {
         if (sizes == null || sizes.isEmpty()) {
             return;
         }
-        pushUndo("Подогнать размер блоков");
+        pushUndo(UiText.get("stageActions", "blocks.fit"));
         sizes.forEach((node, wh) -> {
             node.setWidth(Math.max(SCHEMA_NODE_MIN_WIDTH, wh[0]));
             node.setHeight(Math.max(SCHEMA_NODE_MIN_HEIGHT, wh[1]));
@@ -1122,7 +1125,7 @@ public class AppModel {
         requireUniqueName(edited.getName(), edited.getId());
         CabinetType existing = workspace.cabinetTypeById(edited.getId());
         if (existing == null) {
-            throw new IllegalArgumentException("Кабинет не найден в библиотеке");
+            throw new IllegalArgumentException(modelMessage("cabinet.missing"));
         }
         boolean flagCleared = existing.isReceiverCardSeparate() && !edited.isReceiverCardSeparate();
         existing.applyEditedValues(edited);
@@ -1144,7 +1147,7 @@ public class AppModel {
 
     public void deleteCabinetType(String id) {
         if (isCabinetTypeInUse(id)) {
-            throw new IllegalStateException("Кабинет используется на экране и не может быть удалён из библиотеки");
+            throw new IllegalStateException(modelMessage("cabinet.inUse"));
         }
         workspace.getCabinetTypes().removeIf(ct -> ct.getId().equals(id));
         changed();
@@ -1166,7 +1169,7 @@ public class AppModel {
     private void requireUniqueName(String name, String ignoreId) {
         for (CabinetType ct : getCabinetTypes()) {
             if (ct.getName().equalsIgnoreCase(name) && !ct.getId().equals(ignoreId)) {
-                throw new IllegalStateException("Кабинет с именем \"" + name + "\" уже есть в библиотеке");
+                throw new IllegalStateException(modelMessage("cabinet.duplicate", name));
             }
         }
     }
@@ -1264,9 +1267,9 @@ public class AppModel {
     public ControllerInstance addControllerToScreen(Screen screen, String presetId, List<String> assembledCardOrder) {
         EquipmentPreset preset = equipmentPresetById(presetId);
         if (preset == null || preset.getCategory() != SchemaNodeType.CONTROLLER) {
-            throw new IllegalArgumentException("Тип контроллера не найден");
+            throw new IllegalArgumentException(UiText.get("stageModel", "controller.noType"));
         }
-        pushUndo("Добавление контроллера на экран");
+        pushUndo(UiText.get("stageActions", "controller.add"));
         Scene scene = sceneContaining(screen);
         // Новый контроллер встаёт в сквозной сценовой нумерации портов (см.
         // portOffsetOf) сразу ПОСЛЕ уже существующих контроллеров ЭТОГО экрана —
@@ -1287,7 +1290,9 @@ public class AppModel {
         // плейсхолдера (баг-репорт: было "Контроллер " + size()+1, что после
         // удаления контроллера из середины списка давало дубликат номера —
         // размер списка меньше максимального выданного номера).
-        ControllerInstance ci = new ControllerInstance(presetId, "Контроллер ?");
+        String automaticLabel = modelMessage("controller.defaultLabel", "?");
+        ControllerInstance ci = new ControllerInstance(presetId, automaticLabel);
+        ci.setLastAutoLabel(automaticLabel);
         freezeControllerInstanceCards(ci, preset, assembledCardOrder);
         screen.getControllers().add(ci);
         // Освобождаем место под новые порты — сдвигаем уже сохранённые сквозные
@@ -1348,7 +1353,7 @@ public class AppModel {
     }
 
     public void removeControllerFromScreen(Screen screen, String controllerInstanceId) {
-        pushUndo("Удаление контроллера с экрана");
+        pushUndo(UiText.get("stageActions", "controller.remove"));
         removeControllerNoNotify(screen, controllerInstanceId);
         changed();
     }
@@ -1445,8 +1450,7 @@ public class AppModel {
         int occupied = occupiedLocalPorts(scene, offset, current.effectivePortCount()).size();
         int available = usableLocalPorts(candidate).size();
         if (available < occupied) {
-            return "Не хватает портов для расключения: занято " + occupied + ", у нового контроллера доступно "
-                    + available;
+            return UiText.get("stageModel", "controller.capacity", occupied, available);
         }
         return null;
     }
@@ -1553,7 +1557,7 @@ public class AppModel {
         ControllerInstance ci = scene != null ? controllerById(scene, controllerInstanceId) : null;
         EquipmentPreset preset = equipmentPresetById(presetId);
         if (ci == null || preset == null) {
-            return "Контроллер или тип не найден";
+            return UiText.get("stageModel", "controller.orTypeMissing");
         }
         return replacementProblem(scene, ci, scratchControllerFor(preset, cardOrder));
     }
@@ -1629,11 +1633,11 @@ public class AppModel {
                                                               boolean resetWiringIfShort) {
         ControllerInstance ci = scene != null ? controllerById(scene, controllerInstanceId) : null;
         if (ci == null) {
-            throw new IllegalArgumentException("Контроллер не найден");
+            throw new IllegalArgumentException(UiText.get("stageModel", "controller.missing"));
         }
         EquipmentPreset preset = equipmentPresetById(presetId);
         if (preset == null || preset.getCategory() != SchemaNodeType.CONTROLLER) {
-            throw new IllegalArgumentException("Тип контроллера не найден");
+            throw new IllegalArgumentException(UiText.get("stageModel", "controller.noType"));
         }
         ControllerInstance scratch = scratchControllerFor(preset, cardOrder);
         String problem = replacementProblem(scene, ci, scratch);
@@ -1641,7 +1645,7 @@ public class AppModel {
         if (shortage && !resetWiringIfShort) {
             throw new IllegalArgumentException(problem);
         }
-        pushUndo("Замена контроллера");
+        pushUndo(UiText.get("stageActions", "controller.replace"));
         int offset = portOffsetOf(scene, ci);
         int oldCount = ci.effectivePortCount();
         int newCount = scratch.effectivePortCount();
@@ -1830,25 +1834,29 @@ public class AppModel {
     }
 
     private static final java.util.regex.Pattern AUTO_CONTROLLER_LABEL =
-            java.util.regex.Pattern.compile("^Контроллер \\S+$");
+            java.util.regex.Pattern.compile("^Контроллер (?:[1-9][0-9]*|\\?)$");
 
     /** Пересчитывает подписи "Контроллер N" по текущему порядку контроллеров
      *  сцены (см. {@link #controllersInScene(Scene)}) — вызывается после
      *  добавления/удаления, иначе номера не сдвигаются при удалении из
      *  середины списка, а следующее добавление берёт номер по размеру списка
      *  и дублирует уже существующий (баг-репорт: два "Контроллер 7" после
-     *  удаления контроллера №4 и добавления нового). Контроллеры с меткой, не
-     *  соответствующей автогенерируемому паттерну (гипотетическое ручное
-     *  переименование), не трогаем — переприсваиваем номер только тем, чья
-     *  метка выглядит как "Контроллер <что угодно>". */
+     *  удаления контроллера №4 и добавления нового). У новых экземпляров сверяем
+     *  подпись с последней выданной автоматически, чтобы сохранить язык подписи и
+     *  ручные переименования. У старых проектов признаком служит формат «Контроллер N». */
     private void renumberControllers(Scene scene) {
         if (scene == null) {
             return;
         }
         int n = 1;
         for (ControllerInstance ci : controllersInScene(scene)) {
-            if (AUTO_CONTROLLER_LABEL.matcher(ci.getLabel()).matches()) {
-                ci.setLabel("Контроллер " + n);
+            String label = ci.getLabel();
+            if (label != null && (ci.getLastAutoLabel() == null
+                    ? AUTO_CONTROLLER_LABEL.matcher(label).matches() : ci.getLastAutoLabel().equals(label))) {
+                // Keep the language in which the controller was created, even after switching the UI.
+                String numbered = label.substring(0, label.lastIndexOf(' ') + 1) + n;
+                ci.setLabel(numbered);
+                ci.setLastAutoLabel(numbered);
             }
             n++;
         }
@@ -1874,7 +1882,7 @@ public class AppModel {
             return;
         }
         List<ControllerInstance> oldOrder = controllersInScene(scene);
-        pushUndo("Изменение порядка экранов");
+        pushUndo(UiText.get("stageActions", "screen.reorder"));
         Screen moved = screens.remove(fromIndex);
         screens.add(Math.max(0, Math.min(insertAt, screens.size())), moved);
         remapSignalChainPorts(scene, oldOrder);
@@ -1908,7 +1916,7 @@ public class AppModel {
         if (ownerScreen == null) {
             return;
         }
-        pushUndo("Изменение порядка контроллеров");
+        pushUndo(UiText.get("stageActions", "controller.reorder"));
         ownerScreen.getControllers().remove(moved);
         List<ControllerInstance> withoutMoved = controllersInScene(scene);
         insertAt = Math.max(0, Math.min(insertAt, withoutMoved.size()));
@@ -2037,18 +2045,18 @@ public class AppModel {
         Scene scene = sceneContaining(screen);
         ControllerInstance main = controllerById(scene, mainId);
         if (main == null) {
-            throw new IllegalArgumentException("Основной контроллер не найден");
+            throw new IllegalArgumentException(UiText.get("stageActions", "backup.noPrimary"));
         }
         if (backupId != null) {
             if (backupId.equals(mainId)) {
-                throw new IllegalArgumentException("Резервный контроллер должен отличаться от основного");
+                throw new IllegalArgumentException(UiText.get("stageModel", "controller.same"));
             }
             ControllerInstance backup = controllerById(scene, backupId);
             if (backup == null) {
-                throw new IllegalArgumentException("Резервный контроллер не найден");
+                throw new IllegalArgumentException(UiText.get("stageActions", "backup.missingController"));
             }
             if (backup.getBackupControllerId() != null) {
-                throw new IllegalArgumentException("Этот контроллер уже резервирует другой — сначала снимите ту связку");
+                throw new IllegalArgumentException(UiText.get("stageModel", "controller.inUse"));
             }
             int offset = portOffsetOf(scene, backup);
             int count = backup.effectivePortCount();
@@ -2059,12 +2067,11 @@ public class AppModel {
             for (SignalChain c : scene.getSignalChains()) {
                 if (c.getPortNumber() != null && c.getPortNumber() > offset && c.getPortNumber() <= offset + count
                         && !c.getCabinetInstanceIds().isEmpty()) {
-                    throw new IllegalArgumentException("У резервного контроллера уже есть собственная цепочка"
-                            + " (порт " + c.getPortNumber() + ") — сначала очистите её");
+                    throw new IllegalArgumentException(UiText.get("stageModel", "controller.hasChain", c.getPortNumber()));
                 }
             }
         }
-        pushUndo("Правка резерва контроллера");
+        pushUndo(UiText.get("stageActions", "controller.backup"));
         String oldBackupId = main.getBackupControllerId();
         main.setBackupControllerId(backupId);
         int mainOffset = portOffsetOf(scene, main);
@@ -2179,7 +2186,7 @@ public class AppModel {
      * Library entries and media files stay referenced, while all project-owned objects receive fresh ids.
      * A copy is never linked to the original cloud revision. Project creation has no scene-level undo. */
     public Project duplicateProject(Project source, String name) {
-        if (!workspace.getProjects().contains(source)) throw new IllegalArgumentException("Проект не найден");
+        if (!workspace.getProjects().contains(source)) throw new IllegalArgumentException(modelMessage("project.missing"));
         Project copy = ProjectCopies.copy(source, name);
         workspace.getProjects().add(copy);
         changed();
@@ -2199,7 +2206,7 @@ public class AppModel {
 
     /** Project metadata is outside scene undo. Explicit target keeps another open project selected. */
     public void updateProject(Project project, String name, String description) {
-        if (!workspace.getProjects().contains(project)) throw new IllegalArgumentException("Проект не найден");
+        if (!workspace.getProjects().contains(project)) throw new IllegalArgumentException(modelMessage("project.missing"));
         project.setName(name);
         project.setDescription(description);
         project.setUpdatedAt(System.currentTimeMillis());
@@ -2271,14 +2278,14 @@ public class AppModel {
 
     public Scene addScene(String name) {
         if (currentProject == null) {
-            throw new IllegalStateException("Не выбран проект");
+            throw new IllegalStateException(modelMessage("project.select"));
         }
         return addScene(currentProject, name);
     }
 
     /** Create in an explicitly named project without selecting it (agent working in the background). */
     public Scene addScene(Project project, String name) {
-        if (!workspace.getProjects().contains(project)) throw new IllegalArgumentException("Проект не найден");
+        if (!workspace.getProjects().contains(project)) throw new IllegalArgumentException(modelMessage("project.missing"));
         Scene s = new Scene(name);
         s.setOrderIndex(project.getScenes().stream().mapToInt(Scene::getOrderIndex).max().orElse(-1) + 1);
         SchemaSheetMigration.ensure(s); // по листу «Схема питания»/«Схема сигнала» сразу
@@ -2290,7 +2297,7 @@ public class AppModel {
 
     public Scene duplicateScene(Scene source, Project target, String name) {
         if (!workspace.getProjects().contains(target) || workspace.getProjects().stream().noneMatch(p -> p.getScenes().contains(source)))
-            throw new IllegalArgumentException("Сцена или целевой проект не найдены");
+            throw new IllegalArgumentException(modelMessage("scene.orProjectMissing"));
         Scene copy = ProjectCopies.copyScene(source, name);
         copy.setOrderIndex(target.getScenes().stream().mapToInt(Scene::getOrderIndex).max().orElse(-1) + 1);
         target.getScenes().add(copy);
@@ -2301,8 +2308,8 @@ public class AppModel {
 
     /** Renaming/reordering scenes is project metadata, not a scene edit. Validate before mutating any field. */
     public void updateScene(Project owner, Scene scene, String name, Integer orderIndex) {
-        if (!workspace.getProjects().contains(owner) || !owner.getScenes().contains(scene)) throw new IllegalArgumentException("Сцена не найдена в проекте");
-        if (orderIndex != null && (orderIndex < 0 || orderIndex >= owner.getScenes().size())) throw new IllegalArgumentException("orderIndex вне списка сцен");
+        if (!workspace.getProjects().contains(owner) || !owner.getScenes().contains(scene)) throw new IllegalArgumentException(modelMessage("scene.notInProject"));
+        if (orderIndex != null && (orderIndex < 0 || orderIndex >= owner.getScenes().size())) throw new IllegalArgumentException(modelMessage("scene.orderIndex"));
         scene.setName(name);
         if (orderIndex != null) {
             List<Scene> ordered = new ArrayList<>(owner.getScenes());
@@ -2323,7 +2330,7 @@ public class AppModel {
     }
 
     public void deleteScene(Project owner, Scene s) {
-        if (!workspace.getProjects().contains(owner) || !owner.getScenes().contains(s)) throw new IllegalArgumentException("Сцена не найдена в проекте");
+        if (!workspace.getProjects().contains(owner) || !owner.getScenes().contains(s)) throw new IllegalArgumentException(modelMessage("scene.notInProject"));
         owner.getScenes().remove(s);
         owner.getVehicleCaseCustomSceneIds().remove(s.getId());
         owner.setUpdatedAt(System.currentTimeMillis());
@@ -2386,10 +2393,10 @@ public class AppModel {
     public Screen addScreen(String name, String cabinetTypeId, int rows, int cols, double posX, double posY,
                              ScreenMountType mountType) {
         if (currentScene == null) {
-            throw new IllegalStateException("Не выбрана сцена");
+            throw new IllegalStateException(UiText.get("stageActions", "scene.required"));
         }
         if (workspace.cabinetTypeById(cabinetTypeId) == null) {
-            throw new IllegalArgumentException("Не выбран тип кабинета");
+            throw new IllegalArgumentException(UiText.get("stageModel", "screen.pickCabinet"));
         }
         Screen scr = buildNewScreen(currentScene, name, cabinetTypeId, rows, cols, posX, posY, mountType);
         currentScene.getScreens().add(scr);
@@ -2424,7 +2431,7 @@ public class AppModel {
 
     public void updateScreenGrid(Screen screen, String name, String cabinetTypeId, int rows, int cols) {
         if (workspace.cabinetTypeById(cabinetTypeId) == null) {
-            throw new IllegalArgumentException("Не выбран тип кабинета");
+            throw new IllegalArgumentException(UiText.get("stageModel", "screen.pickCabinet"));
         }
         screen.setName(name);
         screen.setCabinetTypeId(cabinetTypeId);
@@ -2436,7 +2443,7 @@ public class AppModel {
     }
 
     public void updateScreenPosition(Screen screen, double posX, double posY) {
-        pushUndo("Перемещение экрана");
+        pushUndo(UiText.get("stageActions", "screen.move"));
         screen.setPosXMm(posX);
         screen.setPosYMm(posY);
         changed();
@@ -2448,7 +2455,7 @@ public class AppModel {
      *  {@code mountType} (баг-репорт: "для экранов сейчас негде писать
      *  примечания"). */
     public void updateScreenNotes(Screen screen, String notes) {
-        pushUndo("Примечания к экрану");
+        pushUndo(UiText.get("stageActions", "screen.notes"));
         screen.setNotes(notes);
         changed();
     }
@@ -2464,7 +2471,7 @@ public class AppModel {
     public void updateScreenMount(Screen screen, ScreenMountType mountType, int riggingPointsCount,
                                    String riggingNotes, double riggingSafetyFactorMin, Double riggingHoistCapacityKg,
                                    String riggingHoistTypeId) {
-        pushUndo("Правка подвеса экрана");
+        pushUndo(UiText.get("stageActions", "rigging.edit"));
         screen.setMountType(mountType);
         screen.setRiggingPointsCount(Math.max(0, riggingPointsCount));
         screen.setRiggingNotes(riggingNotes);
@@ -2483,7 +2490,7 @@ public class AppModel {
      *  молча "проснуться", если пользователь позже снова снимет галочку симметрии. */
     public void updateScreenTruss(Screen screen, String trussProfileId, Double trussLengthMmOverride,
                                    boolean symmetricOffset, Double manualLeftOffsetMm, String trussNotes) {
-        pushUndo("Правка фермы подвеса экрана");
+        pushUndo(UiText.get("stageActions", "truss.edit"));
         screen.setRiggingTrussProfileId(trussProfileId);
         screen.setRiggingTrussLengthMm(trussLengthMmOverride != null && trussLengthMmOverride > 0
                 ? trussLengthMmOverride : null);
@@ -2572,7 +2579,7 @@ public class AppModel {
                                        double screenElevationMm, String notes,
                                        ScreenCurveType curveType, double curveRadiusMm, boolean curveByAngle,
                                        double towerGapMm, int separateTowerCount, double peremychkaIntervalMm) {
-        pushUndo("Правка наземного конструктива экрана");
+        pushUndo(UiText.get("stageActions", "structure.edit"));
         applyScreenStructure(screen, towerHeightMm, towerCount, verticalFramesPerTower, backRowSegments,
                 peremychkaLevels, baseExtensionMm, ballastRatio, frameTypeId, cupTypeId, ballastTypeId,
                 screenElevationMm, notes, curveType, curveRadiusMm, curveByAngle, towerGapMm, separateTowerCount,
@@ -2600,7 +2607,7 @@ public class AppModel {
                                            ScreenCurveType curveType, double curveRadiusMm, boolean curveByAngle,
                                            double towerGapMm, int separateTowerCount) {
         if (gestureStart) {
-            pushUndo("Правка наземного конструктива экрана (ползунок)");
+            pushUndo(UiText.get("stageActions", "structure.slider"));
         }
         applyScreenStructure(screen, towerHeightMm, towerCount, verticalFramesPerTower, backRowSegments,
                 peremychkaLevels, baseExtensionMm, ballastRatio, frameTypeId, cupTypeId, ballastTypeId,
@@ -2634,7 +2641,7 @@ public class AppModel {
         if (screen.isStructureManualLayout() == manual) {
             return;
         }
-        pushUndo(manual ? "Ручная расстановка башен конструктива" : "Авто-расстановка башен конструктива");
+        pushUndo(manual ? UiText.get("stageActions", "tower.place") : UiText.get("stageActions", "tower.arrange"));
         if (manual) {
             boolean wasSeparate = StructureCurveMath.separateTowers(screen);
             List<StructureTowerPlacement> auto = StructureLayoutMath.autoLayoutOf(screen, typeOf(screen),
@@ -2666,7 +2673,7 @@ public class AppModel {
             return;
         }
         if (gestureStart) {
-            pushUndo("Перемещение башни конструктива");
+            pushUndo(UiText.get("stageActions", "tower.move"));
         }
         p.setAnchorXMm(anchorXMm);
         p.setAnchorZMm(anchorZMm);
@@ -2689,7 +2696,7 @@ public class AppModel {
             return;
         }
         if (gestureStart) {
-            pushUndo("Положение башни конструктива");
+            pushUndo(UiText.get("stageActions", "tower.position"));
         }
         p.setAnchorXMm(anchorXMm);
         p.setAnchorZMm(anchorZMm);
@@ -2711,7 +2718,7 @@ public class AppModel {
         if (!screen.isStructureManualLayout()) {
             return -1;
         }
-        pushUndo("Добавление башни конструктива");
+        pushUndo(UiText.get("stageActions", "tower.add"));
         int index = screen.getStructureTowerPlacements().size();
         screen.getStructureTowerPlacements().add(new StructureTowerPlacement(index, anchorXMm, anchorZMm,
                 StructureLayoutMath.normalizeDeg(yawDeg)));
@@ -2726,7 +2733,7 @@ public class AppModel {
         if (!screen.isStructureManualLayout() || screen.towerPlacementOf(tower) == null) {
             return false;
         }
-        pushUndo("Удаление башни конструктива");
+        pushUndo(UiText.get("stageActions", "tower.delete"));
         ScreenLogic.removeStructureTower(screen, tower);
         changed();
         return true;
@@ -2745,7 +2752,7 @@ public class AppModel {
         if (sorted.isEmpty()) {
             return 0;
         }
-        pushUndo(sorted.size() == 1 ? "Удаление башни конструктива" : "Удаление башен конструктива");
+        pushUndo(sorted.size() == 1 ? UiText.get("stageActions", "tower.delete") : UiText.get("stageActions", "tower.deleteMany"));
         for (int i = sorted.size() - 1; i >= 0; i--) {
             ScreenLogic.removeStructureTower(screen, sorted.get(i));
         }
@@ -2759,7 +2766,7 @@ public class AppModel {
     public void setStructureScreenPose(Screen screen, double poseXMm, double poseZMm, double poseYawDeg,
                                         boolean gestureStart, boolean gestureEnd) {
         if (gestureStart) {
-            pushUndo("Положение экрана в группе конструктива");
+            pushUndo(UiText.get("stageActions", "structure.screenPosition"));
         }
         screen.setStructurePoseXMm(poseXMm);
         screen.setStructurePoseZMm(poseZMm);
@@ -2789,7 +2796,7 @@ public class AppModel {
             return;
         }
         if (newUndoStep) {
-            pushUndo("Высота экрана над землёй");
+            pushUndo(UiText.get("stageActions", "screen.height"));
         }
         screen.setStructureScreenElevationMm(clamped);
         changed();
@@ -2897,7 +2904,7 @@ public class AppModel {
         if (screen.getStructureAttachRefId() == null) {
             return;
         }
-        pushUndo("Разрыв связи экрана");
+        pushUndo(UiText.get("stageActions", "screen.unlink"));
         screen.setStructureAttachRefId(null);
         changed();
     }
@@ -2907,7 +2914,7 @@ public class AppModel {
         if (screen.isStructureCountTies() == count) {
             return;
         }
-        pushUndo("Стяжки между башнями");
+        pushUndo(UiText.get("stageActions", "tower.ties"));
         screen.setStructureCountTies(count);
         changed();
     }
@@ -2920,7 +2927,7 @@ public class AppModel {
             return;
         }
         if (newUndoStep) {
-            pushUndo("Стяжек на стык башен");
+            pushUndo(UiText.get("stageActions", "tower.jointTies"));
         }
         screen.setStructureTiesPerContact(clamped);
         changed();
@@ -2937,7 +2944,7 @@ public class AppModel {
             return -1;
         }
         undoExtraScreens = new ArrayList<>(List.of(from, to));
-        pushUndo("Смена владельца башни конструктива");
+        pushUndo(UiText.get("stageActions", "tower.owner"));
         StructureTowerPlacement p = from.towerPlacementOf(tower);
         StructureCurveMath.Placement world = StructureLayoutMath.compose(StructureLayoutMath.screenPose(from),
                 new StructureCurveMath.Placement(0, p.getAnchorXMm(), p.getAnchorZMm(), p.getYawDeg()));
@@ -3002,7 +3009,7 @@ public class AppModel {
         if (screens.size() < 2) {
             return;
         }
-        pushUndo("Расстановка экранов группы в ряд");
+        pushUndo(UiText.get("stageActions", "group.arrange"));
         Screen first = screens.get(0);
         first.setStructurePoseXMm(0);
         first.setStructurePoseZMm(0);
@@ -3115,7 +3122,7 @@ public class AppModel {
         if (java.util.Objects.equals(screen.towerWidthFrameTypeOf(tower), frameTypeId)) {
             return;
         }
-        pushUndo("Ширина башни конструктива");
+        pushUndo(UiText.get("stageActions", "tower.width"));
         screen.getStructureTowerWidths().removeIf(w -> w.getTowerIndex() == tower);
         if (frameTypeId != null) {
             screen.getStructureTowerWidths().add(new StructureTowerWidth(tower, frameTypeId));
@@ -3130,7 +3137,7 @@ public class AppModel {
      *  опускаются/поднимаются на высоту стакана (50 мм), высота башни и ведомость пересчитываются сами —
      *  они считаются от списка убранных стыков. Одна запись отмены. */
     public void toggleStructureCup(Screen screen, int post, int row, int seg) {
-        pushUndo("Стакан конструктива");
+        pushUndo(UiText.get("stageActions", "structure.coupler"));
         StructureCupRemoval existing = null;
         for (StructureCupRemoval r : screen.getStructureRemovedCups()) {
             if (r.matches(post, row, seg)) {
@@ -3155,7 +3162,7 @@ public class AppModel {
         if (screen.isStructureWithoutCups() == !enabled) {
             return;
         }
-        pushUndo(enabled ? "Стаканы конструктива: включены" : "Стаканы конструктива: сборка без стаканов");
+        pushUndo(enabled ? UiText.get("stageActions", "structure.enableCouplers") : UiText.get("stageActions", "structure.disableCouplers"));
         screen.setStructureWithoutCups(!enabled);
         if (enabled) {
             screen.setStructureRemovedCups(new ArrayList<>());
@@ -3264,7 +3271,7 @@ public class AppModel {
      *  сетки отбрасываются. Старый проект без списка получает его здесь впервые. В той же
      *  записи отмены. */
     public void updateScreenFloor(Screen screen, String frameTypeId, String cupTypeId, int teethPerCabinet) {
-        pushUndo("Правка напольного каркаса экрана");
+        pushUndo(UiText.get("stageActions", "floor.edit"));
         screen.setStructureFrameTypeId(frameTypeId);
         screen.setStructureCupTypeId(cupTypeId);
         screen.setFloorTeethPerCabinet(teethPerCabinet);
@@ -3290,7 +3297,7 @@ public class AppModel {
         if (!FloorCalc.canToggle(layout, FloorCalc.effectiveCells(screen, layout), row, col)) {
             return false;
         }
-        pushUndo("Правка рамы напольного каркаса");
+        pushUndo(UiText.get("stageActions", "floor.frame"));
         boolean done = FloorCalc.toggle(screen, type, getWorkspace(), row, col);
         changed();
         return done;
@@ -3317,7 +3324,7 @@ public class AppModel {
      *  запись ячейки уже была и возвращалась прежним типом). Селектор «как обычно» ({@code null}) тип не меняет. */
     public void toggleStructureFrameCell(Screen screen, int towerIndex, int row, int segmentIndex,
             String frameTypeIdForNewCell) {
-        pushUndo("Правка рамы конструктива");
+        pushUndo(UiText.get("stageActions", "structure.frame"));
         ScreenLogic.dedupeStructureCells(screen); // дубль ключа -> переключалась бы не та запись
         List<com.vjstb.ledscheme.model.StructureFrameCell> cells = screen.getStructureFrameCells();
         var existing = cells.stream().filter(c -> c.matches(towerIndex, row, segmentIndex)).findFirst();
@@ -3341,7 +3348,7 @@ public class AppModel {
      *  передний↔задний ряд одной башни (эта роль упразднена, см. {@code
      *  StructurePeremychkaCell} class-javadoc) — см. {@link #toggleStructureFrameCell}. */
     public void toggleStructurePeremychkaCell(Screen screen, int towerIndex, int row, int levelIndex) {
-        pushUndo("Правка перемычек конструктива");
+        pushUndo(UiText.get("stageActions", "structure.braces"));
         ScreenLogic.dedupeStructureCells(screen); // дубль ключа -> переключалась бы не та запись
         List<com.vjstb.ledscheme.model.StructurePeremychkaCell> cells = screen.getStructurePeremychkaCells();
         var existing = cells.stream().filter(c -> c.matches(towerIndex, row, levelIndex)).findFirst();
@@ -3356,7 +3363,7 @@ public class AppModel {
     /** Точечно включает/выключает ОДНУ секцию базовой (опорной) рамы ОДНОЙ башни (0 = ядро под
      *  объёмом башни, 1+ = вынос под балласт) — см. {@link #toggleStructureFrameCell}. */
     public void toggleStructureBaseFrameSection(Screen screen, int towerIndex, int sectionIndex) {
-        pushUndo("Правка базовой рамы конструктива");
+        pushUndo(UiText.get("stageActions", "structure.base"));
         ScreenLogic.dedupeStructureCells(screen); // дубль ключа -> переключалась бы не та запись
         List<com.vjstb.ledscheme.model.StructureBaseFrameCell> cells = screen.getStructureBaseFrameCells();
         var existing = cells.stream().filter(c -> c.matches(towerIndex, sectionIndex)).findFirst();
@@ -3372,12 +3379,12 @@ public class AppModel {
      *  контроллера в пикселях (см. {@link ControllerInstance#maxPixelsFor}). */
     public void updateScreenSignalSpec(Screen screen, int refreshRateHz, int colorBitDepth) {
         if (refreshRateHz <= 0) {
-            throw new IllegalArgumentException("Герцовка должна быть больше 0");
+            throw new IllegalArgumentException(modelMessage("signal.refreshRate"));
         }
         if (colorBitDepth <= 0) {
-            throw new IllegalArgumentException("Глубина цвета должна быть больше 0");
+            throw new IllegalArgumentException(modelMessage("signal.colorDepth"));
         }
-        pushUndo("Правка сигнальных параметров экрана");
+        pushUndo(UiText.get("stageActions", "screen.signal"));
         screen.setRefreshRateHz(refreshRateHz);
         screen.setColorBitDepth(colorBitDepth);
         changed();
@@ -3566,14 +3573,14 @@ public class AppModel {
     public String schemaSheetNameProblem(SchemaMode mode, String name, SchemaSheet ignore) {
         String trimmed = name == null ? "" : name.trim();
         if (trimmed.isEmpty()) {
-            return "Название схемы не может быть пустым";
+            return UiText.get("stageActions", "sheet.emptyName");
         }
         for (SchemaSheet s : schemaSheets(mode)) {
             if (ignore != null && s.getId().equals(ignore.getId())) {
                 continue;
             }
             if (s.getName() != null && s.getName().trim().equalsIgnoreCase(trimmed)) {
-                return "Схема «" + trimmed + "» уже есть в этой сцене";
+                return UiText.get("stageActions", "sheet.duplicateName", trimmed);
             }
         }
         return null;
@@ -3582,7 +3589,7 @@ public class AppModel {
     /** Свободное имя вида «Схема питания 2» для нового листа режима — подсказка для
      *  диалога названия (трек C2). */
     public String suggestSchemaSheetName(SchemaMode mode) {
-        String base = SchemaSheetMigration.defaultSheetName(mode);
+        String base = UiText.get("stageModel", mode == SchemaMode.POWER ? "sheet.power" : "sheet.signal");
         if (schemaSheetNameProblem(mode, base, null) == null) {
             return base;
         }
@@ -3599,10 +3606,10 @@ public class AppModel {
      *  #schemaSheetNameProblem}) */
     public SchemaSheet addSchemaSheet(SchemaMode mode, String name) {
         if (currentScene == null) {
-            throw new IllegalStateException("Не выбрана сцена");
+            throw new IllegalStateException(UiText.get("stageActions", "scene.required"));
         }
         requireSchemaSheetName(mode, name, null);
-        pushUndo("Новая схема");
+        pushUndo(UiText.get("stageActions", "sheet.add"));
         SchemaSheet sheet = new SchemaSheet(mode, name.trim(), schemaSheets(mode).size());
         currentScene.getSchemaSheets().add(sheet);
         SchemaSheetMigration.renumber(currentScene, mode);
@@ -3619,7 +3626,7 @@ public class AppModel {
         if (name.trim().equals(live.getName())) {
             return;
         }
-        pushUndo("Переименование схемы");
+        pushUndo(UiText.get("stageActions", "sheet.rename"));
         live.setName(name.trim());
         changed();
     }
@@ -3636,9 +3643,9 @@ public class AppModel {
     public void deleteSchemaSheet(SchemaSheet sheet) {
         SchemaSheet live = requireLiveSheet(sheet);
         if (schemaSheets(live.getMode()).size() <= 1) {
-            throw new IllegalStateException("Нельзя удалить единственную схему этого режима");
+            throw new IllegalStateException(UiText.get("stageActions", "sheet.last"));
         }
-        pushUndo("Удаление схемы «" + live.getName() + "»");
+        pushUndo(UiText.get("stageActions", "sheet.delete", live.getName()));
         String id = live.getId();
         currentScene.getSchemaNodes().removeIf(n -> id.equals(n.getSheetId()));
         currentScene.getSchemaEdges().removeIf(e -> id.equals(e.getSheetId()));
@@ -3661,12 +3668,11 @@ public class AppModel {
      *  автозаполнение ищет узлы-якоря только в ПЕРВОМ листе (D2), дублей не будет. */
     public SchemaSheet duplicateSchemaSheet(SchemaSheet sheet) {
         SchemaSheet src = requireLiveSheet(sheet);
-        pushUndo("Дублирование схемы «" + src.getName() + "»");
+        pushUndo(UiText.get("stageActions", "sheet.duplicate", src.getName()));
         SchemaMode mode = src.getMode();
-        String base = src.getName() + " (копия)";
-        String name = base;
+        String name = UiText.get("stageModel", "sheet.copy", src.getName());
         for (int i = 2; schemaSheetNameProblem(mode, name, null) != null; i++) {
-            name = base.substring(0, base.length() - 1) + " " + i + ")";
+            name = UiText.get("stageModel", "sheet.copyNumber", src.getName(), Integer.toString(i));
         }
         SchemaSheet copy = new SchemaSheet(mode, name, src.getOrderIndex());
         copy.setDefaultFontSize(src.getDefaultFontSize());
@@ -3712,7 +3718,7 @@ public class AppModel {
         if (from == to) {
             return;
         }
-        pushUndo("Порядок схем");
+        pushUndo(UiText.get("stageActions", "sheet.reorder"));
         ordered.remove(from);
         ordered.add(to, live);
         for (int i = 0; i < ordered.size(); i++) {
@@ -3739,7 +3745,7 @@ public class AppModel {
     private SchemaSheet requireLiveSheet(SchemaSheet sheet) {
         SchemaSheet live = liveSheet(sheet);
         if (live == null) {
-            throw new IllegalArgumentException("Схема не найдена в текущей сцене");
+            throw new IllegalArgumentException(modelMessage("diagram.missing"));
         }
         return live;
     }
@@ -3769,9 +3775,9 @@ public class AppModel {
     public SchemaNode addSchemaNode(SchemaMode mode, SchemaNodeType type, String label, double x, double y,
                                      String screenRefId) {
         if (currentScene == null) {
-            throw new IllegalStateException("Не выбрана сцена");
+            throw new IllegalStateException(UiText.get("stageActions", "scene.required"));
         }
-        pushUndo("Добавление узла схемы");
+        pushUndo(UiText.get("stageActions", "node.add"));
         SchemaNode n = new SchemaNode(mode, type, label, x, y, screenRefId);
         n.setSheetId(targetSchemaSheetId(mode)); // в открытый лист (2026-09-30)
         currentScene.getSchemaNodes().add(n);
@@ -3809,7 +3815,7 @@ public class AppModel {
         if (node.isPositionLocked()) {
             return;
         }
-        pushUndo("Перемещение узла схемы");
+        pushUndo(UiText.get("stageActions", "node.move"));
         node.setX(x);
         node.setY(y);
         changed();
@@ -3826,7 +3832,7 @@ public class AppModel {
         if (positions.isEmpty()) {
             return;
         }
-        pushUndo("Перемещение узлов схемы");
+        pushUndo(UiText.get("stageActions", "node.moveMany"));
         for (java.util.Map.Entry<SchemaNode, double[]> e : positions.entrySet()) {
             if (e.getKey().isPositionLocked()) {
                 continue;
@@ -3844,7 +3850,7 @@ public class AppModel {
         if (changedNodes.isEmpty()) {
             return;
         }
-        pushUndo(locked ? "Закрепление положения блоков схемы" : "Освобождение положения блоков схемы");
+        pushUndo(locked ? UiText.get("stageActions", "node.lock") : UiText.get("stageActions", "node.unlock"));
         changedNodes.forEach(n -> n.setPositionLocked(locked));
         changed();
     }
@@ -3857,7 +3863,7 @@ public class AppModel {
                 || alignment == SchemaNodeAlignment.DISTRIBUTE_VERTICAL) && targets.size() < 3) {
             return;
         }
-        pushUndo("Выравнивание блоков схемы");
+        pushUndo(UiText.get("stageActions", "node.align"));
         switch (alignment) {
             case LEFT -> {
                 double x = targets.stream().mapToDouble(SchemaNode::getX).min().orElseThrow();
@@ -3932,7 +3938,7 @@ public class AppModel {
         if (positions.isEmpty()) {
             return 0;
         }
-        pushUndo("Расстановка блоков схемы");
+        pushUndo(UiText.get("stageActions", "node.arrange"));
         positions.forEach((node, xy) -> {
             node.setX(xy[0]);
             node.setY(xy[1]);
@@ -3954,7 +3960,7 @@ public class AppModel {
 
     /** Изменение размера узла (драг за угол) — вызывать один раз по отпусканию кнопки. */
     public void resizeSchemaNode(SchemaNode node, double width, double height) {
-        pushUndo("Изменение размера узла схемы");
+        pushUndo(UiText.get("stageActions", "node.resize"));
         node.setWidth(Math.max(SCHEMA_NODE_MIN_WIDTH, width));
         node.setHeight(Math.max(SCHEMA_NODE_MIN_HEIGHT, height));
         changed();
@@ -4065,7 +4071,7 @@ public class AppModel {
                 && java.util.Objects.equals(e, live.getDefaultEdgeFontSize())) {
             return;
         }
-        pushUndo("Размер шрифта схемы");
+        pushUndo(UiText.get("stageActions", "sheet.font"));
         live.setDefaultFontSize(n);
         live.setDefaultEdgeFontSize(e);
         for (SchemaNode node : schemaNodesOfSheet(currentScene, live.getId())) {
@@ -4254,7 +4260,7 @@ public class AppModel {
     }
 
     public void updateSchemaNode(SchemaNode node, String label, SchemaNodeType type, String screenRefId) {
-        pushUndo("Правка узла схемы");
+        pushUndo(UiText.get("stageActions", "node.edit"));
         node.setLabel(label);
         node.setType(type);
         node.setScreenRefId(screenRefId);
@@ -4271,7 +4277,7 @@ public class AppModel {
         if (nodes.isEmpty()) {
             return;
         }
-        pushUndo("Ориентация узла схемы");
+        pushUndo(UiText.get("stageActions", "node.orient"));
         for (SchemaNode n : nodes) {
             n.setOrientation(orientation);
         }
@@ -4285,7 +4291,7 @@ public class AppModel {
         if (nodes.isEmpty()) {
             return;
         }
-        pushUndo("Поворот узла схемы");
+        pushUndo(UiText.get("stageActions", "node.rotate"));
         NodeOrientation[] values = NodeOrientation.values();
         for (SchemaNode n : nodes) {
             NodeOrientation current = n.getOrientation() != null ? n.getOrientation() : NodeOrientation.RIGHT;
@@ -4299,7 +4305,7 @@ public class AppModel {
         if (nodes.isEmpty()) {
             return;
         }
-        pushUndo("Только задействованные гнёзда");
+        pushUndo(UiText.get("stageActions", "socket.used"));
         for (SchemaNode n : nodes) {
             n.setOnlyUsedPorts(onlyUsedPorts);
         }
@@ -4311,7 +4317,7 @@ public class AppModel {
         if (nodes.isEmpty()) {
             return;
         }
-        pushUndo("Карты вместо мелких модулей");
+        pushUndo(UiText.get("stageActions", "module.compact"));
         for (SchemaNode n : nodes) {
             n.setUnitsWhenSmall(unitsWhenSmall);
         }
@@ -4326,7 +4332,7 @@ public class AppModel {
         if (nodes.isEmpty()) {
             return;
         }
-        pushUndo("Размер шрифта блока");
+        pushUndo(UiText.get("stageActions", "node.font"));
         for (SchemaNode n : nodes) {
             n.setFontSize(fontSize);
             // как и при смене шрифта схемы (setSchemaSheetFontSizes, запрос 2026-09-30):
@@ -4351,7 +4357,7 @@ public class AppModel {
         if (affected.isEmpty()) {
             return;
         }
-        pushUndo("Сброс раскладки гнёзд узла");
+        pushUndo(UiText.get("stageActions", "socket.reset"));
         for (SchemaNode n : affected) {
             n.getPortPlacements().clear();
         }
@@ -4387,7 +4393,7 @@ public class AppModel {
      *  под автоматическое правило ({@code SideRules}), {@code order == null} —
      *  под естественный порядок карт узла. */
     public void setPortPlacement(SchemaNode node, String portId, NodeSide side, Double order) {
-        pushUndo("Перемещение группы гнёзд");
+        pushUndo(UiText.get("stageActions", "socket.move"));
         PortPlacement p = placementOrCreate(node, portId);
         p.setSide(side);
         p.setOrder(order);
@@ -4399,7 +4405,7 @@ public class AppModel {
      *  возвращает группу под автоматическое правило (свёрнута, если не задействована,
      *  см. {@code GroupDisplayMode}/{@code NodePortLayout}). */
     public void setGroupCollapsed(SchemaNode node, String portId, Boolean collapsed) {
-        pushUndo("Свёртка группы гнёзд");
+        pushUndo(UiText.get("stageActions", "socket.collapse"));
         PortPlacement p = placementOrCreate(node, portId);
         p.setCollapsed(collapsed);
         prunePlacementIfEmpty(node, p);
@@ -4409,7 +4415,7 @@ public class AppModel {
     /** «Роль в этом проекте ▸» в меню группы — {@code role == null} возвращает роль
      *  под библиотеку/эвристику ({@code PortRoleResolver}). */
     public void setPortRoleOverride(SchemaNode node, String portId, InterfaceRole role) {
-        pushUndo("Роль группы гнёзд в проекте");
+        pushUndo(UiText.get("stageActions", "socket.role"));
         PortPlacement p = placementOrCreate(node, portId);
         p.setRoleOverride(role);
         prunePlacementIfEmpty(node, p);
@@ -4419,7 +4425,7 @@ public class AppModel {
     /** «Транзит ▸ авто / да / нет» в меню группы — {@code thru == null} возвращает
      *  транзит под авто-угадывание ({@code ThruResolver}). */
     public void setPortThruOverride(SchemaNode node, String portId, Boolean thru) {
-        pushUndo("Транзит группы гнёзд");
+        pushUndo(UiText.get("stageActions", "socket.thru"));
         PortPlacement p = placementOrCreate(node, portId);
         p.setThruOverride(thru);
         prunePlacementIfEmpty(node, p);
@@ -4431,7 +4437,7 @@ public class AppModel {
         if (currentScene == null) {
             return;
         }
-        pushUndo("Удаление узла схемы");
+        pushUndo(UiText.get("stageActions", "node.delete"));
         currentScene.getSchemaNodes().remove(node);
         currentScene.getSchemaEdges().removeIf(e ->
                 node.getId().equals(e.getFromNodeId()) || node.getId().equals(e.getToNodeId()));
@@ -4445,7 +4451,7 @@ public class AppModel {
         if (currentScene == null || nodesToDelete.isEmpty()) {
             return;
         }
-        pushUndo("Удаление узлов схемы");
+        pushUndo(UiText.get("stageActions", "node.deleteMany"));
         Set<String> ids = new java.util.HashSet<>();
         for (SchemaNode n : nodesToDelete) {
             ids.add(n.getId());
@@ -4487,7 +4493,7 @@ public class AppModel {
         if (currentScene == null || nodeCopies == null || nodeCopies.isEmpty()) {
             return List.of();
         }
-        pushUndo("Вставка узлов схемы");
+        pushUndo(UiText.get("stageActions", "node.paste"));
         // Вставка — всегда в ОТКРЫТЫЙ лист (2026-09-30): копии из буфера несут sheetId
         // листа-источника, Ctrl+C на одном листе и Ctrl+V на другом переносит узлы сюда.
         String targetSheetId = targetSchemaSheetId(mode);
@@ -4606,12 +4612,12 @@ public class AppModel {
                                      String toNodeId, String toPortId, String toCabinetInstanceId, String label,
                                      EdgeRouteMode initialRouteMode) {
         if (currentScene == null) {
-            throw new IllegalStateException("Не выбрана сцена");
+            throw new IllegalStateException(UiText.get("stageActions", "scene.required"));
         }
         if (fromNodeId.equals(toNodeId)) {
-            throw new IllegalArgumentException("Нельзя соединить узел сам с собой");
+            throw new IllegalArgumentException(modelMessage("connection.self"));
         }
-        pushUndo("Добавление связи");
+        pushUndo(UiText.get("stageActions", "edge.add"));
         SchemaEdge edge = new SchemaEdge(mode, fromNodeId, toNodeId, label);
         // Лист связи — лист её узла-источника (связь всегда внутри одного листа), а не
         // «текущий» напрямую: автозаполнение проводит связи в ПЕРВОМ листе, даже когда
@@ -4638,7 +4644,7 @@ public class AppModel {
     }
 
     public void updateSchemaEdgeLabel(SchemaEdge edge, String label) {
-        pushUndo("Правка подписи связи");
+        pushUndo(UiText.get("stageActions", "edge.label"));
         edge.setLabel(label);
         edge.setWireCount(null);
         edge.setWireType(null);
@@ -4678,7 +4684,7 @@ public class AppModel {
         if (node == null || portId == null || node.isBusMerged(portId) == merged) {
             return;
         }
-        pushUndo(merged ? "Объединить в шину" : "Разделить шину");
+        pushUndo(merged ? UiText.get("stageActions", "bus.merge") : UiText.get("stageActions", "bus.split"));
         if (merged) {
             node.getMergedBusPortIds().add(portId);
         } else {
@@ -4693,7 +4699,7 @@ public class AppModel {
         if (node == null || portId == null) {
             return;
         }
-        pushUndo("Сдвиг подписи шины");
+        pushUndo(UiText.get("stageActions", "bus.moveLabel"));
         if (dx == 0 && dy == 0) {
             node.getBusLabelOffsets().remove(portId);
         } else {
@@ -4706,12 +4712,12 @@ public class AppModel {
      *  которую обозначает стрелка. Такие связи учитываются в спецификации на «Выводе». */
     public void updateSchemaEdgeWire(SchemaEdge edge, int count, String wireType, Double lengthM) {
         if (count <= 0) {
-            throw new IllegalArgumentException("Количество линий должно быть больше 0");
+            throw new IllegalArgumentException(modelMessage("connection.lineCount"));
         }
         if (wireType == null || wireType.isBlank()) {
-            throw new IllegalArgumentException("Укажите тип линии");
+            throw new IllegalArgumentException(modelMessage("connection.lineType"));
         }
-        pushUndo("Правка провода связи");
+        pushUndo(UiText.get("stageActions", "edge.wire"));
         edge.setWireCount(count);
         edge.setWireType(wireType.trim());
         edge.setLengthM(lengthM != null && lengthM > 0 ? lengthM : null);
@@ -4736,9 +4742,9 @@ public class AppModel {
             return;
         }
         if (wireType == null || wireType.isBlank()) {
-            throw new IllegalArgumentException("Укажите тип линии");
+            throw new IllegalArgumentException(modelMessage("connection.lineType"));
         }
-        pushUndo("Подпись шины связей");
+        pushUndo(UiText.get("stageActions", "bus.label"));
         for (SchemaEdge edge : bundleEdges) {
             int count = edge.getWireCount() != null && edge.getWireCount() > 0 ? edge.getWireCount() : 1;
             edge.setWireCount(count);
@@ -4755,7 +4761,7 @@ public class AppModel {
         if (bundleEdges.isEmpty()) {
             return;
         }
-        pushUndo("Очистка подписи шины связей");
+        pushUndo(UiText.get("stageActions", "bus.clearLabel"));
         for (SchemaEdge edge : bundleEdges) {
             edge.setLabel(null);
             edge.setWireCount(null);
@@ -4773,7 +4779,7 @@ public class AppModel {
         if (bundleEdges.isEmpty()) {
             return;
         }
-        pushUndo("Размер шрифта подписи шины связей");
+        pushUndo(UiText.get("stageActions", "bus.font"));
         for (SchemaEdge edge : bundleEdges) {
             edge.setFontSize(fontSize);
         }
@@ -4784,7 +4790,7 @@ public class AppModel {
      *  пустой список сбрасывает её к прямой линии узел-узел (см. пункт «Выпрямить»
      *  в контекстном меню связи схемы). */
     public void setSchemaEdgeWaypoints(SchemaEdge edge, List<com.vjstb.ledscheme.model.EdgeWaypoint> waypoints) {
-        pushUndo("Правка маршрута связи");
+        pushUndo(UiText.get("stageActions", "edge.editRoute"));
         edge.setWaypoints(waypoints);
         changed();
     }
@@ -4795,13 +4801,13 @@ public class AppModel {
         if (finals.isEmpty()) {
             return;
         }
-        pushUndo("Правка маршрутов связей");
+        pushUndo(UiText.get("stageActions", "edge.editRoutes"));
         finals.forEach(SchemaEdge::setWaypoints);
         changed();
     }
 
     public void setSchemaEdgeDashed(SchemaEdge edge, boolean dashed) {
-        pushUndo("Связь пунктиром / сплошной");
+        pushUndo(UiText.get("stageActions", "edge.dash"));
         edge.setDashed(dashed);
         changed();
     }
@@ -4819,14 +4825,14 @@ public class AppModel {
                 .filter(currentScene.getSchemaEdges()::contains)
                 .filter(edge -> !java.util.Objects.equals(edge.getColor(), rgb)).toList();
         if (targets.isEmpty()) return;
-        pushUndo(targets.size() == 1 ? "Цвет связи" : "Цвет выбранных связей");
+        pushUndo(targets.size() == 1 ? UiText.get("stageActions", "edge.color") : UiText.get("stageActions", "edge.colors"));
         targets.forEach(edge -> edge.setColor(rgb));
         changed();
     }
 
     /** null — сбросить на стандартный размер подписи линии (см. SchemaCanvasPanel.EDGE_FONT). */
     public void setSchemaEdgeFontSize(SchemaEdge edge, Integer fontSize) {
-        pushUndo("Размер шрифта подписи связи");
+        pushUndo(UiText.get("stageActions", "edge.font"));
         edge.setFontSize(fontSize);
         changed();
     }
@@ -4834,7 +4840,7 @@ public class AppModel {
     /** Смещение чипа подписи связи от расчётной точки, экранные пиксели схемы
      *  (Task #3) — задаётся перетаскиванием в SchemaCanvasPanel. */
     public void setSchemaEdgeLabelOffset(SchemaEdge edge, double dx, double dy) {
-        pushUndo("Сдвиг подписи связи");
+        pushUndo(UiText.get("stageActions", "edge.moveLabel"));
         edge.setLabelDx(dx);
         edge.setLabelDy(dy);
         changed();
@@ -4847,7 +4853,7 @@ public class AppModel {
      *  см. его javadoc {@code materializeAutoRouteIfNeeded}), {@code waypoints} — уже
      *  посчитанные точки текущего авто-маршрута между гнёздами, как обычные изломы. */
     public void convertEdgeToManualWithRoute(SchemaEdge edge, List<com.vjstb.ledscheme.model.EdgeWaypoint> waypoints) {
-        pushUndo("Ручная правка маршрута");
+        pushUndo(UiText.get("stageActions", "edge.manualRoute"));
         edge.setRouteMode(EdgeRouteMode.MANUAL);
         edge.setWaypoints(waypoints);
         changed();
@@ -4859,7 +4865,7 @@ public class AppModel {
      *  (связь только что была AUTO/STRAIGHT), маршрут станет прямой линией до первого
      *  перетаскивания излома, как и раньше у {@link EdgeRouteMode#STRAIGHT}. */
     public void setEdgeRouteMode(SchemaEdge edge, EdgeRouteMode mode) {
-        pushUndo("Маршрут связи");
+        pushUndo(UiText.get("stageActions", "edge.route"));
         edge.setRouteMode(mode);
         changed();
     }
@@ -4874,7 +4880,7 @@ public class AppModel {
         if (edgesToReroute.isEmpty()) {
             return;
         }
-        pushUndo("Перетрассировка связей");
+        pushUndo(UiText.get("stageActions", "edge.reroute"));
         for (SchemaEdge edge : edgesToReroute) {
             edge.setRouteMode(EdgeRouteMode.AUTO);
             edge.setWaypoints(List.of());
@@ -4886,7 +4892,7 @@ public class AppModel {
         if (currentScene == null) {
             return;
         }
-        pushUndo("Удаление связи");
+        pushUndo(UiText.get("stageActions", "edge.delete"));
         currentScene.getSchemaEdges().remove(edge);
         changed();
     }
@@ -4900,7 +4906,7 @@ public class AppModel {
         if (currentScene == null || edgesToDelete.isEmpty()) {
             return;
         }
-        pushUndo("Удаление связей");
+        pushUndo(UiText.get("stageActions", "edge.deleteMany"));
         currentScene.getSchemaEdges().removeAll(edgesToDelete);
         changed();
     }
@@ -4913,7 +4919,7 @@ public class AppModel {
         if (currentScene == null || sheet == null) {
             return;
         }
-        pushUndo("Очистка схемы");
+        pushUndo(UiText.get("stageActions", "sheet.clear"));
         String sheetId = sheet.getId();
         currentScene.getSchemaNodes().removeIf(n -> n.getMode() == mode && sheetId.equals(n.getSheetId()));
         currentScene.getSchemaEdges().removeIf(e -> e.getMode() == mode && sheetId.equals(e.getSheetId()));
@@ -4923,7 +4929,7 @@ public class AppModel {
     // ---- карты ввода/вывода узла (медиасерверы/видеопроцессоры) ----
 
     public SchemaCard addCardToNode(SchemaNode node, String name, List<CardPort> ports) {
-        pushUndo("Добавление карты в узел");
+        pushUndo(UiText.get("stageActions", "node.addCard"));
         SchemaCard card = new SchemaCard(name, ports);
         node.getCards().add(card);
         autoFitNodeToPorts(node);
@@ -4932,7 +4938,7 @@ public class AppModel {
     }
 
     public void removeCardFromNode(SchemaNode node, String cardId) {
-        pushUndo("Удаление карты из узла");
+        pushUndo(UiText.get("stageActions", "node.removeCard"));
         node.getCards().removeIf(c -> c.getId().equals(cardId));
         changed();
     }
@@ -4942,9 +4948,9 @@ public class AppModel {
     public void updateCardOnNode(SchemaNode node, String cardId, String name, List<CardPort> ports) {
         SchemaCard card = node.getCards().stream().filter(c -> c.getId().equals(cardId)).findFirst().orElse(null);
         if (card == null) {
-            throw new IllegalArgumentException("Карта не найдена");
+            throw new IllegalArgumentException(modelMessage("node.cardMissing"));
         }
-        pushUndo("Правка карты узла");
+        pushUndo(UiText.get("stageActions", "node.editCard"));
         card.setName(name);
         card.setPorts(ports);
         autoFitNodeToPorts(node);
@@ -4962,7 +4968,7 @@ public class AppModel {
      *  а не потерялись бы при мутации уже возвращённого объекта постфактум. */
     public CardPort addPowerConnectorToNode(SchemaNode node, String connectorType, PortDirection direction,
                                              int count, int phaseCount, Double breakerAmps) {
-        pushUndo("Добавление разъёма питания в узел");
+        pushUndo(UiText.get("stageActions", "node.addConnector"));
         CardPort port = new CardPort(connectorType, direction, count);
         port.setPhaseCount(phaseCount);
         port.setBreakerAmps(breakerAmps);
@@ -4973,7 +4979,7 @@ public class AppModel {
     }
 
     public void removePowerConnectorFromNode(SchemaNode node, String portId) {
-        pushUndo("Удаление разъёма питания из узла");
+        pushUndo(UiText.get("stageActions", "node.removeConnector"));
         node.getPowerConnectors().removeIf(p -> p.getId().equals(portId));
         changed();
     }
@@ -4987,9 +4993,9 @@ public class AppModel {
         CardPort port = node.getPowerConnectors().stream().filter(p -> p.getId().equals(portId))
                 .findFirst().orElse(null);
         if (port == null) {
-            throw new IllegalArgumentException("Разъём не найден");
+            throw new IllegalArgumentException(modelMessage("node.connectorMissing"));
         }
-        pushUndo("Правка разъёма питания узла");
+        pushUndo(UiText.get("stageActions", "node.editConnector"));
         port.setConnectorType(connectorType);
         port.setDirection(direction);
         port.setCount(count);
@@ -5002,7 +5008,7 @@ public class AppModel {
     /** Запас (%) для проверки суммарной нагрузки этого силового узла (Task #86/#87) —
      *  null сбрасывает на значение по умолчанию (см. PowerCalc.defaultDeratingPercentFor). */
     public void setSchemaNodeLoadDeratingPercent(SchemaNode node, Double percent) {
-        pushUndo("Правка запаса по нагрузке узла");
+        pushUndo(UiText.get("stageActions", "node.margin"));
         node.setLoadDeratingPercent(percent);
         changed();
     }
@@ -5127,7 +5133,7 @@ public class AppModel {
                                                String company) {
         String trimmed = name == null ? "" : name.trim();
         if (trimmed.isEmpty()) {
-            throw new IllegalArgumentException("Укажите название пресета");
+            throw new IllegalArgumentException(modelMessage("preset.nameRequired"));
         }
         EquipmentPreset preset = new EquipmentPreset(mode, category, trimmed,
                 description == null ? "" : description.trim());
@@ -5177,7 +5183,7 @@ public class AppModel {
     public EquipmentPreset saveSchemaNodeAsPreset(SchemaNode node, String name, String description) {
         String trimmed = name == null ? "" : name.trim();
         if (trimmed.isEmpty()) {
-            throw new IllegalArgumentException("Укажите название пресета");
+            throw new IllegalArgumentException(modelMessage("preset.nameRequired"));
         }
         requireNodeHasContentForPreset(node);
         EquipmentPreset preset = new EquipmentPreset(node.getMode(), node.getType(), trimmed,
@@ -5220,7 +5226,7 @@ public class AppModel {
      *  общие пресеты не заменяются никогда. */
     public void replaceEquipmentPresetContents(EquipmentPreset preset, SchemaNode node) {
         if (isSharedEquipmentPreset(preset.getId())) {
-            throw new IllegalArgumentException("Общий пресет библиотеки заменить нельзя — сохраните блок под другим именем");
+            throw new IllegalArgumentException(modelMessage("preset.sharedReplacement"));
         }
         requireNodeHasContentForPreset(node);
         List<SchemaCard> cards = new ArrayList<>();
@@ -5240,7 +5246,7 @@ public class AppModel {
     private static void requireNodeHasContentForPreset(SchemaNode node) {
         if (node.getCards().isEmpty() && node.getPowerConnectors().isEmpty()) {
             throw new IllegalArgumentException(
-                    "Добавьте блоку карты или разъёмы — пустой пресет сохранить нельзя");
+                    modelMessage("preset.empty"));
         }
     }
 
@@ -5258,7 +5264,7 @@ public class AppModel {
                                        String description, String customCategoryLabel, String company) {
         String trimmed = name == null ? "" : name.trim();
         if (trimmed.isEmpty()) {
-            throw new IllegalArgumentException("Укажите название пресета");
+            throw new IllegalArgumentException(modelMessage("preset.nameRequired"));
         }
         preset.setMode(mode);
         preset.setCategory(category);
@@ -5272,10 +5278,10 @@ public class AppModel {
     /** Complete personal preset edit prepared and validated before this single notification.
      * Existing nodes/controllers are assembled copies and intentionally are not rebuilt. */
     public EquipmentPreset savePersonalEquipmentPreset(EquipmentPreset edited, boolean create) {
-        if (isSharedEquipmentPreset(edited.getId())) throw new IllegalArgumentException("Общий пресет менять нельзя");
+        if (isSharedEquipmentPreset(edited.getId())) throw new IllegalArgumentException(modelMessage("preset.sharedReadOnly"));
         EquipmentPreset target = create ? edited : workspace.getEquipmentPresets().stream()
                 .filter(p -> p.getId().equals(edited.getId())).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Личный пресет не найден"));
+                .orElseThrow(() -> new IllegalArgumentException(modelMessage("preset.missingPersonal")));
         if (create) workspace.getEquipmentPresets().add(edited);
         else {
             target.setName(edited.getName()); target.setMode(edited.getMode()); target.setCategory(edited.getCategory());
@@ -5292,7 +5298,7 @@ public class AppModel {
 
     /** Interface names/versions belong to the admin catalog; engineers can edit the default role. */
     public void updateInterfaceTypeDefaultRole(InterfaceType type, InterfaceRole role) {
-        if (!getInterfaceTypes().contains(type)) throw new IllegalArgumentException("Интерфейс не найден");
+        if (!getInterfaceTypes().contains(type)) throw new IllegalArgumentException(modelMessage("interface.missing"));
         type.setDefaultRole(role); changed();
     }
 
@@ -5400,7 +5406,7 @@ public class AppModel {
     public CableType addCableType(SchemaMode mode, String label, Double fixedLengthM) {
         String trimmed = label == null ? "" : label.trim();
         if (trimmed.isEmpty()) {
-            throw new IllegalArgumentException("Укажите подпись кабеля");
+            throw new IllegalArgumentException(modelMessage("cable.labelRequired"));
         }
         for (CableType c : getCableTypes()) {
             if (c.getMode() == mode && c.getLabel().equalsIgnoreCase(trimmed)) {
@@ -5417,7 +5423,7 @@ public class AppModel {
     public void updateCableType(CableType cable, SchemaMode mode, String label, Double fixedLengthM) {
         String trimmed = label == null ? "" : label.trim();
         if (trimmed.isEmpty()) {
-            throw new IllegalArgumentException("Укажите подпись кабеля");
+            throw new IllegalArgumentException(modelMessage("cable.labelRequired"));
         }
         cable.setMode(mode);
         cable.setLabel(trimmed);
@@ -5443,7 +5449,7 @@ public class AppModel {
     public PowerConnectorPreset addPowerConnectorPreset(String name) {
         String trimmed = name == null ? "" : name.trim();
         if (trimmed.isEmpty()) {
-            throw new IllegalArgumentException("Укажите название разъёма");
+            throw new IllegalArgumentException(modelMessage("connector.nameRequired"));
         }
         for (PowerConnectorPreset p : workspace.getPowerConnectorPresets()) {
             if (p.getName().equalsIgnoreCase(trimmed)) {
@@ -5459,7 +5465,7 @@ public class AppModel {
     public void renamePowerConnectorPreset(PowerConnectorPreset preset, String name) {
         String trimmed = name == null ? "" : name.trim();
         if (trimmed.isEmpty()) {
-            throw new IllegalArgumentException("Укажите название разъёма");
+            throw new IllegalArgumentException(modelMessage("connector.nameRequired"));
         }
         preset.setName(trimmed);
         changed();
@@ -5666,7 +5672,7 @@ public class AppModel {
     private void requireUniqueCableLengthProfileName(String name, String ignoreId) {
         for (CableLengthProfile p : getCableLengthProfiles()) {
             if (p.getName().equalsIgnoreCase(name) && !p.getId().equals(ignoreId)) {
-                throw new IllegalStateException("Каталог длин для «" + name + "» уже есть в библиотеке");
+                throw new IllegalStateException(modelMessage("library.lengthsDuplicate", name));
             }
         }
     }
@@ -5682,7 +5688,7 @@ public class AppModel {
         requireUniqueCableLengthProfileName(edited.getName(), edited.getId());
         CableLengthProfile existing = getCableLengthProfiles().stream()
                 .filter(p -> p.getId().equals(edited.getId())).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Каталог длин не найден в библиотеке"));
+                .orElseThrow(() -> new IllegalArgumentException(modelMessage("library.lengthsMissing")));
         existing.applyEditedValues(edited);
         changed();
     }
@@ -5707,7 +5713,7 @@ public class AppModel {
     private void requireUniqueHoistTypeName(String name, String ignoreId) {
         for (HoistType h : getHoistTypes()) {
             if (h.getName().equalsIgnoreCase(name) && !h.getId().equals(ignoreId)) {
-                throw new IllegalStateException("Модель лебёдки «" + name + "» уже есть в библиотеке");
+                throw new IllegalStateException(modelMessage("library.hoistDuplicate", name));
             }
         }
     }
@@ -5723,7 +5729,7 @@ public class AppModel {
         requireUniqueHoistTypeName(edited.getName(), edited.getId());
         HoistType existing = getHoistTypes().stream()
                 .filter(h -> h.getId().equals(edited.getId())).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Модель лебёдки не найдена в библиотеке"));
+                .orElseThrow(() -> new IllegalArgumentException(modelMessage("library.hoistMissing")));
         existing.applyEditedValues(edited);
         changed();
     }
@@ -5748,7 +5754,7 @@ public class AppModel {
     private void requireUniqueTrussProfileName(String name, String ignoreId) {
         for (TrussProfile t : getTrussProfiles()) {
             if (t.getName().equalsIgnoreCase(name) && !t.getId().equals(ignoreId)) {
-                throw new IllegalStateException("Профиль фермы «" + name + "» уже есть в библиотеке");
+                throw new IllegalStateException(modelMessage("library.trussDuplicate", name));
             }
         }
     }
@@ -5764,7 +5770,7 @@ public class AppModel {
         requireUniqueTrussProfileName(edited.getName(), edited.getId());
         TrussProfile existing = getTrussProfiles().stream()
                 .filter(t -> t.getId().equals(edited.getId())).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Профиль фермы не найден в библиотеке"));
+                .orElseThrow(() -> new IllegalArgumentException(modelMessage("library.trussMissing")));
         existing.applyEditedValues(edited);
         changed();
     }
@@ -5790,7 +5796,7 @@ public class AppModel {
     private void requireUniqueStructureFrameTypeName(String name, String ignoreId) {
         for (StructureFrameType t : getStructureFrameTypes()) {
             if (t.getName().equalsIgnoreCase(name) && !t.getId().equals(ignoreId)) {
-                throw new IllegalStateException("Элемент конструктива «" + name + "» уже есть в библиотеке");
+                throw new IllegalStateException(modelMessage("library.structureDuplicate", name));
             }
         }
     }
@@ -5806,7 +5812,7 @@ public class AppModel {
         requireUniqueStructureFrameTypeName(edited.getName(), edited.getId());
         StructureFrameType existing = getStructureFrameTypes().stream()
                 .filter(t -> t.getId().equals(edited.getId())).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Элемент конструктива не найден в библиотеке"));
+                .orElseThrow(() -> new IllegalArgumentException(modelMessage("library.structureMissing")));
         existing.applyEditedValues(edited);
         changed();
     }
@@ -5831,7 +5837,7 @@ public class AppModel {
     private void requireUniqueCaseTypeName(String name, String ignoreId) {
         for (CaseType c : getCaseTypes()) {
             if (c.getName().equalsIgnoreCase(name) && !c.getId().equals(ignoreId)) {
-                throw new IllegalStateException("Кофр «" + name + "» уже есть в библиотеке");
+                throw new IllegalStateException(modelMessage("library.caseDuplicate", name));
             }
         }
     }
@@ -5847,7 +5853,7 @@ public class AppModel {
         requireUniqueCaseTypeName(edited.getName(), edited.getId());
         CaseType existing = getCaseTypes().stream()
                 .filter(c -> c.getId().equals(edited.getId())).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Кофр не найден в библиотеке"));
+                .orElseThrow(() -> new IllegalArgumentException(modelMessage("library.caseMissing")));
         existing.applyEditedValues(edited);
         changed();
     }
@@ -5883,7 +5889,7 @@ public class AppModel {
     public void setPhysicalOverride(com.vjstb.ledscheme.model.RoomLibRef ref,
                                     com.vjstb.ledscheme.model.PhysicalSpec spec) {
         if (ref == null || ref.getId() == null) {
-            throw new IllegalArgumentException("Не указана позиция библиотеки");
+            throw new IllegalArgumentException(modelMessage("library.selectItem"));
         }
         if (spec == null) {
             workspace.getPhysicalOverrides().remove(ref.key());
@@ -5907,7 +5913,7 @@ public class AppModel {
     private void requireUniqueRoomEquipmentName(String name, String ignoreId) {
         for (RoomEquipmentType t : getRoomEquipmentTypes()) {
             if (t.getName().equalsIgnoreCase(name) && !t.getId().equals(ignoreId)) {
-                throw new IllegalStateException("Оборудование пультовой «" + name + "» уже есть в библиотеке");
+                throw new IllegalStateException(modelMessage("library.roomEquipmentDuplicate", name));
             }
         }
     }
@@ -5924,7 +5930,7 @@ public class AppModel {
         RoomEquipmentType existing = workspace.getRoomEquipmentTypes().stream()
                 .filter(t -> t.getId().equals(edited.getId())).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "Оборудование не найдено в личной библиотеке (общие позиции правит администратор)"));
+                        modelMessage("library.personalEquipmentMissing")));
         existing.applyEditedValues(edited);
         changed();
     }
@@ -5950,7 +5956,7 @@ public class AppModel {
     private void requireUniqueRoomFurnitureName(String name, String ignoreId) {
         for (RoomFurnitureType t : getRoomFurnitureTypes()) {
             if (t.getName().equalsIgnoreCase(name) && !t.getId().equals(ignoreId)) {
-                throw new IllegalStateException("Мебель/станок/монитор «" + name + "» уже есть в библиотеке");
+                throw new IllegalStateException(modelMessage("library.furnishingDuplicate", name));
             }
         }
     }
@@ -5967,7 +5973,7 @@ public class AppModel {
         RoomFurnitureType existing = workspace.getRoomFurnitureTypes().stream()
                 .filter(t -> t.getId().equals(edited.getId())).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "Позиция не найдена в личной библиотеке (общие позиции правит администратор)"));
+                        modelMessage("library.personalItemMissing")));
         existing.applyEditedValues(edited);
         changed();
     }
@@ -5998,7 +6004,7 @@ public class AppModel {
     private void requireUniqueReceiverCardName(String name, String ignoreId) {
         for (ReceiverCardType t : getReceiverCardTypes()) {
             if (t.getName().equalsIgnoreCase(name) && !t.getId().equals(ignoreId)) {
-                throw new IllegalStateException("Приёмная карта «" + name + "» уже есть в библиотеке");
+                throw new IllegalStateException(modelMessage("library.receiverDuplicate", name));
             }
         }
     }
@@ -6015,7 +6021,7 @@ public class AppModel {
         ReceiverCardType existing = workspace.getReceiverCardTypes().stream()
                 .filter(t -> t.getId().equals(edited.getId())).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "Приёмная карта не найдена в личной библиотеке (общие позиции правит администратор)"));
+                        modelMessage("library.personalReceiverMissing")));
         existing.applyEditedValues(edited);
         changed();
     }
@@ -6024,7 +6030,7 @@ public class AppModel {
      *  ({@link #deleteCabinetType}): иначе у карт молча пропали бы лимиты выходов и длина шлейфа. */
     public void deleteReceiverCardType(String id) {
         if (isReceiverCardTypeReferenced(id)) {
-            throw new IllegalStateException("Приёмная карта используется на экране и не может быть удалена из библиотеки");
+            throw new IllegalStateException(modelMessage("library.receiverInUse"));
         }
         workspace.getReceiverCardTypes().removeIf(t -> t.getId().equals(id));
         changed();
@@ -6076,7 +6082,7 @@ public class AppModel {
     private void requireUniquePowerSupplyName(String name, String ignoreId) {
         for (PowerSupplyType t : getPowerSupplyTypes()) {
             if (t.getName().equalsIgnoreCase(name) && !t.getId().equals(ignoreId)) {
-                throw new IllegalStateException("Блок питания «" + name + "» уже есть в библиотеке");
+                throw new IllegalStateException(modelMessage("library.psuDuplicate", name));
             }
         }
     }
@@ -6093,7 +6099,7 @@ public class AppModel {
         PowerSupplyType existing = workspace.getPowerSupplyTypes().stream()
                 .filter(t -> t.getId().equals(edited.getId())).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "Блок питания не найден в личной библиотеке (общие позиции правит администратор)"));
+                        modelMessage("library.personalPsuMissing")));
         boolean cardOutputChanged = existing.isCardOutput() != edited.isCardOutput();
         existing.applyEditedValues(edited);
         if (cardOutputChanged) {
@@ -6124,7 +6130,7 @@ public class AppModel {
     /** Как {@link #deleteReceiverCardType}: тип, на который ссылается блок экрана, удалить нельзя. */
     public void deletePowerSupplyType(String id) {
         if (isPowerSupplyTypeReferenced(id)) {
-            throw new IllegalStateException("Блок питания используется на экране и не может быть удалён из библиотеки");
+            throw new IllegalStateException(modelMessage("library.psuInUse"));
         }
         workspace.getPowerSupplyTypes().removeIf(t -> t.getId().equals(id));
         changed();
@@ -6182,7 +6188,7 @@ public class AppModel {
     private void requireUniqueVehicleTypeName(String name, String ignoreId) {
         for (VehicleType v : getVehicleTypes()) {
             if (v.getName().equalsIgnoreCase(name) && !v.getId().equals(ignoreId)) {
-                throw new IllegalStateException("Машина «" + name + "» уже есть в библиотеке");
+                throw new IllegalStateException(modelMessage("library.vehicleDuplicate", name));
             }
         }
     }
@@ -6198,7 +6204,7 @@ public class AppModel {
         requireUniqueVehicleTypeName(edited.getName(), edited.getId());
         VehicleType existing = getVehicleTypes().stream()
                 .filter(v -> v.getId().equals(edited.getId())).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Машина не найдена в библиотеке"));
+                .orElseThrow(() -> new IllegalArgumentException(modelMessage("library.vehicleMissing")));
         existing.applyEditedValues(edited);
         changed();
     }
@@ -6223,7 +6229,7 @@ public class AppModel {
     private void requireUniqueNetworkDeviceTypeName(String name, String ignoreId) {
         for (NetworkDeviceType t : getNetworkDeviceTypes()) {
             if (t.getName().equalsIgnoreCase(name) && !t.getId().equals(ignoreId)) {
-                throw new IllegalStateException("Тип оборудования «" + name + "» уже есть в библиотеке");
+                throw new IllegalStateException(modelMessage("library.deviceDuplicate", name));
             }
         }
     }
@@ -6239,7 +6245,7 @@ public class AppModel {
         requireUniqueNetworkDeviceTypeName(edited.getName(), edited.getId());
         NetworkDeviceType existing = getNetworkDeviceTypes().stream()
                 .filter(t -> t.getId().equals(edited.getId())).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Тип оборудования не найден в библиотеке"));
+                .orElseThrow(() -> new IllegalArgumentException(modelMessage("library.deviceMissing")));
         existing.applyEditedValues(edited);
         changed();
     }
@@ -6797,6 +6803,12 @@ public class AppModel {
         return override != null && !override.isEmpty() ? override : type.getLabel();
     }
 
+    /** Localizes only the built-in category fallback. A team can supply any display name, in any language. */
+    public String categoryDisplayLabel(SchemaNodeType type) {
+        String override = workspace.getServerEquipmentCategoryLabels().get(type.name());
+        return override != null && !override.isEmpty() ? override : UiText.get("stageModel", "category." + type.name());
+    }
+
     // ---- экспорт/импорт ВСЕХ библиотек разом ----
 
     public void exportAllLibraries(File file) {
@@ -6936,7 +6948,7 @@ public class AppModel {
                 for (Screen screen : scene.getScreens()) {
                     for (ControllerInstance ci : screen.getControllers()) {
                         affected.add((screen.getName() == null || screen.getName().isEmpty()
-                                ? "Экран" : screen.getName()) + " — " + ci.getLabel());
+                                ? modelMessage("screen.unnamed") : screen.getName()) + " — " + ci.getLabel());
                     }
                 }
             }
@@ -7061,7 +7073,7 @@ public class AppModel {
     public void updateCardOnPreset(EquipmentPreset preset, String cardId, String name, List<CardPort> ports) {
         SchemaCard card = preset.getCards().stream().filter(c -> c.getId().equals(cardId)).findFirst().orElse(null);
         if (card == null) {
-            throw new IllegalArgumentException("Карта не найдена");
+            throw new IllegalArgumentException(modelMessage("node.cardMissing"));
         }
         card.setName(name);
         card.setPorts(ports);
@@ -7103,7 +7115,7 @@ public class AppModel {
         CardPort port = preset.getPowerConnectors().stream().filter(p -> p.getId().equals(portId))
                 .findFirst().orElse(null);
         if (port == null) {
-            throw new IllegalArgumentException("Разъём не найден");
+            throw new IllegalArgumentException(modelMessage("node.connectorMissing"));
         }
         port.setConnectorType(connectorType);
         port.setDirection(direction);
@@ -7196,14 +7208,14 @@ public class AppModel {
     public void refreshNetworkDevicePorts(SchemaNode node) {
         String typeId = node.getNetworkDeviceTypeId();
         if (typeId == null) {
-            throw new IllegalStateException("Узел не привязан к типу сетевого устройства");
+            throw new IllegalStateException(modelMessage("network.unlinked"));
         }
         NetworkDeviceType type = getNetworkDeviceTypes().stream()
                 .filter(t -> t.getId().equals(typeId)).findFirst()
-                .orElseThrow(() -> new IllegalStateException("Тип устройства удалён из библиотеки"));
+                .orElseThrow(() -> new IllegalStateException(modelMessage("network.typeRemoved")));
         SchemaCard card = node.getCards().stream()
                 .filter(c -> NETWORK_DEVICE_CARD_NAME.equals(c.getName())).findFirst()
-                .orElseThrow(() -> new IllegalStateException("У узла нет карты \"" + NETWORK_DEVICE_CARD_NAME + "\""));
+                .orElseThrow(() -> new IllegalStateException(modelMessage("network.noCard", NETWORK_DEVICE_CARD_NAME)));
         updateCardOnNode(node, card.getId(), NETWORK_DEVICE_CARD_NAME, networkDevicePorts(type));
     }
 
@@ -7278,10 +7290,10 @@ public class AppModel {
      *  экспортировать в After Effects. */
     public ContentCanvas addCanvas(String name, int widthPx, int heightPx) {
         if (currentScene == null) {
-            throw new IllegalStateException("Не выбрана сцена");
+            throw new IllegalStateException(UiText.get("sceneMedia", "edit.noScene"));
         }
         MaskLimits.checkCanvasSize(widthPx, heightPx);
-        pushUndo("Добавление канваса «" + name + "»");
+        pushUndo(UiText.get("sceneMedia", "edit.canvas.add", name));
         ContentCanvas c = new ContentCanvas();
         c.setName(name);
         c.setWidthPx(Math.max(1, widthPx));
@@ -7294,7 +7306,7 @@ public class AppModel {
     /** Предел стороны — как у {@link #addCanvas} (см. его javadoc). */
     public void updateCanvas(ContentCanvas canvas, String name, int widthPx, int heightPx) {
         MaskLimits.checkCanvasSize(widthPx, heightPx);
-        pushUndo("Правка канваса «" + canvas.getName() + "»");
+        pushUndo(UiText.get("sceneMedia", "edit.canvas.edit", canvas.getName()));
         canvas.setName(name);
         canvas.setWidthPx(Math.max(1, widthPx));
         canvas.setHeightPx(Math.max(1, heightPx));
@@ -7305,7 +7317,7 @@ public class AppModel {
         if (currentScene == null) {
             return;
         }
-        pushUndo("Удаление канваса «" + canvas.getName() + "»");
+        pushUndo(UiText.get("sceneMedia", "edit.canvas.delete", canvas.getName()));
         currentScene.getCanvases().remove(canvas);
         currentScene.getContentLayers().removeIf(l -> canvas.getId().equals(l.getCanvasId()));
         changed();
@@ -7338,7 +7350,7 @@ public class AppModel {
     public void updatePlacementContentTransform(com.vjstb.ledscheme.model.CanvasPlacement pl, Integer srcW, Integer srcH,
                                                 int rotation, boolean flipX, boolean flipY) {
         requireSceneForLayouts();
-        pushUndo("Трансформация контента на канвасе");
+        pushUndo(UiText.get("sceneMedia", "edit.canvas.transform"));
         pl.setSrcW(srcW);
         pl.setSrcH(srcH);
         pl.setRotation(rotation);
@@ -7363,9 +7375,9 @@ public class AppModel {
     /** Новый пустой маппинг; пустое имя — «Маппинг N». */
     public com.vjstb.ledscheme.model.ContentMapping addContentMapping(String name) {
         requireSceneForLayouts();
-        pushUndo("Новый маппинг");
+        pushUndo(UiText.get("sceneMedia", "edit.mapping.add"));
         com.vjstb.ledscheme.model.ContentMapping m = new com.vjstb.ledscheme.model.ContentMapping(
-                name == null || name.isBlank() ? "Маппинг " + (currentScene.getContentMappings().size() + 1) : name.trim());
+                name == null || name.isBlank() ? UiText.get("sceneMedia", "edit.mapping.defaultName", currentScene.getContentMappings().size() + 1) : name.trim());
         applyDefaultMappingResolution(m);
         currentScene.getContentMappings().add(m);
         changed();
@@ -7383,7 +7395,7 @@ public class AppModel {
     /** Direct-маппинг: каждый экран и плоскость сцены показывает весь контент целиком (как «по маске» раньше). */
     public com.vjstb.ledscheme.model.ContentMapping addDirectMapping(String name) {
         requireSceneForLayouts();
-        pushUndo("Новый Direct-маппинг");
+        pushUndo(UiText.get("sceneMedia", "edit.mapping.direct"));
         com.vjstb.ledscheme.model.ContentMapping m = new com.vjstb.ledscheme.model.ContentMapping(
                 name == null || name.isBlank() ? "Direct " + (currentScene.getContentMappings().size() + 1) : name.trim());
         m.setType(com.vjstb.ledscheme.model.MappingType.DIRECT);
@@ -7398,9 +7410,9 @@ public class AppModel {
     /** Маппинг «все экраны и плоскости сцены — каждый на весь кадр контента» (быстрый старт для «один файл на все экраны»). */
     public com.vjstb.ledscheme.model.ContentMapping addFullFrameMapping(String name) {
         requireSceneForLayouts();
-        pushUndo("Новый маппинг");
+        pushUndo(UiText.get("sceneMedia", "edit.mapping.add"));
         com.vjstb.ledscheme.model.ContentMapping m = new com.vjstb.ledscheme.model.ContentMapping(
-                name == null || name.isBlank() ? "Маппинг " + (currentScene.getContentMappings().size() + 1) : name.trim());
+                name == null || name.isBlank() ? UiText.get("sceneMedia", "edit.mapping.defaultName", currentScene.getContentMappings().size() + 1) : name.trim());
         applyDefaultMappingResolution(m);
         for (Screen s : screensWithSurfaces(currentScene)) {
             m.getRects().add(new com.vjstb.ledscheme.model.MappingRect(s.getId(), 0, 0, 1, 1));
@@ -7413,10 +7425,10 @@ public class AppModel {
     public com.vjstb.ledscheme.model.ContentMapping duplicateContentMapping(
             com.vjstb.ledscheme.model.ContentMapping source) {
         requireSceneForLayouts();
-        pushUndo("Копия маппинга");
+        pushUndo(UiText.get("sceneMedia", "edit.mapping.copy"));
         com.vjstb.ledscheme.model.ContentMapping c = source.copy();
         c.setId(java.util.UUID.randomUUID().toString());
-        c.setName(source.getName() + " (копия)");
+        c.setName(UiText.get("sceneMedia", "edit.copyName", source.getName()));
         currentScene.getContentMappings().add(Math.min(currentScene.getContentMappings().size(),
                 currentScene.getContentMappings().indexOf(source) + 1), c);
         changed();
@@ -7434,7 +7446,7 @@ public class AppModel {
     /** Удаляет маппинг; слои, которые на него ссылались, остаются без маппинга (ничего не показывают). */
     public void deleteContentMapping(com.vjstb.ledscheme.model.ContentMapping mapping) {
         requireSceneForLayouts();
-        pushUndo("Удаление маппинга");
+        pushUndo(UiText.get("sceneMedia", "edit.mapping.delete"));
         currentScene.getContentMappings().remove(mapping);
         for (com.vjstb.ledscheme.model.ContentLayer l : currentScene.getContentLayers()) {
             if (mapping.getId().equals(l.getMappingId())) {
@@ -7447,7 +7459,7 @@ public class AppModel {
     /** Новый слой поверх остальных; имя — по файлу. */
     public com.vjstb.ledscheme.model.ContentLayer addContentLayer(String sourcePath, String canvasId) {
         requireSceneForLayouts();
-        pushUndo("Новый слой контента");
+        pushUndo(UiText.get("sceneMedia", "edit.layer.add"));
         String name = new java.io.File(sourcePath).getName();
         int dot = name.lastIndexOf('.');
         com.vjstb.ledscheme.model.ContentLayer layer = new com.vjstb.ledscheme.model.ContentLayer(
@@ -7460,10 +7472,10 @@ public class AppModel {
     /** Копия слоя поверх исходного (тот же файл, канвас, проекция, клип). */
     public com.vjstb.ledscheme.model.ContentLayer duplicateContentLayer(com.vjstb.ledscheme.model.ContentLayer source) {
         requireSceneForLayouts();
-        pushUndo("Копия слоя контента");
+        pushUndo(UiText.get("sceneMedia", "edit.layer.copy"));
         com.vjstb.ledscheme.model.ContentLayer c = source.copy();
         c.setId(java.util.UUID.randomUUID().toString());
-        c.setName(source.getName() + " (копия)");
+        c.setName(UiText.get("sceneMedia", "edit.copyName", source.getName()));
         List<com.vjstb.ledscheme.model.ContentLayer> list = currentScene.getContentLayers();
         list.add(Math.min(list.size(), list.indexOf(source) + 1), c);
         changed();
@@ -7480,7 +7492,7 @@ public class AppModel {
 
     public void deleteContentLayer(com.vjstb.ledscheme.model.ContentLayer layer) {
         requireSceneForLayouts();
-        pushUndo("Удаление слоя контента");
+        pushUndo(UiText.get("sceneMedia", "edit.layer.delete"));
         currentScene.getContentLayers().remove(layer);
         changed();
     }
@@ -7494,7 +7506,7 @@ public class AppModel {
         if (from < 0 || from == to) {
             return;
         }
-        pushUndo("Порядок слоёв контента");
+        pushUndo(UiText.get("sceneMedia", "edit.layer.order"));
         list.remove(from);
         list.add(to, layer);
         changed();
@@ -7524,7 +7536,7 @@ public class AppModel {
 
     public ProjectorInstance addProjector(ProjectorInstance p) {
         if (currentScene == null) {
-            throw new IllegalStateException("Не выбрана сцена");
+            throw new IllegalStateException(UiText.get("stageActions", "scene.required"));
         }
         currentScene.getProjectors().add(p);
         changed();
@@ -7545,7 +7557,7 @@ public class AppModel {
                 return p; // уже размещён — не дублируем
             }
         }
-        pushUndo("Добавление экрана в канвас «" + canvas.getName() + "»");
+        pushUndo(UiText.get("sceneMedia", "edit.canvas.addScreen", canvas.getName()));
         CanvasPlacement p = new CanvasPlacement(screenId, x, y);
         canvas.getPlacements().add(p);
         changed();
@@ -7553,14 +7565,14 @@ public class AppModel {
     }
 
     public void movePlacement(CanvasPlacement placement, int x, int y) {
-        pushUndo("Перемещение размещения в канвасе");
+        pushUndo(UiText.get("sceneMedia", "edit.canvas.move"));
         placement.setX(x);
         placement.setY(y);
         changed();
     }
 
     public void removePlacement(ContentCanvas canvas, String placementId) {
-        pushUndo("Удаление размещения из канваса «" + canvas.getName() + "»");
+        pushUndo(UiText.get("sceneMedia", "edit.canvas.removeScreen", canvas.getName()));
         canvas.getPlacements().removeIf(p -> p.getId().equals(placementId));
         changed();
     }
@@ -7664,7 +7676,7 @@ public class AppModel {
      *  размещения, а запись отмены одна на всю правку. */
     public void updatePlacementMask(CanvasPlacement pl, java.util.function.Consumer<CanvasPlacement> edit) {
         String label = pl.getName() == null || pl.getName().isBlank() ? pl.getId() : pl.getName();
-        pushUndo("Настройка маски «" + label + "»");
+        pushUndo(UiText.get("sceneMedia", "edit.mask.edit", label));
         edit.accept(pl);
         changed();
     }
@@ -7673,7 +7685,7 @@ public class AppModel {
      *  размещён (см. class-javadoc {@link Screen#getBackground()} про историю этого
      *  поля — раньше хранился per-{@link CanvasPlacement}). */
     public void setMaskColor(Screen screen, MaskColorPreset color) {
-        pushUndo("Цвет маски «" + screen.getName() + "»");
+        pushUndo(UiText.get("sceneMedia", "edit.mask.color", screen.getName()));
         screen.setBackground(color);
         changed();
     }
@@ -7683,7 +7695,7 @@ public class AppModel {
      *  MaskColorPreset#CUSTOM}. Как и пресет, пара общая для экрана во всех канвасах. Цвета
      *  берутся без альфы. */
     public void setMaskCustomColors(Screen screen, java.awt.Color a, java.awt.Color b) {
-        pushUndo("Свои цвета маски «" + screen.getName() + "»");
+        pushUndo(UiText.get("sceneMedia", "edit.mask.colors", screen.getName()));
         screen.setMaskColorA(a.getRGB() & 0xFFFFFF);
         screen.setMaskColorB(b.getRGB() & 0xFFFFFF);
         screen.setBackground(MaskColorPreset.CUSTOM);
@@ -7693,14 +7705,14 @@ public class AppModel {
     /** Включает/выключает экран-«сетку» (маска выше в {@link Screen#getMaskHeightMultiplier()}
      *  раз, запрос пользователя 2026-09-30). Множитель при этом не меняется. */
     public void setMaskMesh(Screen screen, boolean mesh) {
-        pushUndo("Экран-сетка «" + screen.getName() + "»");
+        pushUndo(UiText.get("sceneMedia", "edit.mask.mesh", screen.getName()));
         screen.setMaskMesh(mesh);
         changed();
     }
 
     /** Множитель высоты маски экрана-сетки (минимум 1; по умолчанию 2). */
     public void setMaskHeightMultiplier(Screen screen, int multiplier) {
-        pushUndo("Высота маски «" + screen.getName() + "»");
+        pushUndo(UiText.get("sceneMedia", "edit.mask.height", screen.getName()));
         screen.setMaskHeightMultiplier(multiplier);
         changed();
     }
@@ -7708,7 +7720,7 @@ public class AppModel {
     /** Цветная метка зоны/площадки (v3.0) — чисто визуальная тонировка заливки экрана
      *  на схеме сцены прерига, см. {@link com.vjstb.ledscheme.model.ScreenTagColor}. */
     public void setScreenTagColor(Screen screen, com.vjstb.ledscheme.model.ScreenTagColor tagColor) {
-        pushUndo("Метка «" + screen.getName() + "»");
+        pushUndo(modelMessage("undo.screen.label", screen.getName()));
         screen.setTagColor(tagColor);
         changed();
     }
@@ -7749,7 +7761,7 @@ public class AppModel {
      *  updatePlacementMask — per-грид). */
     public void updateCanvasMaskSettings(ContentCanvas canvas, boolean largeGridNames, Integer textColorRgb,
                                           boolean dropShadow) {
-        pushUndo("Настройка подписей канваса «" + canvas.getName() + "»");
+        pushUndo(UiText.get("sceneMedia", "edit.canvas.labels", canvas.getName()));
         canvas.setLargeGridNames(largeGridNames);
         canvas.setTextColorRgb(textColorRgb);
         canvas.setDropShadow(dropShadow);
@@ -7760,7 +7772,7 @@ public class AppModel {
         if (currentScene == null) {
             return;
         }
-        pushUndo("Удаление экрана", true);
+        pushUndo(UiText.get("stageActions", "screen.delete"), true);
         removeScreenNoNotify(screen);
         pruneEmptyGroups(currentScene);
         changed();
@@ -7773,7 +7785,7 @@ public class AppModel {
         if (currentScene == null || screens.isEmpty()) {
             return;
         }
-        pushUndo(screens.size() == 1 ? "Удаление экрана" : "Удаление экранов (" + screens.size() + ")", true);
+        pushUndo(screens.size() == 1 ? UiText.get("stageActions", "screen.delete") : UiText.get("stageActions", "screen.deleteMany", screens.size()), true);
         for (Screen s : new ArrayList<>(screens)) {
             removeScreenNoNotify(s);
         }
@@ -7838,9 +7850,9 @@ public class AppModel {
      *  (см. {@link #normalizeScreenOrder}). */
     public ScreenGroup groupScreens(Scene scene, List<Screen> members, String name) {
         if (scene == null || members.isEmpty()) {
-            throw new IllegalArgumentException("Нет экранов для группы");
+            throw new IllegalArgumentException(modelMessage("screen.groupEmpty"));
         }
-        pushUndo("Объединение экранов в группу", true, scene);
+        pushUndo(UiText.get("stageActions", "group.screens"), true, scene);
         ScreenGroup group = new ScreenGroup(name);
         scene.getScreenGroups().add(group);
         for (Screen s : members) {
@@ -7866,7 +7878,7 @@ public class AppModel {
         if (scene == null) {
             return;
         }
-        pushUndo("Вывод экранов из группы", true, scene);
+        pushUndo(UiText.get("stageActions", "group.removeScreens"), true, scene);
         for (Screen s : screens) {
             s.setGroupId(null);
         }
@@ -7880,7 +7892,7 @@ public class AppModel {
         if (scene == null) {
             return;
         }
-        pushUndo("Роспуск групп", true, scene);
+        pushUndo(UiText.get("stageActions", "group.dissolve"), true, scene);
         for (ScreenGroup g : groups) {
             for (Screen s : scene.screensOf(g)) {
                 s.setGroupId(null);
@@ -7891,7 +7903,7 @@ public class AppModel {
     }
 
     public void renameGroup(ScreenGroup group, String name) {
-        pushUndo("Переименование группы", true);
+        pushUndo(UiText.get("stageActions", "group.rename"), true);
         group.setName(name);
         changed();
     }
@@ -7900,7 +7912,7 @@ public class AppModel {
      *  метку со всех); экраны, добавленные позже, получают его же. */
     public void setGroupColor(Scene scene, ScreenGroup group, ScreenTagColor color) {
         ScreenTagColor c = color != null ? color : ScreenTagColor.NONE;
-        pushUndo("Цвет группы", true, scene);
+        pushUndo(UiText.get("stageActions", "group.color"), true, scene);
         group.setTagColor(c);
         for (Screen s : scene.screensOf(group)) {
             s.setTagColor(c);
@@ -7930,7 +7942,7 @@ public class AppModel {
         List<ScreenTemplate> templates = sources.stream().map(ScreenTemplate::of).toList();
         requireTemplateTypes(templates);
         if (!templates.isEmpty()) {
-            pushUndo("Дублирование экранов", true, scene);
+            pushUndo(UiText.get("stageActions", "screen.duplicate"), true, scene);
         }
         for (Screen src : sources) {
             created.add(addScreenLike(scene, ScreenTemplate.of(src), scene.groupOf(src)));
@@ -7951,7 +7963,7 @@ public class AppModel {
         }
         requireTemplateTypes(templates);
         if (!templates.isEmpty()) {
-            pushUndo("Вставка экранов", true, scene);
+            pushUndo(UiText.get("stageActions", "screen.paste"), true, scene);
         }
         for (ScreenTemplate t : templates) {
             created.add(addScreenLike(scene, t, target));
@@ -7967,7 +7979,7 @@ public class AppModel {
     private void requireTemplateTypes(List<ScreenTemplate> templates) {
         for (ScreenTemplate t : templates) {
             if (workspace.cabinetTypeById(t.cabinetTypeId()) == null) {
-                throw new IllegalArgumentException("Тип кабинета скопированного экрана удалён из библиотеки");
+                throw new IllegalArgumentException(modelMessage("screen.copiedTypeMissing"));
             }
         }
     }
@@ -8025,7 +8037,7 @@ public class AppModel {
         if (scene == null || moving.isEmpty()) {
             return;
         }
-        pushUndo(changeGroup && targetGroup != null ? "Перенос экранов в группу" : "Перенос экранов", true, scene);
+        pushUndo(changeGroup && targetGroup != null ? UiText.get("stageActions", "screen.moveGroup") : UiText.get("stageActions", "screen.moveMany"), true, scene);
         List<Screen> ordered = new ArrayList<>();
         for (Screen s : scene.getScreens()) {
             if (moving.contains(s)) {
@@ -8125,7 +8137,7 @@ public class AppModel {
         if (targets.isEmpty()) {
             return 0;
         }
-        pushUndo(hidden ? "Удаление кабинетов" : "Добавление кабинетов");
+        pushUndo(hidden ? UiText.get("stageActions", "cabinet.removeMany") : UiText.get("stageActions", "cabinet.addMany"));
         List<String> changedIds = new ArrayList<>();
         for (CabinetInstance c : targets) {
             c.setHidden(hidden);
@@ -8150,7 +8162,7 @@ public class AppModel {
             return 0;
         }
         if (cabinetTypeId != null && workspace.cabinetTypeById(cabinetTypeId) == null) {
-            throw new IllegalArgumentException("Тип кабинета не найден в библиотеке");
+            throw new IllegalArgumentException(modelMessage("library.cabinetTypeMissing"));
         }
         List<CabinetInstance> targets = new ArrayList<>();
         for (CabinetInstance c : cabinetsByIds(screen, ids)) {
@@ -8161,7 +8173,7 @@ public class AppModel {
         if (targets.isEmpty()) {
             return 0;
         }
-        pushUndo("Смена типа кабинетов");
+        pushUndo(UiText.get("stageActions", "cabinet.changeMany"));
         for (CabinetInstance cab : targets) {
             cab.setCabinetTypeId(cabinetTypeId);
             if (cab.getShapeOverride() != null) {
@@ -8186,7 +8198,7 @@ public class AppModel {
         if (!ScreenLogic.moveCabinets(probe, typeOf(screen), new java.util.HashSet<>(ids), dRow, dCol)) {
             return false;
         }
-        pushUndo("Сдвиг группы кабинетов");
+        pushUndo(UiText.get("stageActions", "cabinet.moveMany"));
         ScreenLogic.moveCabinets(screen, typeOf(screen), new java.util.HashSet<>(ids), dRow, dCol);
         reconcileModules(screen);
         resyncPowerSockets(screen);
@@ -8203,7 +8215,7 @@ public class AppModel {
             return new ArrayList<>();
         }
         ScreenLogic.addCabinetsAt(screen.copy(), typeOf(screen), cells); // проба: исключение не оставляет записи отмены
-        pushUndo("Добавление кабинетов");
+        pushUndo(UiText.get("stageActions", "cabinet.addMany"));
         List<String> ids = ScreenLogic.addCabinetsAt(screen, typeOf(screen), cells);
         reconcileModules(screen);
         resyncPowerSockets(screen);
@@ -8255,7 +8267,7 @@ public class AppModel {
         // сначала проверка без изменений (исключение не должно оставлять запись отмены)
         Screen probe = screen.copy();
         ScreenLogic.addCabinetAt(probe, typeOf(screen), r, c);
-        pushUndo("Добавление кабинета");
+        pushUndo(UiText.get("stageActions", "cabinet.add"));
         boolean rebuildStructure = c < 0 && screen.getStructureVerticalFramesPerTower() > 0;
         CabinetInstance added = ScreenLogic.addCabinetAt(screen, typeOf(screen), r, c);
         if (rebuildStructure) {
@@ -8276,7 +8288,7 @@ public class AppModel {
         if (cab == null) {
             return;
         }
-        pushUndo("Скрытие / показ кабинета");
+        pushUndo(UiText.get("stageActions", "cabinet.visibility"));
         boolean nowHidden = !cab.isHidden();
         cab.setHidden(nowHidden);
         if (nowHidden) {
@@ -8333,23 +8345,23 @@ public class AppModel {
 
     /** «Вручную»: одна приёмная карта типа {@code typeId} на модули прямоугольника (правило замены D10). */
     public EditReport assignReceiverCardsManual(com.vjstb.ledscheme.model.GridRect rect, String typeId) {
-        return runModularEdit("Назначение приёмной карты",
+        return runModularEdit(modelMessage("undo.receiver.assign"),
                 s -> ReceiverCardEditor.assignManual(s, workspace, rect, typeId));
     }
 
     /** «Автоматически»: разбиение прямоугольника на карты {@code w × h} модулей, остаток — меньшими картами. */
     public EditReport assignReceiverCardsAuto(com.vjstb.ledscheme.model.GridRect rect, String typeId, int w, int h) {
-        return runModularEdit("Автоназначение приёмных карт",
+        return runModularEdit(modelMessage("undo.receiver.autoAssign"),
                 s -> ReceiverCardEditor.assignAuto(s, workspace, rect, typeId, w, h));
     }
 
     public EditReport removeReceiverCard(String cardId) {
-        return runModularEdit("Снятие приёмной карты", s -> ReceiverCardEditor.remove(s, cardId));
+        return runModularEdit(modelMessage("undo.receiver.unassign"), s -> ReceiverCardEditor.remove(s, cardId));
     }
 
     /** «Место карты…» (D11). */
     public void setReceiverCardPlace(String cardId, String moduleId) {
-        runModularEdit("Место приёмной карты", s -> {
+        runModularEdit(modelMessage("undo.receiver.position"), s -> {
             com.vjstb.ledscheme.model.ReceiverCardInstance card = s.receiverCardById(cardId);
             if (card != null && java.util.Objects.equals(card.getHostModuleId(), moduleId)) {
                 return EditReport.nothing();
@@ -8361,7 +8373,7 @@ public class AppModel {
 
     /** Полный ручной порядок подключения модулей карты (D8); {@code null} — сбросить к шаблону. */
     public void setReceiverCardManualOrder(String cardId, List<String> moduleIds) {
-        runModularEdit("Порядок модулей приёмной карты", s -> {
+        runModularEdit(modelMessage("undo.receiver.moduleOrder"), s -> {
             ReceiverCardEditor.setManualOrder(s, cardId, moduleIds);
             return EditReport.done();
         });
@@ -8369,7 +8381,7 @@ public class AppModel {
 
     /** Один клик режима «Порядок вручную»: модуль получает следующий номер. */
     public void appendReceiverCardManualOrder(String cardId, String moduleId) {
-        runModularEdit("Порядок модулей приёмной карты", s -> {
+        runModularEdit(modelMessage("undo.receiver.moduleOrder"), s -> {
             ReceiverCardEditor.appendManualOrder(s, cardId, moduleId);
             return EditReport.done();
         });
@@ -8377,7 +8389,7 @@ public class AppModel {
 
     /** «Сбросить к шаблону». */
     public void resetReceiverCardOrder(String cardId) {
-        runModularEdit("Сброс порядка модулей приёмной карты", s -> {
+        runModularEdit(modelMessage("undo.receiver.resetOrder"), s -> {
             ReceiverCardEditor.resetOrder(s, cardId);
             return EditReport.done();
         });
@@ -8385,7 +8397,7 @@ public class AppModel {
 
     /** Шаблон нумерации модулей экрана (палитра под холстом + «змейка», D7). */
     public void setModuleNumbering(com.vjstb.ledscheme.model.ModuleNumberingPattern pattern) {
-        runModularEdit("Нумерация модулей экрана", s -> {
+        runModularEdit(modelMessage("undo.screen.numberModules"), s -> {
             if (s.getModuleNumbering().equals(pattern)) {
                 return EditReport.nothing();
             }
@@ -8396,7 +8408,7 @@ public class AppModel {
 
     /** «Вручную»: один блок питания типа {@code typeId} на модули прямоугольника (правило замены D18). */
     public EditReport assignPowerSuppliesManual(com.vjstb.ledscheme.model.GridRect rect, String typeId) {
-        return runModularEdit("Назначение блока питания",
+        return runModularEdit(modelMessage("undo.psu.assign"),
                 s -> PowerSupplyEditor.assignManual(s, workspace, rect, typeId));
     }
 
@@ -8408,17 +8420,17 @@ public class AppModel {
     /** С ограничениями размера блока (модулей не больше по горизонтали / вертикали); {@code null} — не задано. */
     public EditReport assignPowerSuppliesAuto(com.vjstb.ledscheme.model.GridRect rect, String typeId,
                                               Integer maxWidth, Integer maxHeight) {
-        return runModularEdit("Автоназначение блоков питания",
+        return runModularEdit(modelMessage("undo.psu.autoAssign"),
                 s -> PowerSupplyEditor.assignAuto(s, workspace, rect, typeId, maxWidth, maxHeight));
     }
 
     public EditReport removePowerSupply(String supplyId) {
-        return runModularEdit("Снятие блока питания", s -> PowerSupplyEditor.remove(s, supplyId));
+        return runModularEdit(modelMessage("undo.psu.unassign"), s -> PowerSupplyEditor.remove(s, supplyId));
     }
 
     /** «Место блока…» (D20). */
     public void setPowerSupplyPlace(String supplyId, String moduleId) {
-        runModularEdit("Место блока питания", s -> {
+        runModularEdit(modelMessage("undo.psu.position"), s -> {
             com.vjstb.ledscheme.model.PowerSupplyInstance supply = s.powerSupplyById(supplyId);
             if (supply != null && java.util.Objects.equals(supply.getHostModuleId(), moduleId)) {
                 return EditReport.nothing();
@@ -8473,9 +8485,9 @@ public class AppModel {
             return;
         }
         if (cabinetTypeId != null && workspace.cabinetTypeById(cabinetTypeId) == null) {
-            throw new IllegalArgumentException("Тип кабинета не найден в библиотеке");
+            throw new IllegalArgumentException(modelMessage("library.cabinetTypeMissing"));
         }
-        pushUndo("Смена типа кабинета");
+        pushUndo(UiText.get("stageActions", "cabinet.change"));
         cab.setCabinetTypeId(cabinetTypeId);
         // Ячейка могла перестать быть модулем — тогда она уходит из карты и блока питания.
         reconcileModules(currentScreen);
@@ -8505,7 +8517,7 @@ public class AppModel {
         if (cab == null) {
             return;
         }
-        pushUndo("Смена формы кабинета");
+        pushUndo(UiText.get("stageActions", "cabinet.shape"));
         cab.setShapeOverride(shape);
         changed();
     }
@@ -8520,7 +8532,7 @@ public class AppModel {
         if (cab == null) {
             return;
         }
-        pushUndo("Поворот кабинета");
+        pushUndo(UiText.get("stageActions", "cabinet.rotate"));
         cab.setRotationOverride(rotationDeg);
         changed();
     }
@@ -8532,7 +8544,7 @@ public class AppModel {
      *  живого превью (тот же приём, что и у перетаскивания узлов схемы/размещений
      *  канваса), не дёргая этот метод (и pushUndo()) на каждый кадр драга. */
     public void updateCabinetOffset(CabinetInstance cab, double offsetXMm, double offsetYMm) {
-        pushUndo("Сдвиг кабинета");
+        pushUndo(UiText.get("stageActions", "cabinet.move"));
         cab.setOffsetXMm(offsetXMm);
         cab.setOffsetYMm(offsetYMm);
         // Наложение на соседей больше НЕ скрывает их (раньше — autoDisableOverlapping,
@@ -8567,7 +8579,7 @@ public class AppModel {
         if (!anyOffset) {
             return;
         }
-        pushUndo("Выравнивание кабинетов по сетке");
+        pushUndo(UiText.get("stageActions", "cabinet.align"));
         for (CabinetInstance cab : screen.getCabinets()) {
             cab.setOffsetXMm(0);
             cab.setOffsetYMm(0);
@@ -8589,7 +8601,7 @@ public class AppModel {
         // ошибки от commitHandler) — пользователь физически не мог завершить
         // построение (см. Task #64).
         validateCabinetIdsAcrossScene(cabinetIds, ChainUnits.Mode.POWER);
-        pushUndo("Добавление цепочки питания");
+        pushUndo(UiText.get("stageActions", "power.add"));
         applyPhaseToLinks(cabinetIds, phase);
         // Цепочка хранится на уровне СЦЕНЫ, а не конкретного экрана (см. Task #78,
         // независимый менеджер цепочек) — раньше привязка к "текущему на момент
@@ -8759,14 +8771,13 @@ public class AppModel {
         // .signalChainEndLabel, chainEndpointSocketCabinetIds) — отдельная проводка
         // не нужна и была бы противоречивой.
         if (port != null && isPortReservedAsBackup(currentScreen, port)) {
-            throw new IllegalStateException("Порт " + port + " зарезервирован под резерв — не может иметь"
-                    + " собственную цепочку");
+            throw new IllegalStateException(UiText.get("stageActions", "port.reserved", port));
         }
         // Сигнальная цепочка (в отличие от питания) физически может продолжаться с
         // одного экрана на другой (общий даунлинк на смежные экраны) — поэтому
         // кабинет ищется по ВСЕЙ сцене, а не только на текущем экране.
         validateCabinetIdsAcrossScene(cabinetIds, ChainUnits.Mode.SIGNAL);
-        pushUndo("Добавление сигнальной цепочки");
+        pushUndo(UiText.get("stageActions", "signal.add"));
         // Если для порта уже есть цепочка-заглушка (создана setSignalBackupPortLink
         // только чтобы было куда сохранить резервный порт, кабинетов ещё нет) —
         // заполняем именно её, а не добавляем вторую запись того же порта: резерв
@@ -8878,10 +8889,10 @@ public class AppModel {
         Scene scene = sceneContaining(screen);
         ControllerInstance main = controllerById(scene, mainId);
         if (main == null) {
-            throw new IllegalArgumentException("Основной контроллер не найден");
+            throw new IllegalArgumentException(UiText.get("stageActions", "backup.noPrimary"));
         }
         if (mainPoolIdx < 0 || mainPoolIdx >= main.ethernetPoolCount()) {
-            throw new IllegalArgumentException("Карта основного контроллера не найдена");
+            throw new IllegalArgumentException(UiText.get("stageActions", "backup.noPrimaryCard"));
         }
         int mainPoolPorts = main.ethernetPortCountInPool(mainPoolIdx);
         ControllerInstance.CardBackupLink oldLink = main.getCardBackupLinks().get(mainPoolIdx);
@@ -8889,24 +8900,24 @@ public class AppModel {
         ControllerInstance backup = null;
         if (backupId != null) {
             if (backupPoolIdx == null) {
-                throw new IllegalArgumentException("Не выбрана резервная карта");
+                throw new IllegalArgumentException(UiText.get("stageActions", "backup.selectCard"));
             }
             if (backupId.equals(mainId) && backupPoolIdx == mainPoolIdx) {
-                throw new IllegalArgumentException("Резервная карта должна отличаться от основной");
+                throw new IllegalArgumentException(UiText.get("stageActions", "backup.sameCard"));
             }
             backup = controllerById(scene, backupId);
             if (backup == null) {
-                throw new IllegalArgumentException("Резервный контроллер не найден");
+                throw new IllegalArgumentException(UiText.get("stageActions", "backup.missingController"));
             }
             if (backupPoolIdx < 0 || backupPoolIdx >= backup.ethernetPoolCount()) {
-                throw new IllegalArgumentException("Карта резервного контроллера не найдена");
+                throw new IllegalArgumentException(UiText.get("stageActions", "backup.missingCard"));
             }
             if (isCardReservedAsBackup(scene, backupId, backupPoolIdx)) {
-                throw new IllegalArgumentException("Эта карта уже резервирует другую — сначала снимите ту связку");
+                throw new IllegalArgumentException(UiText.get("stageActions", "backup.inUse"));
             }
             int backupPoolPorts = backup.ethernetPortCountInPool(backupPoolIdx);
             if (backupPoolPorts < mainPoolPorts) {
-                throw new IllegalArgumentException("В резервной карте меньше портов, чем в основной — резерв невозможен");
+                throw new IllegalArgumentException(UiText.get("stageActions", "backup.tooFewPorts"));
             }
             int backupOffset = portOffsetOf(scene, backup);
             for (int local = 1; local <= mainPoolPorts; local++) {
@@ -8914,14 +8925,13 @@ public class AppModel {
                 for (SignalChain c : scene.getSignalChains()) {
                     if (c.getPortNumber() != null && c.getPortNumber() == backupPort
                             && !c.getCabinetInstanceIds().isEmpty()) {
-                        throw new IllegalArgumentException("У резервной карты уже есть собственная цепочка"
-                                + " (порт " + backupPort + ") — сначала очистите её");
+                        throw new IllegalArgumentException(UiText.get("stageActions", "backup.cardHasChain", backupPort));
                     }
                 }
             }
         }
 
-        pushUndo();
+        pushUndo(modelMessage("undo.signal.cardBackup"));
         if (backupId != null) {
             main.getCardBackupLinks().put(mainPoolIdx, new ControllerInstance.CardBackupLink(backupId, backupPoolIdx));
         } else {
@@ -8988,7 +8998,7 @@ public class AppModel {
         }
         PowerChain chain = currentScene.getPowerChains().stream()
                 .filter(c -> c.getId().equals(chainId)).findFirst().orElse(null);
-        pushUndo("Удаление цепочки питания");
+        pushUndo(UiText.get("stageActions", "power.remove"));
         currentScene.getPowerChains().removeIf(c -> c.getId().equals(chainId));
         if (chain != null) {
             resyncPowerSocketsForScreensOf(currentScene, chain.getCabinetInstanceIds());
@@ -9002,7 +9012,7 @@ public class AppModel {
         }
         SignalChain chain = currentScene.getSignalChains().stream()
                 .filter(c -> c.getId().equals(chainId)).findFirst().orElse(null);
-        pushUndo("Удаление сигнальной цепочки");
+        pushUndo(UiText.get("stageActions", "signal.remove"));
         currentScene.getSignalChains().removeIf(c -> c.getId().equals(chainId));
         if (chain != null) {
             resyncSignalSocketsForScreensOf(currentScene, chain.getCabinetInstanceIds());
@@ -9028,7 +9038,7 @@ public class AppModel {
             return;
         }
         validateCabinetIdsAcrossScene(cabinetIds, ChainUnits.Mode.POWER);
-        pushUndo("Правка цепочки питания");
+        pushUndo(UiText.get("stageActions", "power.edit"));
         List<String> oldIds = new ArrayList<>(chain.getCabinetInstanceIds());
         applyPhaseToLinks(cabinetIds, chain.getPhase());
         chain.setCabinetInstanceIds(new ArrayList<>(cabinetIds));
@@ -9050,7 +9060,7 @@ public class AppModel {
             return;
         }
         validateCabinetIdsAcrossScene(cabinetIds, ChainUnits.Mode.SIGNAL);
-        pushUndo("Правка сигнальной цепочки");
+        pushUndo(UiText.get("stageActions", "signal.edit"));
         List<String> oldIds = new ArrayList<>(chain.getCabinetInstanceIds());
         chain.setCabinetInstanceIds(new ArrayList<>(cabinetIds));
         java.util.LinkedHashSet<String> touched = new java.util.LinkedHashSet<>(oldIds);
@@ -9106,7 +9116,7 @@ public class AppModel {
         }
         List<String> first = new ArrayList<>(ids.subList(0, linkIndex + 1));
         List<String> second = new ArrayList<>(ids.subList(linkIndex + 1, ids.size()));
-        pushUndo("Разбиение звена цепочки питания");
+        pushUndo(UiText.get("stageActions", "power.split"));
         currentScene.getPowerChains().removeIf(c -> c.getId().equals(chainId));
         if (!first.isEmpty()) {
             currentScene.getPowerChains().add(new PowerChain(chain.getPhase(), first));
@@ -9135,7 +9145,7 @@ public class AppModel {
         }
         List<String> first = new ArrayList<>(ids.subList(0, linkIndex + 1));
         List<String> second = new ArrayList<>(ids.subList(linkIndex + 1, ids.size()));
-        pushUndo("Разбиение звена сигнальной цепочки");
+        pushUndo(UiText.get("stageActions", "signal.split"));
         currentScene.getSignalChains().removeIf(c -> c.getId().equals(chainId));
         if (!first.isEmpty()) {
             currentScene.getSignalChains().add(new SignalChain(chain.getPortNumber(), chain.isBackup(), first));
@@ -9158,16 +9168,15 @@ public class AppModel {
             return;
         }
         if (backupPort != null && backupPort == port) {
-            throw new IllegalArgumentException("Резервный порт должен отличаться от основного");
+            throw new IllegalArgumentException(UiText.get("stageActions", "backup.samePort"));
         }
         if (backupPort != null) {
             SignalChain backupMain = signalChainByPortInScene(currentScene, backupPort, false);
             if (backupMain != null && !backupMain.getCabinetInstanceIds().isEmpty()) {
-                throw new IllegalArgumentException("Порт " + backupPort + " уже используется для собственной"
-                        + " цепочки — сначала очистите её, чтобы отдать порт под резерв");
+                throw new IllegalArgumentException(UiText.get("stageActions", "backup.portHasChain", backupPort));
             }
         }
-        pushUndo("Правка резервного порта сигнала");
+        pushUndo(UiText.get("stageActions", "backup.edit"));
         SignalChain main = signalChainByPortInScene(currentScene, port, false);
         if (main == null) {
             main = new SignalChain(port, false, List.of());
@@ -9778,9 +9787,9 @@ public class AppModel {
 
     public void updateSignalPortCount(Screen screen, int count) {
         if (count < 1) {
-            throw new IllegalArgumentException("Портов должно быть не меньше 1");
+            throw new IllegalArgumentException(modelMessage("signal.minPorts"));
         }
-        pushUndo("Правка числа сигнальных портов экрана");
+        pushUndo(UiText.get("stageActions", "screen.ports"));
         screen.setSignalPortCount(count);
         changed();
     }
@@ -9796,7 +9805,7 @@ public class AppModel {
         if (currentScreen == null || currentScene == null) {
             return;
         }
-        pushUndo("Очистка цепочек");
+        pushUndo(UiText.get("stageActions", "chain.clear"));
         if (kind == com.vjstb.ledscheme.model.CanvasKind.POWER) {
             currentScene.getPowerChains().removeIf(c ->
                     ChainLinks.touches(currentScreen, c.getCabinetInstanceIds()));
@@ -9812,7 +9821,7 @@ public class AppModel {
     private void validateCabinetIdsAcrossScene(List<String> ids, ChainUnits.Mode linkMode) {
         for (String id : ids) {
             if (cabinetInScene(id) == null) {
-                throw new IllegalArgumentException("Кабинет не найден в сцене");
+                throw new IllegalArgumentException(modelMessage("cabinet.missingFromScene"));
             }
             // Трек D: на модульном экране звено — карта (сигнал) или блок (питание), а не сам модуль (D26);
             // карта в цепочке питания и блок в цепочке сигнала так же бессмысленны.
@@ -9820,14 +9829,14 @@ public class AppModel {
             if (owner != null && owner.cabinetById(id) != null
                     && ChainLinks.isModule(owner, workspace, id)) {
                 throw new IllegalArgumentException(linkMode == ChainUnits.Mode.SIGNAL
-                        ? "Модуль в цепочку не добавляется — добавьте его приёмную карту"
-                        : "Модуль в цепочку не добавляется — добавьте его блок питания");
+                        ? modelMessage("chain.useReceiver")
+                        : modelMessage("chain.usePsu"));
             }
             if (owner != null && (linkMode == ChainUnits.Mode.SIGNAL
                     ? owner.powerSupplyById(id) != null : owner.receiverCardById(id) != null)) {
                 throw new IllegalArgumentException(linkMode == ChainUnits.Mode.SIGNAL
-                        ? "Блок питания нельзя добавить в цепочку сигнала"
-                        : "Приёмную карту нельзя добавить в цепочку питания");
+                        ? modelMessage("chain.psuInSignal")
+                        : modelMessage("chain.receiverInPower"));
             }
         }
     }
@@ -10536,7 +10545,7 @@ public class AppModel {
      *  карты"). Снятие связки ({@code controllerInstanceId == null}) карты узла НЕ
      *  трогает — они остаются как есть, кроме привязки. */
     public void linkSchemaNodeToController(SchemaNode node, String controllerInstanceId) {
-        pushUndo("Связь узла схемы с контроллером");
+        pushUndo(UiText.get("stageActions", "node.linkController"));
         node.setControllerInstanceRefId(controllerInstanceId);
         if (controllerInstanceId != null && currentScene != null) {
             ControllerInstance ci = controllerById(currentScene, controllerInstanceId);
@@ -10784,7 +10793,7 @@ public class AppModel {
     public List<String> undoLabels() {
         List<String> labels = new ArrayList<>(undoStack.size());
         for (UndoEntry e : undoStack) { // итератор Deque идёт с вершины стека
-            labels.add(e.actionLabel() != null ? e.actionLabel() : "предыдущее состояние");
+            labels.add(e.actionLabel() != null ? e.actionLabel() : modelMessage("undo.previous"));
         }
         return labels;
     }

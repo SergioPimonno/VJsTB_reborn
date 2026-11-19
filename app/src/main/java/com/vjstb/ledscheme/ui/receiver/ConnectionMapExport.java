@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui.receiver;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.Project;
 import com.vjstb.ledscheme.model.ReceiverCardNumbering;
 import com.vjstb.ledscheme.model.Scene;
@@ -99,37 +101,45 @@ public final class ConnectionMapExport {
      */
     public static int export(Scene scene, Workspace ws, ReceiverCardNumbering numbering, String numberFormat,
                              File sceneFolder, double dpiScale, ImageSink sink, Steps steps) throws IOException {
+        return export(scene, ws, numbering, numberFormat, sceneFolder, dpiScale, sink, steps, false);
+    }
+
+    public static int export(Scene scene, Workspace ws, ReceiverCardNumbering numbering, String numberFormat,
+                             File sceneFolder, double dpiScale, ImageSink sink, Steps steps, boolean english)
+            throws IOException {
         List<Screen> screens = modularScreens(scene, ws);
         if (screens.isEmpty()) {
             return 0;
         }
-        File dir = new File(sceneFolder, FOLDER_NAME);
+        String mapName = OutputPaths.term(english, FOLDER_NAME, "Connection Map");
+        File dir = new File(sceneFolder, mapName);
         dir.mkdirs();
         int files = 0;
-        Set<String> used = new HashSet<>();
+        Set<String> used = english ? new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER) : new HashSet<>();
         for (Screen screen : screens) {
-            String base = OutputPaths.sanitize(screen.getName());
+            String stem = OutputPaths.name(screen.getName(), english);
+            String base = stem;
             for (int k = 2; !used.add(base); k++) {
-                base = OutputPaths.sanitize(screen.getName()) + " (" + k + ")";
+                base = stem + " (" + k + ")";
             }
             if (steps != null) {
-                steps.step(scene.getName() + " · " + screen.getName() + " · приёмные карты");
+                steps.step(UiText.get("stageOutput", "map.cards", scene.getName(), screen.getName()));
             }
-            sink.write(renderCards(scene, screen, ws, numbering, numberFormat, dpiScale), dir, base + " Карты");
+            sink.write(renderCards(scene, screen, ws, numbering, numberFormat, dpiScale), dir, base + OutputPaths.term(english, " Карты", " Cards"));
             files++;
             if (steps != null) {
-                steps.step(scene.getName() + " · " + screen.getName() + " · блоки питания");
+                steps.step(UiText.get("stageOutput", "map.supplies", scene.getName(), screen.getName()));
             }
-            sink.write(renderSupplies(scene, screen, ws, numbering, dpiScale), dir, base + " Блоки питания");
+            sink.write(renderSupplies(scene, screen, ws, numbering, dpiScale), dir, base + OutputPaths.term(english, " Блоки питания", " Power Supplies"));
             files++;
         }
         if (steps != null) {
-            steps.step(scene.getName() + " · таблицы карты подключения");
+            steps.step(UiText.get("stageOutput", "map.tables", scene.getName()));
         }
         Workbook wb = SpecXlsxWriter.newWorkbook();
         ConnectionMapTables.cards(screens, ws, numbering, numberFormat).addTo(wb);
         ConnectionMapTables.supplies(screens, ws, numbering).addTo(wb);
-        SpecXlsxWriter.write(wb, new File(dir, OutputPaths.sanitize(scene.getName()) + " Карта подключения.xlsx"));
+        SpecXlsxWriter.write(wb, new File(dir, OutputPaths.name(scene.getName(), english) + " " + mapName + ".xlsx"));
         return files + 1;
     }
 

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.store;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -57,11 +58,11 @@ public class LocalArchiveStore {
     public void save(File dir, Project project) {
         try {
             if (!dir.exists() && !dir.mkdirs()) {
-                throw new IOException("не удалось создать каталог " + dir);
+                throw new IOException(UiText.get("clientErrors", "file.createDirectory", dir));
             }
             mapper.writeValue(fileFor(dir, project.getId()), project);
         } catch (IOException e) {
-            throw new RuntimeException("Не удалось поместить проект в архив: " + e.getMessage(), e);
+            throw new RuntimeException(UiText.get("clientErrors", "archive.save", e.getMessage()), e);
         }
     }
 
@@ -71,7 +72,7 @@ public class LocalArchiveStore {
     public void delete(File dir, String projectId) {
         File f = fileFor(dir, projectId);
         if (f.exists() && !f.delete()) {
-            throw new RuntimeException("Не удалось удалить файл архива: " + f);
+            throw new RuntimeException(UiText.get("clientErrors", "archive.delete", f));
         }
     }
 

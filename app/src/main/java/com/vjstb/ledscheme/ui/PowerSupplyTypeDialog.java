@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.PowerSupplyType;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -28,7 +31,7 @@ public class PowerSupplyTypeDialog extends JDialog {
     private final JTextField outputsField = new JTextField();
     private final JTextField ratedPowerField = new JTextField();
     private final JTextField cableLengthField = new JTextField();
-    private final JCheckBox cardOutputBox = new JCheckBox("Отдельный выход на карту (+1 выход сверх шлейфов, только под карту)");
+    private final JCheckBox cardOutputBox = new JCheckBox(libraryText("dedicatedOutputForTheReceivingCardOne"));
     private final JTextField inputVoltageField = new JTextField();
     private final JTextField weightField = new JTextField();
     private final JTextArea notesArea = new JTextArea(3, 24);
@@ -36,7 +39,7 @@ public class PowerSupplyTypeDialog extends JDialog {
     private PowerSupplyType result;
 
     public PowerSupplyTypeDialog(Window owner, PowerSupplyType existing) {
-        super(owner, existing == null ? "Новый блок питания" : "Редактирование блока питания",
+        super(owner, existing == null ? libraryText("newPowerSupply") : libraryText("editPowerSupply"),
                 ModalityType.APPLICATION_MODAL);
         this.existing = existing;
         if (existing != null) {
@@ -58,24 +61,24 @@ public class PowerSupplyTypeDialog extends JDialog {
         content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
         JPanel top = new JPanel();
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
-        top.add(row("Название", nameField));
-        top.add(row("Производитель", vendorField));
-        top.add(row("Компания (чья техника)", companyField));
-        top.add(row("Шлейфов питания модулей", outputsField));
-        top.add(row("Номинальная мощность, Вт", ratedPowerField));
-        top.add(row("Длина кабеля до модуля, мм (по прямой)", cableLengthField));
+        top.add(row(UiText.get("libraryForms", "supply.name"), nameField));
+        top.add(row(UiText.get("libraryForms", "supply.manufacturer"), vendorField));
+        top.add(row(UiText.get("libraryForms", "supply.owner"), companyField));
+        top.add(row(UiText.get("libraryForms", "supply.outputs"), outputsField));
+        top.add(row(UiText.get("libraryForms", "supply.power"), ratedPowerField));
+        top.add(row(UiText.get("libraryForms", "supply.length"), cableLengthField));
         JPanel cardRow = new JPanel(new BorderLayout(6, 0));
         cardRow.add(cardOutputBox, BorderLayout.WEST);
         top.add(cardRow);
-        top.add(row("Входное напряжение (справочно)", inputVoltageField));
-        top.add(row("Вес, кг", weightField));
-        top.add(row("Заметки", new JScrollPane(notesArea)));
-        top.add(new JLabel("Пустое числовое поле — «не указано», такой параметр не проверяется."));
+        top.add(row(UiText.get("libraryForms", "supply.voltage"), inputVoltageField));
+        top.add(row(UiText.get("libraryForms", "supply.weight"), weightField));
+        top.add(row(UiText.get("libraryForms", "supply.notes"), new JScrollPane(notesArea)));
+        top.add(new JLabel(libraryText("leaveANumericFieldBlankToExclude")));
         content.add(top, BorderLayout.NORTH);
 
-        JButton ok = new JButton("Сохранить");
+        JButton ok = new JButton(libraryText("save"));
         ok.addActionListener(e -> onOk());
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(libraryText("cancel"));
         cancel.addActionListener(e -> {
             result = null;
             dispose();
@@ -100,7 +103,7 @@ public class PowerSupplyTypeDialog extends JDialog {
     private void onOk() {
         String name = nameField.getText().trim();
         if (name.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Укажите название блока питания", "Проверка данных",
+            JOptionPane.showMessageDialog(this, libraryText("enterAPowerSupplyName"), libraryText("checkInput"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -114,17 +117,17 @@ public class PowerSupplyTypeDialog extends JDialog {
             t.setName(name);
             t.setVendor(vendorField.getText().trim());
             t.setCompany(companyField.getText().trim());
-            t.setOutputs(OptionalNumberFields.parseInt(outputsField, "Шлейфов питания"));
-            t.setRatedPowerW(OptionalNumberFields.parse(ratedPowerField, "Номинальная мощность"));
-            t.setCableLengthMm(OptionalNumberFields.parse(cableLengthField, "Длина кабеля"));
+            t.setOutputs(OptionalNumberFields.parseInt(outputsField, UiText.get("libraryForms", "supply.field.outputs")));
+            t.setRatedPowerW(OptionalNumberFields.parse(ratedPowerField, UiText.get("libraryForms", "supply.field.power")));
+            t.setCableLengthMm(OptionalNumberFields.parse(cableLengthField, UiText.get("libraryForms", "supply.field.length")));
             t.setCardOutput(cardOutputBox.isSelected());
             t.setInputVoltage(inputVoltageField.getText().trim());
-            t.setWeightKg(OptionalNumberFields.parse(weightField, "Вес"));
+            t.setWeightKg(OptionalNumberFields.parse(weightField, UiText.get("libraryForms", "supply.field.weight")));
             t.setNotes(notesArea.getText().trim());
             result = t;
             dispose();
         } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Проверка данных", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), libraryText("checkInput"), JOptionPane.WARNING_MESSAGE);
         }
     }
 

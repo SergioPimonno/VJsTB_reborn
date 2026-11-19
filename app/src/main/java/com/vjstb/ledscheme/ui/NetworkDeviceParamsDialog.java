@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.NetworkDevicePlacement;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -51,7 +52,7 @@ import javax.swing.SpinnerNumberModel;
 public class NetworkDeviceParamsDialog extends JDialog {
 
     private final JTextField webUrlField = new JTextField();
-    private final JCheckBox hasWebInterfaceCheck = new JCheckBox("Есть веб-интерфейс (можно управлять через браузер)");
+    private final JCheckBox hasWebInterfaceCheck = new JCheckBox(UiText.get("network", "device.webEnabled"));
     private final JTextField noteField = new JTextField();
     private final JSpinner ethernetPortSpinner = new JSpinner(new SpinnerNumberModel(4, 0, 128, 1));
     private final JSpinner opticalPortSpinner = new JSpinner(new SpinnerNumberModel(0, 0, 128, 1));
@@ -63,7 +64,7 @@ public class NetworkDeviceParamsDialog extends JDialog {
      *  блокируются (см. class-javadoc). */
     public NetworkDeviceParamsDialog(Window owner, NetworkDevicePlacement device, String deviceLabel,
                                       Integer typeEthernetPortCount, Integer typeOpticalPortCount) {
-        super(owner, "Параметры устройства — " + deviceLabel, ModalityType.APPLICATION_MODAL);
+        super(owner, UiText.get("network", "device.title", deviceLabel), ModalityType.APPLICATION_MODAL);
         this.device = device;
         webUrlField.setText(device.getWebInterfaceUrl());
         hasWebInterfaceCheck.setSelected(device.isHasWebInterface());
@@ -77,7 +78,7 @@ public class NetworkDeviceParamsDialog extends JDialog {
         ethernetPortSpinner.setEnabled(!catalogPorts);
         opticalPortSpinner.setEnabled(!catalogPorts);
         if (catalogPorts) {
-            String tip = "Определяется типом оборудования в библиотеке — измените там";
+            String tip = UiText.get("network", "device.fromLibrary");
             ethernetPortSpinner.setToolTipText(tip);
             opticalPortSpinner.setToolTipText(tip);
         }
@@ -88,15 +89,15 @@ public class NetworkDeviceParamsDialog extends JDialog {
         JPanel top = new JPanel();
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
         top.add(hasWebInterfaceCheck);
-        top.add(row("Веб-интерфейс (URL)", webUrlField));
-        top.add(row("Сетевых портов (Ethernet)", ethernetPortSpinner));
-        top.add(row("Оптических портов", opticalPortSpinner));
-        top.add(row("Примечание", noteField));
+        top.add(row(UiText.get("network", "device.url"), webUrlField));
+        top.add(row(UiText.get("network", "device.ethernet"), ethernetPortSpinner));
+        top.add(row(UiText.get("network", "device.fiber"), opticalPortSpinner));
+        top.add(row(UiText.get("network", "note"), noteField));
         content.add(top, BorderLayout.NORTH);
 
-        JButton ok = new JButton("Сохранить");
+        JButton ok = new JButton(UiText.get("network", "save"));
         ok.addActionListener(e -> onOk());
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(UiText.get("network", "cancel"));
         cancel.addActionListener(e -> dispose());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         buttons.add(cancel);

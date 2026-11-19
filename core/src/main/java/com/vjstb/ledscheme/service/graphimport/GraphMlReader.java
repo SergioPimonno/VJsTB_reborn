@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service.graphimport;
 
+import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
+
 import com.vjstb.ledscheme.service.graphimport.ImportedGraph.GraphEdge;
 import com.vjstb.ledscheme.service.graphimport.ImportedGraph.GraphNode;
 import com.vjstb.ledscheme.service.graphimport.ImportedGraph.Kind;
@@ -53,7 +55,7 @@ public final class GraphMlReader {
             f.setExpandEntityReferences(false);
             doc = f.newDocumentBuilder().parse(in);
         } catch (ParserConfigurationException | SAXException e) {
-            throw new IOException("Не удалось прочитать .graphml: " + e.getMessage(), e);
+            throw new IOException(modelMessage("graph.readFailed", e.getMessage()), e);
         }
         List<GraphNode> nodes = new ArrayList<>();
         List<GraphEdge> edges = new ArrayList<>();

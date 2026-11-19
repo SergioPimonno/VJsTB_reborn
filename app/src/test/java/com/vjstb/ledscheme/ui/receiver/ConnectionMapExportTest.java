@@ -160,6 +160,23 @@ class ConnectionMapExportTest {
     }
 
     @Test
+    void englishExportKeepsBothScreensWhenNamesTransliterateAlike(@TempDir Path dir) throws Exception {
+        ReceiverViewFixture f = modularProject(dir);
+        f.screen().setName("А");
+        f.model.addScreen("a", f.moduleType.getId(), 2, 2, 0, 0);
+        List<String> written = new ArrayList<>();
+        int files = ConnectionMapExport.export(f.scene, f.model.getWorkspace(), ReceiverCardNumbering.DEFAULT, "{n}",
+                dir.toFile(), 1.0, (img, folder, base) -> {
+                    assertEquals(dir.resolve("Connection Map").toFile(), folder);
+                    written.add(base);
+                }, null, true);
+
+        assertEquals(5, files);
+        assertEquals(List.of("A Cards", "A Power Supplies", "a (2) Cards", "a (2) Power Supplies"), written);
+        assertTrue(dir.resolve("Connection Map/S Connection Map.xlsx").toFile().isFile());
+    }
+
+    @Test
     void sceneWithoutModularScreensProducesNothing(@TempDir Path dir) throws Exception {
         ReceiverViewFixture f = new ReceiverViewFixture(dir, 2, 2);
         f.moduleType.setReceiverCardSeparate(false);

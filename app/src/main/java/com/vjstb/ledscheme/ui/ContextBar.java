@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.Project;
 import com.vjstb.ledscheme.model.Scene;
 import com.vjstb.ledscheme.model.SchemaMode;
@@ -44,14 +46,14 @@ public class ContextBar extends JPanel {
     private final JComboBox<Project> projectCombo = new JComboBox<>();
     private final JComboBox<Scene> sceneCombo = new JComboBox<>();
     private final JComboBox<Screen> screenCombo = new JComboBox<>();
-    private final JLabel screenLabel = new JLabel("Экран:");
+    private final JLabel screenLabel = new JLabel(UiText.get("stageDetails", "context.screen"));
 
     // ---- режим «схема» (см. setSchemaMode) ----
-    private final JLabel schemaLabel = new JLabel("Схема:");
+    private final JLabel schemaLabel = new JLabel(UiText.get("stageDetails", "context.diagram"));
     private final JComboBox<SchemaSheet> schemaCombo = new JComboBox<>();
     private final JButton schemaAddBtn = new JButton(glyph("＋", "+"));
-    private final JButton schemaRenameBtn = new JButton(glyph("✎", "Имя"));
-    private final JButton schemaDuplicateBtn = new JButton(glyph("⧉", "Копия"));
+    private final JButton schemaRenameBtn = new JButton(glyph("✎", UiText.get("stageDetails", "context.name")));
+    private final JButton schemaDuplicateBtn = new JButton(glyph("⧉", UiText.get("stageDetails", "context.copy")));
     private final JButton schemaDeleteBtn = new JButton(glyph("🗑", "×"));
     /** {@code null} — обычный режим («Экран:»); иначе режим показанной общей схемы. */
     private SchemaMode schemaMode;
@@ -93,9 +95,9 @@ public class ContextBar extends JPanel {
         schemaCombo.setRenderer(new NamedRenderer<SchemaSheet>(SchemaSheet::getName, null));
         widenPopupToFitContents(schemaCombo);
 
-        add(new JLabel("Проект:"));
+        add(new JLabel(UiText.get("stageDetails", "context.project")));
         add(projectCombo);
-        add(new JLabel("Сцена:"));
+        add(new JLabel(UiText.get("stageDetails", "context.scene")));
         add(sceneCombo);
         if (includeScreen) {
             add(screenLabel);
@@ -109,10 +111,10 @@ public class ContextBar extends JPanel {
         add(schemaRenameBtn);
         add(schemaDuplicateBtn);
         add(schemaDeleteBtn);
-        schemaAddBtn.setToolTipText("Новая схема (сразу спросит название)");
-        schemaRenameBtn.setToolTipText("Переименовать текущую схему");
-        schemaDuplicateBtn.setToolTipText("Дублировать текущую схему вместе с блоками и связями");
-        schemaDeleteBtn.setToolTipText("Удалить текущую схему");
+        schemaAddBtn.setToolTipText(UiText.get("stageDetails", "sheet.addTip"));
+        schemaRenameBtn.setToolTipText(UiText.get("stageDetails", "sheet.rename"));
+        schemaDuplicateBtn.setToolTipText(UiText.get("stageDetails", "sheet.duplicate"));
+        schemaDeleteBtn.setToolTipText(UiText.get("stageDetails", "sheet.delete"));
         for (JButton b : new JButton[]{schemaAddBtn, schemaRenameBtn, schemaDuplicateBtn, schemaDeleteBtn}) {
             b.setMargin(new java.awt.Insets(1, 6, 1, 6));
             b.setFocusable(false);
@@ -166,8 +168,8 @@ public class ContextBar extends JPanel {
                 // и объясняет почему, а не молча ничего не делает.
                 boolean canDelete = sheets.size() > 1;
                 schemaDeleteBtn.setEnabled(canDelete);
-                schemaDeleteBtn.setToolTipText(canDelete ? "Удалить текущую схему"
-                        : "Нельзя удалить единственную схему этого режима");
+                schemaDeleteBtn.setToolTipText(canDelete ? UiText.get("stageDetails", "sheet.delete")
+                        : UiText.get("stageDetails", "sheet.last"));
                 boolean hasSheet = !sheets.isEmpty();
                 schemaAddBtn.setEnabled(hasSheet);
                 schemaRenameBtn.setEnabled(hasSheet);
@@ -215,7 +217,7 @@ public class ContextBar extends JPanel {
         if (schemaMode == null || model.getCurrentScene() == null) {
             return;
         }
-        String name = SchemaSheetNameDialog.ask(this, model, schemaMode, null, "Новая схема",
+        String name = SchemaSheetNameDialog.ask(this, model, schemaMode, null, UiText.get("stageDetails", "sheet.new"),
                 model.suggestSchemaSheetName(schemaMode));
         if (name != null) {
             model.addSchemaSheet(schemaMode, name);
@@ -227,7 +229,7 @@ public class ContextBar extends JPanel {
         if (cur == null) {
             return;
         }
-        String name = SchemaSheetNameDialog.ask(this, model, schemaMode, cur, "Название схемы", cur.getName());
+        String name = SchemaSheetNameDialog.ask(this, model, schemaMode, cur, UiText.get("stageDetails", "sheet.name"), cur.getName());
         if (name != null) {
             model.renameSchemaSheet(cur, name);
         }
@@ -246,9 +248,8 @@ public class ContextBar extends JPanel {
             return;
         }
         int answer = JOptionPane.showConfirmDialog(this,
-                "Удалить схему «" + cur.getName() + "» вместе со всеми её блоками и связями?\n"
-                        + "Действие можно отменить (Ctrl+Z).",
-                "Удаление схемы", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+                UiText.get("stageDetails", "sheet.deletePrompt", cur.getName()),
+                UiText.get("stageDetails", "sheet.deleteTitle"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
         if (answer == JOptionPane.OK_OPTION) {
             model.deleteSchemaSheet(cur);
         }

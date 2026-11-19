@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.model;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 /** Способ монтажа экрана — влияет на то, какой расчёт крепления к нему применим. */
 public enum ScreenMountType {
     RIGGED("Подвес"),
@@ -19,6 +21,6 @@ public enum ScreenMountType {
 
     @Override
     public String toString() {
-        return label;
+        return UiText.get("stageModel", "mount." + name());
     }
 }

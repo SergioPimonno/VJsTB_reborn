@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.Network;
 import com.vjstb.ledscheme.model.NetworkAttachment;
 import com.vjstb.ledscheme.model.NetworkDevicePlacement;
@@ -923,16 +924,16 @@ public class NetworkCanvasPanel extends JPanel {
         List<NetworkAttachment> attachments = device.getAttachments();
 
         if (attachments.size() <= 1) {
-            JMenuItem ping = new JMenuItem("Пинг");
+            JMenuItem ping = new JMenuItem(UiText.get("network", "ping"));
             String ip = attachments.isEmpty() ? "" : attachments.get(0).getIpAddress();
             ping.setEnabled(ip != null && !ip.isBlank());
             ping.addActionListener(e -> pingDevice(ip));
             menu.add(ping);
         } else {
-            JMenu pingMenu = new JMenu("Пинг");
+            JMenu pingMenu = new JMenu(UiText.get("network", "ping"));
             for (NetworkAttachment a : attachments) {
                 String label = networkNameOrPlaceholder(a.getNetworkId()) + ": "
-                        + (a.getIpAddress().isBlank() ? "(нет адреса)" : a.getIpAddress());
+                        + (a.getIpAddress().isBlank() ? UiText.get("network", "noAddress") : a.getIpAddress());
                 JMenuItem item = new JMenuItem(label);
                 item.setEnabled(!a.getIpAddress().isBlank());
                 item.addActionListener(e -> pingDevice(a.getIpAddress()));
@@ -941,14 +942,14 @@ public class NetworkCanvasPanel extends JPanel {
             menu.add(pingMenu);
         }
 
-        JMenuItem openWeb = new JMenuItem("Открыть веб-интерфейс");
+        JMenuItem openWeb = new JMenuItem(UiText.get("network", "openWeb"));
         openWeb.setEnabled(device.isHasWebInterface() && !device.getWebInterfaceUrl().isBlank());
         openWeb.addActionListener(e -> UiKit.openUrl(this, device.getWebInterfaceUrl()));
         menu.add(openWeb);
 
         menu.addSeparator();
 
-        JMenuItem params = new JMenuItem("Параметры устройства");
+        JMenuItem params = new JMenuItem(UiText.get("network", "device.settings"));
         params.addActionListener(e -> editParams(device));
         menu.add(params);
 
@@ -962,12 +963,11 @@ public class NetworkCanvasPanel extends JPanel {
             }
         }
 
-        JMenu connectMenu = new JMenu("Подключить к сети");
+        JMenu connectMenu = new JMenu(UiText.get("network", "connect"));
         boolean hasFreePorts = hasFreePorts(device);
         connectMenu.setEnabled(!freeNetworks.isEmpty() && hasFreePorts);
         if (!freeNetworks.isEmpty() && !hasFreePorts) {
-            connectMenu.setToolTipText("У устройства нет свободных портов — ограничьте порты существующего"
-                    + " подключения в его параметрах (\"Параметры подключения…\")");
+            connectMenu.setToolTipText(UiText.get("network", "connect.noPorts"));
         }
         for (Network n : freeNetworks) {
             JMenuItem item = new JMenuItem(networkDisplayName(n));
@@ -976,7 +976,7 @@ public class NetworkCanvasPanel extends JPanel {
         }
         menu.add(connectMenu);
 
-        JMenu attachmentParamsMenu = new JMenu("Параметры подключения");
+        JMenu attachmentParamsMenu = new JMenu(UiText.get("network", "attachment.settings"));
         attachmentParamsMenu.setEnabled(!attachedNetworks.isEmpty());
         for (Network n : attachedNetworks) {
             JMenuItem item = new JMenuItem(networkDisplayName(n));
@@ -985,7 +985,7 @@ public class NetworkCanvasPanel extends JPanel {
         }
         menu.add(attachmentParamsMenu);
 
-        JMenu disconnectMenu = new JMenu("Отключить от сети");
+        JMenu disconnectMenu = new JMenu(UiText.get("network", "disconnect"));
         disconnectMenu.setEnabled(!attachedNetworks.isEmpty());
         for (Network n : attachedNetworks) {
             JMenuItem item = new JMenuItem(networkDisplayName(n));
@@ -995,7 +995,7 @@ public class NetworkCanvasPanel extends JPanel {
         menu.add(disconnectMenu);
 
         menu.addSeparator();
-        JMenuItem remove = new JMenuItem("Удалить устройство");
+        JMenuItem remove = new JMenuItem(UiText.get("network", "removeDevice"));
         remove.addActionListener(e -> deleteDeviceEntirely(device));
         menu.add(remove);
 
@@ -1004,7 +1004,7 @@ public class NetworkCanvasPanel extends JPanel {
     }
 
     private static String networkDisplayName(Network n) {
-        return n.getName() == null || n.getName().isBlank() ? "(без названия)" : n.getName();
+        return n.getName() == null || n.getName().isBlank() ? UiText.get("network", "unnamed") : n.getName();
     }
 
     private String networkNameOrPlaceholder(String networkId) {
@@ -1105,7 +1105,7 @@ public class NetworkCanvasPanel extends JPanel {
 
     private void showLinkMenu(NetworkLink link, int x, int y) {
         JPopupMenu menu = new JPopupMenu();
-        JMenuItem straighten = new JMenuItem("Выпрямить");
+        JMenuItem straighten = new JMenuItem(UiText.get("network", "straighten"));
         straighten.setEnabled(!link.getWaypoints().isEmpty());
         straighten.addActionListener(e -> {
             link.getWaypoints().clear();
@@ -1113,7 +1113,7 @@ public class NetworkCanvasPanel extends JPanel {
             repaint();
         });
         menu.add(straighten);
-        JMenuItem remove = new JMenuItem("Удалить связь");
+        JMenuItem remove = new JMenuItem(UiText.get("network", "removeLink"));
         remove.addActionListener(e -> {
             plan.getLinks().remove(link);
             if (selectedLink == link) {
@@ -1129,7 +1129,7 @@ public class NetworkCanvasPanel extends JPanel {
 
     private void showWaypointMenu(NetworkLink link, int index, int x, int y) {
         JPopupMenu menu = new JPopupMenu();
-        JMenuItem remove = new JMenuItem("Убрать точку");
+        JMenuItem remove = new JMenuItem(UiText.get("network", "removePoint"));
         remove.addActionListener(e -> {
             link.getWaypoints().remove(index);
             onChanged.run();
@@ -1152,8 +1152,8 @@ public class NetworkCanvasPanel extends JPanel {
         Network ownerTo = NetworkTopology.networkOfPort(plan, to.device(), to.port());
         if (ownerFrom == null || ownerTo == null || !ownerFrom.getId().equals(ownerTo.getId())) {
             JOptionPane.showMessageDialog(this,
-                    "Нельзя соединить порты из разных сетей — только в пределах одной сети.",
-                    "Разные сети", JOptionPane.WARNING_MESSAGE);
+                    UiText.get("network", "differentNetworks.hint"),
+                    UiText.get("network", "differentNetworks"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         NetworkLink link = new NetworkLink();
@@ -1588,14 +1588,14 @@ public class NetworkCanvasPanel extends JPanel {
             maxX=Math.max(maxX,PADDING+(w.getX()+NETWORK_BG_PADDING)*s+PADDING);
             maxY=Math.max(maxY,PADDING+(w.getY()+NETWORK_BG_PADDING)*s+PADDING);
         }
-        if(!Double.isFinite(maxX-minX)||!Double.isFinite(maxY-minY)||maxX-minX>10_000_000||maxY-minY>10_000_000)throw new IllegalArgumentException("Слишком большие/некорректные координаты сети");
+        if(!Double.isFinite(maxX-minX)||!Double.isFinite(maxY-minY)||maxX-minX>10_000_000||maxY-minY>10_000_000)throw new IllegalArgumentException(UiText.get("network", "invalidCoordinates"));
         return new double[]{minX,minY,maxX-minX,maxY-minY};
     }
 
     public record Rendered(java.awt.image.BufferedImage image,int sourceWidth,int sourceHeight) {}
     /** Direct bounded raster: no huge intermediate image, settings, window, network probing or model writes. */
     public Rendered renderBounded(double dpiScale,int maxWidth,int maxHeight) {
-        if(!Double.isFinite(dpiScale)||dpiScale<=0||maxWidth<1||maxHeight<1||(long)maxWidth*maxHeight>128_000_000)throw new IllegalArgumentException("Некорректные размеры изображения сети");
+        if(!Double.isFinite(dpiScale)||dpiScale<=0||maxWidth<1||maxHeight<1||(long)maxWidth*maxHeight>128_000_000)throw new IllegalArgumentException(UiText.get("network", "invalidImageSize"));
         double[] b=exportBounds();int sw=(int)Math.ceil(b[2]*dpiScale),sh=(int)Math.ceil(b[3]*dpiScale);
         double factor=Math.min(1,Math.min((double)maxWidth/sw,(double)maxHeight/sh));int w=Math.max(1,(int)Math.floor(sw*factor)),h=Math.max(1,(int)Math.floor(sh*factor));
         var img=new java.awt.image.BufferedImage(w,h,java.awt.image.BufferedImage.TYPE_INT_RGB);var g=img.createGraphics();
@@ -1900,7 +1900,7 @@ public class NetworkCanvasPanel extends JPanel {
      *  конце, живьём резолвленное через {@link #resolveLabel}, + подпись
      *  самой связи в скобках, если задана) для занятого. */
     private String portTooltip(PortHit hit) {
-        String base = "Порт " + hit.port();
+        String base = UiText.get("network", "port", hit.port());
         NetworkLink link = linkAtPort(hit.device(), hit.port());
         if (link == null) {
             return base;

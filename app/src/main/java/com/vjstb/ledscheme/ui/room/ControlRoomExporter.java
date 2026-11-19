@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ControlRoomLayout;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.service.room.RoomSpecText;
@@ -27,10 +28,10 @@ public final class ControlRoomExporter {
 
     /** Вид раскладки, который можно выгрузить в картинку. */
     public enum View {
-        RACKS_FRONT("Стойки — лицевые панели", "Стойки"),
-        RACKS_TOP("Стойки — вид сверху (глубина)", "Стойки сверху"),
-        PLAN("План площадки — вид сверху", "План"),
-        ELEVATION("Вид спереди — высоты и линия глаз", "Вид спереди");
+        RACKS_FRONT(UiText.get("room", "export.frontPanels"), UiText.get("room", "export.racks")),
+        RACKS_TOP(UiText.get("room", "export.rackDepth"), UiText.get("room", "export.racksTop")),
+        PLAN(UiText.get("room", "export.sitePlan"), UiText.get("room", "view.plan")),
+        ELEVATION(UiText.get("room", "export.elevation"), UiText.get("room", "export.front"));
 
         private final String label;
         private final String fileTag;
@@ -115,7 +116,7 @@ public final class ControlRoomExporter {
                                          RoomUnitsFormat.Mode units) {
         if (maxWidth < 1 || maxHeight < 1 || (long) maxWidth * maxHeight > 67_108_864L
                 || !Double.isFinite(dpiScale) || dpiScale < 0.5 || dpiScale > 600.0 / 72.0) {
-            throw new IllegalArgumentException("Недопустимые размеры изображения пультовой");
+            throw new IllegalArgumentException(UiText.get("room", "export.invalidSize"));
         }
         if (print) return RoomTheme.withPrintTheme(() -> renderBounded(model, sceneName, layout, view,
                 dpiScale, maxWidth, maxHeight, false, units));
@@ -155,7 +156,7 @@ public final class ControlRoomExporter {
         int pad = (int) Math.round(10 * dpiScale), bar = metrics.getHeight() + pad * 2;
         if (natural.width < 1 || natural.height < 1 || natural.width > 10_000_000
                 || natural.height > 10_000_000 - bar) {
-            throw new IllegalArgumentException("Геометрия пультовой слишком велика для изображения");
+            throw new IllegalArgumentException(UiText.get("room", "export.tooLarge"));
         }
         int sourceWidth = natural.width, sourceHeight = natural.height + bar;
         double scale = Math.min(1, Math.min((double) maxWidth / sourceWidth, (double) maxHeight / sourceHeight));
@@ -165,7 +166,7 @@ public final class ControlRoomExporter {
             g.scale(scale, scale);
             g.setFont(font);
             g.setColor(theme.ink);
-            g.drawString("Планер пультовой · " + sceneName + " · " + layout.getName() + " · " + view.fileTag(),
+            g.drawString(UiText.get("room", "export.title", sceneName, layout.getName(), view.fileTag()),
                     pad, pad + metrics.getAscent());
             g.setColor(theme.line);
             g.drawLine(0, bar - 1, sourceWidth, bar - 1);
@@ -211,7 +212,7 @@ public final class ControlRoomExporter {
             g.drawImage(body, 0, bar, null);
             g.setColor(theme.ink);
             g.setFont(titleFont);
-            String title = "Планер пультовой · " + sceneName + " · " + layout.getName() + " · " + view.fileTag();
+            String title = UiText.get("room", "export.title", sceneName, layout.getName(), view.fileTag());
             g.drawString(title, pad, pad + fm.getAscent());
             g.setColor(theme.line);
             g.drawLine(0, bar - 1, out.getWidth(), bar - 1);

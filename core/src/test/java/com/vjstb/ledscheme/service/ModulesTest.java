@@ -38,6 +38,23 @@ class ModulesTest {
     }
 
     @Test
+    void installerLanguageSeedsNewSettingsAndPreservesAnExistingLanguage(@TempDir Path dir) throws Exception {
+        System.setProperty("ave.app", dir.toString());
+        System.setProperty("ave.data", dir.resolve("data").toString());
+        Files.writeString(dir.resolve("modules.properties"), "installer.language=en\n");
+        Modules.reload();
+        var store = new com.vjstb.ledscheme.settings.SettingsStore();
+        var fresh = store.load();
+        assertEquals("en", fresh.getInterfaceLanguage());
+        assertEquals("Default", fresh.getProfiles().getFirst().getName());
+        fresh.setInterfaceLanguage("ru");
+        store.save(fresh);
+        Modules.save(java.util.Map.of());
+        assertEquals("en", Modules.installerLanguage());
+        assertEquals("ru", store.load().getInterfaceLanguage());
+    }
+
+    @Test
     void portableFlagMovesDataNextToTheApplication(@TempDir Path dir) throws Exception {
         System.setProperty("ave.app", dir.toString());
         assertEquals(new File(System.getProperty("user.home"), ".led-scheme"), AppPaths.dataDir());

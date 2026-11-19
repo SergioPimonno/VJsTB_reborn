@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui.stage;
 
+import com.vjstb.ledscheme.i18n.UiText;
+import com.vjstb.ledscheme.ui.OutputPaths;
+
 import com.vjstb.ledscheme.model.PowerChain;
 import com.vjstb.ledscheme.model.Scene;
 import com.vjstb.ledscheme.model.SchemaMode;
@@ -57,19 +60,19 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     private final SchemaPanel schemaPanel;
     /** Вид «Блоки питания» (docs/receiver-cards/PLAN.md, D2): кнопка видна, только если в сцене есть модульный
      *  экран; стоит ПЕРЕД «Расключением экрана». Содержимое вида — {@link PowerSuppliesView} (трек C). */
-    private final JToggleButton suppliesViewBtn = new JToggleButton("Блоки питания");
+    private final JToggleButton suppliesViewBtn = new JToggleButton(UiText.get("stageWiring", "supplies"));
     private final PowerSuppliesView suppliesView;
     /** Подсказка D26: клик по модулю без блока — в цепочку не идёт, ведёт в вид «Блоки питания». */
     private final JPanel moduleHintBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
     private javax.swing.Timer moduleHintTimer;
-    private final JToggleButton chainViewBtn = new JToggleButton("Расключение экрана", true);
-    private final JToggleButton schemaViewBtn = new JToggleButton("Общая схема питания");
+    private final JToggleButton chainViewBtn = new JToggleButton(UiText.get("stageWiring", "screen.routing"), true);
+    private final JToggleButton schemaViewBtn = new JToggleButton(UiText.get("stageWiring", "power.diagram"));
     /** Верхняя строка «Проект / Сцена / Экран|Схема» — в виде общей схемы показывает
      *  «Схема:» вместо «Экран:» (запрос 2026-09-30, несколько схем на сцену). */
     private final ContextBar contextBar;
-    private final JCheckBox showAllScreens = new JCheckBox("Показать все экраны сцены");
-    private final JToggleButton quickConnectBtn = new JToggleButton("⚡ Быстрое подключение");
-    private final JButton exportSchemeBtn = new JButton("Экспорт схемы");
+    private final JCheckBox showAllScreens = new JCheckBox(UiText.get("stageWiring", "scene.showAll"));
+    private final JToggleButton quickConnectBtn = new JToggleButton(UiText.get("stageWiring", "quick.toggle"));
+    private final JButton exportSchemeBtn = new JButton(UiText.get("stageWiring", "diagram.export"));
     private final SceneCanvasPanel sceneOverview;
     private final JScrollPane canvasScroll;
     private final com.vjstb.ledscheme.settings.SettingsManager settings;
@@ -133,7 +136,7 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         // ходу построения (клик/протяжка/стрелки) — см. javadoc setOccupancyCheck.
         this.chainCtrl.setOccupancyCheck(model::isCabinetWiredForPower);
         this.chainCtrl.setOnCommitError(msg ->
-                JOptionPane.showMessageDialog(this, msg, "Не удалось завершить цепочку",
+                JOptionPane.showMessageDialog(this, msg, UiText.get("stageWiring", "chain.finishError"),
                         JOptionPane.ERROR_MESSAGE));
         // Модульный экран: клик по модулю = его блок питания; модуль без блока в цепочку не попадает (D26).
         this.chainCtrl.setUnitMode(ChainUnits.Mode.POWER, mode -> showModuleHint());
@@ -236,12 +239,9 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             viewCards.show(viewContainer, VIEW_SCHEMA);
             updateSuppliesViewControls();
         });
-        quickConnectBtn.setToolTipText("Протяжка ЛКМ по холсту выделяет область — радиальное меню предложит"
-                + " шаблон серпантина для быстрой прописки (как в NovaLCT)");
+        quickConnectBtn.setToolTipText(UiText.get("stageWiring", "quick.tip"));
         quickConnectBtn.addActionListener(e -> canvas.setQuickConnectMode(quickConnectBtn.isSelected()));
-        exportSchemeBtn.setToolTipText("Сохранить текущую открытую схему (расключение экрана, обзор всех"
-                + " экранов сцены или ТЕКУЩУЮ общую схему питания) в JPEG — папка спрашивается каждый раз,"
-                + " стартовая папка и качество берутся из настроек пакета документации (этап «Вывод»)");
+        exportSchemeBtn.setToolTipText(UiText.get("stageWiring", "power.exportTip"));
         exportSchemeBtn.addActionListener(e -> exportCurrentScheme());
         JPanel toggleRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
         toggleRow.add(suppliesViewBtn);
@@ -251,11 +251,11 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         toggleRow.add(quickConnectBtn);
         toggleRow.add(exportSchemeBtn);
         suppliesViewBtn.setVisible(false);
-        suppliesViewBtn.setToolTipText("Назначить модулям экрана блоки питания");
+        suppliesViewBtn.setToolTipText(UiText.get("stageWiring", "supplies.tip"));
 
-        JLabel hintText = new JLabel("Этот модуль без блока питания — в цепочку идут блоки, а не модули.");
+        JLabel hintText = new JLabel(UiText.get("stageWiring", "supplies.missing"));
         hintText.setForeground(Palette.WARN);
-        JButton hintOpen = new JButton("Открыть «Блоки питания»");
+        JButton hintOpen = new JButton(UiText.get("stageWiring", "supplies.open"));
         hintOpen.addActionListener(e -> {
             moduleHintBar.setVisible(false);
             suppliesViewBtn.setSelected(true);
@@ -355,7 +355,7 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                         pattern, cabId -> !model.isCabinetWiredForPower(cabId));
                 String error = chainCtrl.buildAndCommit(ids);
                 if (error != null) {
-                    JOptionPane.showMessageDialog(this, error, "Быстрое подключение", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(this, error, UiText.get("stageWiring", "quick.title"), JOptionPane.ERROR_MESSAGE);
                 }
             }));
         }
@@ -376,11 +376,12 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
      *  Стартовая папка и качество — те же, что у пакета документации на этапе
      *  «Вывод» (см. {@link CurrentSchemeExporter}). */
     private void exportCurrentScheme() {
+        boolean english = settings.getSettings().isEnglishExportNames();
         Scene scene = model.getCurrentScene();
         if (schemaViewBtn.isSelected()) {
             com.vjstb.ledscheme.model.SchemaSheet sheet = model.currentSchemaSheet(SchemaMode.POWER);
             String name = CurrentSchemeExporter.currentSchemaFileName(scene != null ? scene.getName() : null,
-                    sheet != null ? sheet.getName() : null);
+                    sheet != null ? sheet.getName() : null, english);
             boolean screensAsWiring = settings.activeProfile().isSchemaScreensAsWiringDiagram();
             CurrentSchemeExporter.export(this, model, settings, name, dpiScale -> {
                 com.vjstb.ledscheme.ui.SchemaCanvasPanel c =
@@ -392,12 +393,12 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         }
         Screen scr = screens.get();
         if (scr == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите экран", "Нет экрана",
+            JOptionPane.showMessageDialog(this, UiText.get("stageWiring", "screen.choose"), UiText.get("stageWiring", "screen.none"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (showAllScreens.isSelected() && scene != null && scene.getScreens().size() > 1) {
-            String name = scene.getName() + " Все экраны Сила";
+            String name = scene.getName() + " " + OutputPaths.term(english, "Все экраны Сила", "All screens Power");
             CurrentSchemeExporter.export(this, model, settings, name, dpiScale -> {
                 SceneCanvasPanel overview = new SceneCanvasPanel(model, settings);
                 overview.setDetailMode(true, true, false);
@@ -411,7 +412,7 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         java.util.List<com.vjstb.ledscheme.model.SignalChain> sc = model.signalChainsTouchingScreen(scr);
         java.util.List<com.vjstb.ledscheme.model.ControllerInstance> ctrls = model.controllersInScene(scr);
         boolean kw = settings.activeProfile().isPowerUnitKw();
-        String name = scr.getName() + " Сила";
+        String name = scr.getName() + " " + OutputPaths.term(english, "Сила", "Power");
         CurrentSchemeExporter.export(this, model, settings, name, dpiScale ->
                 com.vjstb.ledscheme.ui.SchemeRenderer.renderImage(scr, type, true, 120, model.getWorkspace(),
                         pc, sc, ctrls, kw, dpiScale));
@@ -433,13 +434,13 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         phase1.addActionListener(e -> selectPhase(1));
         phase2.addActionListener(e -> selectPhase(2));
         phase3.addActionListener(e -> selectPhase(3));
-        body.add(UiKit.section("Фаза", phaseRow));
+        body.add(UiKit.section(UiText.get("stageWiring", "phase"), phaseRow));
         body.add(UiKit.vgap());
 
-        JButton clear = new JButton("Очистить цепочки питания");
+        JButton clear = new JButton(UiText.get("stageWiring", "power.clear"));
         clear.addActionListener(e -> {
-            if (JOptionPane.showConfirmDialog(this, "Очистить все цепочки питания на экране?",
-                    "Подтверждение", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+            if (JOptionPane.showConfirmDialog(this, UiText.get("stageWiring", "power.clearPrompt"),
+                    UiText.get("stageWiring", "confirm"), JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
                 model.clearChainsOfMode(com.vjstb.ledscheme.model.CanvasKind.POWER);
             }
         });
@@ -448,23 +449,23 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
 
         chainListPanel.setLayout(new BoxLayout(chainListPanel, BoxLayout.Y_AXIS));
         body.add(UiKit.vgap());
-        chainsSection = UiKit.dynamicSection("Существующие цепочки", chainListPanel);
+        chainsSection = UiKit.dynamicSection(UiText.get("stageWiring", "chain.list"), chainListPanel);
         body.add(chainsSection);
 
         JPanel statsBody = UiKit.vbox();
-        statsBody.add(statRow("Тип кабинета", statCabinetType));
-        statsBody.add(statRow("Разрешение", statRes));
-        statsBody.add(statRow("Физический размер", statSize));
-        statsBody.add(statRow("Кабинетов", statCount));
-        statsBody.add(statRow("Мощность", statPower));
-        statsBody.add(statRow("Вес", statWeight));
+        statsBody.add(statRow(UiText.get("stageWiring", "stats.type"), statCabinetType));
+        statsBody.add(statRow(UiText.get("stageWiring", "stats.resolution"), statRes));
+        statsBody.add(statRow(UiText.get("stageWiring", "stats.size"), statSize));
+        statsBody.add(statRow(UiText.get("stageWiring", "stats.cabinets"), statCount));
+        statsBody.add(statRow(UiText.get("stageWiring", "stats.power"), statPower));
+        statsBody.add(statRow(UiText.get("stageWiring", "stats.weight"), statWeight));
         statsBody.add(UiKit.vgap());
         statPhases.setForeground(Palette.MUTED);
         statsBody.add(statPhases);
         body.add(UiKit.vgap());
         // statPhases изначально пустой (текст на 3 строки появляется только в refresh()) —
         // поэтому тоже «динамическая» секция, пересчитываем высоту после заполнения.
-        statsSection = UiKit.dynamicSection("Статистика экрана", statsBody);
+        statsSection = UiKit.dynamicSection(UiText.get("stageWiring", "stats.screen"), statsBody);
         body.add(statsSection);
 
         // Статистика ПО ВСЕЙ СЦЕНЕ, отдельно от статистики активного экрана — раньше
@@ -474,15 +475,15 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         // виден ВСЕГДА, независимо от этого чекбокса (запрос: «под статистикой
         // экрана показывать ещё статистику по сцене»).
         JPanel sceneStatsBody = UiKit.vbox();
-        sceneStatsBody.add(statRow("Экранов", sceneStatScreens));
-        sceneStatsBody.add(statRow("Кабинетов", sceneStatCount));
-        sceneStatsBody.add(statRow("Мощность", sceneStatPower));
-        sceneStatsBody.add(statRow("Вес", sceneStatWeight));
+        sceneStatsBody.add(statRow(UiText.get("stageWiring", "stats.screens"), sceneStatScreens));
+        sceneStatsBody.add(statRow(UiText.get("stageWiring", "stats.cabinets"), sceneStatCount));
+        sceneStatsBody.add(statRow(UiText.get("stageWiring", "stats.power"), sceneStatPower));
+        sceneStatsBody.add(statRow(UiText.get("stageWiring", "stats.weight"), sceneStatWeight));
         sceneStatsBody.add(UiKit.vgap());
         sceneStatPhases.setForeground(Palette.MUTED);
         sceneStatsBody.add(sceneStatPhases);
         body.add(UiKit.vgap());
-        sceneStatsSection = UiKit.dynamicSection("Статистика сцены", sceneStatsBody);
+        sceneStatsSection = UiKit.dynamicSection(UiText.get("stageWiring", "stats.scene"), sceneStatsBody);
         body.add(sceneStatsSection);
         body.add(javax.swing.Box.createVerticalGlue());
 
@@ -536,13 +537,13 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             // иначе тут вообще не появлялась бы, хотя часть её кабинетов — свои.
             var chains = model.powerChainsTouchingScreen(scr);
             if (chains.isEmpty()) {
-                chainListPanel.add(UiKit.muted("Цепочек ещё нет"));
+                chainListPanel.add(UiKit.muted(UiText.get("stageWiring", "chain.empty")));
             }
             boolean trackLoad = settings.activeProfile().isLoadTrackingEnabled();
             Scene scene = model.getCurrentScene();
             for (PowerChain c : chains) {
                 boolean crossScreen = ChainLinks.leaves(scr, c.getCabinetInstanceIds());
-                String suffix = crossScreen ? " (продолжается на другом экране)" : "";
+                String suffix = crossScreen ? UiText.get("stageWiring", "chain.continued") : "";
                 // Текущая нагрузка цепочки показывается ВСЕГДА (это и есть итоговое число,
                 // с которым сравнивается ёмкость разъёма) — независимо от того, известен ли
                 // сам номинал разъёма (см. capacityKnown) и включён ли контроль перегрузки
@@ -552,7 +553,7 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                 boolean kw = settings.activeProfile().isPowerUnitKw();
                 // D4: состав словами, как на экране — «4 блока, 1 каб.»; без блоков это прежнее «N каб.»
                 String label = "L" + c.getPhase() + " · " + ChainLinks.countsText(scene, c.getCabinetInstanceIds()) + suffix
-                        + " · " + UiKit.fmtPower(status.loadWatts(), kw);
+                        + " · " + UiKit.displayPower(status.loadWatts(), kw);
                 AppModel.ChainLoadStatus warnStatus = trackLoad ? status : null;
                 chainListPanel.add(chainRow(label, com.vjstb.ledscheme.ui.SchemeRenderer.chainColor(c), warnStatus,
                         () -> model.acknowledgePowerChainOverload(scene, c), () -> model.deletePowerChain(c.getId()),
@@ -569,17 +570,17 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             List<Screen> screens = model.getCurrentScene().getScreens();
             ScreenStats s = ScreenLogic.aggregateStats(screens, model::typeOf, model.getWorkspace());
             statCabinetType.setText(cabinetTypeSummary(screens));
-            statRes.setText(screens.size() + " экран(ов)");
+            statRes.setText(UiText.get("stageWiring", "stats.screenCount", screens.size()));
             statSize.setText("—");
             boolean kw = settings.activeProfile().isPowerUnitKw();
             statCount.setText(String.valueOf(s.activeCabinetCount()));
-            statPower.setText(UiKit.fmtPower(s.totalPowerW(), kw));
-            statWeight.setText(UiKit.fmt(s.totalWeightKg()) + " кг");
+            statPower.setText(UiKit.displayPower(s.totalPowerW(), kw));
+            statWeight.setText(UiText.get("stageWiring", "unit.kg", UiKit.fmt(s.totalWeightKg())));
             statPhases.setText(String.format(
-                    "<html>L1: %d каб. · %s<br>L2: %d каб. · %s<br>L3: %d каб. · %s</html>",
-                    s.phaseCabinetCounts()[1], UiKit.fmtPower(s.phasePowerW()[1], kw),
-                    s.phaseCabinetCounts()[2], UiKit.fmtPower(s.phasePowerW()[2], kw),
-                    s.phaseCabinetCounts()[3], UiKit.fmtPower(s.phasePowerW()[3], kw)));
+                    UiText.get("stageWiring", "stats.phases"),
+                    s.phaseCabinetCounts()[1], UiKit.displayPower(s.phasePowerW()[1], kw),
+                    s.phaseCabinetCounts()[2], UiKit.displayPower(s.phasePowerW()[2], kw),
+                    s.phaseCabinetCounts()[3], UiKit.displayPower(s.phasePowerW()[3], kw)));
         } else if (has) {
             ScreenStats s = ScreenLogic.stats(scr, model.typeOf(scr), model.getWorkspace());
             com.vjstb.ledscheme.model.CabinetType ct = model.typeOf(scr);
@@ -587,15 +588,15 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             statCabinetType.setText(ct != null ? ct.getName() : "—");
             statRes.setText(s.resolutionWidthPx() + " × " + s.resolutionHeightPx() + " px");
             double[] physicalMm = ScreenLogic.physicalSizeMm(scr, ct, model.getWorkspace());
-            statSize.setText(UiKit.fmt(physicalMm[0]) + " × " + UiKit.fmt(physicalMm[1]) + " мм");
+            statSize.setText(UiText.get("stageWiring", "unit.dimensions", UiKit.fmt(physicalMm[0]), UiKit.fmt(physicalMm[1])));
             statCount.setText(String.valueOf(s.activeCabinetCount()));
-            statPower.setText(UiKit.fmtPower(s.totalPowerW(), kw));
-            statWeight.setText(UiKit.fmt(s.totalWeightKg()) + " кг");
+            statPower.setText(UiKit.displayPower(s.totalPowerW(), kw));
+            statWeight.setText(UiText.get("stageWiring", "unit.kg", UiKit.fmt(s.totalWeightKg())));
             statPhases.setText(String.format(
-                    "<html>L1: %d каб. · %s<br>L2: %d каб. · %s<br>L3: %d каб. · %s</html>",
-                    s.phaseCabinetCounts()[1], UiKit.fmtPower(s.phasePowerW()[1], kw),
-                    s.phaseCabinetCounts()[2], UiKit.fmtPower(s.phasePowerW()[2], kw),
-                    s.phaseCabinetCounts()[3], UiKit.fmtPower(s.phasePowerW()[3], kw)));
+                    UiText.get("stageWiring", "stats.phases"),
+                    s.phaseCabinetCounts()[1], UiKit.displayPower(s.phasePowerW()[1], kw),
+                    s.phaseCabinetCounts()[2], UiKit.displayPower(s.phasePowerW()[2], kw),
+                    s.phaseCabinetCounts()[3], UiKit.displayPower(s.phasePowerW()[3], kw)));
         } else {
             statCabinetType.setText("—");
             statRes.setText("—");
@@ -617,13 +618,13 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                 boolean kwScene = settings.activeProfile().isPowerUnitKw();
                 sceneStatScreens.setText(String.valueOf(sceneScreens.size()));
                 sceneStatCount.setText(String.valueOf(ss.activeCabinetCount()));
-                sceneStatPower.setText(UiKit.fmtPower(ss.totalPowerW(), kwScene));
-                sceneStatWeight.setText(UiKit.fmt(ss.totalWeightKg()) + " кг");
+                sceneStatPower.setText(UiKit.displayPower(ss.totalPowerW(), kwScene));
+                sceneStatWeight.setText(UiText.get("stageWiring", "unit.kg", UiKit.fmt(ss.totalWeightKg())));
                 sceneStatPhases.setText(String.format(
-                        "<html>L1: %d каб. · %s<br>L2: %d каб. · %s<br>L3: %d каб. · %s</html>",
-                        ss.phaseCabinetCounts()[1], UiKit.fmtPower(ss.phasePowerW()[1], kwScene),
-                        ss.phaseCabinetCounts()[2], UiKit.fmtPower(ss.phasePowerW()[2], kwScene),
-                        ss.phaseCabinetCounts()[3], UiKit.fmtPower(ss.phasePowerW()[3], kwScene)));
+                        UiText.get("stageWiring", "stats.phases"),
+                        ss.phaseCabinetCounts()[1], UiKit.displayPower(ss.phasePowerW()[1], kwScene),
+                        ss.phaseCabinetCounts()[2], UiKit.displayPower(ss.phasePowerW()[2], kwScene),
+                        ss.phaseCabinetCounts()[3], UiKit.displayPower(ss.phasePowerW()[3], kwScene)));
             } else {
                 sceneStatScreens.setText("—");
                 sceneStatCount.setText("—");
@@ -658,13 +659,13 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         // отличались только наличием кнопки, и найти ту, что ещё блокирует
         // экспорт, было почти невозможно.
         boolean acknowledged = overloaded && status.acknowledged();
-        JLabel text = new JLabel((overloaded ? "⚠ " : "") + label + (acknowledged ? " (подтверждено)" : ""));
+        JLabel text = new JLabel((overloaded ? "⚠ " : "") + label + (acknowledged ? UiText.get("stageWiring", "chain.acknowledged") : ""));
         if (overloaded) {
             text.setForeground(acknowledged ? Palette.MUTED : Palette.WARN);
             boolean kw = settings.activeProfile().isPowerUnitKw();
-            text.setToolTipText("Перегрузка: " + UiKit.fmtPower(status.loadWatts(), kw) + " при допустимых "
-                    + UiKit.fmtPower(status.capacityWatts(), kw) + " на разъём кабинета"
-                    + (acknowledged ? " — подтверждено кнопкой «Я знаю», экспорт не блокирует" : ""));
+            text.setToolTipText(UiText.get("stageWiring", "power.overload", UiKit.displayPower(status.loadWatts(), kw),
+                    UiKit.displayPower(status.capacityWatts(), kw),
+                    (acknowledged ? UiText.get("stageWiring", "chain.exportAllowed") : "")));
         }
         // ПКМ по строке — свой цвет цепочки (Task #4), по образцу SchemaCanvasPanel.showEdgeMenu.
         // ЛКМ по строке (не по кнопкам справа) — возобновить построение ЭТОЙ цепочки
@@ -695,18 +696,18 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                     return false;
                 }
                 javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
-                javax.swing.JMenuItem colorItem = new javax.swing.JMenuItem("Цвет цепочки");
+                javax.swing.JMenuItem colorItem = new javax.swing.JMenuItem(UiText.get("stageWiring", "chain.color"));
                 colorItem.addActionListener(ev -> {
                     java.awt.Color initial = chain.getColor() != null ? new java.awt.Color(chain.getColor()) : dot;
                     java.awt.Color chosen = UiKit.showColorChooser(PowerStagePanel.this,
-                            "Цвет цепочки питания", initial, settings);
+                            UiText.get("stageWiring", "power.chainColor"), initial, settings);
                     if (chosen != null) {
                         model.setPowerChainColor(chain, chosen.getRGB());
                     }
                 });
                 menu.add(colorItem);
                 if (chain.getColor() != null) {
-                    javax.swing.JMenuItem reset = new javax.swing.JMenuItem("Сбросить цвет");
+                    javax.swing.JMenuItem reset = new javax.swing.JMenuItem(UiText.get("stageWiring", "chain.resetColor"));
                     reset.addActionListener(ev -> model.setPowerChainColor(chain, null));
                     menu.add(reset);
                 }
@@ -719,9 +720,8 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         text.addMouseListener(rowMouse);
         JPanel east = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
         if (overloaded && !status.acknowledged()) {
-            JButton ack = new JButton("Я знаю");
-            ack.setToolTipText("Подтвердить перегрузку — предупреждение и блокировка экспорта снимутся,"
-                    + " пока нагрузка не вырастет ещё больше");
+            JButton ack = new JButton(UiText.get("stageWiring", "chain.acknowledge"));
+            ack.setToolTipText(UiText.get("stageWiring", "power.acknowledgeTip"));
             ack.addActionListener(e -> onAcknowledge.run());
             east.add(ack);
         }
@@ -758,7 +758,7 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         if (names.isEmpty()) {
             return "—";
         }
-        return names.size() == 1 ? names.iterator().next() : "разные (" + names.size() + ")";
+        return names.size() == 1 ? names.iterator().next() : UiText.get("stageWiring", "stats.mixedTypes", names.size());
     }
 
     @Override

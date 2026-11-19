@@ -3,6 +3,7 @@ package com.vjstb.ledscheme.ui;
 import com.vjstb.ledscheme.AppPaths;
 import com.vjstb.ledscheme.api.ApiActivity;
 import com.vjstb.ledscheme.api.ExternalApi;
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.service.Modules;
 import java.awt.*;
@@ -22,11 +23,10 @@ import javax.swing.*;
  * Canvas content is cached only while cursors are visible; normal repaint invalidates it. Exports bypass this layer.
  * The cache covers the visible viewport, not the potentially enormous world. API work never waits for animation. */
 public final class AgentVisuals {
+    private static final String BUNDLE = "agentVisuals";
     public enum Mode {
-        ANIMATION("Анимация"), HIGHLIGHT("Только подсветка"), OFF("Выключено");
-        private final String title;
-        Mode(String title) { this.title = title; }
-        @Override public String toString() { return title; }
+        ANIMATION, HIGHLIGHT, OFF;
+        @Override public String toString() { return SettingsChoices.label(this); }
     }
     static final int MAX_VISIBLE = 6;
     private static final long FINISH_MS = 3500;
@@ -74,7 +74,7 @@ public final class AgentVisuals {
                 && Modules.isEnabled(Modules.EXTERNAL_API) && Modules.isEnabled(Modules.AGENT_VISUALIZER);
     }
     private void pulse() {
-        items = enabled() ? visible(api.runtime().activity().snapshot()) : List.of();
+        items = enabled() ? visible(api.runtime().activity().snapshotForDisplay(UiText.get(BUNDLE, "agent.unnamed"))) : List.of();
         boolean showing = false;
         boolean canAnimate = false;
         synchronized (layers) {
@@ -100,29 +100,31 @@ public final class AgentVisuals {
             ApiActivity.Signal signal = agent.signal();
             if (call != null) {
                 String state = switch (call.phase()) {
-                    case "QUEUED" -> "Ожидает приложение";
-                    case "COMPUTING" -> "Вычисляет";
-                    default -> "Выполняет";
+                    case "QUEUED" -> UiText.get(BUNDLE, "call.queued");
+                    case "COMPUTING" -> UiText.get(BUNDLE, "call.computing");
+                    default -> UiText.get(BUNDLE, "call.running");
                 };
-                out.add(new Item(agent.id(), agent.name(), state,
-                        call.title() + (agent.activeCalls() > 1 ? " · ещё " + (agent.activeCalls() - 1) : ""),
+                String title = operationTitle(call);
+                out.add(new Item(agent.id(), agent.name(), state, agent.activeCalls() > 1
+                        ? UiText.get(BUNDLE, "call.more", title, agent.activeCalls() - 1) : title,
                         call.target(), null, call.elapsedMillis(), 0, true));
             } else if (agent.last() != null && agent.last().finishedAgoMillis() < FINISH_MS
                     && (signal == null || agent.last().finishedAgoMillis() < signal.ageMillis())) {
                 call = agent.last();
-                String state = call.status() < 400 ? "Вызов завершён" : call.status() < 500 ? "Запрос отклонён (" + call.status() + ")" : "Ошибка вызова (" + call.status() + ")";
-                out.add(new Item(agent.id(), agent.name(), state, call.title(), call.target(), null,
+                String state = call.status() < 400 ? UiText.get(BUNDLE, "call.completed")
+                        : UiText.get(BUNDLE, call.status() < 500 ? "call.rejected" : "call.failed", call.status());
+                out.add(new Item(agent.id(), agent.name(), state, operationTitle(call), call.target(), null,
                         call.elapsedMillis(), call.finishedAgoMillis(), false));
             } else if (signal != null) {
                 boolean terminal = Set.of("DONE", "ERROR").contains(signal.state());
                 if (terminal && signal.ageMillis() >= FINISH_MS || signal.stale() && signal.ageMillis() >= signal.ttlMillis() + FINISH_MS) continue;
-                String state = signal.stale() ? "Нет новых сообщений" : switch (signal.state()) {
-                    case "THINKING" -> "Обдумывает · сообщил агент";
-                    case "WORKING" -> "Работает · сообщил агент";
-                    case "WAITING" -> "Ожидает · сообщил агент";
-                    case "DONE" -> "Готово · сообщил агент";
-                    default -> "Ошибка · сообщил агент";
-                };
+                String state = UiText.get(BUNDLE, signal.stale() ? "signal.stale" : switch (signal.state()) {
+                    case "THINKING" -> "signal.thinking";
+                    case "WORKING" -> "signal.working";
+                    case "WAITING" -> "signal.waiting";
+                    case "DONE" -> "signal.done";
+                    default -> "signal.error";
+                });
                 out.add(new Item(agent.id(), agent.name(), state, signal.summary(), signal.target(),
                         signal.stale() ? null : signal.percent(), signal.ageMillis(), signal.ageMillis(),
                         !signal.stale() && Set.of("THINKING", "WORKING").contains(signal.state())));
@@ -130,6 +132,13 @@ public final class AgentVisuals {
         }
         out.sort(Comparator.comparing((Item v) -> !v.animated()).thenComparingLong(Item::ageMillis));
         return List.copyOf(out);
+    }
+
+    private static String operationTitle(ApiActivity.Call call) {
+        // Built-in cursor captions use stable operation IDs. Add-ons supply their own display titles.
+        String key = "operation." + call.operation();
+        ResourceBundle captions = ResourceBundle.getBundle("i18n." + BUNDLE, UiText.locale());
+        return captions.containsKey(key) ? captions.getString(key) : call.title();
     }
 
     /** A paint-only layer: it cannot steal selection, clicks, focus or the engineer's camera. */
@@ -260,12 +269,13 @@ public final class AgentVisuals {
                     int line = Math.max(12, g.getFontMetrics().getHeight()); int left = label.x + 8, top = label.y + line;
                     g.setColor(Palette.TEXT); g.drawString(clip(g, item.name() + " · " + duration(item.elapsedMillis()), width - 16), left, top);
                     g.setColor(color); g.drawString(clip(g, item.state() + (item.percent() == null ? "" : " · " + item.percent() + "%"), width - 16), left, top + line);
-                    g.setColor(Palette.MUTED); g.drawString(clip(g, (onScreen ? "" : "Вне объекта · ") + item.detail(), width - 16), left, top + line * 2);
+                    String detail = onScreen ? item.detail() : UiText.get(BUNDLE, "target.outside", item.detail());
+                    g.setColor(Palette.MUTED); g.drawString(clip(g, detail, width - 16), left, top + line * 2);
                 }
                 positions.keySet().retainAll(live);
                 if (visible.size() > MAX_VISIBLE) {
                     g.setColor(Palette.PANEL); g.fillRoundRect(viewport.x + 10, viewport.y + viewport.height - 30, 180, 24, 8, 8);
-                    g.setColor(Palette.TEXT); g.drawString("Ещё агентов: " + (visible.size() - MAX_VISIBLE), viewport.x + 18, viewport.y + viewport.height - 13);
+                    g.setColor(Palette.TEXT); g.drawString(UiText.get(BUNDLE, "agents.more", visible.size() - MAX_VISIBLE), viewport.x + 18, viewport.y + viewport.height - 13);
                 }
             } finally { g.dispose(); }
         }
@@ -282,7 +292,11 @@ public final class AgentVisuals {
         }
         return new Color(rgb[Math.floorMod(colorSlots.get(id), rgb.length)]);
     }
-    private static String duration(long millis) { long seconds = millis / 1000; return seconds < 60 ? seconds + " с" : seconds / 60 + " мин " + seconds % 60 + " с"; }
+    private static String duration(long millis) {
+        long seconds = millis / 1000;
+        return seconds < 60 ? UiText.get(BUNDLE, "time.seconds", seconds)
+                : UiText.get(BUNDLE, "time.minutesSeconds", seconds / 60, seconds % 60);
+    }
     private static String clip(Graphics2D g, String text, int width) {
         if (g.getFontMetrics().stringWidth(text) <= width) return text;
         int end = text.length(); while (end > 0 && g.getFontMetrics().stringWidth(text.substring(0, end) + "…") > width) end--;

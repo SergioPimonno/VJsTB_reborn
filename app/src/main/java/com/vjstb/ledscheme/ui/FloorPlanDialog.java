@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+import static com.vjstb.ledscheme.ui.StructureText.structureText;
+
 import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.service.FloorCalc;
@@ -48,13 +51,13 @@ public class FloorPlanDialog extends JDialog {
      * MainFrame} срабатывает только при активном главном окне.
      */
     public FloorPlanDialog(Window owner, AppModel model, Screen screen, SettingsManager settings) {
-        super(owner, "План напольного каркаса — " + screen.getName(), ModalityType.MODELESS);
+        super(owner, structureText("floor.window", screen.getName()), ModalityType.MODELESS);
         this.screen = screen;
         JPanel content = new JPanel(new BorderLayout(0, 8));
         content.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         view = new FloorPlanViewPanel(model, screen, settings, true);
         content.add(view, BorderLayout.CENTER);
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(libraryText("close"));
         close.addActionListener(e -> dispose());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         buttons.add(close);
@@ -104,33 +107,33 @@ public class FloorPlanDialog extends JDialog {
      *  болты, ножки, зубы). */
     public static String summaryText(String screenName, FloorCalc.Result r) {
         StringBuilder sb = new StringBuilder();
-        sb.append("Напольный каркас — экран «").append(screenName).append("»\n\n");
-        sb.append(String.format("Рам: %d%s%n", r.frameCount(),
-                r.frameTypeName() != null ? " («" + r.frameTypeName() + "»)" : ""));
-        sb.append(String.format("Шаг рам: %.0f × %.0f мм — %d×%d кабинета на раму (зазор стакана %.0f мм)%n",
+        sb.append(structureText("summary.heading", screenName));
+        sb.append(structureText("summary.frames", r.frameCount(),
+                r.frameTypeName() != null ? structureText("summary.typeSuffix", r.frameTypeName()) : ""));
+        sb.append(structureText("summary.pitch",
                 r.framePitchXMm(), r.framePitchYMm(), r.cabinetsPerFrameX(), r.cabinetsPerFrameY(),
                 r.cupGapMm()));
-        sb.append(String.format("Стыков по короткой стороне (со стаканами): %d%n", r.shortSideJointCount()));
-        sb.append(String.format("Стыков по длинной стороне (вплотную): %d%n", r.longSideJointCount()));
-        sb.append(String.format("Стаканов: %d%s%n", r.cupCount(),
-                r.cupTypeName() != null ? " («" + r.cupTypeName() + "»)" : ""));
-        sb.append(String.format("Болтов: %d (2 на каждый стык)%n", r.boltCount()));
-        sb.append(String.format("Ножек: %d (4 на раму)%n", r.legCount()));
-        sb.append(String.format("Зубов: %d (%d на кабинет × %d опёртых кабинетов)%n", r.toothCount(),
+        sb.append(structureText("summary.shortJoints", r.shortSideJointCount()));
+        sb.append(structureText("summary.longJoints", r.longSideJointCount()));
+        sb.append(structureText("summary.spigots", r.cupCount(),
+                r.cupTypeName() != null ? structureText("summary.typeSuffix", r.cupTypeName()) : ""));
+        sb.append(structureText("summary.bolts", r.boltCount()));
+        sb.append(structureText("summary.feet", r.legCount()));
+        sb.append(structureText("summary.teeth", r.toothCount(),
                 r.teethPerCabinet(), r.supportedCabinetCount()));
-        sb.append(String.format("Кабинетов без опоры: %d%n", r.unsupportedCabinetCount()));
-        sb.append(String.format("Средняя нагрузка: %s кг/м² (кабинеты %s кг + рамы %s кг на %s м²)%n",
-                UiKit.fmt(Math.round(r.averageLoadKgPerM2() * 10) / 10.0),
-                UiKit.fmt(Math.round(r.cabinetWeightKg() * 10) / 10.0),
-                UiKit.fmt(Math.round(r.frameWeightKg() * 10) / 10.0),
-                UiKit.fmt(Math.round(r.areaM2() * 100) / 100.0)));
+        sb.append(structureText("summary.unsupported", r.unsupportedCabinetCount()));
+        sb.append(structureText("summary.load",
+                StructureText.decimal(Math.round(r.averageLoadKgPerM2() * 10) / 10.0),
+                StructureText.decimal(Math.round(r.cabinetWeightKg() * 10) / 10.0),
+                StructureText.decimal(Math.round(r.frameWeightKg() * 10) / 10.0),
+                StructureText.decimal(Math.round(r.areaM2() * 100) / 100.0)));
         if (!r.warnings().isEmpty()) {
-            sb.append("\nПредупреждения:\n");
+            sb.append(structureText("summary.warnings"));
             for (String w : r.warnings()) {
                 sb.append("· ").append(w).append('\n');
             }
         }
-        sb.append("\nВысота ножек, вес стаканов/болтов/ножек/зубов в расчёте не учитываются.");
+        sb.append(structureText("summary.exclusions"));
         return sb.toString();
     }
 }

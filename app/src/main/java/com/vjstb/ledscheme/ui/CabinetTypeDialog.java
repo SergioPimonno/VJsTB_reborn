@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CabinetShape;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.PowerConnectorType;
@@ -54,11 +57,11 @@ public class CabinetTypeDialog extends JDialog {
      *  произвольное число. Активно, только пока среди допустимых форм есть хотя бы
      *  одна непрямоугольная — для чисто прямоугольного кабинета угол не нужен. */
     private final JComboBox<Integer> rotationField = new JComboBox<>(new Integer[]{0, 90, 180, 270});
-    private final JLabel rotationLabel = new JLabel("Угол непрямоугольной формы");
+    private final JLabel rotationLabel = new JLabel(libraryText("angleForNonrectangularShapes"));
     /** Живой предпросмотр формы+угла (Task #92/v1.5) — вместо того чтобы гадать по
      *  голому числу градусов, какой угол именно куда повернёт треугольник. */
     private final ShapePreviewPanel previewPanel = new ShapePreviewPanel();
-    private final JLabel previewLabel = new JLabel("Предпросмотр формы");
+    private final JLabel previewLabel = new JLabel(libraryText("shapePreview"));
     private JPanel previewRow;
     private final JComboBox<PowerConnectorType> powerConnectorTypeField = new JComboBox<>(PowerConnectorType.values());
     /** Номинал разъёма (А) для типа "Другой" — для PowerCon/TRUEcon номинал фиксирован
@@ -66,31 +69,28 @@ public class CabinetTypeDialog extends JDialog {
      *  его нужно указать вручную, иначе расчёт нагрузки (Task #80/#81) не сможет
      *  проверить цепочки этого типа кабинета. */
     private final JTextField customConnectorAmpField = new JTextField();
-    private final JLabel customConnectorAmpLabel = new JLabel("Номинал разъёма "
-            + "«Другой», А (для расчёта нагрузки)");
+    private final JLabel customConnectorAmpLabel = new JLabel(libraryText("currentRatingForOtherConnectorAUsed"));
     private final JTextField powerConnectorsField = new JTextField();
     private final JTextField signalConnectorsField = new JTextField();
     private final JComboBox<String> companyField = new JComboBox<>();
     /** Видимость в палитре (см. {@code CabinetType#isVisibleInPalette()}) —
      *  сужает выбор в радиальном/выпадающем меню типа кабинета на ячейке для
      *  больших библиотек; отмечено по умолчанию для новых типов. */
-    private final JCheckBox visibleInPaletteCheck = new JCheckBox("Показывать в палитре (меню выбора типа кабинета)");
+    private final JCheckBox visibleInPaletteCheck = new JCheckBox(libraryText("showInCabinetTypePalette"));
 
     /** См. {@code CabinetType#isExportAsStandardCabinet()} — доступна всегда (раньше была
      *  серой для прямоугольных типов, хотя влияет и на них: смесь типов одного разрешения). */
-    private final JCheckBox exportAsStandardCheck = new JCheckBox("Прописывать как стандартный кабинет "
-            + "(прямоугольный, по габаритам) при экспорте в NovaLCT");
+    private final JCheckBox exportAsStandardCheck = new JCheckBox(libraryText("exportToNovalctAsAStandardRectangular"));
 
     /** См. {@code CabinetType#isReceiverCardSeparate()}: тип — модуль без своей приёмной карты (шлейф в общую
      *  карту, питание от блока питания; docs/receiver-cards/PLAN.md, D1). */
-    private final JCheckBox receiverCardSeparateCheck = new JCheckBox("Приёмная карта отдельно "
-            + "(модуль: общая карта, питание от блока)");
+    private final JCheckBox receiverCardSeparateCheck = new JCheckBox(libraryText("separateReceivingCardModulesShareACard"));
 
     private CabinetType result;
     private final AppModel model;
 
     public CabinetTypeDialog(Window owner, AppModel model, CabinetType existing) {
-        super(owner, existing == null ? "Новый кабинет" : "Редактирование кабинета", ModalityType.APPLICATION_MODAL);
+        super(owner, existing == null ? libraryText("newLedCabinet") : libraryText("editLedCabinet"), ModalityType.APPLICATION_MODAL);
         this.model = model;
         companyField.setEditable(true);
         companyField.setModel(new javax.swing.DefaultComboBoxModel<>(model.getKnownCompanies().toArray(new String[0])));
@@ -103,34 +103,41 @@ public class CabinetTypeDialog extends JDialog {
         // занимал весь экран (баг-репорт, Task #94/v1.5).
         JPanel formTop = new JPanel(new GridLayout(0, 2, 8, 6));
         formTop.setBorder(BorderFactory.createEmptyBorder(14, 14, 6, 14));
-        formTop.add(new JLabel("Название"));
+        formTop.add(new JLabel(libraryText("name")));
         formTop.add(nameField);
-        formTop.add(new JLabel("Компания (владелец техники)"));
+        formTop.add(new JLabel(libraryText("companyEquipmentOwner")));
         formTop.add(companyField);
-        formTop.add(new JLabel("Ширина (мм)"));
+        formTop.add(new JLabel(libraryText("widthMm")));
         formTop.add(widthField);
-        formTop.add(new JLabel("Высота (мм)"));
+        formTop.add(new JLabel(libraryText("heightMm")));
         formTop.add(heightField);
-        formTop.add(new JLabel("Глубина (мм, необязательно)"));
+        formTop.add(new JLabel(libraryText("depthMmOptional")));
         formTop.add(depthField);
-        formTop.add(new JLabel("Разрешение W (px)"));
+        formTop.add(new JLabel(libraryText("horizontalResolutionPx")));
         formTop.add(resWField);
-        formTop.add(new JLabel("Разрешение H (px)"));
+        formTop.add(new JLabel(libraryText("verticalResolutionPx")));
         formTop.add(resHField);
-        formTop.add(new JLabel("Мощность (Вт)"));
+        formTop.add(new JLabel(libraryText("powerW")));
         formTop.add(powerField);
-        formTop.add(new JLabel("Вес (кг)"));
+        formTop.add(new JLabel(libraryText("weightKg")));
         formTop.add(weightField);
+        javax.swing.DefaultListCellRenderer shapeRenderer = new javax.swing.DefaultListCellRenderer();
+        defaultShapeField.setRenderer((list, value, index, selected, focus) -> shapeRenderer.getListCellRendererComponent(
+                list, value == null ? "" : LibraryText.shapeLabel(value), index, selected, focus));
+        javax.swing.DefaultListCellRenderer connectorRenderer = new javax.swing.DefaultListCellRenderer();
+        powerConnectorTypeField.setRenderer((list, value, index, selected, focus) ->
+                connectorRenderer.getListCellRendererComponent(list, value == PowerConnectorType.OTHER
+                        ? UiText.get("libraryForms", "cabinet.otherConnector") : value, index, selected, focus));
         JPanel shapesPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         for (CabinetShape s : CabinetShape.values()) {
-            JCheckBox cb = new JCheckBox(s.getLabel());
+            JCheckBox cb = new JCheckBox(LibraryText.shapeLabel(s));
             cb.addActionListener(ev -> onShapeCheckChanged());
             shapeChecks.put(s, cb);
             shapesPanel.add(cb);
         }
-        formTop.add(new JLabel("Допустимые формы"));
+        formTop.add(new JLabel(libraryText("allowedShapes")));
         formTop.add(shapesPanel);
-        formTop.add(new JLabel("Форма по умолчанию"));
+        formTop.add(new JLabel(libraryText("defaultShape")));
         formTop.add(defaultShapeField);
         formTop.add(rotationLabel);
         formTop.add(rotationField);
@@ -148,20 +155,20 @@ public class CabinetTypeDialog extends JDialog {
 
         JPanel formBottom = new JPanel(new GridLayout(0, 2, 8, 6));
         formBottom.setBorder(BorderFactory.createEmptyBorder(6, 14, 14, 14));
-        formBottom.add(new JLabel("Тип разъёма питания"));
+        formBottom.add(new JLabel(libraryText("powerConnectorType")));
         formBottom.add(powerConnectorTypeField);
         formBottom.add(customConnectorAmpLabel);
         formBottom.add(customConnectorAmpField);
         powerConnectorTypeField.addActionListener(ev -> refreshCustomConnectorAmpVisibility());
-        formBottom.add(new JLabel("Линий питания на кабинет (0 = встроено)"));
+        formBottom.add(new JLabel(libraryText("powerLinesPerCabinet0BuiltIn")));
         formBottom.add(powerConnectorsField);
-        formBottom.add(new JLabel("Линий сигнала на кабинет (0 = встроено)"));
+        formBottom.add(new JLabel(libraryText("signalLinesPerCabinet0BuiltIn")));
         formBottom.add(signalConnectorsField);
-        formBottom.add(new JLabel("Видимость в палитре"));
+        formBottom.add(new JLabel(libraryText("paletteVisibility")));
         formBottom.add(visibleInPaletteCheck);
-        formBottom.add(new JLabel("Экспорт в NovaLCT"));
+        formBottom.add(new JLabel(libraryText("novalctExport")));
         formBottom.add(exportAsStandardCheck);
-        formBottom.add(new JLabel("Модульный экран"));
+        formBottom.add(new JLabel(libraryText("modularScreen")));
         formBottom.add(receiverCardSeparateCheck);
 
         CabinetType src = existing != null ? existing : new CabinetType();
@@ -196,9 +203,9 @@ public class CabinetTypeDialog extends JDialog {
         receiverCardSeparateCheck.setSelected(src.isReceiverCardSeparate());
         refreshRotationVisibility();
 
-        JButton ok = new JButton("Сохранить");
+        JButton ok = new JButton(libraryText("save"));
         ok.addActionListener(e -> onOk(existing));
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(libraryText("cancel"));
         cancel.addActionListener(e -> { result = null; dispose(); });
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
@@ -289,18 +296,18 @@ public class CabinetTypeDialog extends JDialog {
             CabinetType ct = existing != null ? existing.copy() : new CabinetType();
             String name = nameField.getText().trim();
             if (name.isEmpty()) {
-                throw new IllegalArgumentException("Укажите название кабинета");
+                throw new IllegalArgumentException(libraryText("enterACabinetName"));
             }
             ct.setName(name);
             String company = String.valueOf(companyField.getEditor().getItem()).trim();
             ct.setCompany(company.isEmpty() ? null : company);
-            ct.setWidthMm(parsePositive(widthField.getText(), "Ширина"));
-            ct.setHeightMm(parsePositive(heightField.getText(), "Высота"));
-            ct.setDepthMm(depthField.getText().trim().isEmpty() ? null : parsePositive(depthField.getText(), "Глубина"));
-            ct.setResolutionWidth((int) parsePositive(resWField.getText(), "Разрешение W"));
-            ct.setResolutionHeight((int) parsePositive(resHField.getText(), "Разрешение H"));
-            ct.setPowerConsumptionW(parseNonNeg(powerField.getText(), "Мощность"));
-            ct.setWeightKg(parseNonNeg(weightField.getText(), "Вес"));
+            ct.setWidthMm(parsePositive(widthField.getText(), UiText.get("libraryForms", "cabinet.width")));
+            ct.setHeightMm(parsePositive(heightField.getText(), UiText.get("libraryForms", "cabinet.height")));
+            ct.setDepthMm(depthField.getText().trim().isEmpty() ? null : parsePositive(depthField.getText(), UiText.get("libraryForms", "cabinet.depth")));
+            ct.setResolutionWidth((int) parsePositive(resWField.getText(), UiText.get("libraryForms", "cabinet.resolutionW")));
+            ct.setResolutionHeight((int) parsePositive(resHField.getText(), UiText.get("libraryForms", "cabinet.resolutionH")));
+            ct.setPowerConsumptionW(parseNonNeg(powerField.getText(), UiText.get("libraryForms", "cabinet.power")));
+            ct.setWeightKg(parseNonNeg(weightField.getText(), UiText.get("libraryForms", "cabinet.weight")));
             Set<CabinetShape> allowed = new LinkedHashSet<>();
             for (var entry : shapeChecks.entrySet()) {
                 if (entry.getValue().isSelected()) {
@@ -318,12 +325,12 @@ public class CabinetTypeDialog extends JDialog {
             PowerConnectorType connectorType = (PowerConnectorType) powerConnectorTypeField.getSelectedItem();
             ct.setPowerConnectorType(connectorType);
             if (connectorType == PowerConnectorType.OTHER && !customConnectorAmpField.getText().trim().isEmpty()) {
-                ct.setCustomConnectorAmpRating(parsePositive(customConnectorAmpField.getText(), "Номинал разъёма"));
+                ct.setCustomConnectorAmpRating(parsePositive(customConnectorAmpField.getText(), UiText.get("libraryForms", "cabinet.rating")));
             } else {
                 ct.setCustomConnectorAmpRating(null);
             }
-            ct.setPowerConnectorsNeeded((int) parseNonNeg(powerConnectorsField.getText(), "Линий питания"));
-            ct.setSignalConnectorsNeeded((int) parseNonNeg(signalConnectorsField.getText(), "Линий сигнала"));
+            ct.setPowerConnectorsNeeded((int) parseNonNeg(powerConnectorsField.getText(), UiText.get("libraryForms", "cabinet.powerLines")));
+            ct.setSignalConnectorsNeeded((int) parseNonNeg(signalConnectorsField.getText(), UiText.get("libraryForms", "cabinet.signalLines")));
             ct.setVisibleInPalette(visibleInPaletteCheck.isSelected());
             ct.setExportAsStandardCabinet(exportAsStandardCheck.isSelected());
             ct.setReceiverCardSeparate(receiverCardSeparateCheck.isSelected());
@@ -334,7 +341,7 @@ public class CabinetTypeDialog extends JDialog {
             result = ct;
             dispose();
         } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Проверка данных", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), libraryText("checkInput"), JOptionPane.WARNING_MESSAGE);
         }
     }
 
@@ -348,7 +355,7 @@ public class CabinetTypeDialog extends JDialog {
         if (!impact.any()) {
             return true;
         }
-        int choice = JOptionPane.showConfirmDialog(this, removalMessage(impact), "Снять флаг модуля?",
+        int choice = JOptionPane.showConfirmDialog(this, removalMessage(impact), libraryText("clearTheModuleFlag"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
         return choice == JOptionPane.OK_OPTION;
     }
@@ -357,36 +364,39 @@ public class CabinetTypeDialog extends JDialog {
     static String removalMessage(com.vjstb.ledscheme.service.ModuleIntegrity.Impact impact) {
         java.util.List<String> gone = new java.util.ArrayList<>();
         if (impact.cardsRemoved() > 0) {
-            gone.add(com.vjstb.ledscheme.ui.receiver.RuPlural.count(impact.cardsRemoved(), "карта", "карты", "карт"));
+            gone.add(partCount(impact.cardsRemoved(), "card"));
         }
         if (impact.suppliesRemoved() > 0) {
-            gone.add(com.vjstb.ledscheme.ui.receiver.RuPlural.count(impact.suppliesRemoved(), "блок питания",
-                    "блока питания", "блоков питания"));
+            gone.add(partCount(impact.suppliesRemoved(), "supply"));
         }
-        StringBuilder sb = new StringBuilder("Ячейки этого типа перестанут быть модулями.");
+        StringBuilder sb = new StringBuilder(UiText.get("libraryForms", "cabinet.unmark"));
         if (!gone.isEmpty()) {
-            sb.append("\n\n").append(String.join(", ", gone)).append(" и их цепочки будут удалены.");
+            sb.append(UiText.get("libraryForms", "cabinet.removed", String.join(", ", gone)));
         }
         java.util.List<String> shrunk = new java.util.ArrayList<>();
         if (impact.cardsShrunk() > 0) {
-            shrunk.add(com.vjstb.ledscheme.ui.receiver.RuPlural.count(impact.cardsShrunk(), "карта", "карты", "карт"));
+            shrunk.add(partCount(impact.cardsShrunk(), "card"));
         }
         if (impact.suppliesShrunk() > 0) {
-            shrunk.add(com.vjstb.ledscheme.ui.receiver.RuPlural.count(impact.suppliesShrunk(), "блок питания",
-                    "блока питания", "блоков питания"));
+            shrunk.add(partCount(impact.suppliesShrunk(), "supply"));
         }
         if (!shrunk.isEmpty()) {
-            sb.append("\n\nЗатронуты ещё: ").append(String.join(", ", shrunk))
-                    .append(" — из них будут убраны модули этого типа, остальные модули останутся.");
+            sb.append(UiText.get("libraryForms", "cabinet.shrunk", String.join(", ", shrunk)));
         }
-        sb.append("\n\nСнять флаг?");
+        sb.append(UiText.get("libraryForms", "cabinet.confirmUnmark"));
         return sb.toString();
+    }
+
+    private static String partCount(int n, String kind) {
+        String form = UiText.en() ? (n == 1 ? "one" : "many")
+                : com.vjstb.ledscheme.ui.receiver.RuPlural.of(n, "one", "few", "many");
+        return UiText.get("libraryForms", "quantity." + kind + "." + form, n);
     }
 
     private double parsePositive(String s, String field) {
         double v = parseNonNeg(s, field);
         if (v <= 0) {
-            throw new IllegalArgumentException(field + ": значение должно быть больше 0");
+            throw new IllegalArgumentException(UiText.get("libraryForms", "cabinet.positive", field));
         }
         return v;
     }
@@ -395,11 +405,11 @@ public class CabinetTypeDialog extends JDialog {
         try {
             double v = MathExpr.eval(s);
             if (v < 0) {
-                throw new IllegalArgumentException(field + ": значение не может быть отрицательным");
+                throw new IllegalArgumentException(UiText.get("libraryForms", "cabinet.nonnegative", field));
             }
             return v;
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(field + ": введите число");
+            throw new IllegalArgumentException(UiText.get("libraryForms", "cabinet.number", field));
         }
     }
 

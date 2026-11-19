@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Screen;
@@ -526,11 +527,13 @@ public final class StructureLayoutMath {
         for (int i = 0; i < towers.size(); i++) {
             for (int j = i + 1; j < towers.size(); j++) {
                 if (towers.get(i).overlaps(towers.get(j))) {
-                    warnings.add(String.format("Башни %d и %d пересекаются.", i + 1, j + 1));
+                    warnings.add(String.format(UiText.locale(),
+                            UiText.get("structureService", "structure.towerCollision"), i + 1, j + 1));
                 }
             }
             if (anyOverlap(towers.get(i), cabinets)) {
-                warnings.add(String.format("Башня %d заходит в объём экрана.", i + 1));
+                warnings.add(String.format(UiText.locale(),
+                        UiText.get("structureService", "structure.screenCollision"), i + 1));
             }
         }
         return warnings;
@@ -568,14 +571,15 @@ public final class StructureLayoutMath {
                 String nameB = screens.get(b).getName();
                 for (int i = 0; i < towers.get(a).size(); i++) {
                     if (anyOverlap(towers.get(a).get(i), cabinets.get(b))) {
-                        warnings.add(String.format("Башня %d экрана «%s» заходит в объём экрана «%s».", i + 1,
+                        warnings.add(String.format(UiText.locale(),
+                                UiText.get("structureService", "structure.otherScreenCollision"), i + 1,
                                 nameA, nameB));
                     }
                     if (b > a) {
                         for (int j = 0; j < towers.get(b).size(); j++) {
                             if (towers.get(a).get(i).overlaps(towers.get(b).get(j))) {
-                                warnings.add(String.format(
-                                        "Башня %d экрана «%s» пересекается с башней %d экрана «%s».",
+                                warnings.add(String.format(UiText.locale(),
+                                        UiText.get("structureService", "structure.otherTowerCollision"),
                                         i + 1, nameA, j + 1, nameB));
                             }
                         }

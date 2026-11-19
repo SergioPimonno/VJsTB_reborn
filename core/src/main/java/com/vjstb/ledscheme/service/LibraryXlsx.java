@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
+
 import com.vjstb.ledscheme.model.CableType;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.EquipmentPreset;
@@ -129,14 +131,12 @@ public final class LibraryXlsx {
 
         /** Строки про карты и блоки питания добавляются только если по ним что-то было: большинству таблиц эти листы не нужны. */
         public String summary() {
-            String s = "Кабинеты: добавлено " + cabinetsAdded + ", обновлено " + cabinetsUpdated
-                    + "\nОборудование: добавлено " + equipmentAdded + ", обновлено " + equipmentUpdated
-                    + "\nКабели: добавлено " + cablesAdded + ", обновлено " + cablesUpdated;
+            String s = modelMessage("xlsx.summary", cabinetsAdded, cabinetsUpdated, equipmentAdded, equipmentUpdated, cablesAdded, cablesUpdated);
             if (receiverCardsAdded + receiverCardsUpdated > 0) {
-                s += "\nПриёмные карты: добавлено " + receiverCardsAdded + ", обновлено " + receiverCardsUpdated;
+                s += modelMessage("xlsx.receiverSummary", receiverCardsAdded, receiverCardsUpdated);
             }
             if (powerSuppliesAdded + powerSuppliesUpdated > 0) {
-                s += "\nБлоки питания: добавлено " + powerSuppliesAdded + ", обновлено " + powerSuppliesUpdated;
+                s += modelMessage("xlsx.psuSummary", powerSuppliesAdded, powerSuppliesUpdated);
             }
             return s;
         }
@@ -537,10 +537,10 @@ public final class LibraryXlsx {
         v.setEmptyCellAllowed(true);
         if (strict) {
             v.setErrorStyle(DataValidation.ErrorStyle.STOP);
-            v.createErrorBox("Нет в списке", "Выберите значение из выпадающего списка.");
+            v.createErrorBox(modelMessage("xlsx.listOnly"), modelMessage("xlsx.chooseFromList"));
         } else {
             v.setErrorStyle(DataValidation.ErrorStyle.WARNING);
-            v.createErrorBox("Новое значение", "Такого значения пока нет в библиотеке. Оставить введённое?");
+            v.createErrorBox(modelMessage("xlsx.newValue"), modelMessage("xlsx.keepValue"));
         }
         sheet.addValidationData(v);
     }
@@ -659,13 +659,10 @@ public final class LibraryXlsx {
                 }
             }
         } catch (IOException | RuntimeException ex) {
-            throw new IllegalArgumentException("Не удалось прочитать Excel-файл: " + ex.getMessage(), ex);
+            throw new IllegalArgumentException(modelMessage("xlsx.readFailed", ex.getMessage()), ex);
         }
         if (!any) {
-            throw new IllegalArgumentException("В файле нет листов «" + SHEET_CABINETS + "», «"
-                    + SHEET_EQUIPMENT + "», «" + SHEET_CABLES + "», «" + SHEET_RECEIVER_CARDS + "» или «"
-                    + SHEET_POWER_SUPPLIES + "» — это не шаблон библиотеки. "
-                    + "Скачайте шаблон кнопкой «Шаблон Excel…».");
+            throw new IllegalArgumentException(modelMessage("xlsx.noLibrarySheets", SHEET_CABINETS, SHEET_EQUIPMENT, SHEET_CABLES, SHEET_RECEIVER_CARDS, SHEET_POWER_SUPPLIES));
         }
         return new Parsed(cabinets, equipment, cables, receiverCards, powerSupplies, warnings);
     }
@@ -696,8 +693,7 @@ public final class LibraryXlsx {
             }
         }
         if (!missing.isEmpty()) {
-            warnings.add("Лист «" + sheet.getSheetName() + "» пропущен: нет обязательных столбцов — "
-                    + String.join(", ", missing) + ".");
+            warnings.add(modelMessage("xlsx.missingColumns", sheet.getSheetName(), String.join(", ", missing)));
             return null;
         }
         return result;
@@ -743,7 +739,7 @@ public final class LibraryXlsx {
         }
 
         String where(String id) {
-            return "Лист «" + sheet.getSheetName() + "», строка " + number() + ", «" + headers.get(id) + "»: ";
+            return modelMessage("xlsx.location", sheet.getSheetName(), number(), headers.get(id));
         }
 
         String str(String id) {
@@ -759,8 +755,7 @@ public final class LibraryXlsx {
             }
             Double v = parseNumber(s);
             if (v == null || v < 0) {
-                warnings.add(where(id) + "«" + s + "» — не неотрицательное число"
-                        + (isRequired(id) ? ", строка пропущена." : ", значение не применено."));
+                warnings.add(modelMessage("xlsx.nonnegative", where(id), s, (isRequired(id) ? modelMessage("xlsx.rowSkipped") : modelMessage("xlsx.valueIgnored"))));
                 broken |= isRequired(id);
                 return null;
             }
@@ -773,8 +768,7 @@ public final class LibraryXlsx {
                 return null;
             }
             if (v != Math.rint(v)) {
-                warnings.add(where(id) + "«" + str(id) + "» — нужно целое число"
-                        + (isRequired(id) ? ", строка пропущена." : ", значение не применено."));
+                warnings.add(modelMessage("xlsx.integer", where(id), str(id), (isRequired(id) ? modelMessage("xlsx.rowSkipped") : modelMessage("xlsx.valueIgnored"))));
                 broken |= isRequired(id);
                 return null;
             }
@@ -810,7 +804,7 @@ public final class LibraryXlsx {
                 continue;
             }
             if (name.isEmpty()) {
-                warnings.add(rd.where("name") + "не заполнено, строка пропущена.");
+                warnings.add(modelMessage("xlsx.required", rd.where("name")));
                 continue;
             }
             Double w = rd.dbl("width");
@@ -819,14 +813,12 @@ public final class LibraryXlsx {
             Integer ry = rd.integer("resY");
             if (w == null || h == null || rx == null || ry == null) {
                 if (!rd.broken) {
-                    warnings.add(rd.where("name") + "«" + name + "»: не указаны ширина, высота или разрешение, "
-                            + "строка пропущена.");
+                    warnings.add(modelMessage("xlsx.cabinetDimensions", rd.where("name"), name));
                 }
                 continue;
             }
             if (w <= 0 || h <= 0 || rx <= 0 || ry <= 0) {
-                warnings.add(rd.where("name") + "«" + name + "»: размеры и разрешение должны быть больше нуля, "
-                        + "строка пропущена.");
+                warnings.add(modelMessage("xlsx.positiveDimensions", rd.where("name"), name));
                 continue;
             }
             rd.requiring();
@@ -840,8 +832,7 @@ public final class LibraryXlsx {
             if (!connectorText.isEmpty()) {
                 connector = parseConnector(connectorText);
                 if (connector == null) {
-                    warnings.add(rd.where("connector") + "«" + connectorText
-                            + "» не из списка (PowerCon / TRUEcon / Другой), значение не применено.");
+                    warnings.add(modelMessage("xlsx.powerConnector", rd.where("connector"), connectorText));
                 }
             }
             Boolean module = null;
@@ -849,8 +840,7 @@ public final class LibraryXlsx {
             if (!moduleText.isEmpty()) {
                 module = parseBool(moduleText);
                 if (module == null) {
-                    warnings.add(rd.where("receiverCardSeparate") + "«" + moduleText
-                            + "» — ожидалось «Да» или «Нет», значение не применено.");
+                    warnings.add(modelMessage("xlsx.boolean", rd.where("receiverCardSeparate"), moduleText));
                 }
             }
             out.add(new CabinetRow(r + 1, name, blankToNull(rd.str("company")), w, h, depth, rx, ry, power, weight,
@@ -875,7 +865,7 @@ public final class LibraryXlsx {
                 continue;
             }
             if (name.isEmpty()) {
-                warnings.add(rd.where("name") + "не заполнено, строка пропущена.");
+                warnings.add(modelMessage("xlsx.required", rd.where("name")));
                 continue;
             }
             SchemaMode mode = SchemaMode.SIGNAL;
@@ -883,8 +873,7 @@ public final class LibraryXlsx {
             if (!modeText.isEmpty()) {
                 SchemaMode parsed = parseMode(modeText);
                 if (parsed == null) {
-                    warnings.add(rd.where("mode") + "«" + modeText + "» — ожидалось «Сигнал» или «Питание», "
-                            + "принято «Сигнал».");
+                    warnings.add(modelMessage("xlsx.defaultMode", rd.where("mode"), modeText));
                 } else {
                     mode = parsed;
                 }
@@ -893,19 +882,19 @@ public final class LibraryXlsx {
             String customLabel = "";
             String categoryText = rd.str("category");
             if (!categoryText.isEmpty()) {
-                SchemaNodeType parsed = parseCategory(categoryText);
-                if (parsed == null) {
-                    parsed = vocab.builtInByLabel(categoryText); // переименована на сервере
-                }
+                SchemaNodeType parsed = vocab.builtInByLabel(categoryText);
                 String known = parsed == null ? vocab.knownCustom(categoryText) : null;
+                // Значение из выпадающего списка команды может совпасть с английским синонимом.
+                if (parsed == null && known == null) {
+                    parsed = parseCategory(categoryText);
+                }
                 if (parsed != null) {
                     category = parsed;
                 } else if (known != null) {
                     customLabel = known; // существующая подкатегория: без предупреждения
                 } else {
                     customLabel = categoryText;
-                    warnings.add(rd.where("category") + "«" + categoryText + "» не из списка — записано как "
-                            + "«Прочее оборудование / " + categoryText + "».");
+                    warnings.add(modelMessage("xlsx.otherEquipment", rd.where("category"), categoryText, categoryText));
                 }
             }
             Boolean loop = null;
@@ -913,7 +902,7 @@ public final class LibraryXlsx {
             if (!loopText.isEmpty()) {
                 loop = parseBool(loopText);
                 if (loop == null) {
-                    warnings.add(rd.where("loop") + "«" + loopText + "» — ожидалось «Да» или «Нет», значение не применено.");
+                    warnings.add(modelMessage("xlsx.boolean", rd.where("loop"), loopText));
                 }
             }
             PhysicalSpec.FormFactor form = null;
@@ -921,8 +910,7 @@ public final class LibraryXlsx {
             if (!formText.isEmpty()) {
                 form = parseForm(formText);
                 if (form == null) {
-                    warnings.add(rd.where("form") + "«" + formText + "» — ожидалось «В стойку», «Россыпью» или "
-                            + "«Отдельно», способ определён по размерам.");
+                    warnings.add(modelMessage("xlsx.mountMode", rd.where("form"), formText));
                 }
             }
             out.add(new EquipmentRow(r + 1, name, mode, category, customLabel, blankToNull(rd.str("vendor")),
@@ -948,13 +936,12 @@ public final class LibraryXlsx {
                 continue;
             }
             if (label.isEmpty()) {
-                warnings.add(rd.where("label") + "не заполнено, строка пропущена.");
+                warnings.add(modelMessage("xlsx.required", rd.where("label")));
                 continue;
             }
             SchemaMode mode = parseMode(rd.str("mode"));
             if (mode == null) {
-                warnings.add(rd.where("mode") + "«" + rd.str("mode") + "» — ожидалось «Сигнал» или «Питание», "
-                        + "строка пропущена.");
+                warnings.add(modelMessage("xlsx.invalidMode", rd.where("mode"), rd.str("mode")));
                 continue;
             }
             out.add(new CableRow(r + 1, mode, label, rd.dbl("length")));
@@ -977,7 +964,7 @@ public final class LibraryXlsx {
                 continue;
             }
             if (name.isEmpty()) {
-                warnings.add(rd.where("name") + "не заполнено, строка пропущена.");
+                warnings.add(modelMessage("xlsx.required", rd.where("name")));
                 continue;
             }
             out.add(new ReceiverCardRow(r + 1, name, blankToNull(rd.str("vendor")), blankToNull(rd.str("company")),
@@ -1003,7 +990,7 @@ public final class LibraryXlsx {
                 continue;
             }
             if (name.isEmpty()) {
-                warnings.add(rd.where("name") + "не заполнено, строка пропущена.");
+                warnings.add(modelMessage("xlsx.required", rd.where("name")));
                 continue;
             }
             Boolean cardOutput = null;
@@ -1011,8 +998,7 @@ public final class LibraryXlsx {
             if (!cardOutputText.isEmpty()) {
                 cardOutput = parseBool(cardOutputText);
                 if (cardOutput == null) {
-                    warnings.add(rd.where("cardOutput") + "«" + cardOutputText
-                            + "» — ожидалось «Да» или «Нет», значение не применено.");
+                    warnings.add(modelMessage("xlsx.boolean", rd.where("cardOutput"), cardOutputText));
                 }
             }
             out.add(new PowerSupplyRow(r + 1, name, blankToNull(rd.str("vendor")), blankToNull(rd.str("company")),
@@ -1077,7 +1063,16 @@ public final class LibraryXlsx {
                 return c;
             }
         }
-        return null;
+        // Подписи из английских шаблонов — часть формата чтения, даже если перевод UI изменится.
+        // Controller, Converter и Screen уже распознаются по имени enum.
+        return switch (t.toLowerCase(Locale.ROOT)) {
+            case "power source / panel" -> SchemaNodeType.SOURCE;
+            case "distribution" -> SchemaNodeType.DISTRO;
+            case "media server" -> SchemaNodeType.SERVER;
+            case "monitor / tv" -> SchemaNodeType.MONITOR;
+            case "other equipment" -> SchemaNodeType.CUSTOM;
+            default -> null;
+        };
     }
 
     static PowerConnectorType parseConnector(String s) {
@@ -1127,8 +1122,7 @@ public final class LibraryXlsx {
         int cabUpdated = 0;
         for (CabinetRow row : parsed.cabinets()) {
             if (findCabinet(lib.sharedCabinets(), row.name()) != null) {
-                warnings.add("Кабинет «" + row.name() + "» (строка " + row.rowNumber()
-                        + ") уже есть в общей библиотеке — пропущен.");
+                warnings.add(modelMessage("xlsx.sharedCabinet", row.name(), row.rowNumber()));
                 continue;
             }
             CabinetType match = findCabinet(lib.cabinets(), row.name());
@@ -1145,8 +1139,7 @@ public final class LibraryXlsx {
         int eqUpdated = 0;
         for (EquipmentRow row : parsed.equipment()) {
             if (findEquipment(lib.sharedEquipment(), row) != null) {
-                warnings.add("Оборудование «" + row.name() + "» (строка " + row.rowNumber()
-                        + ") уже есть в общей библиотеке — пропущено.");
+                warnings.add(modelMessage("xlsx.sharedEquipment", row.name(), row.rowNumber()));
                 continue;
             }
             EquipmentPreset match = findEquipment(lib.equipment(), row);
@@ -1163,8 +1156,7 @@ public final class LibraryXlsx {
         int cbUpdated = 0;
         for (CableRow row : parsed.cables()) {
             if (findCable(lib.sharedCables(), row) != null) {
-                warnings.add("Кабель «" + row.label() + "» (строка " + row.rowNumber()
-                        + ") уже есть в общей библиотеке — пропущен.");
+                warnings.add(modelMessage("xlsx.sharedCable", row.label(), row.rowNumber()));
                 continue;
             }
             CableType match = findCable(lib.cables(), row);
@@ -1185,8 +1177,7 @@ public final class LibraryXlsx {
         int rcUpdated = 0;
         for (ReceiverCardRow row : parsed.receiverCards()) {
             if (findReceiverCard(lib.sharedReceiverCards(), row.name()) != null) {
-                warnings.add("Приёмная карта «" + row.name() + "» (строка " + row.rowNumber()
-                        + ") уже есть в общей библиотеке — пропущена.");
+                warnings.add(modelMessage("xlsx.sharedReceiver", row.name(), row.rowNumber()));
                 continue;
             }
             ReceiverCardType match = findReceiverCard(lib.receiverCards(), row.name());
@@ -1203,8 +1194,7 @@ public final class LibraryXlsx {
         int psUpdated = 0;
         for (PowerSupplyRow row : parsed.powerSupplies()) {
             if (findPowerSupply(lib.sharedPowerSupplies(), row.name()) != null) {
-                warnings.add("Блок питания «" + row.name() + "» (строка " + row.rowNumber()
-                        + ") уже есть в общей библиотеке — пропущен.");
+                warnings.add(modelMessage("xlsx.sharedPsu", row.name(), row.rowNumber()));
                 continue;
             }
             PowerSupplyType match = findPowerSupply(lib.powerSupplies(), row.name());

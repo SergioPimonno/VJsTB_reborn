@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.service.AppModel;
@@ -163,16 +165,15 @@ public class ChainInteractionController implements CanvasPanel.Controller {
             }
         }
         if (cabinetIds.isEmpty()) {
-            return "В выбранной области нет доступных (не скрытых и ещё не занятых) кабинетов";
+            return UiText.get("stageDetails", "chain.emptyArea");
         }
         finish();
         if (starter == null) {
-            return "Не выбрана цель для новой цепочки";
+            return UiText.get("stageDetails", "chain.noTarget");
         }
         Consumer<List<String>> handler = starter.startChainFor(cabinetIds.get(0));
         if (handler == null) {
-            return "Нельзя начать цепочку с первого кабинета области — он уже занят другой цепочкой,"
-                    + " либо не выбрана фаза/порт";
+            return UiText.get("stageDetails", "chain.cannotStart");
         }
         try {
             handler.accept(new ArrayList<>(cabinetIds));

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.Scenario;
 import com.vjstb.ledscheme.model.ScenarioStep;
 import java.awt.AlphaComposite;
@@ -46,14 +47,14 @@ public class ScenarioPlayerDialog extends JDialog {
     private final StepView stepView = new StepView();
     private final JLabel bodyLabel = new JLabel();
     private final JLabel stepCounter = new JLabel();
-    private final JButton backBtn = new JButton("← Назад");
-    private final JButton nextBtn = new JButton("Далее →");
+    private final JButton backBtn = new JButton(UiText.get("helpUi", "scenario.back"));
+    private final JButton nextBtn = new JButton(UiText.get("helpUi", "scenario.next"));
     private String currentBodyHtml = "";
     private Runnable rewrapBody;
 
     public ScenarioPlayerDialog(Window owner, Scenario scenario) {
         super(owner, scenario.getTitle() == null || scenario.getTitle().isBlank()
-                ? "Интерактивный пример" : scenario.getTitle(), ModalityType.MODELESS);
+                ? UiText.get("helpUi", "scenario.title") : scenario.getTitle(), ModalityType.MODELESS);
         this.scenario = scenario;
 
         JPanel content = new JPanel(new BorderLayout(0, 8));
@@ -76,7 +77,7 @@ public class ScenarioPlayerDialog extends JDialog {
         JPanel navButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 4));
         backBtn.addActionListener(e -> goTo(stepIndex - 1));
         nextBtn.addActionListener(e -> goTo(stepIndex + 1));
-        JButton closeBtn = new JButton("Закрыть");
+        JButton closeBtn = new JButton(UiText.get("helpUi", "close"));
         closeBtn.addActionListener(e -> dispose());
         navButtons.add(backBtn);
         navButtons.add(nextBtn);
@@ -138,10 +139,12 @@ public class ScenarioPlayerDialog extends JDialog {
         backBtn.setEnabled(index > 0);
         nextBtn.setEnabled(!isLast && !mustClickHotspot);
         nextBtn.setToolTipText(mustClickHotspot
-                ? "Кликните по подсвеченной области на картинке, чтобы перейти дальше" : null);
+                ? UiText.get("helpUi", "scenario.hotspot") : null);
         String title = step.getTitle();
-        stepCounter.setText("Шаг " + (index + 1) + " из " + scenario.getSteps().size()
-                + (title != null && !title.isBlank() ? " — " + title : ""));
+        int total = scenario.getSteps().size();
+        stepCounter.setText(title == null || title.isBlank()
+                ? UiText.get("helpUi", "scenario.step", index + 1, total)
+                : UiText.get("helpUi", "scenario.namedStep", index + 1, total, title));
     }
 
     /** Картинка текущего шага + подсвеченный хотспот поверх неё (если есть), с
@@ -273,7 +276,7 @@ public class ScenarioPlayerDialog extends JDialog {
             } else {
                 g2.setColor(Palette.MUTED);
                 g2.setFont(getFont().deriveFont(14f));
-                g2.drawString("Нет картинки для этого шага", 16, 24);
+                g2.drawString(UiText.get("helpUi", "scenario.imageMissing"), 16, 24);
             }
             Rectangle2D.Double hotspot = hotspotScreenRect();
             if (hotspot != null) {

@@ -1,6 +1,12 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
+
+import com.vjstb.ledscheme.i18n.UiText;
 import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
+import java.util.function.Function;
 
 /**
  * Расчёт видеотайминга (VESA CVT / CVT-RB / CVT-RBv2) и требуемой полосы канала —
@@ -181,7 +187,7 @@ public final class VideoTimingCalc {
                 hPolConst = '+';
                 vPolConst = '-';
             }
-            default -> throw new IllegalArgumentException("Unexpected: " + standard);
+            default -> throw new IllegalArgumentException(modelMessage("timing.unsupported", standard));
         }
 
         double vFieldRateRqd = in.interlaced() ? in.refreshRate() * 2 : in.refreshRate();
@@ -334,50 +340,62 @@ public final class VideoTimingCalc {
     private static final double RFC4175_OVERHEAD = 20 + 8 + 12 + 13;
     private static final double RFC4175_FACTOR = ETHERNET_MTU1500 * (1500 - RFC4175_OVERHEAD) / 1500;
 
-    public static final List<LinkStandard> LINK_STANDARDS = List.of(
-            new LinkStandard("DisplayPort", "DisplayPort UBR20 (20 GHz)", 20_000_000_000.0 * 4 / 132 * 128 / 198 * 194, true),
-            new LinkStandard("DisplayPort", "DisplayPort UBR13.5 (13.5 GHz)", 13_500_000_000.0 * 4 / 132 * 128 / 198 * 194, true),
-            new LinkStandard("DisplayPort", "DisplayPort UBR10 (10 GHz)", 10_000_000_000.0 * 4 / 132 * 128 / 198 * 194, true),
-            new LinkStandard("DisplayPort", "DisplayPort HBR3 (8.1 GHz)", 8_100_000_000.0 * 4 / 10 * 8, true),
-            new LinkStandard("DisplayPort", "DisplayPort HBR2 (5.4 GHz)", 5_400_000_000.0 * 4 / 10 * 8, true),
-            new LinkStandard("DisplayPort", "DisplayPort HBR (2.7 GHz)", 2_700_000_000.0 * 4 / 10 * 8, true),
-            new LinkStandard("DisplayPort", "DisplayPort RBR (1.64 GHz)", 1_640_000_000.0 * 4 / 10 * 8, true),
+    /** Catalogue with its original captions for callers that use the standard names for lookup. */
+    public static final List<LinkStandard> LINK_STANDARDS = linkStandards(
+            ResourceBundle.getBundle("i18n.libraryForms", Locale.forLanguageTag("ru"))::getString);
 
-            new LinkStandard("DisplayPort Type-C Alt Mode (2 линии)", "DP UBR20 Type-C Alt Mode (20 GHz)", 20_000_000_000.0 * 2 / 132 * 128 / 198 * 194, true),
-            new LinkStandard("DisplayPort Type-C Alt Mode (2 линии)", "DP UBR13.5 Type-C Alt Mode (13.5 GHz)", 13_500_000_000.0 * 2 / 132 * 128 / 198 * 194, true),
-            new LinkStandard("DisplayPort Type-C Alt Mode (2 линии)", "DP UBR10 Type-C Alt Mode (10 GHz)", 10_000_000_000.0 * 2 / 132 * 128 / 198 * 194, true),
-            new LinkStandard("DisplayPort Type-C Alt Mode (2 линии)", "DP HBR3 Type-C Alt Mode (8.1 GHz)", 8_100_000_000.0 * 2 / 10 * 8, true),
-            new LinkStandard("DisplayPort Type-C Alt Mode (2 линии)", "DP HBR2 Type-C Alt Mode (5.4 GHz)", 5_400_000_000.0 * 2 / 10 * 8, true),
-            new LinkStandard("DisplayPort Type-C Alt Mode (2 линии)", "DP HBR Type-C Alt Mode (2.7 GHz)", 2_700_000_000.0 * 2 / 10 * 8, true),
-            new LinkStandard("DisplayPort Type-C Alt Mode (2 линии)", "DP RBR Type-C Alt Mode (1.64 GHz)", 1_640_000_000.0 * 2 / 10 * 8, true),
+    /** Display catalogue for a newly opened calculator; bandwidth limits are shared with the original catalogue. */
+    public static List<LinkStandard> localizedLinkStandards() {
+        return linkStandards(key -> UiText.get("libraryForms", key));
+    }
 
-            new LinkStandard("HDMI FRL", "HDMI 2.2 FRL12 (24 GHz/4 линии)", 24_000_000_000.0 * 4 / 18 * 16 / 544 * 514, true),
-            new LinkStandard("HDMI FRL", "HDMI 2.2 FRL10 (20 GHz/4 линии)", 20_000_000_000.0 * 4 / 18 * 16 / 544 * 514, true),
-            new LinkStandard("HDMI FRL", "HDMI 2.2 FRL8 (16 GHz/4 линии)", 16_000_000_000.0 * 4 / 18 * 16 / 544 * 514, true),
-            new LinkStandard("HDMI FRL", "HDMI 2.1 FRL6 (12 GHz/4 линии)", 12_000_000_000.0 * 4 / 18 * 16 / 544 * 514, true),
-            new LinkStandard("HDMI FRL", "HDMI 2.1 FRL5 (10 GHz/4 линии)", 10_000_000_000.0 * 4 / 18 * 16 / 544 * 514, true),
-            new LinkStandard("HDMI FRL", "HDMI 2.1 FRL4 (8 GHz/4 линии)", 8_000_000_000.0 * 4 / 18 * 16 / 544 * 514, true),
-            new LinkStandard("HDMI FRL", "HDMI 2.1 FRL3 (6 GHz/4 линии)", 6_000_000_000.0 * 4 / 18 * 16 / 544 * 514, true),
-            new LinkStandard("HDMI FRL", "HDMI 2.1 FRL2 (6 GHz/3 линии)", 6_000_000_000.0 * 3 / 18 * 16 / 544 * 514, true),
-            new LinkStandard("HDMI FRL", "HDMI 2.1 FRL1 (3 GHz/3 линии)", 3_000_000_000.0 * 3 / 18 * 16 / 544 * 514, true),
+    private static List<LinkStandard> linkStandards(Function<String, String> text) {
+        String dpTypeC = text.apply("timing.link.typeC");
+        return List.of(
+                new LinkStandard("DisplayPort", "DisplayPort UBR20 (20 GHz)", 20_000_000_000.0 * 4 / 132 * 128 / 198 * 194, true),
+                new LinkStandard("DisplayPort", "DisplayPort UBR13.5 (13.5 GHz)", 13_500_000_000.0 * 4 / 132 * 128 / 198 * 194, true),
+                new LinkStandard("DisplayPort", "DisplayPort UBR10 (10 GHz)", 10_000_000_000.0 * 4 / 132 * 128 / 198 * 194, true),
+                new LinkStandard("DisplayPort", "DisplayPort HBR3 (8.1 GHz)", 8_100_000_000.0 * 4 / 10 * 8, true),
+                new LinkStandard("DisplayPort", "DisplayPort HBR2 (5.4 GHz)", 5_400_000_000.0 * 4 / 10 * 8, true),
+                new LinkStandard("DisplayPort", "DisplayPort HBR (2.7 GHz)", 2_700_000_000.0 * 4 / 10 * 8, true),
+                new LinkStandard("DisplayPort", "DisplayPort RBR (1.64 GHz)", 1_640_000_000.0 * 4 / 10 * 8, true),
 
-            new LinkStandard("HDMI TMDS", "HDMI 2.0 (600 MHz)", 600_000_000.0 * 24, false),
-            new LinkStandard("HDMI TMDS", "HDMI 1.3/1.4 (340 MHz)", 340_000_000.0 * 24, false),
-            new LinkStandard("HDMI TMDS", "HDMI 1.0/1.1/1.2 (165 MHz)", 165_000_000.0 * 24, false),
+                new LinkStandard(dpTypeC, "DP UBR20 Type-C Alt Mode (20 GHz)", 20_000_000_000.0 * 2 / 132 * 128 / 198 * 194, true),
+                new LinkStandard(dpTypeC, "DP UBR13.5 Type-C Alt Mode (13.5 GHz)", 13_500_000_000.0 * 2 / 132 * 128 / 198 * 194, true),
+                new LinkStandard(dpTypeC, "DP UBR10 Type-C Alt Mode (10 GHz)", 10_000_000_000.0 * 2 / 132 * 128 / 198 * 194, true),
+                new LinkStandard(dpTypeC, "DP HBR3 Type-C Alt Mode (8.1 GHz)", 8_100_000_000.0 * 2 / 10 * 8, true),
+                new LinkStandard(dpTypeC, "DP HBR2 Type-C Alt Mode (5.4 GHz)", 5_400_000_000.0 * 2 / 10 * 8, true),
+                new LinkStandard(dpTypeC, "DP HBR Type-C Alt Mode (2.7 GHz)", 2_700_000_000.0 * 2 / 10 * 8, true),
+                new LinkStandard(dpTypeC, "DP RBR Type-C Alt Mode (1.64 GHz)", 1_640_000_000.0 * 2 / 10 * 8, true),
 
-            new LinkStandard("DVI", "DVI-DL (двухканальный, 165 MHz)", 330_000_000.0 * 24, false),
-            new LinkStandard("DVI", "DVI-D (одноканальный, 165 MHz)", 165_000_000.0 * 24, false),
+                new LinkStandard("HDMI FRL", text.apply("timing.link.frl12"), 24_000_000_000.0 * 4 / 18 * 16 / 544 * 514, true),
+                new LinkStandard("HDMI FRL", text.apply("timing.link.frl10"), 20_000_000_000.0 * 4 / 18 * 16 / 544 * 514, true),
+                new LinkStandard("HDMI FRL", text.apply("timing.link.frl8"), 16_000_000_000.0 * 4 / 18 * 16 / 544 * 514, true),
+                new LinkStandard("HDMI FRL", text.apply("timing.link.frl6"), 12_000_000_000.0 * 4 / 18 * 16 / 544 * 514, true),
+                new LinkStandard("HDMI FRL", text.apply("timing.link.frl5"), 10_000_000_000.0 * 4 / 18 * 16 / 544 * 514, true),
+                new LinkStandard("HDMI FRL", text.apply("timing.link.frl4"), 8_000_000_000.0 * 4 / 18 * 16 / 544 * 514, true),
+                new LinkStandard("HDMI FRL", text.apply("timing.link.frl3"), 6_000_000_000.0 * 4 / 18 * 16 / 544 * 514, true),
+                new LinkStandard("HDMI FRL", text.apply("timing.link.frl2"), 6_000_000_000.0 * 3 / 18 * 16 / 544 * 514, true),
+                new LinkStandard("HDMI FRL", text.apply("timing.link.frl1"), 3_000_000_000.0 * 3 / 18 * 16 / 544 * 514, true),
 
-            new LinkStandard("SDI", "12G-SDI", 11_880_000_000.0, false),
-            new LinkStandard("SDI", "6G-SDI", 5_940_000_000.0, false),
-            new LinkStandard("SDI", "3G-SDI", 2_970_000_000.0, false),
-            new LinkStandard("SDI", "HD-SDI", 1_485_000_000.0, false),
-            new LinkStandard("SDI", "SD-SDI", 270_000_000.0, false),
+                new LinkStandard("HDMI TMDS", "HDMI 2.0 (600 MHz)", 600_000_000.0 * 24, false),
+                new LinkStandard("HDMI TMDS", "HDMI 1.3/1.4 (340 MHz)", 340_000_000.0 * 24, false),
+                new LinkStandard("HDMI TMDS", "HDMI 1.0/1.1/1.2 (165 MHz)", 165_000_000.0 * 24, false),
 
-            new LinkStandard("RFC4175", "RFC4175 / 100M Ethernet", 100_000_000.0 * RFC4175_FACTOR, false),
-            new LinkStandard("RFC4175", "RFC4175 / 1 GigE", 1_000_000_000.0 * RFC4175_FACTOR, false),
-            new LinkStandard("RFC4175", "RFC4175 / 10 GigE", 10_000_000_000.0 * RFC4175_FACTOR, false)
-    );
+                new LinkStandard("DVI", text.apply("timing.link.dviDual"), 330_000_000.0 * 24, false),
+                new LinkStandard("DVI", text.apply("timing.link.dviSingle"), 165_000_000.0 * 24, false),
+
+                new LinkStandard("SDI", "12G-SDI", 11_880_000_000.0, false),
+                new LinkStandard("SDI", "6G-SDI", 5_940_000_000.0, false),
+                new LinkStandard("SDI", "3G-SDI", 2_970_000_000.0, false),
+                new LinkStandard("SDI", "HD-SDI", 1_485_000_000.0, false),
+                new LinkStandard("SDI", "SD-SDI", 270_000_000.0, false),
+
+                new LinkStandard("RFC4175", "RFC4175 / 100M Ethernet", 100_000_000.0 * RFC4175_FACTOR, false),
+                new LinkStandard("RFC4175", "RFC4175 / 1 GigE", 1_000_000_000.0 * RFC4175_FACTOR, false),
+                new LinkStandard("RFC4175", "RFC4175 / 10 GigE", 10_000_000_000.0 * RFC4175_FACTOR, false)
+        );
+    }
 
     public enum LinkStatus { OK, FAIL, DSC_OK, INVALID_8BPC_ONLY, INVALID_RGB_ONLY }
 

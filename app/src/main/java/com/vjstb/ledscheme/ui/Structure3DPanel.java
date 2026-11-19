@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+import static com.vjstb.ledscheme.ui.StructureText.structureText;
+
 import com.jogamp.opengl.GL2;
 import com.jogamp.opengl.GLAutoDrawable;
 import com.jogamp.opengl.GLCapabilities;
@@ -207,8 +210,8 @@ public class Structure3DPanel extends JPanel {
     }
 
     private static JLabel unavailableLabel(Throwable t) {
-        JLabel msg = new JLabel("<html><center>3D недоступно на этой системе<br>("
-                + t.getClass().getSimpleName() + ")</center></html>", SwingConstants.CENTER);
+        JLabel msg = new JLabel(structureText("unavailable.reason", t.getClass().getSimpleName()),
+                SwingConstants.CENTER);
         msg.setForeground(Palette.MUTED);
         return msg;
     }
@@ -1101,13 +1104,13 @@ public class Structure3DPanel extends JPanel {
         double cupH = StructureCupMath.cupHeightMm(screen, model.getWorkspace());
         javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
         javax.swing.JMenuItem remove = new javax.swing.JMenuItem(
-                String.format("Убрать стакан (рамы выше опустятся на %.0f мм)", cupH));
+                structureText("spigot.remove", cupH));
         remove.addActionListener(ev -> {
             cup.toggle().run();
             gljPanel.repaint();
         });
         menu.add(remove);
-        javax.swing.JMenuItem all = new javax.swing.JMenuItem("Собирать без стаканов (убрать все на экране)");
+        javax.swing.JMenuItem all = new javax.swing.JMenuItem(libraryText("assembleWithoutSpigotsRemoveAllOnThis"));
         all.addActionListener(ev -> {
             model.setStructureCupsEnabled(screen, false);
             gljPanel.repaint();

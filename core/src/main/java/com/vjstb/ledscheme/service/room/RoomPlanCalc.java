@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ControlRoomLayout;
 import com.vjstb.ledscheme.model.RoomFurniture;
 import com.vjstb.ledscheme.model.RoomLooseItem;
@@ -60,7 +61,7 @@ public final class RoomPlanCalc {
             RoomBounds a = b.get(i);
             if (a.x0 < 0 || a.y0 < 0 || a.x1 > layout.getRoomWidthCm() || a.y1 > layout.getRoomDepthCm()) {
                 bad.add(a.id);
-                warns.add(RoomWarning.error(a.name + ": выходит за границы площадки", target(a)));
+                warns.add(RoomWarning.error(UiText.get("roomService", "warning.bounds", a.name), target(a)));
             }
             for (int j = i + 1; j < b.size(); j++) {
                 RoomBounds c = b.get(j);
@@ -73,7 +74,7 @@ public final class RoomPlanCalc {
                 if (RoomGeometry.overlaps(a, c)) {
                     bad.add(a.id);
                     bad.add(c.id);
-                    warns.add(RoomWarning.error(a.name + " пересекается с «" + c.name + "»", target(a)));
+                    warns.add(RoomWarning.error(UiText.get("roomService", "warning.overlap", a.name, c.name), target(a)));
                 }
             }
         }
@@ -97,8 +98,8 @@ public final class RoomPlanCalc {
             }
             if (cov < 4) {
                 air.add(o.id);
-                warns.add(RoomWarning.error(o.name + (cov > 0 ? ": висит в воздухе, часть опоры за краем нижних станков"
-                        : ": висит в воздухе, под ним нет станков"), target(o)));
+                String message = UiText.get("roomService", cov > 0 ? "warning.partialSupport" : "warning.noSupport", o.name);
+                warns.add(RoomWarning.error(message, target(o)));
             }
         }
         // всё остальное, что стоит на станках: опора целиком и на одной высоте
@@ -121,8 +122,8 @@ public final class RoomPlanCalc {
                 if (any && !all) {
                     air.add(o.id);
                     warns.add(o.monitor
-                            ? RoomWarning.warning(o.name + ": выходит за край станка", target(o))
-                            : RoomWarning.error(o.name + ": висит в воздухе, часть опоры за краем станка", target(o)));
+                            ? RoomWarning.warning(UiText.get("roomService", "warning.deckEdge", o.name), target(o))
+                            : RoomWarning.error(UiText.get("roomService", "warning.overhang", o.name), target(o)));
                 } else if (all) {
                     boolean differs = false;
                     for (double h : hs) {
@@ -130,7 +131,7 @@ public final class RoomPlanCalc {
                     }
                     if (differs) {
                         air.add(o.id);
-                        String text = o.name + ": стоит на станках разной высоты, часть опоры в воздухе";
+                        String text = UiText.get("roomService", "warning.uneven", o.name);
                         warns.add(o.monitor ? RoomWarning.warning(text, target(o)) : RoomWarning.error(text, target(o)));
                     }
                 }
@@ -143,30 +144,29 @@ public final class RoomPlanCalc {
                 Target tg = new Target("ritem", p.item().getId(), t.getId());
                 double inner = p.caseSpec().innerDepthCm();
                 if (p.spec().depthCm() <= inner && inner - p.spec().depthCm() < 5) {
-                    warns.add(RoomWarning.warning(p.spec().name() + ": до задней крышки "
-                            + RoomUnits.num(inner - p.spec().depthCm(), 0) + " см, кабелям тесно", tg));
+                    warns.add(RoomWarning.warning(UiText.get("roomService", "warning.cables",
+                            p.spec().name(), RoomUnits.num(inner - p.spec().depthCm(), 0)), tg));
                 }
                 if (p.spec().depthCm() > inner) {
-                    warns.add(RoomWarning.error(p.spec().name() + ": глубина " + RoomUnits.num(p.spec().depthCm(), 0)
-                            + " см больше, чем внутри кофра (" + RoomUnits.num(inner, 0) + " см)", tg));
+                    warns.add(RoomWarning.error(UiText.get("roomService", "warning.tooDeep",
+                            p.spec().name(), RoomUnits.num(p.spec().depthCm(), 0), RoomUnits.num(inner, 0)), tg));
                 }
                 if (p.spec().weightKg() >= 15 && p.upper()) {
-                    warns.add(RoomWarning.warning("Башня " + t.getTag() + ": «" + p.spec().name() + "» ("
-                            + RoomUnits.num(p.spec().weightKg(), 0) + " кг) в верхней половине — тяжёлое лучше вниз", tg));
+                    warns.add(RoomWarning.warning(UiText.get("roomService", "warning.topHeavy",
+                            t.getTag(), p.spec().name(), RoomUnits.num(p.spec().weightKg(), 0)), tg));
                 }
             }
             if (c.heightCm() > 150) {
-                warns.add(RoomWarning.warning("Башня " + t.getTag() + " выше 1,5 м (" + RoomUnits.num(c.heightCm(), 0)
-                        + " см) — может закрывать обзор", new Target("tower", t.getId(), null)));
+                warns.add(RoomWarning.warning(UiText.get("roomService", "warning.sightline",
+                        t.getTag(), RoomUnits.num(c.heightCm(), 0)), new Target("tower", t.getId(), null)));
             }
             if (!t.getSegments().isEmpty() && c.unitsUsed() == 0 && c.stackItems() == 0) {
-                warns.add(RoomWarning.info("Башня " + t.getTag() + " пока пустая", new Target("tower", t.getId(), null)));
+                warns.add(RoomWarning.info(UiText.get("roomService", "warning.empty", t.getTag()), new Target("tower", t.getId(), null)));
             }
         }
         long free = layout.getLoose().stream().filter(l -> l.getMode() == RoomLooseItem.Mode.FREE).count();
         if (free > 0) {
-            warns.add(RoomWarning.info("Без привязки лежит: " + free
-                    + " шт. Это нормально для мелочи, но кабель до неё надо учесть", null));
+            warns.add(RoomWarning.info(UiText.get("roomService", "warning.loose", free), null));
         }
 
         int unitsTotal = 0;
@@ -195,7 +195,7 @@ public final class RoomPlanCalc {
             cases += 1;
         }
         if (p > LINE_16A_W) {
-            warns.add(RoomWarning.warning("Нагрузка " + RoomUnits.num(p / 230, 1) + " А — больше одной линии 16 А", null));
+            warns.add(RoomWarning.warning(UiText.get("roomService", "warning.power", RoomUnits.num(p / 230, 1)), null));
         }
         Totals totals = new Totals(towers.size(), unitsTotal, unitsUsed, kg, p, floor, cases, RoomGeometry.deckInfo(b));
         return new Result(towers, warns, bad, air, totals, box, b);
@@ -266,8 +266,8 @@ public final class RoomPlanCalc {
         if (fu.deck) {
             if (tw.lay == RoomTower.Lay.UNDER && tw.height > fu.height - 8) {
                 bad.add(tw.id);
-                w.add(RoomWarning.error(tw.name + " (высота " + RoomUnits.num(tw.height, 0) + " см) не помещается под «"
-                        + fu.name + "» (" + RoomUnits.num(fu.height, 0) + " см)", tg));
+                w.add(RoomWarning.error(UiText.get("roomService", "warning.tooTall",
+                        tw.name, RoomUnits.num(tw.height, 0), fu.name, RoomUnits.num(fu.height, 0)), tg));
             }
             return true;
         }
@@ -285,23 +285,22 @@ public final class RoomPlanCalc {
         if (mode == RoomGeometry.EffLay.FLOOR) {
             bad.add(tw.id);
             bad.add(fu.id);
-            w.add(RoomWarning.error(tw.name + " пересекается с «" + fu.name
-                    + "»: поставьте её целиком на стол или выберите положение «под столом»", tg));
+            w.add(RoomWarning.error(UiText.get("roomService", "warning.reposition", tw.name, fu.name), tg));
         } else if (mode == RoomGeometry.EffLay.ON) {
             boolean full = tw.x0 >= fu.x0 - .5 && tw.x1 <= fu.x1 + .5 && tw.y0 >= fu.y0 - .5 && tw.y1 <= fu.y1 + .5;
             if (!full) {
                 bad.add(tw.id);
                 bad.add(fu.id);
-                w.add(RoomWarning.error(tw.name + " не помещается целиком на «" + fu.name + "»", tg));
+                w.add(RoomWarning.error(UiText.get("roomService", "warning.overSize", tw.name, fu.name), tg));
             } else if (tw.weightKg > 40) {
-                w.add(RoomWarning.warning(tw.name + " весит " + RoomUnits.num(tw.weightKg, 0)
-                        + " кг: проверьте, что «" + fu.name + "» выдержит", tg));
+                w.add(RoomWarning.warning(UiText.get("roomService", "warning.weight",
+                        tw.name, RoomUnits.num(tw.weightKg, 0), fu.name), tg));
             }
         } else if (tw.height > fu.height - 5) {
             bad.add(tw.id);
             bad.add(fu.id);
-            w.add(RoomWarning.error(tw.name + " (высота " + RoomUnits.num(tw.height, 0) + " см) не помещается под «"
-                    + fu.name + "» (" + RoomUnits.num(fu.height, 0) + " см)", tg));
+            w.add(RoomWarning.error(UiText.get("roomService", "warning.tooTall",
+                    tw.name, RoomUnits.num(tw.height, 0), fu.name, RoomUnits.num(fu.height, 0)), tg));
         }
         return true;
     }

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.service.AppModel;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -21,8 +22,8 @@ final class DesksTopBar extends JPanel {
 
     /** id команды, значок, подпись-подсказка. */
     private static final String[][] QUICK = {
-        {"undo", "undo", "Отменить"}, {"vtiming", "clock", "Видеотайминг"}, {"planner", "layout", "Планер пультовой"},
-        {"vehicle", "truck", "Транспорт"}, {"sync", "network", "Синхронизация"}};
+        {"undo", "undo", UiText.get("mainMenus", "undo.short")}, {"vtiming", "clock", UiText.get("mainMenus", "timing.short")}, {"planner", "layout", UiText.get("mainMenus", "planner")},
+        {"vehicle", "truck", UiText.get("mainMenus", "transport.short")}, {"sync", "network", UiText.get("mainMenus", "sync.short")}};
 
     private final JLabel where = new JLabel();
 
@@ -55,12 +56,12 @@ final class DesksTopBar extends JPanel {
             b.addActionListener(e -> c.run().run());
             right.add(b);
         }
-        JButton search = new JButton("  Команды, этапы…        Ctrl K", ShellIcons.of("search", 15));
+        JButton search = new JButton(UiText.get("mainMenus", "palette.button"), ShellIcons.of("search", 15));
         search.setHorizontalAlignment(JButton.LEFT);
         search.setFocusable(false);
         search.setForeground(Palette.MUTED);
         search.setPreferredSize(new Dimension(250, 30));
-        search.setToolTipText("Палитра команд (Ctrl+K)");
+        search.setToolTipText(UiText.get("mainMenus", "palette.tip"));
         search.addActionListener(e -> ctx.openPalette());
         right.add(search);
         add(right, BorderLayout.EAST);
@@ -71,7 +72,7 @@ final class DesksTopBar extends JPanel {
     }
 
     private void refresh(AppModel model) {
-        String project = model.getCurrentProject() != null ? model.getCurrentProject().getName() : "Нет проекта";
+        String project = model.getCurrentProject() != null ? model.getCurrentProject().getName() : UiText.get("mainMenus", "project.none");
         String scene = model.getCurrentScene() != null ? " · " + model.getCurrentScene().getName() : "";
         where.setText(project + scene);
     }

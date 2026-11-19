@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 /**
  * Облик главного окна (ветка {@code avetb_visuals}, {@code docs/avetb-visuals/PLAN.md}): одни и те же этапы и панели,
  * разная рама вокруг них. Выбирается в «Настройки → Внешний вид → Облик интерфейса», применяется при следующем запуске
@@ -8,20 +10,20 @@ package com.vjstb.ledscheme.ui;
  */
 public enum UiShellKind {
     /** Привычная полоса вкладок этапов сверху. */
-    CLASSIC("classic", "Классический", "Полоса вкладок этапов сверху, как раньше"),
+    CLASSIC("classic", "layout.classic", "layout.classic.tip"),
     /** «Маршрут»: шаги слева с отметками пройденного и кнопки «Назад / Далее». */
-    GUIDE("guide", "Маршрут", "Шаги слева, подсказка текущего этапа и кнопка «Далее»: для тех, кто делает проект не каждый день"),
+    GUIDE("guide", "layout.guide", "layout.guide.tip"),
     /** «Рабочие столы»: вкладки-раскладки, в каждой несколько этапов рядом. */
-    WORKSPACES("workspaces", "Рабочие столы", "Вкладки-раскладки: несколько этапов рядом, свои столы под задачу");
+    WORKSPACES("workspaces", "layout.desks", "layout.desks.tip");
 
     private final String id;
-    private final String title;
-    private final String description;
+    private final String titleKey;
+    private final String descriptionKey;
 
     UiShellKind(String id, String title, String description) {
         this.id = id;
-        this.title = title;
-        this.description = description;
+        this.titleKey = title;
+        this.descriptionKey = description;
     }
 
     public String id() {
@@ -29,11 +31,11 @@ public enum UiShellKind {
     }
 
     public String title() {
-        return title;
+        return UiText.get("shellLayout", titleKey);
     }
 
     public String description() {
-        return description;
+        return UiText.get("shellLayout", descriptionKey);
     }
 
     public static UiShellKind byId(String id) {
@@ -47,6 +49,6 @@ public enum UiShellKind {
 
     @Override
     public String toString() {
-        return title;
+        return title();
     }
 }

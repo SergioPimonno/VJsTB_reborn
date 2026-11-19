@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.service.SchemaLoadCalc;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -26,7 +28,7 @@ final class NodeLoadStatsDialog {
     }
 
     static void show(Window owner, String nodeTitle, SchemaLoadCalc.Stats stats, boolean kw) {
-        JDialog dlg = new JDialog(owner, "Статистика блока", JDialog.ModalityType.APPLICATION_MODAL);
+        JDialog dlg = new JDialog(owner, UiText.get("stageDetails", "load.title"), JDialog.ModalityType.APPLICATION_MODAL);
         JEditorPane pane = new JEditorPane();
         HTMLEditorKit kit = new HTMLEditorKit();
         pane.setEditorKit(kit);
@@ -39,7 +41,7 @@ final class NodeLoadStatsDialog {
         scroll.setBorder(BorderFactory.createLineBorder(Palette.BORDER));
         scroll.setPreferredSize(new Dimension(560, 420));
 
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(UiText.get("stageDetails", "close"));
         close.addActionListener(ev -> dlg.dispose());
         JPanel south = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         south.add(close);
@@ -65,58 +67,54 @@ final class NodeLoadStatsDialog {
         sb.append("<h3 style='margin:0 0 6px 0'>").append(esc(nodeTitle)).append("</h3>");
 
         if (!load.capacityKnown()) {
-            sb.append("<p>Ёмкость блока неизвестна: среди входных разъёмов нет ни одного распознанного "
-                    + "типа (CEE/Schuko/PowerCon/TRUEcon), контроль нагрузки для него не ведётся.</p>");
+            sb.append(UiText.get("stageDetails", "load.unknown"));
         } else {
             double pct = load.fraction() * 100;
             Color status = load.overloaded() ? new Color(0xff, 0x5a, 0x36)
                     : LoadBadge.ringColor(load.fraction());
-            sb.append("<p style='margin:0 0 4px 0'>Загрузка: <b><font color='").append(hex(status)).append("'>")
-                    .append(Math.round(pct)).append("%</font></b> — ")
-                    .append(UiKit.fmtPower(load.loadWatts(), kw)).append(" из ")
-                    .append(UiKit.fmtPower(load.capacityWatts(), kw)).append("</p>");
+            sb.append(UiText.get("exportDialogs", "stats.utilization", hex(status), Math.round(pct),
+                    UiKit.displayPower(load.loadWatts(), kw), UiKit.displayPower(load.capacityWatts(), kw)));
             double diff = Math.abs(load.capacityWatts() - load.loadWatts());
             sb.append("<p style='margin:0 0 4px 0'>")
-                    .append(load.overloaded() ? "Перегрузка на " : "Свободно ")
-                    .append(UiKit.fmtPower(diff, kw)).append("</p>");
-            sb.append("<p style='margin:0 0 10px 0'><font color='").append(muted).append("'>Запас по току: ")
+                    .append(load.overloaded() ? UiText.get("stageDetails", "load.excess") : UiText.get("stageDetails", "load.available"))
+                    .append(UiKit.displayPower(diff, kw)).append("</p>");
+            sb.append("<p style='margin:0 0 10px 0'><font color='").append(muted).append(UiText.get("stageDetails", "load.margin"))
                     .append(UiKit.fmt(stats.deratingPercent())).append("% (")
-                    .append(stats.deratingManual() ? "задан вручную на блоке" : "по умолчанию для типа блока")
+                    .append(stats.deratingManual() ? UiText.get("stageDetails", "load.manual") : UiText.get("stageDetails", "load.default"))
                     .append(")</font></p>");
         }
 
-        sb.append("<p style='margin:8px 0 2px 0'><b>Входные разъёмы</b></p>");
+        sb.append(UiText.get("stageDetails", "load.inputs"));
         if (stats.inputs().isEmpty()) {
-            sb.append("<p style='margin:0'><font color='").append(muted).append("'>нет распознанных</font></p>");
+            sb.append("<p style='margin:0'><font color='").append(muted).append(UiText.get("stageDetails", "load.noInputs"));
         } else {
             sb.append(tableOpen(border));
-            sb.append(row(true, "Разъём", "Шт.", "Фаз", "Ток", "Ёмкость"));
+            sb.append(row(true, UiText.get("stageDetails", "connector"), UiText.get("stageDetails", "qty"), UiText.get("stageDetails", "phases"), UiText.get("stageDetails", "current"), UiText.get("stageDetails", "capacity")));
             for (SchemaLoadCalc.InputRow r : stats.inputs()) {
-                String amps = UiKit.fmt(r.effectiveAmps()) + " А";
+                String amps = UiText.get("stageDetails", "amps", UiKit.fmt(r.effectiveAmps()));
                 if (r.effectiveAmps() < r.ratingAmps()) {
-                    amps += " (автомат, разъём " + UiKit.fmt(r.ratingAmps()) + " А)";
+                    amps += UiText.get("stageDetails", "breaker", UiKit.fmt(r.ratingAmps()));
                 }
                 sb.append(row(false, esc(r.connectorType()), String.valueOf(r.count()),
-                        String.valueOf(r.phases()), amps, UiKit.fmtPower(r.capacityWatts(), kw)));
+                        String.valueOf(r.phases()), amps, UiKit.displayPower(r.capacityWatts(), kw)));
             }
             sb.append("</table>");
         }
         if (stats.unrecognizedInputs() > 0) {
-            sb.append("<p style='margin:2px 0 0 0'><font color='").append(muted).append("'>Не учтено в ёмкости "
-                    + "(тип разъёма не распознан): ").append(stats.unrecognizedInputs()).append("</font></p>");
+            sb.append("<p style='margin:2px 0 0 0'><font color='").append(muted).append(UiText.get("stageDetails", "load.excluded")).append(stats.unrecognizedInputs()).append("</font></p>");
         }
 
-        sb.append("<p style='margin:12px 0 2px 0'><b>Исходящие связи</b></p>");
+        sb.append(UiText.get("stageDetails", "load.outgoing"));
         if (stats.outputs().isEmpty()) {
-            sb.append("<p style='margin:0'><font color='").append(muted).append("'>нет</font></p>");
+            sb.append("<p style='margin:0'><font color='").append(muted).append(UiText.get("stageDetails", "load.none"));
         } else {
             sb.append(tableOpen(border));
-            sb.append(row(true, "Куда", "Линий", "Мощность", "Доля нагрузки"));
+            sb.append(row(true, UiText.get("stageDetails", "destination"), UiText.get("stageDetails", "lines"), UiText.get("stageDetails", "power"), UiText.get("stageDetails", "share")));
             double total = load.loadWatts();
             for (SchemaLoadCalc.OutputRow r : stats.outputs()) {
                 String share = total > 0 ? Math.round(r.watts() / total * 100) + "%" : "—";
                 sb.append(row(false, esc(r.targetLabel()), String.valueOf(r.wireCount()),
-                        UiKit.fmtPower(r.watts(), kw), share));
+                        UiKit.displayPower(r.watts(), kw), share));
             }
             sb.append("</table>");
         }

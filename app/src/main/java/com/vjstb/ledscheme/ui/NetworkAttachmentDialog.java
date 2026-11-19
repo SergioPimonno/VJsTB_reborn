@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.NetworkAttachment;
 import com.vjstb.ledscheme.model.NetworkDevicePlacement;
 import java.awt.BorderLayout;
@@ -49,15 +50,14 @@ public class NetworkAttachmentDialog extends JDialog {
 
     public NetworkAttachmentDialog(Window owner, String networkName, NetworkDevicePlacement device,
                                     NetworkAttachment attachment) {
-        super(owner, "Подключение к сети «" + networkName + "»", ModalityType.APPLICATION_MODAL);
+        super(owner, UiText.get("network", "attachment.title", networkName), ModalityType.APPLICATION_MODAL);
         this.attachment = attachment;
         this.device = device;
         ipField.setText(attachment.getIpAddress());
         maskField.setText(attachment.getSubnetMask());
         gatewayField.setText(attachment.getGateway());
         portsField.setText(formatPorts(attachment.getPorts()));
-        portsField.setToolTipText("Номера портов ЭТОЙ сети через запятую (например \"1,2\") — пусто значит"
-                + " \"все порты устройства\" (обычный случай, если устройство состоит только в одной сети)");
+        portsField.setToolTipText(UiText.get("network", "attachment.portsTip"));
 
         // Удобство (как раньше на самом устройстве): если веб-URL ещё пуст, при потере
         // фокуса полем IP подставляем http://<ip> ОДИН РАЗ -- см. класс-javadoc
@@ -78,15 +78,15 @@ public class NetworkAttachmentDialog extends JDialog {
 
         JPanel top = new JPanel();
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
-        top.add(row("IP-адрес", ipField));
-        top.add(row("Маска подсети", maskField));
-        top.add(row("Шлюз", gatewayField));
-        top.add(row("Порты этой сети", portsField));
+        top.add(row(UiText.get("network", "ip"), ipField));
+        top.add(row(UiText.get("network", "subnetMask"), maskField));
+        top.add(row(UiText.get("network", "gateway"), gatewayField));
+        top.add(row(UiText.get("network", "attachment.ports"), portsField));
         content.add(top, BorderLayout.NORTH);
 
-        JButton ok = new JButton("Сохранить");
+        JButton ok = new JButton(UiText.get("network", "save"));
         ok.addActionListener(e -> onOk());
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(UiText.get("network", "cancel"));
         cancel.addActionListener(e -> dispose());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         buttons.add(cancel);
@@ -111,8 +111,8 @@ public class NetworkAttachmentDialog extends JDialog {
         try {
             ports = parsePorts(portsField.getText());
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this, "Список портов — числа через запятую (например \"1,2\") или пусто",
-                    "Проверка данных", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("network", "attachment.invalidPorts"),
+                    UiText.get("network", "validation"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         attachment.setIpAddress(ipField.getText().trim());

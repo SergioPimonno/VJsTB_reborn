@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.settings;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 
@@ -103,10 +104,10 @@ public class KeyCombo {
             sb.append(KeyEvent.getKeyText(keyCode));
         } else if (mouseButton != null) {
             sb.append(switch (mouseButton) {
-                case MouseEvent.BUTTON1 -> "ЛКМ";
-                case MouseEvent.BUTTON2 -> "СКМ";
-                case MouseEvent.BUTTON3 -> "ПКМ";
-                default -> "Кнопка мыши " + mouseButton;
+                case MouseEvent.BUTTON1 -> UiText.get("keyBindings", "mouse.left");
+                case MouseEvent.BUTTON2 -> UiText.get("keyBindings", "mouse.middle");
+                case MouseEvent.BUTTON3 -> UiText.get("keyBindings", "mouse.right");
+                default -> UiText.get("keyBindings", "mouse.other", mouseButton);
             });
         } else {
             sb.append("—");

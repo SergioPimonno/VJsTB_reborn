@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.service.room.RoomEditor;
 import com.vjstb.ledscheme.service.room.RoomPlanCalc;
 import com.vjstb.ledscheme.service.room.RoomSelection;
@@ -40,7 +41,7 @@ final class WarningsBar extends JPanel implements PlannerSession.Listener {
         super(new BorderLayout());
         this.session = session;
         setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, RoomTheme.current().line));
-        head.setText("Замечания");
+        head.setText(UiText.get("room", "warnings"));
         head.setFont(head.getFont().deriveFont(Font.BOLD));
         head.setFocusable(false);
         head.setBorderPainted(false);
@@ -92,16 +93,16 @@ final class WarningsBar extends JPanel implements PlannerSession.Listener {
         RoomTheme th = RoomTheme.current();
         chips.removeAll();
         if (ws.isEmpty()) {
-            chips.add(chip("Всё в порядке", th.ok));
+            chips.add(chip(UiText.get("room", "warnings.none"), th.ok));
         } else {
             if (err > 0) {
-                chips.add(chip("Ошибки " + err, th.err));
+                chips.add(chip(UiText.get("room", "warnings.errors", err), th.err));
             }
             if (warn > 0) {
-                chips.add(chip("Предупреждения " + warn, th.warn));
+                chips.add(chip(UiText.get("room", "warnings.warnings", warn), th.warn));
             }
             if (info > 0) {
-                chips.add(chip("К сведению " + info, th.muted));
+                chips.add(chip(UiText.get("room", "warnings.info", info), th.muted));
             }
         }
         RoomWarning firstW = null;
@@ -115,7 +116,7 @@ final class WarningsBar extends JPanel implements PlannerSession.Listener {
             firstW = ws.get(0);
         }
         first.setText(open || firstW == null ? " " : firstW.text());
-        head.setText((open ? "▾ " : "▴ ") + "Замечания");
+        head.setText(UiText.get("room", "warnings.toggle", (open ? "▾ " : "▴ ")));
         model.clear();
         ws.forEach(model::addElement);
         chips.revalidate();

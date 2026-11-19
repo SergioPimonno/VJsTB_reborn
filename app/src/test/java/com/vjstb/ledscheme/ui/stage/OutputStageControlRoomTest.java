@@ -109,6 +109,61 @@ class OutputStageControlRoomTest {
     }
 
     @Test
+    void specsFollowDistinctSceneFoldersWhenEnglishNamesCollide(@TempDir Path dir) throws Exception {
+        Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless());
+        AppModel m = model(dir, true);
+        m.selectScene(m.addScene("Zhara"));
+        m.addControlRoomLayout("Пульт");
+        SettingsManager settings = new SettingsManager(new SettingsStore(dir.resolve("settings.json").toFile()));
+        settings.getSettings().setEnglishExportNames(true);
+        settings.setControlRoomExportOptions(List.of("PLAN"), true);
+        File out = dir.resolve("Папка").toFile();
+        run(new OutputStagePanel(m, settings), out, EnumSet.of(OutputPart.CONTROL_ROOM, OutputPart.SPEC), false);
+
+        for (String scene : List.of("Zhara", "Zhara (2)")) {
+            assertTrue(new File(out, scene + "/P_Zhara_Specification.xlsx").isFile());
+        }
+        assertTrue(new File(out, "Zhara/Control Room/Zhara FOH Specification.txt").isFile());
+        assertTrue(new File(out, "Zhara (2)/Control Room/Zhara (2) Pult Specification.txt").isFile());
+    }
+
+    @Test
+    void eachJsxImportsTheActualPngsWhenScreenAndCanvasNamesCollide(@TempDir Path dir) throws Exception {
+        Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless());
+        AppModel m = model(dir, false);
+        var cabinet = new com.vjstb.ledscheme.model.CabinetType();
+        cabinet.setResolutionWidth(64);
+        cabinet.setResolutionHeight(64);
+        m.addCabinetType(cabinet);
+        var left = m.addScreen("А", cabinet.getId(), 1, 1, 0, 0);
+        var right = m.addScreen("A", cabinet.getId(), 1, 1, 0, 0);
+        for (String name : List.of("К", "K")) {
+            var canvas = m.addCanvas(name, 128, 64);
+            m.addScreenToCanvas(canvas, left.getId(), 0, 0);
+            m.addScreenToCanvas(canvas, right.getId(), 64, 0);
+        }
+        SettingsManager settings = new SettingsManager(new SettingsStore(dir.resolve("settings.json").toFile()));
+        settings.getSettings().setEnglishExportNames(true);
+        run(new OutputStagePanel(m, settings), dir.toFile(), EnumSet.of(OutputPart.AFTER_EFFECTS), false);
+
+        Path presets = dir.resolve("Zhara/Presets");
+        var all = new java.util.HashSet<String>();
+        for (String canvas : List.of("K", "K (2)")) {
+            String jsx = java.nio.file.Files.readString(presets.resolve("AE_Zhara_" + canvas + ".jsx"));
+            var imports = java.util.regex.Pattern.compile("importPng\\(\"([^\"]+)\"\\)").matcher(jsx);
+            var paths = new java.util.HashSet<String>();
+            while (imports.find()) {
+                String name = imports.group(1);
+                assertTrue(java.nio.file.Files.isRegularFile(presets.resolve(name)), name);
+                paths.add(name);
+            }
+            assertEquals(4, paths.size(), "two different screen masks and two guides");
+            all.addAll(paths);
+        }
+        assertEquals(6, all.size(), "only the two shared screen masks repeat across canvases");
+    }
+
+    @Test
     void withoutLayoutsThePartCreatesNothing(@TempDir Path dir) throws Exception {
         Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless(), "Нет дисплея — UI-тест пропущен");
         AppModel m = model(dir, false);

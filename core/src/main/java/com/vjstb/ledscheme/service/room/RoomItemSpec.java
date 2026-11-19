@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.RoomLibRef;
 import com.vjstb.ledscheme.model.RoomOverrides;
 import java.util.ArrayList;
@@ -136,8 +137,8 @@ public record RoomItemSpec(RoomLibRef ref, Type type, Role role, String name, St
      *  размеры, чтобы раскладка не падала, и пометка, что габариты не указаны. */
     public static RoomItemSpec unknown(RoomLibRef ref) {
         List<String> miss = new ArrayList<>();
-        miss.add("позиция не найдена в библиотеке");
-        return new RoomItemSpec(ref, Type.LOOSE, Role.OTHER, "Неизвестная позиция", "", 10, 5, 10, 0, 12, 0, 0, 0, null,
+        miss.add(UiText.get("roomService", "missing.item"));
+        return new RoomItemSpec(ref, Type.LOOSE, Role.OTHER, UiText.get("roomService", "unknownItem"), "", 10, 5, 10, 0, 12, 0, 0, 0, null,
                 miss);
     }
 }

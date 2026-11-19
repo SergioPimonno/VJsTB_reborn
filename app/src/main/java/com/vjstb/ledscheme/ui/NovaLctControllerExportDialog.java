@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.ControllerInstance;
 import com.vjstb.ledscheme.model.Scene;
@@ -72,8 +73,8 @@ public final class NovaLctControllerExportDialog {
         Scene scene = model.getCurrentScene();
         List<ControllerInstance> controllers = scene != null ? model.controllersInScene(scene) : List.of();
         if (controllers.isEmpty()) {
-            JOptionPane.showMessageDialog(owner, "В текущей сцене нет ни одного контроллера.",
-                    "Экспорт NovaLCT для контроллера", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(owner, UiText.get("exportDialogs", "controller.none"),
+                    UiText.get("exportDialogs", "controller.title"), JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -90,7 +91,7 @@ public final class NovaLctControllerExportDialog {
                             .filter(p -> p.getId().equals(ci.getControllerTypeId()))
                             .map(com.vjstb.ledscheme.model.EquipmentPreset::getName).findFirst().orElse("?");
                     int cards = ci.getCards().size();
-                    String cardsSuffix = cards > 0 ? " (" + cards + " " + cardWord(cards) + ")" : "";
+                    String cardsSuffix = cards > 0 ? " (" + cardCount(cards) + ")" : "";
                     setText(ci.getLabel() + " — " + typeName + cardsSuffix);
                 }
                 return this;
@@ -98,7 +99,7 @@ public final class NovaLctControllerExportDialog {
         });
 
         JPanel panel = new JPanel(new BorderLayout(0, 8));
-        panel.add(new JLabel("Контроллер для экспорта:"), BorderLayout.NORTH);
+        panel.add(new JLabel(UiText.get("exportDialogs", "controller.select")), BorderLayout.NORTH);
         panel.add(controllerCombo, BorderLayout.CENTER);
         // ВАЖНО: JOptionPane пакует диалог ОДИН раз при показе, в отличие от обычного
         // JDialog/GuideDialog -- UiKit.bindHtmlWrapWidth рассчитан на живой, уже
@@ -107,11 +108,10 @@ public final class NovaLctControllerExportDialog {
         // (тогда уже более высокая) подпись наезжает на комбобокс поверх него (баг-репорт
         // с наложением текста). Ширина обёртки фиксирована заранее (360-24=336px) —
         // async-подгонка тут не нужна, задаём HTML сразу с готовой шириной.
-        JLabel hint = new JLabel("<html><body style='width:336px'>Экспортирует ВСЁ, что расключено через"
-                + " выбранный контроллер, — с любого экрана сцены, а не только текущего.</body></html>");
+        JLabel hint = new JLabel(UiText.get("exportDialogs", "controller.help"));
         panel.add(hint, BorderLayout.SOUTH);
 
-        if (JOptionPane.showConfirmDialog(owner, panel, "Экспорт NovaLCT для контроллера",
+        if (JOptionPane.showConfirmDialog(owner, panel, UiText.get("exportDialogs", "controller.title"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE) != JOptionPane.OK_OPTION) {
             return;
         }
@@ -123,8 +123,8 @@ public final class NovaLctControllerExportDialog {
         List<NovaLctControllerResolver.CabinetRec> recs = NovaLctControllerResolver.resolve(scene, controller, model);
         if (recs.isEmpty()) {
             JOptionPane.showMessageDialog(owner,
-                    "У этого контроллера нет ни одной расключённой сигнальной цепочки — экспортировать нечего.",
-                    "Экспорт NovaLCT для контроллера", JOptionPane.WARNING_MESSAGE);
+                    UiText.get("exportDialogs", "controller.noWiring"),
+                    UiText.get("exportDialogs", "controller.title"), JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -345,13 +345,12 @@ public final class NovaLctControllerExportDialog {
             }
         }
 
-        saveToFile(owner, data, defaultName);
+        saveToFile(owner, data, defaultName, settings != null && settings.getSettings().isEnglishExportNames());
 
         if (exportedCabinetType != null) {
             int rc = JOptionPane.showConfirmDialog(owner,
-                    "Также скачать файл настроек приёмной карты (.rcfgx) для «" + exportedCabinetType.getName()
-                            + "»?",
-                    "Экспорт NovaLCT для контроллера", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+                    UiText.get("exportDialogs", "controller.downloadConfig", exportedCabinetType.getName()),
+                    UiText.get("exportDialogs", "controller.title"), JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
             if (rc == JOptionPane.YES_OPTION) {
                 CabinetConfigPickerDialog.showForType(owner, model, settings, exportedCabinetType);
             }
@@ -393,9 +392,9 @@ public final class NovaLctControllerExportDialog {
         }
 
         javax.swing.JRadioButton separateBtn = new javax.swing.JRadioButton(
-                "Отдельный screen (Coordinate X/Y = 0)", true);
+                UiText.get("exportDialogs", "controller.separate"), true);
         javax.swing.JRadioButton keepBtn = new javax.swing.JRadioButton(
-                "Сохранить положение куска на канвасе NovaLCT");
+                UiText.get("exportDialogs", "controller.keepPosition"));
         javax.swing.ButtonGroup group = new javax.swing.ButtonGroup();
         group.add(separateBtn);
         group.add(keepBtn);
@@ -419,14 +418,10 @@ public final class NovaLctControllerExportDialog {
         c.anchor = java.awt.GridBagConstraints.WEST;
         c.insets = new java.awt.Insets(3, 3, 3, 3);
         String held = modularOrigin != null
-                ? "Этот контроллер держит свои приёмные карты (модульный экран; кусок пишется как Complex)."
-                : "Этот контроллер держит блок "
-                + wCabs + "×" + hCabs + " кабинетов (столбцы " + (minCol + 1) + "–" + (maxCol + 1)
-                + ", ряды " + (minRow + 1) + "–" + (maxRow + 1)
-                + "). В шаблон пишется только он, пере-индексированный в собственную сетку.";
-        panel.add(new JLabel("<html><body style='width:380px'>Экран «" + screen.getName()
-                + "» расключён несколькими контроллерами. " + held
-                + "</body></html>"), c);
+                ? UiText.get("exportDialogs", "controller.modular")
+                : UiText.get("exportDialogs", "controller.sectionBounds", wCabs, hCabs,
+                        minCol + 1, maxCol + 1, minRow + 1, maxRow + 1);
+        panel.add(new JLabel(UiText.get("exportDialogs", "controller.sharedScreen", escapeHtml(screen.getName()), held)), c);
         c.gridy++;
         panel.add(separateBtn, c);
         c.gridy++;
@@ -442,7 +437,7 @@ public final class NovaLctControllerExportDialog {
         c.gridx = 1;
         panel.add(ySpinner, c);
 
-        if (JOptionPane.showConfirmDialog(owner, panel, "Экспорт NovaLCT — часть экрана",
+        if (JOptionPane.showConfirmDialog(owner, panel, UiText.get("exportDialogs", "controller.sectionTitle"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE) != JOptionPane.OK_OPTION) {
             return null;
         }
@@ -484,8 +479,7 @@ public final class NovaLctControllerExportDialog {
             // нужна сетка карт — такой экран всегда Complex, «обычный» ему выбрать нельзя.
             boolean modularAmongMany = screens.size() > 1 && NovaLctScrWriter.isModularScreen(s, model.getWorkspace());
             if (modularAmongMany) {
-                reasons.add("модульный экран (карты вместо кабинетов) в файле с несколькими экранами всегда"
-                        + " прописывается как Complex — объединение и раздельные экраны модулей не поддержаны");
+                reasons.add(UiText.get("exportDialogs", "controller.modularReason"));
             }
             boolean complex = !reasons.isEmpty();
             boolean hasType = model.getWorkspace().cabinetTypeById(s.getCabinetTypeId()) != null
@@ -520,9 +514,9 @@ public final class NovaLctControllerExportDialog {
      *  {@code null}, если пользователь отменил. */
     private static ExportMode pickExportMode(Frame owner, int screenCount, List<Screen> complexScreens) {
         javax.swing.JRadioButton combineBtn = new javax.swing.JRadioButton(
-                "Объединить в 1 экран (по размещению в канвасе) — рекомендуется", true);
+                UiText.get("exportDialogs", "controller.combine"), true);
         javax.swing.JRadioButton separateBtn = new javax.swing.JRadioButton(
-                "Отдельными экранами в одном файле");
+                UiText.get("exportDialogs", "controller.separateFile"));
         javax.swing.ButtonGroup group = new javax.swing.ButtonGroup();
         group.add(combineBtn);
         group.add(separateBtn);
@@ -535,27 +529,24 @@ public final class NovaLctControllerExportDialog {
         // вообще не видно"). Ширина обёртки фиксирована заранее (380-24=356px).
         // Баг-репорт: «обслуживает 3 экрана, когда 4» — считались только обычные экраны, а
         // Complex-экран (на сетке не размещается, пишется отдельным экраном) выпадал из счёта.
-        StringBuilder complexNote = new StringBuilder();
+        String complexNote = "";
         if (!complexScreens.isEmpty()) {
             StringBuilder names = new StringBuilder();
             for (Screen s : complexScreens) {
                 names.append(names.length() > 0 ? ", " : "").append(escapeHtml(s.getName()));
             }
-            complexNote.append("<br><br>Ещё ").append(complexScreens.size()).append(" экран(а) — Complex (")
-                    .append(names).append("): он не размещается на сетке и всегда пишется отдельным экраном"
-                            + " NovaLCT. Номера Screen для всех экранов — на следующих шагах.");
+            complexNote = UiText.get("exportDialogs", "controller.complexNote", complexScreens.size(), names);
         }
-        JLabel hint = new JLabel("<html><body style='width:356px'>Контроллер обслуживает "
-                + (screenCount + complexScreens.size())
-                + " экрана(ов) сразу" + (complexScreens.isEmpty() ? "" : " (" + screenCount + " обычных)")
-                + " — как собрать их в один файл NovaLCT?" + complexNote + "</body></html>");
+        String standardCount = complexScreens.isEmpty() ? "" : UiText.get("exportDialogs", "controller.standardCount", screenCount);
+        JLabel hint = new JLabel(UiText.get("exportDialogs", "controller.modeHelp", screenCount + complexScreens.size(),
+                standardCount, complexNote));
         panel.add(hint, BorderLayout.NORTH);
         JPanel radios = new JPanel(new java.awt.GridLayout(0, 1));
         radios.add(combineBtn);
         radios.add(separateBtn);
         panel.add(radios, BorderLayout.CENTER);
 
-        if (JOptionPane.showConfirmDialog(owner, panel, "Экспорт NovaLCT для контроллера — режим",
+        if (JOptionPane.showConfirmDialog(owner, panel, UiText.get("exportDialogs", "controller.modeTitle"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE) != JOptionPane.OK_OPTION) {
             return null;
         }
@@ -571,14 +562,8 @@ public final class NovaLctControllerExportDialog {
      *  результат в NovaLCT перед боевым использованием. */
     private static boolean confirmMultiScreenExperimentalWarning(Frame owner) {
         int rc = JOptionPane.showConfirmDialog(owner,
-                "<html><body style='width:360px'><b>Каждый экран проекта — отдельный NovaLCT-экран</b>,"
-                        + " если вы явно не объединили несколько из них в группу (Ctrl+клик на сетке размещения +"
-                        + " «Группировать») — тогда группа станет ОДНИМ NovaLCT-экраном."
-                        + "<br><br>Формат файла подтверждён побайтово реальными образцами NovaLCT, но этот путь"
-                        + " целиком (включая группировку) стоит один раз перепроверить реальной загрузкой в"
-                        + " NovaLCT, прежде чем полагаться на него в боевой работе."
-                        + "<br><br>Продолжить?</body></html>",
-                "Экспорт NovaLCT — отдельные экраны", JOptionPane.YES_NO_OPTION,
+                UiText.get("exportDialogs", "controller.confirmSeparate"),
+                UiText.get("exportDialogs", "controller.separateTitle"), JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE);
         return rc == JOptionPane.YES_OPTION;
     }
@@ -606,20 +591,16 @@ public final class NovaLctControllerExportDialog {
             List<String> names = ScreenLogic.standardSizeMismatchTypeNames(s, model.typeOf(s), model.getWorkspace(),
                     perPort ? NovaLctScrWriter.portKeysOf(s, recs) : null);
             if (!names.isEmpty()) {
-                details.append("<br>• экран «").append(escapeHtml(s.getName())).append("»: ")
-                        .append(escapeHtml(String.join(", ", names)));
+                details.append(UiText.get("exportDialogs", "controller.mismatchDetail", escapeHtml(s.getName()),
+                        escapeHtml(String.join(", ", names))));
             }
         }
         if (details.length() == 0) {
             return false;
         }
         int rc = JOptionPane.showConfirmDialog(owner,
-                "<html><body style='width:380px'><b>Экран будет записан как Complex Screen.</b>"
-                        + "<br><br>Кабинеты, помеченные «прописывать как стандартный кабинет», имеют другое"
-                        + " разрешение, а Standard Screen хранит один размер на порт (и один на блок при"
-                        + " объединении/раздельных экранах), а не на кабинет:" + details
-                        + "<br><br>Продолжить экспорт как Complex?</body></html>",
-                "Экспорт NovaLCT — разные размеры кабинетов", JOptionPane.YES_NO_OPTION,
+                UiText.get("exportDialogs", "controller.mismatchHelp", details),
+                UiText.get("exportDialogs", "controller.mismatchTitle"), JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE);
         return rc != JOptionPane.YES_OPTION;
     }
@@ -636,17 +617,16 @@ public final class NovaLctControllerExportDialog {
             return false;
         }
         int rr = JOptionPane.showConfirmDialog(owner,
-                "На затронутых экранах есть кабинеты, не расключённые через этот контроллер"
-                        + " (не входят ни в одну его цепочку, либо расключены через другой контроллер)."
-                        + "\nЭкспортировать шаблон как есть?",
-                "Экспорт NovaLCT для контроллера", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                UiText.get("exportDialogs", "controller.unwired"),
+                UiText.get("exportDialogs", "controller.title"), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         return rr != JOptionPane.YES_OPTION;
     }
 
-    private static void saveToFile(Frame owner, byte[] data, String defaultName) {
+    private static void saveToFile(Frame owner, byte[] data, String defaultName, boolean english) {
         JFileChooser chooser = new JFileChooser();
-        chooser.setFileFilter(new FileNameExtensionFilter("Файлы прописи NovaLCT (*.scr)", "scr"));
-        chooser.setSelectedFile(new File(safeFileName(defaultName) + ".scr"));
+        chooser.setFileFilter(new FileNameExtensionFilter(UiText.get("exportDialogs", "nova.filter"), "scr"));
+        chooser.setSelectedFile(new File(OutputPaths.name(defaultName == null || defaultName.isBlank()
+                ? "controller" : defaultName, english) + ".scr"));
         if (chooser.showSaveDialog(owner) != JFileChooser.APPROVE_OPTION) {
             return;
         }
@@ -657,34 +637,26 @@ public final class NovaLctControllerExportDialog {
         try {
             Files.write(target.toPath(), data);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(owner, "Не удалось сохранить файл:\n" + ex.getMessage(),
-                    "Экспорт NovaLCT для контроллера", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(owner, UiText.get("exportDialogs", "controller.saveFailed", ex.getMessage()),
+                    UiText.get("exportDialogs", "controller.title"), JOptionPane.ERROR_MESSAGE);
             return;
         }
-        JOptionPane.showMessageDialog(owner, "Шаблон сохранён:\n" + target.getAbsolutePath(),
-                "Экспорт NovaLCT для контроллера", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(owner, UiText.get("exportDialogs", "controller.saved", target.getAbsolutePath()),
+                UiText.get("exportDialogs", "controller.title"), JOptionPane.INFORMATION_MESSAGE);
     }
 
-    private static String cardWord(int count) {
+    private static String cardCount(int count) {
         int mod100 = count % 100;
         int mod10 = count % 10;
         if (mod100 >= 11 && mod100 <= 14) {
-            return "карт";
+            return UiText.get("exportDialogs", "controller.cards.many", count);
         }
         if (mod10 == 1) {
-            return "карта";
+            return UiText.get("exportDialogs", "controller.cards.one", count);
         }
         if (mod10 >= 2 && mod10 <= 4) {
-            return "карты";
+            return UiText.get("exportDialogs", "controller.cards.few", count);
         }
-        return "карт";
-    }
-
-    private static String safeFileName(String name) {
-        String s = name == null ? "controller" : name.trim();
-        if (s.isEmpty()) {
-            s = "controller";
-        }
-        return s.replaceAll("[\\\\/:*?\"<>|]", "_");
+        return UiText.get("exportDialogs", "controller.cards.many", count);
     }
 }

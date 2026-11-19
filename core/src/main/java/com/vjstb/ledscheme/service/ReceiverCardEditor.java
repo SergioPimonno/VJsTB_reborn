@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.GridRect;
 import com.vjstb.ledscheme.model.ModuleNumberingPattern;
 import com.vjstb.ledscheme.model.ReceiverCardInstance;
@@ -61,7 +62,7 @@ public final class ReceiverCardEditor {
     public static EditReport assignAuto(Screen screen, Workspace workspace, GridRect rect, String typeId, int w, int h) {
         requireType(typeId);
         if (w < 1 || h < 1) {
-            throw new IllegalArgumentException("Размер карты в модулях должен быть не меньше 1×1");
+            throw new IllegalArgumentException(UiText.get("moduleEdits", "card.minSize"));
         }
         ScreenModules sm = ScreenModules.of(screen, workspace);
         List<ScreenModules.Module> all = sm.modulesIn(rect);
@@ -115,14 +116,14 @@ public final class ReceiverCardEditor {
         screen.getReceiverCards().remove(card);
         int n = card.getModuleIds().size();
         return new EditReport(false, 0, n, List.of(card.getId()), List.of(), 0, 0, true,
-                "Карта снята, модулей без карты: " + n);
+                UiText.get("moduleEdits", "card.removed", n));
     }
 
     /** «Место карты…» (D11): модуль, на котором стоит карта; должен входить в карту. */
     public static void setHost(Screen screen, String cardId, String moduleId) {
         ReceiverCardInstance card = requireCard(screen, cardId);
         if (!card.getModuleIds().contains(moduleId)) {
-            throw new IllegalArgumentException("Место карты должно быть одним из её модулей");
+            throw new IllegalArgumentException(UiText.get("moduleEdits", "card.invalidHost"));
         }
         card.setHostModuleId(moduleId);
     }
@@ -181,14 +182,14 @@ public final class ReceiverCardEditor {
 
     private static void requireType(String typeId) {
         if (typeId == null || typeId.isBlank()) {
-            throw new IllegalArgumentException("Не выбран тип приёмной карты");
+            throw new IllegalArgumentException(UiText.get("moduleEdits", "card.selectType"));
         }
     }
 
     private static ReceiverCardInstance requireCard(Screen screen, String cardId) {
         ReceiverCardInstance card = screen.receiverCardById(cardId);
         if (card == null) {
-            throw new IllegalArgumentException("Приёмная карта не найдена на экране");
+            throw new IllegalArgumentException(UiText.get("moduleEdits", "card.notFound"));
         }
         return card;
     }
@@ -238,9 +239,12 @@ public final class ReceiverCardEditor {
     }
 
     private static EditReport report(Take t, List<String> created) {
-        String msg = t.replaced() > 0
-                ? "Заменено карт: " + t.replaced() + (t.orphaned() > 0 ? ", модулей без карты: " + t.orphaned() : "")
-                : "";
+        String msg = "";
+        if (t.orphaned() > 0) {
+            msg = UiText.get("moduleEdits", "card.replacedWithUnassigned", t.replaced(), t.orphaned());
+        } else if (t.replaced() > 0) {
+            msg = UiText.get("moduleEdits", "card.replaced", t.replaced());
+        }
         return new EditReport(false, t.replaced(), t.orphaned(), t.removedIds(), created, 0, 0, true, msg);
     }
 }

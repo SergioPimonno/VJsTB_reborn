@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.PowerSupplyType;
 import com.vjstb.ledscheme.model.ReceiverCardInstance;
@@ -139,14 +141,14 @@ public final class ConnectionMapTables {
             return "—";
         }
         ReceiverCardType t = ws.receiverCardTypeById(card.getReceiverCardTypeId());
-        return t != null ? t.getName() : "(тип не найден)";
+        return t != null ? t.getName() : modelMessage("library.missingType");
     }
 
     private static String supplyModel(PowerSupplyType type, String typeId) {
         if (typeId == null) {
             return "—";
         }
-        return type != null ? type.getName() : "(тип не найден)";
+        return type != null ? type.getName() : modelMessage("library.missingType");
     }
 
     /** «ряд 2, столбец 3» — ячейка с 1; пусто, если места нет. */

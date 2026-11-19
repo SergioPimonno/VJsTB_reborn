@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.content;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -94,7 +95,7 @@ public final class FfmpegTool {
         try {
             return Double.parseDouble(out.split("\\R")[0].trim().toLowerCase(Locale.ROOT));
         } catch (RuntimeException e) {
-            throw new IOException("Не удалось определить длительность видео: " + video.getName());
+            throw new IOException(UiText.get("sceneMedia", "ffmpeg.missingDuration", video.getName()));
         }
     }
 
@@ -196,17 +197,17 @@ public final class FfmpegTool {
         try {
             if (!p.waitFor(TIMEOUT_SEC, TimeUnit.SECONDS)) {
                 p.destroyForcibly();
-                throw new IOException("ffmpeg не уложился в " + TIMEOUT_SEC + " с");
+                throw new IOException(UiText.get("sceneMedia", "ffmpeg.timeout", TIMEOUT_SEC));
             }
             reader.join(2000);
         } catch (InterruptedException e) {
             p.destroyForcibly();
             Thread.currentThread().interrupt();
-            throw new IOException("Подготовка видео прервана");
+            throw new IOException(UiText.get("sceneMedia", "ffmpeg.interrupted"));
         }
         String out = buf.toString(StandardCharsets.UTF_8);
         if (p.exitValue() != 0) {
-            throw new IOException("ffmpeg завершился с ошибкой: " + out.strip());
+            throw new IOException(UiText.get("sceneMedia", "ffmpeg.failed", out.strip()));
         }
         return out;
     }

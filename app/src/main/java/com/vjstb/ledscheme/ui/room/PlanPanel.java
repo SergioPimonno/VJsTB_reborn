@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ControlRoomLayout;
 import com.vjstb.ledscheme.model.RoomFurniture;
 import com.vjstb.ledscheme.model.RoomLooseItem;
@@ -335,16 +336,16 @@ final class PlanPanel extends JPanel implements RoomDnd.Target, PlannerSession.L
                 if (f == null) {
                     return;
                 }
-                menu.add(item("Параметры…", () -> RoomOverridesDialog.show(SwingUtilities.getWindowAncestor(this), session, f)));
-                menu.add(item("Повернуть на 90°", this::rotateSelected));
-                menu.add(item("Убрать", this::removeSelected));
+                menu.add(item(UiText.get("room", "plan.properties"), () -> RoomOverridesDialog.show(SwingUtilities.getWindowAncestor(this), session, f)));
+                menu.add(item(UiText.get("room", "rotate"), this::rotateSelected));
+                menu.add(item(UiText.get("room", "remove"), this::removeSelected));
             }
             case TOWER -> {
-                menu.add(item("Повернуть на 90°", this::rotateSelected));
-                menu.add(item("Убрать башню", this::removeSelected));
+                menu.add(item(UiText.get("room", "rotate"), this::rotateSelected));
+                menu.add(item(UiText.get("room", "tower.remove"), this::removeSelected));
             }
-            case LOOSE -> menu.add(item("Убрать", this::removeSelected));
-            case RUN, VERTEX, MID -> menu.add(item("Удалить трассу", this::removeSelected));
+            case LOOSE -> menu.add(item(UiText.get("room", "remove"), this::removeSelected));
+            case RUN, VERTEX, MID -> menu.add(item(UiText.get("room", "run.delete"), this::removeSelected));
             default -> {
                 return;
             }

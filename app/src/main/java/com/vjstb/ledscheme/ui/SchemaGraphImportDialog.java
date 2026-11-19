@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.EquipmentPreset;
 import com.vjstb.ledscheme.model.Scene;
 import com.vjstb.ledscheme.model.SchemaMode;
@@ -87,13 +89,13 @@ public final class SchemaGraphImportDialog extends JDialog {
     public static void run(Component owner, AppModel model, SchemaMode mode,
             com.vjstb.ledscheme.settings.SettingsManager settings) {
         if (model.getCurrentScene() == null) {
-            JOptionPane.showMessageDialog(owner, "Сначала выберите сцену", "Импорт схемы",
+            JOptionPane.showMessageDialog(owner, UiText.get("blockDiagram", "scene.choose"), UiText.get("blockDiagram", "import.title"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
         JFileChooser fc = new JFileChooser(lastDirectory);
-        fc.setDialogTitle("Импорт схемы из yEd (.graphml)");
-        fc.setFileFilter(new FileNameExtensionFilter("Схема yEd (*.graphml)", "graphml"));
+        fc.setDialogTitle(UiText.get("blockDiagram", "import.yed"));
+        fc.setFileFilter(new FileNameExtensionFilter(UiText.get("blockDiagram", "import.filter"), "graphml"));
         if (fc.showOpenDialog(owner) != JFileChooser.APPROVE_OPTION) {
             return;
         }
@@ -103,12 +105,12 @@ public final class SchemaGraphImportDialog extends JDialog {
         try {
             graph = GraphMlReader.read(file.toPath());
         } catch (IOException ex) {
-            JOptionPane.showMessageDialog(owner, ex.getMessage(), "Не удалось прочитать файл",
+            JOptionPane.showMessageDialog(owner, ex.getMessage(), UiText.get("blockDiagram", "import.readError"),
                     JOptionPane.ERROR_MESSAGE);
             return;
         }
         if (graph.nodes().isEmpty()) {
-            JOptionPane.showMessageDialog(owner, "В файле нет блоков.", "Импорт схемы", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(owner, UiText.get("blockDiagram", "import.empty"), UiText.get("blockDiagram", "import.title"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         new SchemaGraphImportDialog(owner, model, mode, graph, settings, true).setVisible(true);
@@ -124,7 +126,7 @@ public final class SchemaGraphImportDialog extends JDialog {
 
     private SchemaGraphImportDialog(Component owner, AppModel model, SchemaMode mode, ImportedGraph graph,
             com.vjstb.ledscheme.settings.SettingsManager settings, boolean showReport) {
-        super(owner == null ? null : SwingUtilities.getWindowAncestor(owner), "Импорт схемы: " + graph.name(), ModalityType.APPLICATION_MODAL);
+        super(owner == null ? null : SwingUtilities.getWindowAncestor(owner), UiText.get("blockDiagram", "import.file", graph.name()), ModalityType.APPLICATION_MODAL);
         this.showReport = showReport;
         this.settings = settings;
         this.model = model;
@@ -136,9 +138,9 @@ public final class SchemaGraphImportDialog extends JDialog {
         Scene scene = model.getCurrentScene();
         long images = plans.stream().filter(p -> p.node().kind() == ImportedGraph.Kind.IMAGE).count();
 
-        JLabel info = new JLabel("<html>Файл «" + escape(graph.name()) + "»: блоков " + plans.size() + " (картинок "
-                + images + "), связей " + graph.edges().size() + ". Импорт создаст НОВЫЙ лист схемы "
-                + (mode == SchemaMode.POWER ? "питания" : "сигнала") + "; текущие схемы не меняются.</html>");
+        JLabel info = new JLabel(UiText.get("blockDiagram", "import.summary", escape(graph.name()), plans.size(), images,
+                graph.edges().size(),
+                (mode == SchemaMode.POWER ? UiText.get("blockDiagram", "import.power") : UiText.get("blockDiagram", "import.signal"))));
         info.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
 
         JPanel grid = new JPanel(new GridBagLayout());
@@ -148,9 +150,9 @@ public final class SchemaGraphImportDialog extends JDialog {
         int y = 0;
         c.gridy = y++;
         c.gridx = 0;
-        grid.add(bold("Блок в файле"), c);
+        grid.add(bold(UiText.get("blockDiagram", "import.source")), c);
         c.gridx = 1;
-        grid.add(bold("Что создать"), c);
+        grid.add(bold(UiText.get("blockDiagram", "import.target")), c);
         for (NodePlan plan : plans) {
             JComboBox<Option> combo = buildCombo(plan, scene);
             rows.add(new Row(plan, combo));
@@ -159,10 +161,11 @@ public final class SchemaGraphImportDialog extends JDialog {
             c.fill = GridBagConstraints.NONE;
             c.weightx = 0;
             boolean image = plan.node().kind() == ImportedGraph.Kind.IMAGE;
-            String text = image ? "картинка" + (plan.node().label().isBlank() ? "" : " «" + plan.node().label() + "»")
+            String text = image ? UiText.get("blockDiagram", "import.picture",
+                    (plan.node().label().isBlank() ? "" : " «" + plan.node().label() + "»"))
                     : plan.node().label();
-            JLabel lbl = new JLabel(text.isBlank() ? "(без названия)" : text);
-            lbl.setToolTipText(image ? "Рисунок экрана из файла: выберите экран проекта" : null);
+            JLabel lbl = new JLabel(text.isBlank() ? UiText.get("blockDiagram", "import.unnamed") : text);
+            lbl.setToolTipText(image ? UiText.get("blockDiagram", "import.screenHint") : null);
             grid.add(lbl, c);
             c.gridx = 1;
             c.fill = GridBagConstraints.HORIZONTAL;
@@ -173,7 +176,7 @@ public final class SchemaGraphImportDialog extends JDialog {
                 c.fill = GridBagConstraints.NONE;
                 c.weightx = 0;
                 JButton other = new JButton("");
-                other.setToolTipText("Выбрать любое оборудование из библиотеки");
+                other.setToolTipText(UiText.get("blockDiagram", "import.pickEquipment"));
                 other.addActionListener(e -> chooseFromLibrary(combo, library));
                 grid.add(other, c);
             }
@@ -189,14 +192,14 @@ public final class SchemaGraphImportDialog extends JDialog {
         scroll.setPreferredSize(new Dimension(760, 420));
         scroll.getVerticalScrollBar().setUnitIncrement(16);
 
-        sheetName.setText("Импорт " + graph.name());
+        sheetName.setText(UiText.get("blockDiagram", "import.sheetDefault", graph.name()));
         JPanel nameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        nameRow.add(new JLabel("Название нового листа:"));
+        nameRow.add(new JLabel(UiText.get("blockDiagram", "import.sheetName")));
         nameRow.add(sheetName);
 
-        JButton ok = new JButton("Импортировать");
+        JButton ok = new JButton(UiText.get("blockDiagram", "import.run"));
         ok.addActionListener(e -> doImport(plans));
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(UiText.get("blockDiagram", "cancel"));
         cancel.addActionListener(e -> dispose());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         buttons.add(ok);
@@ -271,11 +274,11 @@ public final class SchemaGraphImportDialog extends JDialog {
     private JComboBox<Option> buildCombo(NodePlan plan, Scene scene) {
         JComboBox<Option> combo = new JComboBox<>();
         if (plan.node().kind() == ImportedGraph.Kind.IMAGE) {
-            Option skip = new Option(Action.SKIP, null, 0, false, null, "— не переносить —");
+            Option skip = new Option(Action.SKIP, null, 0, false, null, UiText.get("blockDiagram", "import.skip"));
             combo.addItem(skip);
             Option sameName = null;
             for (Screen s : scene.getScreens()) {
-                Option o = new Option(Action.SCREEN, null, 0, false, s, "Экран «" + s.getName() + "»");
+                Option o = new Option(Action.SCREEN, null, 0, false, s, UiText.get("blockDiagram", "import.screen", s.getName()));
                 combo.addItem(o);
                 if (sameName == null && s.getName() != null && s.getName().trim().equalsIgnoreCase(plan.node().label().trim())) {
                     sameName = o;
@@ -285,7 +288,7 @@ public final class SchemaGraphImportDialog extends JDialog {
             // привязать к экранам вручную: пункт «Изменить тип/экран» блока)
             Option stub = null;
             if (!plan.node().label().isBlank()) {
-                stub = new Option(Action.STUB, null, 0, false, null, "Пустой блок «" + plan.node().label() + "»");
+                stub = new Option(Action.STUB, null, 0, false, null, UiText.get("blockDiagram", "import.stub", plan.node().label()));
                 combo.addItem(stub);
             }
             // название экрана совпало с подписью картинки — подставляем его; в проекте вообще нет экранов — пустой блок
@@ -302,9 +305,10 @@ public final class SchemaGraphImportDialog extends JDialog {
             }
         }
         Option stub = new Option(Action.STUB, null, 0, false, null,
-                "Пустой блок «" + (plan.node().label().isBlank() ? "Блок" : plan.node().label()) + "»");
+                UiText.get("blockDiagram", "import.stub",
+                        (plan.node().label().isBlank() ? UiText.get("blockDiagram", "import.block") : plan.node().label())));
         combo.addItem(stub);
-        combo.addItem(new Option(Action.SKIP, null, 0, false, null, "— не переносить —"));
+        combo.addItem(new Option(Action.SKIP, null, 0, false, null, UiText.get("blockDiagram", "import.skip")));
         combo.setSelectedItem(selected != null ? selected : stub);
         return combo;
     }
@@ -319,7 +323,7 @@ public final class SchemaGraphImportDialog extends JDialog {
         }
         all.sort(Comparator.comparing(p -> p.getName().toLowerCase(java.util.Locale.ROOT)));
         if (all.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "В библиотеке нет оборудования для этой схемы.", "Библиотека",
+            JOptionPane.showMessageDialog(this, UiText.get("blockDiagram", "import.noEquipment"), UiText.get("blockDiagram", "library"),
                     JOptionPane.INFORMATION_MESSAGE);
             return;
         }
@@ -329,13 +333,13 @@ public final class SchemaGraphImportDialog extends JDialog {
                 return p.getName() + " (" + p.getCategory().getLabel() + ")";
             }
         }).toArray();
-        Object pick = JOptionPane.showInputDialog(this, "Оборудование из библиотеки:", "Выбор оборудования",
+        Object pick = JOptionPane.showInputDialog(this, UiText.get("blockDiagram", "import.libraryEquipment"), UiText.get("blockDiagram", "import.chooseEquipment"),
                 JOptionPane.PLAIN_MESSAGE, null, items, items[0]);
         if (pick == null) {
             return;
         }
         EquipmentPreset chosen = all.get(java.util.Arrays.asList(items).indexOf(pick));
-        Option o = new Option(Action.PRESET, chosen, 1.0, true, null, chosen.getName() + " — выбрано вручную");
+        Option o = new Option(Action.PRESET, chosen, 1.0, true, null, UiText.get("blockDiagram", "import.manual", chosen.getName()));
         combo.insertItemAt(o, 0);
         combo.setSelectedItem(o);
     }
@@ -354,7 +358,7 @@ public final class SchemaGraphImportDialog extends JDialog {
             }
         }
         if (plans.stream().allMatch(p -> p.action() == Action.SKIP)) {
-            JOptionPane.showMessageDialog(this, "Ничего не выбрано для переноса.", "Импорт схемы",
+            JOptionPane.showMessageDialog(this, UiText.get("blockDiagram", "import.noSelection"), UiText.get("blockDiagram", "import.title"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -365,7 +369,7 @@ public final class SchemaGraphImportDialog extends JDialog {
             result = SchemaGraphImport.apply(model, mode, sheetName.getText(), graph, plans,
                     nodes -> canvas.fitNodesToContent(nodes));
         } catch (RuntimeException ex) {
-            JOptionPane.showMessageDialog(this, "Не удалось выполнить импорт: " + ex.getMessage(), "Ошибка",
+            JOptionPane.showMessageDialog(this, UiText.get("blockDiagram", "import.error", ex.getMessage()), UiText.get("blockDiagram", "error"),
                     JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -378,27 +382,24 @@ public final class SchemaGraphImportDialog extends JDialog {
 
     private void showReport(SchemaGraphImport.Result r) {
         StringBuilder sb = new StringBuilder();
-        sb.append("Создан лист «").append(r.sheetName()).append("».\n\n");
-        sb.append("Блоков: ").append(r.nodes()).append(" (экранов ").append(r.screens()).append(", пустых ")
-                .append(r.stubs()).append(")\n");
-        sb.append("Связей: ").append(r.edges()).append(", из них с подобранными гнёздами ").append(r.edgesWithPorts())
-                .append('\n');
+        sb.append(UiText.get("blockDiagram", "import.created", r.sheetName()));
+        sb.append(UiText.get("blockDiagram", "import.blocks", r.nodes(), r.screens(), r.stubs()));
+        sb.append(UiText.get("blockDiagram", "import.connections", r.edges(), r.edgesWithPorts()));
         if (r.edgesDropped() > 0) {
-            sb.append("Не перенесено связей (блок пропущен): ").append(r.edgesDropped()).append('\n');
+            sb.append(UiText.get("blockDiagram", "import.dropped", r.edgesDropped()));
         }
         if (!r.notes().isEmpty()) {
-            sb.append("\nНа что обратить внимание:\n");
+            sb.append(UiText.get("blockDiagram", "import.notes"));
             for (String n : r.notes()) {
                 sb.append(" • ").append(n).append('\n');
             }
         }
-        sb.append("\nВсё это одно действие — Ctrl+Z убирает лист целиком. Подписи линий про порты («1-4 main…»)"
-                + " сохранены текстом.");
+        sb.append(UiText.get("blockDiagram", "import.undo"));
         JTextArea area = new JTextArea(sb.toString(), 16, 64);
         area.setEditable(false);
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
-        JOptionPane.showMessageDialog(getOwner(), new JScrollPane(area), "Импорт схемы", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(getOwner(), new JScrollPane(area), UiText.get("blockDiagram", "import.title"), JOptionPane.INFORMATION_MESSAGE);
     }
 
     /** Для тестов: выполнен ли импорт. */

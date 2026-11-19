@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.content;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vjstb.ledscheme.AppPaths;
@@ -65,11 +66,11 @@ public final class FfmpegInstaller {
     static Manifest bundledManifest() throws IOException {
         try (InputStream in = FfmpegInstaller.class.getResourceAsStream("/components.json")) {
             if (in == null) {
-                throw new IOException("В приложении нет манифеста компонентов");
+                throw new IOException(UiText.get("sceneMedia", "ffmpegInstall.manifestMissing"));
             }
             Manifest m = parse(in);
             if (m == null) {
-                throw new IOException("Манифест компонентов повреждён");
+                throw new IOException(UiText.get("sceneMedia", "ffmpegInstall.manifestInvalid"));
             }
             return m;
         }
@@ -104,7 +105,7 @@ public final class FfmpegInstaller {
                     download(url, zip, progress);
                     String actual = sha256(zip);
                     if (!actual.equalsIgnoreCase(m.sha256())) {
-                        throw new IOException("Хеш архива не совпал (" + actual + ")");
+                        throw new IOException(UiText.get("sceneMedia", "ffmpegInstall.hash", actual));
                     }
                     ok = true;
                     break;
@@ -113,7 +114,7 @@ public final class FfmpegInstaller {
                 }
             }
             if (!ok) {
-                throw new IOException("Не удалось скачать ffmpeg: " + (last != null ? last.getMessage() : "нет источников"));
+                throw new IOException(UiText.get("sceneMedia", "ffmpegInstall.downloadFailed", last != null ? last.getMessage() : UiText.get("sceneMedia", "ffmpegInstall.noSources")));
             }
             File dest = new File(AppPaths.dataDir(), "ffmpeg");
             extract(zip, dest);
@@ -146,7 +147,7 @@ public final class FfmpegInstaller {
                 download(url, zip, progress);
                 String actual = sha256(zip);
                 if (!actual.equalsIgnoreCase(m.sha256())) {
-                    throw new IOException("Хеш архива не совпал (" + actual + ")");
+                    throw new IOException(UiText.get("sceneMedia", "ffmpegInstall.hash", actual));
                 }
                 return zip;
             } catch (IOException e) {
@@ -154,7 +155,7 @@ public final class FfmpegInstaller {
             }
         }
         zip.delete();
-        throw new IOException("Не удалось скачать ffmpeg: " + (last != null ? last.getMessage() : "нет источников"));
+        throw new IOException(UiText.get("sceneMedia", "ffmpegInstall.downloadFailed", last != null ? last.getMessage() : UiText.get("sceneMedia", "ffmpegInstall.noSources")));
     }
 
     /** Распаковывает из архива только те файлы, которых ещё нет в {@code dest}. */
@@ -170,7 +171,7 @@ public final class FfmpegInstaller {
                 }
                 File out = new File(dest, e.getName());
                 if (!out.getCanonicalPath().startsWith(root)) {
-                    throw new IOException("Недопустимое имя в архиве: " + e.getName());
+                    throw new IOException(UiText.get("sceneMedia", "ffmpegInstall.invalidEntry", e.getName()));
                 }
                 if (out.exists()) {
                     continue;
@@ -207,7 +208,7 @@ public final class FfmpegInstaller {
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IOException("Загрузка прервана");
+            throw new IOException(UiText.get("sceneMedia", "ffmpegInstall.interrupted"));
         }
     }
 
@@ -243,7 +244,7 @@ public final class FfmpegInstaller {
                 }
                 File out = new File(dest, e.getName());
                 if (!out.getCanonicalPath().startsWith(root)) {
-                    throw new IOException("Недопустимое имя в архиве: " + e.getName());
+                    throw new IOException(UiText.get("sceneMedia", "ffmpegInstall.invalidEntry", e.getName()));
                 }
                 Files.createDirectories(out.getParentFile().toPath());
                 Files.copy(in, out.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);

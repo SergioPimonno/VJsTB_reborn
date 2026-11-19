@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.settings;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -39,12 +40,14 @@ public class SettingsStore {
 
     public AppSettings load() {
         if (!file.exists()) {
-            return withDefaultProfile(new AppSettings());
+            AppSettings firstLaunch = new AppSettings();
+            firstLaunch.setInterfaceLanguage(com.vjstb.ledscheme.service.Modules.installerLanguage());
+            return withDefaultProfile(firstLaunch);
         }
         try {
             AppSettings s = mapper.readValue(file, AppSettings.class);
             if (s.getProfiles() == null || s.getProfiles().isEmpty()) {
-                return withDefaultProfile(new AppSettings());
+                return withDefaultProfile(s);
             }
             return s;
         } catch (IOException e) {
@@ -54,7 +57,8 @@ public class SettingsStore {
 
     private AppSettings withDefaultProfile(AppSettings s) {
         UserProfile p = new UserProfile();
-        p.setName("По умолчанию");
+        p.setName("en".equals(s.getInterfaceLanguage()) ? "Default" : "По умолчанию");
+        if (s.getProfiles() == null) s.setProfiles(new java.util.ArrayList<>());
         s.getProfiles().add(p);
         s.setActiveProfileId(p.getId());
         return s;
@@ -64,11 +68,11 @@ public class SettingsStore {
         try {
             File dir = file.getParentFile();
             if (dir != null && !dir.exists() && !dir.mkdirs()) {
-                throw new IOException("не удалось создать каталог " + dir);
+                throw new IOException(UiText.get("clientErrors", "file.createDirectory", dir));
             }
             mapper.writeValue(file, settings);
         } catch (IOException e) {
-            throw new RuntimeException("Не удалось сохранить настройки в " + file + ": " + e.getMessage(), e);
+            throw new RuntimeException(UiText.get("clientErrors", "settings.save", file, e.getMessage()), e);
         }
     }
 }

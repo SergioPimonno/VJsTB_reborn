@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.model;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -14,7 +15,7 @@ import java.util.UUID;
 public class ContentCanvas {
 
     private String id = UUID.randomUUID().toString();
-    private String name = "Канвас";
+    private String name = UiText.get("sceneMedia", "canvas.defaultName");
     private int widthPx = 1920;
     private int heightPx = 1080;
     private List<CanvasPlacement> placements = new ArrayList<>();

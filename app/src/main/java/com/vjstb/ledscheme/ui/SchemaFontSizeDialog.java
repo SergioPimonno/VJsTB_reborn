@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.GridLayout;
@@ -36,16 +38,14 @@ final class SchemaFontSizeDialog {
         JSpinner nodeSpinner = new JSpinner(new SpinnerNumberModel(nodeSize != null ? nodeSize : 0, 0, 72, 1));
         JSpinner edgeSpinner = new JSpinner(new SpinnerNumberModel(edgeSize != null ? edgeSize : 0, 0, 72, 1));
         JPanel fields = new JPanel(new GridLayout(2, 2, 8, 6));
-        fields.add(new JLabel("Блоки, пункты:"));
+        fields.add(new JLabel(UiText.get("blockDiagram", "font.blocks")));
         fields.add(nodeSpinner);
-        fields.add(new JLabel("Подписи линий, пункты:"));
+        fields.add(new JLabel(UiText.get("blockDiagram", "font.lines")));
         fields.add(edgeSpinner);
         JPanel panel = new JPanel(new BorderLayout(6, 8));
-        panel.add(new JLabel("<html>Размер по умолчанию для схемы «" + escape(schemeName) + "».<br>"
-                + "0 — стандартный. Блоки и линии, у которых размер задан<br>"
-                + "отдельно (ПКМ → «Размер шрифта…»), не меняются.</html>"), BorderLayout.NORTH);
+        panel.add(new JLabel(UiText.get("blockDiagram", "font.defaults", escape(schemeName))), BorderLayout.NORTH);
         panel.add(fields, BorderLayout.CENTER);
-        int result = JOptionPane.showConfirmDialog(owner, panel, "Шрифт схемы", JOptionPane.OK_CANCEL_OPTION,
+        int result = JOptionPane.showConfirmDialog(owner, panel, UiText.get("blockDiagram", "font.diagram"), JOptionPane.OK_CANCEL_OPTION,
                 JOptionPane.PLAIN_MESSAGE);
         if (result != JOptionPane.OK_OPTION) {
             return null;

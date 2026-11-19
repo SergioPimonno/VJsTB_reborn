@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vjstb.ledscheme.model.ControlRoomLayout;
 import com.vjstb.ledscheme.model.Scene;
@@ -21,7 +22,8 @@ public final class RoomLayouts {
 
     /** Новая пустая раскладка в конце списка; пустое название заменяется на «Раскладка N». */
     public static ControlRoomLayout create(Scene scene, String name) {
-        ControlRoomLayout l = new ControlRoomLayout(uniqueName(scene, name, "Раскладка " + (scene.getControlRoomLayouts().size() + 1)));
+        ControlRoomLayout l = new ControlRoomLayout(uniqueName(scene, name, UiText.get("roomService", "layout.name",
+                (scene.getControlRoomLayouts().size() + 1))));
         scene.getControlRoomLayouts().add(l);
         reindex(scene);
         return l;
@@ -39,14 +41,15 @@ public final class RoomLayouts {
         try {
             ControlRoomLayout copy = MAPPER.readValue(MAPPER.writeValueAsString(source), ControlRoomLayout.class);
             copy.setId(java.util.UUID.randomUUID().toString());
-            copy.setName(uniqueName(scene, source.getName() + " (копия)", source.getName() + " (копия)"));
+            String copyName = UiText.get("roomService", "layout.copy", source.getName());
+            copy.setName(uniqueName(scene, copyName, copyName));
             List<ControlRoomLayout> list = scene.getControlRoomLayouts();
             int at = Math.max(0, list.indexOf(source)) + 1;
             list.add(Math.min(at, list.size()), copy);
             reindex(scene);
             return copy;
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            throw new IllegalStateException("Не удалось скопировать раскладку", e);
+            throw new IllegalStateException(UiText.get("roomService", "layout.copyError"), e);
         }
     }
 

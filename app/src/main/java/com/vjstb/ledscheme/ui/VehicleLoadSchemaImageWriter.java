@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CaseType;
 import com.vjstb.ledscheme.model.VehicleType;
 import java.awt.BasicStroke;
@@ -135,7 +136,8 @@ public final class VehicleLoadSchemaImageWriter {
 
         g2.setColor(muted);
         g2.setFont(g2.getFont().deriveFont(10f));
-        g2.drawString("Кузов " + (int) vehicle.getCargoLengthMm() + "×" + (int) vehicle.getCargoWidthMm() + " мм",
+        g2.drawString(UiText.get("transport", "cargo.size",
+                (int) vehicle.getCargoLengthMm(), (int) vehicle.getCargoWidthMm()),
                 MARGIN, cargoY + ch + 16);
 
         g2.dispose();

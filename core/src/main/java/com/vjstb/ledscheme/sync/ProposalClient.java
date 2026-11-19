@@ -120,16 +120,6 @@ public class ProposalClient {
     }
 
     static String extractMessage(String errorBody) {
-        try {
-            Map<?, ?> parsed = MAPPER.readValue(errorBody, Map.class);
-            Object message = parsed.get("message");
-            if (message != null && !message.toString().isBlank()) {
-                return message.toString();
-            }
-            Object error = parsed.get("error");
-            return error != null ? error.toString() : "неизвестная ошибка";
-        } catch (Exception malformedErrorBody) {
-            return "неизвестная ошибка";
-        }
+        return AuthClient.extractMessage(errorBody);
     }
 }

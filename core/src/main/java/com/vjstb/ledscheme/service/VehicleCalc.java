@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CaseType;
 import com.vjstb.ledscheme.model.VehicleType;
 import java.util.Comparator;
@@ -67,7 +68,7 @@ public final class VehicleCalc {
             int heightCap = (int) Math.floor(vehicle.getCargoHeightMm() / t.getHeightMm());
             if (heightCap < 1) {
                 return new VehicleFitResult(vehicle, false, requiredAreaM2, cargoArea, null, true,
-                        "Кофр \"" + t.getName() + "\" выше грузового отсека");
+                        UiText.get("transportService", "fit.height", t.getName()));
             }
             int effectiveStack = Math.max(1, Math.min(t.getMaxStackCount(), heightCap));
             int footprintUnits = (int) Math.ceil(row.count() / (double) effectiveStack);
@@ -92,7 +93,7 @@ public final class VehicleCalc {
         }
 
         boolean fits = areaOk && weightOk;
-        String reason = !areaOk ? "Недостаточно площади пола" : !weightOk ? "Превышена грузоподъёмность" : null;
+        String reason = !areaOk ? UiText.get("transportService", "fit.area") : !weightOk ? UiText.get("transportService", "fit.weight") : null;
         return new VehicleFitResult(vehicle, fits, requiredAreaM2, cargoArea, totalWeight, weightOk, reason);
     }
 

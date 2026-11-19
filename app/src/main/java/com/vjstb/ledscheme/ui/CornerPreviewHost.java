@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.settings.SettingsManager;
 import java.awt.BorderLayout;
 import java.awt.Container;
@@ -54,8 +55,7 @@ public final class CornerPreviewHost extends JPanel {
                 BorderFactory.createLineBorder(Palette.BORDER),
                 BorderFactory.createEmptyBorder(GRIP, GRIP, 0, 0)));
         preview.setViewOnly(true);
-        preview.setToolTipText("Колесо — масштаб, протяжка мышью — перемещение, двойной клик — вся сцена."
-                + " Левый и верхний край рамки — изменить размер. Кабинеты здесь не редактируются.");
+        preview.setToolTipText(UiText.get("sceneMediaUi", "cornerPreview.navigation"));
         add(preview, BorderLayout.CENTER);
 
         MouseAdapter mouse = new MouseAdapter() {

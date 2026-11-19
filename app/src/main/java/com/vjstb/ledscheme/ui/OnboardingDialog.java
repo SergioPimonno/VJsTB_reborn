@@ -3,6 +3,7 @@ package com.vjstb.ledscheme.ui;
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 import com.vjstb.ledscheme.AppInfo;
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ContentSection;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.settings.SettingsManager;
@@ -44,50 +45,18 @@ public class OnboardingDialog extends JDialog {
      *  справочная данные (Task #135/v2.0), редактируется только через отдельную
      *  админ-консоль (ledscheme-admin), см. GuideDialog. Шаг «theme» с переключателями
      *  темы оформления остаётся функциональным/не редактируемым как текст. */
-    private static final List<ContentSection> DEFAULT_SECTIONS = List.of(
-            new ContentSection("AVE_ToolBox v" + AppInfo.VERSION,
-                    "Приложение для проектирования схем коммутации LED-экранов и видеосопровождения — от "
-                    + "структуры сцены до итогового пакета документации."
-                    + "<br><br>Этот тур в несколько шагов покажет общий порядок работы и где что искать — его "
-                    + "можно пропустить и открыть заново в любой момент через «Настройки → Показать приветствие "
-                    + "снова»."),
-            new ContentSection("Как устроена работа",
-                    "Работа строится сверху вниз: <b>Проект → Сцена → Экран → LED cabinets</b>. Дальше — пять "
-                    + "этапов вверху окна, обычно в этом порядке:"
-                    + "<br><br><b>Сетап</b> — создаёте экраны, задаёте их сетку и тип кабинета, настраиваете форму "
-                    + "(в т.ч. неровную) и монтаж. Здесь же — прериг: сводка по весу/мощности и точки подвеса."
-                    + "<br><br><b>Питание</b> — расключаете экраны на силовые цепочки, следите за нагрузкой "
-                    + "(авто-расчёт по разъёму/автомату)."
-                    + "<br><br><b>Сигнал</b> — контроллеры и их порты, сигнальные цепочки на кабинеты, резервные "
-                    + "линии."
-                    + "<br><br><b>Генерация масок</b> — превью и экспорт масок под контент; здесь же канвас для "
-                    + "точной раскладки нескольких экранов под один видеовыход."
-                    + "<br><br><b>Вывод</b> — итоговый пакет документации: схемы, спецификации, экспорт в "
-                    + "NovaLCT/Resolume."
-                    + "<br><br><b>Библиотеки</b> — не этап по порядку, а общий склад: типы кабинетов/контроллеров, "
-                    + "пресеты оборудования, кабели — доступен на любом шаге."),
-            new ContentSection("Остальная персонализация",
-                    "В верхнем меню «Персонализация» — три независимых окна:"
-                    + "<br>· <b>Цвета и профили</b> — цвета фаз питания/сигнальных цепочек, несколько именованных "
-                    + "профилей персонализации."
-                    + "<br>· <b>Предпочтения</b> — поведенческие переключатели (мини-превью сцены, привязка "
-                    + "перетаскивания, коммутация через гнёзда, «защита от дурака», контроль электрической нагрузки "
-                    + "и другие)."
-                    + "<br>· <b>Горячие клавиши</b> — переназначение любых сочетаний клавиш/мыши под себя."
-                    + "<br><br>В «Настройки» — ссылка на баг-трекер и информация о версии."
-                    + "<br><br>В «База данных» — синхронизация общей библиотеки, модерация предложений, облачные "
-                    + "проекты команды, скачивание конфигов приёмных карт и вход в аккаунт. В «Инструменты» — экспорт "
-                    + "NovaLCT, калькуляторы (транспорта, видеотайминга) и Планер пультовой."
-                    + "<br><br>Подробное руководство по работе со схемами, цепочками и картами — кнопка «📖 "
-                    + "Руководство» в верхней панели; горячие клавиши — «Справка → Горячие клавиши»."
-                    + "<br><br>Новой команде: заполните шаблон Excel («Библиотеки» → «Шаблон Excel», затем «Импорт "
-                    + "из Excel») — получите готовую библиотеку кабинетов, оборудования и кабелей."));
+    static List<ContentSection> defaultSections() {
+        return List.of(
+                new ContentSection(UiText.get("welcome", "welcome.title", AppInfo.VERSION), UiText.get("welcome", "welcome.body")),
+                new ContentSection(UiText.get("welcome", "workflow.title"), UiText.get("welcome", "workflow.body")),
+                new ContentSection(UiText.get("welcome", "personalization.title"), UiText.get("welcome", "personalization.body")));
+    }
 
     private final CardLayout cards = new CardLayout();
     private final JPanel cardsPanel = new JPanel(cards);
-    private final JButton back = new JButton("Назад");
-    private final JButton next = new JButton("Далее");
-    private final JButton finish = new JButton("Открыть интерактивные сценарии");
+    private final JButton back = new JButton(UiText.get("helpUi", "back"));
+    private final JButton next = new JButton(UiText.get("helpUi", "next"));
+    private final JButton finish = new JButton(UiText.get("helpUi", "welcome.finish"));
     private final AppModel model;
     private final SettingsManager settings;
     private javax.swing.JScrollPane welcomePanel;
@@ -96,7 +65,7 @@ public class OnboardingDialog extends JDialog {
     private int step = 0;
 
     public OnboardingDialog(Window owner, AppModel model, SettingsManager settings) {
-        super(owner, "Добро пожаловать", ModalityType.APPLICATION_MODAL);
+        super(owner, UiText.get("helpUi", "welcome.title"), ModalityType.APPLICATION_MODAL);
         this.model = model;
         this.settings = settings;
 
@@ -109,7 +78,7 @@ public class OnboardingDialog extends JDialog {
         content.add(cardsPanel, BorderLayout.CENTER);
 
         JPanel nav = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 8));
-        JButton skip = new JButton("Пропустить");
+        JButton skip = new JButton(UiText.get("helpUi", "skip"));
         skip.addActionListener(e -> {
             settings.markOnboardingDone(AppInfo.VERSION);
             dispose();
@@ -135,9 +104,10 @@ public class OnboardingDialog extends JDialog {
         goTo(0);
     }
 
-    private List<ContentSection> sections() {
-        List<ContentSection> synced = model.getWorkspace().getLibrary().getOnboardingSections();
-        return synced != null && synced.size() == DEFAULT_SECTIONS.size() ? synced : DEFAULT_SECTIONS;
+    static List<ContentSection> sectionsFor(List<ContentSection> synced) {
+        List<ContentSection> matching = HelpSections.inCurrentLanguage(synced);
+        // The three editable cards correspond to fixed positions in the tour.
+        return matching.size() == 3 ? matching : defaultSections();
     }
 
     /** Пересобирает ТОЛЬКО текстовые шаги (welcome/workflow/personalization) — «theme»
@@ -146,7 +116,7 @@ public class OnboardingDialog extends JDialog {
      *  СТАРЫЙ компонент из контейнера сам — убираем его явно, иначе он остаётся
      *  осиротевшим потомком cardsPanel при каждом повторном редактировании. */
     private void rebuildTextSteps() {
-        List<ContentSection> s = sections();
+        List<ContentSection> s = sectionsFor(model.getWorkspace().getLibrary().getOnboardingSections());
         if (welcomePanel != null) {
             cardsPanel.remove(welcomePanel);
         }
@@ -248,15 +218,15 @@ public class OnboardingDialog extends JDialog {
      *  обновлять при каждом релизе, см. {@code WhatsNewResourceTest}); внизу — ссылка на
      *  полный журнал изменений. */
     private JPanel buildWhatsNewStep() {
-        JPanel p = step("Что нового в v" + AppInfo.VERSION, loadWhatsNewHtml());
-        JButton full = new JButton("Полный журнал изменений");
+        JPanel p = step(UiText.get("helpUi", "release.title", AppInfo.VERSION), loadWhatsNewHtml());
+        JButton full = new JButton(UiText.get("helpUi", "release.openLog"));
         full.addActionListener(e -> {
             try {
                 java.awt.Desktop.getDesktop().browse(java.net.URI.create(AppInfo.REPOSITORY_URL
                         + "/blob/master/CHANGELOG.md"));
             } catch (Exception ex) {
                 javax.swing.JOptionPane.showMessageDialog(this, AppInfo.REPOSITORY_URL
-                        + "/blob/master/CHANGELOG.md", "Журнал изменений", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                        + "/blob/master/CHANGELOG.md", UiText.get("helpUi", "release.log"), javax.swing.JOptionPane.INFORMATION_MESSAGE);
             }
         });
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -269,34 +239,28 @@ public class OnboardingDialog extends JDialog {
     /** Текст страницы «Что нового» из ресурса; без ресурса — короткая заглушка, чтобы
      *  тур не падал из-за отсутствующего файла. */
     static String loadWhatsNewHtml() {
-        try (java.io.InputStream in = OnboardingDialog.class.getResourceAsStream("/whats-new.html")) {
+        String resource = UiText.en() ? "/whats-new.en.html" : "/whats-new.html";
+        try (java.io.InputStream in = OnboardingDialog.class.getResourceAsStream(resource)) {
             if (in != null) {
                 return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
             }
         } catch (java.io.IOException ignored) {
             // ниже вернём заглушку
         }
-        return "Список изменений этой версии — по кнопке ниже.";
+        return UiText.get("helpUi", "release.fallback");
     }
 
     private JPanel buildScenariosStep() {
-        return step("Интерактивные сценарии",
-                "Лучший способ освоить программу — пройти интерактивные сценарии: пошаговые подсказки "
-                + "показывают по самому интерфейсу, что и где нажимать, от создания сцены до итогового пакета "
-                + "документации."
-                + "<br><br>Нажмите кнопку ниже — откроется список сценариев. Начните с первого: на всё уйдёт "
-                + "несколько минут, зато дальше вы не будете искать нужные функции."
-                + "<br><br>Список всегда доступен в меню «Настройки → Интерактивные примеры» и из «Руководства».");
+        return step(UiText.get("helpUi", "welcome.scenarios.title"), UiText.get("helpUi", "welcome.scenarios.body"));
     }
 
     private JPanel buildThemeStep(Window owner) {
-        JPanel p = step("Тема оформления", "Выберите, как приложению удобнее выглядеть — можно сменить "
-                + "в любой момент через «Персонализация» в верхнем меню.");
+        JPanel p = step(UiText.get("helpUi", "theme.title"), UiText.get("helpUi", "theme.body"));
         JPanel radios = new JPanel();
         radios.setLayout(new BoxLayout(radios, BoxLayout.Y_AXIS));
         radios.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JRadioButton dark = new JRadioButton("Тёмная тема", true);
-        JRadioButton light = new JRadioButton("Светлая тема", false);
+        JRadioButton dark = new JRadioButton(UiText.get("helpUi", "theme.dark"), true);
+        JRadioButton light = new JRadioButton(UiText.get("helpUi", "theme.light"), false);
         dark.setAlignmentX(Component.LEFT_ALIGNMENT);
         light.setAlignmentX(Component.LEFT_ALIGNMENT);
         ButtonGroup group = new ButtonGroup();

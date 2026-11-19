@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.ReceiverCardInstance;
@@ -220,8 +222,7 @@ final class NovaLctModularGrid {
         }
         if (wired == null) {
             if (allSizes.size() > 1) {
-                reasons.add("карты разных размеров (" + String.join(", ", allSizes)
-                        + "), а в этом режиме Standard хранит один размер на весь экран");
+                reasons.add(modelMessage("nova.mixedCardSizes", String.join(", ", allSizes)));
             }
         } else {
             for (Wired w : wired) {
@@ -231,9 +232,7 @@ final class NovaLctModularGrid {
             for (Map.Entry<String, LinkedHashSet<String>> e : sizesByPort.entrySet()) {
                 if (e.getValue().size() > 1) {
                     String[] cp = e.getKey().split(":");
-                    reasons.add("на одном порту (Sending Card " + (Integer.parseInt(cp[0]) + 1) + ", порт "
-                            + (Integer.parseInt(cp[1]) + 1) + ") карты разных размеров: "
-                            + String.join(", ", e.getValue()) + " — Standard хранит один размер на порт");
+                    reasons.add(modelMessage("nova.mixedPortCards", (Integer.parseInt(cp[0]) + 1), (Integer.parseInt(cp[1]) + 1), String.join(", ", e.getValue())));
                 }
             }
         }
@@ -246,8 +245,7 @@ final class NovaLctModularGrid {
     private void checkGeometry() {
         for (UnitRect u : units) {
             if (!u.rectangular()) {
-                geometryProblems.add("карта в ряду " + (u.anchorRow() + 1) + ", столбце " + (u.anchorCol() + 1)
-                        + " не прямоугольная: NovaLCT получит охватывающий прямоугольник, он наедет на соседние модули");
+                geometryProblems.add(modelMessage("nova.irregularCard", (u.anchorRow() + 1), (u.anchorCol() + 1)));
             }
         }
         for (int i = 0; i < units.size(); i++) {
@@ -255,9 +253,7 @@ final class NovaLctModularGrid {
             for (int j = i + 1; j < units.size(); j++) {
                 UnitRect b = units.get(j);
                 if (a.x() < b.right() && b.x() < a.right() && a.y() < b.bottom() && b.y() < a.bottom()) {
-                    geometryProblems.add("карты пересекаются в пикселях: ряд " + (a.anchorRow() + 1) + ", столбец "
-                            + (a.anchorCol() + 1) + " и ряд " + (b.anchorRow() + 1) + ", столбец "
-                            + (b.anchorCol() + 1));
+                    geometryProblems.add(modelMessage("nova.overlappingCards", (a.anchorRow() + 1), (a.anchorCol() + 1), (b.anchorRow() + 1), (b.anchorCol() + 1)));
                     return; // одной строки достаточно: пересечения плодят друг друга
                 }
             }
@@ -269,7 +265,7 @@ final class NovaLctModularGrid {
     private void buildStandardLayout() {
         if (units.isEmpty()) {
             regular = false;
-            irregularReason = "нет ни одной карты или обычного кабинета";
+            irregularReason = modelMessage("nova.emptyGrid");
             return;
         }
         TreeSet<Integer> xs = new TreeSet<>();
@@ -338,8 +334,7 @@ final class NovaLctModularGrid {
         // Standard складывает размеры сам: x = сумма ширин клеток левее в ряду, y = сумма высот выше в столбце.
         if (xl.get(0) != 0 || yl.get(0) != 0) {
             regular = false;
-            irregularReason = "первый ряд или первый столбец экрана пуст (у модулей нет карт) — Standard не хранит"
-                    + " смещение экрана по Y и не умеет пустой начальный столбец";
+            irregularReason = modelMessage("nova.emptyFirstLine");
             return;
         }
         // Выровненная сетка: звено занимает ровно свою клетку (до начала следующего столбца и ряда). Карта, которая
@@ -349,10 +344,7 @@ final class NovaLctModularGrid {
             CellKey k = cellOf.get(u.id());
             if ((k.col() + 1 < cols && u.w() != colW[k.col()]) || (k.row() + 1 < rows && u.h() != rowH[k.row()])) {
                 regular = false;
-                irregularReason = "карты не образуют выровненную сетку: размер карты в ряду " + (u.anchorRow() + 1)
-                        + ", столбце " + (u.anchorCol() + 1) + " не совпадает с шагом сетки (" + colW[k.col()] + "×"
-                        + rowH[k.row()] + " px) — карты в соседних рядах/столбцах начинаются на других линиях,"
-                        + " а Standard складывает размеры подряд";
+                irregularReason = modelMessage("nova.misalignedSizes", (u.anchorRow() + 1), (u.anchorCol() + 1), colW[k.col()], rowH[k.row()]);
                 return;
             }
         }
@@ -368,9 +360,7 @@ final class NovaLctModularGrid {
             }
             if (accX != u.x() || accY != u.y()) {
                 regular = false;
-                irregularReason = "карты не образуют сетку: положение карты в ряду " + (u.anchorRow() + 1)
-                        + ", столбце " + (u.anchorCol() + 1) + " не получается как сумма размеров соседей —"
-                        + " Standard складывает размеры подряд";
+                irregularReason = modelMessage("nova.misalignedPosition", (u.anchorRow() + 1), (u.anchorCol() + 1));
                 return;
             }
         }

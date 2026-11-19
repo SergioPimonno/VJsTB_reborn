@@ -12,6 +12,7 @@ import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.store.WorkspaceStore;
 import com.vjstb.ledscheme.ui.AfterEffectsJsxWriter;
+import com.vjstb.ledscheme.ui.OutputPaths;
 import com.vjstb.ledscheme.ui.PixelGridRenderer;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -72,6 +73,41 @@ class AfterEffectsJsxWriterTest {
         assertTrue(jsx.contains("gapLayer.guideLayer = true;"));
         assertTrue(jsx.contains("overlayLayer.guideLayer = true;"));
         assertFalse(jsx.contains(".locked"), "слои не блокируются -- решение пользователя");
+    }
+
+    @Test
+    void englishJsxImportsTheExportedPngNames(@TempDir Path dir) {
+        AppModel model = newModel(dir);
+        CabinetType cabinet = new CabinetType();
+        cabinet.setName("Base");
+        cabinet.setResolutionWidth(128);
+        cabinet.setResolutionHeight(128);
+        model.addCabinetType(cabinet);
+        model.selectProject(model.addProject("Проект"));
+        Scene scene = model.addScene("Сцена");
+        model.selectScene(scene);
+        Screen screen = model.addScreen("Экран/А", cabinet.getId(), 1, 1, 0, 0);
+        ContentCanvas canvas = model.addCanvas("Холст/Б", 256, 256);
+        model.addScreenToCanvas(canvas, screen.getId(), 0, 0);
+
+        String prefix = OutputPaths.name(scene.getName(), true);
+        String screenName = OutputPaths.name(screen.getName(), true);
+        String canvasName = OutputPaths.name(canvas.getName(), true);
+        String mask = prefix + "_" + screenName + "_Mask_128x128.png";
+        String gaps = prefix + "_" + canvasName + "_Gaps_256x256.png";
+        String layout = prefix + "_" + canvasName + "_Layout_256x256.png";
+        assertEquals(mask, AfterEffectsJsxWriter.maskFilename(prefix, screen, 128, 128, true));
+        assertEquals(gaps, AfterEffectsJsxWriter.gapMaskFilename(prefix, canvas, true));
+        assertEquals(layout, AfterEffectsJsxWriter.overlayFilename(prefix, canvas, true));
+
+        String jsx = AfterEffectsJsxWriter.buildJsx(canvas, scene, model, prefix, true);
+        assertScreen(jsx, mask, screenName + "_128x128", 128, 128, 0, 0);
+        assertTrue(jsx.contains("addComp(\"" + canvasName + "_256x256\""));
+        assertTrue(jsx.contains("importPng(\"" + gaps + "\")"));
+        assertTrue(jsx.contains("importPng(\"" + layout + "\")"));
+        String legacy = AfterEffectsJsxWriter.buildJsx(canvas, scene, model, "Сцена");
+        assertEquals(legacy, AfterEffectsJsxWriter.buildJsx(canvas, scene, model, "Сцена", false));
+        assertTrue(legacy.contains("addComp(\"Холст/Б_256x256\""));
     }
 
     private static void assertScreen(String jsx, String file, String name, int w, int h, int x, int y) {

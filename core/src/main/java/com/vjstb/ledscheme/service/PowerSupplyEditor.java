@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.GridRect;
 import com.vjstb.ledscheme.model.PowerAutoArea;
@@ -74,7 +75,7 @@ public final class PowerSupplyEditor {
         requireType(typeId);
         PowerSupplyType type = workspace.powerSupplyTypeById(typeId);
         if (type == null) {
-            throw new IllegalArgumentException("Тип блока питания не найден в библиотеке");
+            throw new IllegalArgumentException(UiText.get("moduleEdits", "supply.typeMissing"));
         }
         return autoAssign(screen, workspace, rect, typeId, type, positiveOrNull(maxWidth), positiveOrNull(maxHeight));
     }
@@ -117,7 +118,7 @@ public final class PowerSupplyEditor {
             return EditReport.nothing();
         }
         return new EditReport(false, replaced, orphaned, removed, created, 0, 0, true,
-                "Блоки питания пересчитаны, фазы пересозданных блоков сброшены");
+                UiText.get("moduleEdits", "supply.recalculated"));
     }
 
     /** «Снять блок»: его модули остаются «без питания»; запись об автообласти, которой он принадлежал, снимается —
@@ -131,14 +132,14 @@ public final class PowerSupplyEditor {
         dropAreasTouching(screen, supply.getModuleIds());
         int n = supply.getModuleIds().size();
         return new EditReport(false, 0, n, List.of(supply.getId()), List.of(), 0, 0, true,
-                "Блок снят, модулей без питания: " + n);
+                UiText.get("moduleEdits", "supply.removed", n));
     }
 
     /** «Место блока…» (D20): модуль внутри области блока, от которого считается длина кабелей. */
     public static void setHost(Screen screen, String supplyId, String moduleId) {
         PowerSupplyInstance supply = requireSupply(screen, supplyId);
         if (!supply.getModuleIds().contains(moduleId)) {
-            throw new IllegalArgumentException("Место блока должно быть модулем внутри его области");
+            throw new IllegalArgumentException(UiText.get("moduleEdits", "supply.invalidHost"));
         }
         supply.setHostModuleId(moduleId);
     }
@@ -160,8 +161,7 @@ public final class PowerSupplyEditor {
         // читалось как «без ограничения» — весь экран из 3072 модулей слился в ОДИН блок. Размер блока подбирается
         // именно по числу шлейфов, поэтому без него автоподбор не работает; вручную блок на выделение поставить можно.
         if (type.getOutputs() == null) {
-            return EditReport.refused("У типа «" + type.getName() + "» не указано число шлейфов — укажите его в «Библиотеки → "
-                    + "Блоки питания»: автоподбор размера блока без него невозможен. Вручную блок поставить можно.");
+            return EditReport.refused(UiText.get("moduleEdits", "supply.missingFeeds", type.getName()));
         }
         List<String> allIds = idsOf(all);
         Set<PowerSupplyInstance> hit = suppliesTouching(screen, allIds);
@@ -318,14 +318,14 @@ public final class PowerSupplyEditor {
 
     private static void requireType(String typeId) {
         if (typeId == null || typeId.isBlank()) {
-            throw new IllegalArgumentException("Не выбран тип блока питания");
+            throw new IllegalArgumentException(UiText.get("moduleEdits", "supply.selectType"));
         }
     }
 
     private static PowerSupplyInstance requireSupply(Screen screen, String supplyId) {
         PowerSupplyInstance s = screen.powerSupplyById(supplyId);
         if (s == null) {
-            throw new IllegalArgumentException("Блок питания не найден на экране");
+            throw new IllegalArgumentException(UiText.get("moduleEdits", "supply.notFound"));
         }
         return s;
     }
@@ -389,9 +389,12 @@ public final class PowerSupplyEditor {
     }
 
     private static EditReport report(Take t, List<String> created, int w, int h, boolean ok) {
-        String msg = t.replaced() > 0
-                ? "Заменено блоков: " + t.replaced() + (t.orphaned() > 0 ? ", модулей без питания: " + t.orphaned() : "")
-                : "";
+        String msg = "";
+        if (t.orphaned() > 0) {
+            msg = UiText.get("moduleEdits", "supply.replacedWithUnassigned", t.replaced(), t.orphaned());
+        } else if (t.replaced() > 0) {
+            msg = UiText.get("moduleEdits", "supply.replaced", t.replaced());
+        }
         return new EditReport(false, t.replaced(), t.orphaned(), t.removedIds(), created, w, h, ok, msg);
     }
 }

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CaseType;
 import com.vjstb.ledscheme.model.EquipmentPreset;
 import com.vjstb.ledscheme.model.NetworkDeviceType;
@@ -56,17 +57,17 @@ public class RoomLibraryAdapter implements RoomCatalog {
         }
         for (EquipmentPreset p : presets) {
             RoomLibRef ref = new RoomLibRef(RoomLibRef.Kind.EQUIPMENT, p.getId());
-            items.put(ref, deviceSpec(ref, p.getName(), p.getCategory() != null ? p.getCategory().getLabel() : "",
+            items.put(ref, deviceSpec(ref, p.getName(), p.getCategory() != null ? UiText.get("roomService", "group." + p.getCategory().name()) : "",
                     effective(ref, p.getPhysical(), PhysicalSpec::missingFields)));
         }
         for (NetworkDeviceType d : devices) {
             RoomLibRef ref = new RoomLibRef(RoomLibRef.Kind.NETWORK_DEVICE, d.getId());
-            items.put(ref, deviceSpec(ref, d.getName(), "Сеть",
+            items.put(ref, deviceSpec(ref, d.getName(), UiText.get("roomService", "group.network"),
                     effective(ref, d.getPhysical(), PhysicalSpec::missingFields)));
         }
         for (RoomEquipmentType t : roomEquipment) {
             RoomLibRef ref = new RoomLibRef(RoomLibRef.Kind.ROOM_EQUIPMENT, t.getId());
-            String category = t.getCategory() != null && !t.getCategory().isBlank() ? t.getCategory() : "Пультовая";
+            String category = t.getCategory() != null && !t.getCategory().isBlank() ? t.getCategory() : UiText.get("roomService", "group.room");
             items.put(ref, deviceSpec(ref, t.getName(), category,
                     effective(ref, t.getPhysical(), PhysicalSpec::missingFields)));
         }
@@ -114,10 +115,10 @@ public class RoomLibraryAdapter implements RoomCatalog {
     private static List<String> caseMissing(PhysicalSpec p) {
         List<String> m = new ArrayList<>();
         if (p.getRackUnits() == null) {
-            m.add("юниты (U) — не рэк-кофр");
+            m.add(UiText.get("roomService", "missing.rackUnits"));
         }
         if (p.getDepthMm() == null) {
-            m.add("внутренняя глубина");
+            m.add(UiText.get("roomService", "missing.innerDepth"));
         }
         return m;
     }
@@ -125,9 +126,17 @@ public class RoomLibraryAdapter implements RoomCatalog {
     private static RoomItemSpec deviceSpec(RoomLibRef ref, String name, String category, PhysicalSpec ph) {
         if (ph == null) {
             return new RoomItemSpec(ref, RoomItemSpec.Type.LOOSE, RoomItemSpec.Role.OTHER, name, category, 10, 5, 10, 0,
-                    12, 0, 0, 0, null, List.of("габариты не указаны"));
+                    12, 0, 0, 0, null, List.of(UiText.get("roomService", "missing.dimensions")));
         }
-        List<String> missing = ph.missingFields();
+        // PhysicalSpec is supplied by the shared model. These diagnostics are fixed field labels.
+        List<String> missing = ph.missingFields().stream().map(field -> switch (field) {
+            case "способ установки" -> UiText.get("roomService", "missing.mount");
+            case "юниты (U)" -> UiText.get("roomService", "missing.units");
+            case "ширина" -> UiText.get("roomService", "missing.width");
+            case "высота" -> UiText.get("roomService", "missing.height");
+            case "глубина" -> UiText.get("roomService", "missing.depth");
+            default -> field;
+        }).toList();
         double kg = ph.getWeightKg() != null ? ph.getWeightKg() : 0;
         double p = ph.getPowerW() != null ? ph.getPowerW() : 0;
         if (ph.getFormFactor() == PhysicalSpec.FormFactor.RACK) {
@@ -159,16 +168,16 @@ public class RoomLibraryAdapter implements RoomCatalog {
         int u = 0;
         double inner = 0;
         if (ph == null || ph.getRackUnits() == null) {
-            missing.add("юниты (U) — не рэк-кофр");
+            missing.add(UiText.get("roomService", "missing.rackUnits"));
         } else {
             u = ph.getRackUnits();
         }
         if (ph == null || ph.getDepthMm() == null) {
-            missing.add("внутренняя глубина");
+            missing.add(UiText.get("roomService", "missing.innerDepth"));
         } else {
             inner = RoomUnits.mmToCm(ph.getDepthMm());
         }
-        return new RoomItemSpec(ref, RoomItemSpec.Type.CASE, RoomItemSpec.Role.OTHER, c.getName(), "Кофры",
+        return new RoomItemSpec(ref, RoomItemSpec.Type.CASE, RoomItemSpec.Role.OTHER, c.getName(), UiText.get("roomService", "group.cases"),
                 RoomUnits.mmToCm(c.getWidthMm()), RoomUnits.mmToCm(c.getHeightMm()), RoomUnits.mmToCm(c.getLengthMm()), u,
                 12, inner, c.getWeightKg(), 0, null, missing);
     }
@@ -209,16 +218,16 @@ public class RoomLibraryAdapter implements RoomCatalog {
             kg = RoomShape.totalKg(parts) > 0 ? Double.valueOf(RoomShape.totalKg(parts)) : kg;
         }
         if (w == null) {
-            missing.add("ширина");
+            missing.add(UiText.get("roomService", "missing.width"));
         }
         if (d == null) {
-            missing.add("глубина");
+            missing.add(UiText.get("roomService", "missing.depth"));
         }
         if (h == null) {
-            missing.add("высота");
+            missing.add(UiText.get("roomService", "missing.height"));
         }
         if (kind == RoomFurnitureType.Kind.MONITOR && t.getDiagonalIn() == null) {
-            missing.add("диагональ");
+            missing.add(UiText.get("roomService", "missing.diagonal"));
         }
         double[] ph = placeholder(kind);
         double wc = w != null ? RoomUnits.mmToCm(w) : ph[0];
@@ -235,9 +244,9 @@ public class RoomLibraryAdapter implements RoomCatalog {
             default -> RoomItemSpec.Role.OTHER;
         };
         String category = switch (kind) {
-            case DECK -> "Станки";
-            case MONITOR -> "Мониторы";
-            default -> "Мебель";
+            case DECK -> UiText.get("roomService", "group.decks");
+            case MONITOR -> UiText.get("roomService", "group.monitors");
+            default -> UiText.get("roomService", "group.furniture");
         };
         return new RoomItemSpec(ref, type, role, t.getName(), category, wc, hc, dc, 0, 12, 0,
                 kg != null ? kg : 0, pw != null ? pw : 0, t.getDiagonalIn(), missing, parts);

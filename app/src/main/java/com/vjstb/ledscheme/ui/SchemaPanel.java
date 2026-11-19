@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.EquipmentPreset;
 import com.vjstb.ledscheme.model.NetworkDeviceType;
 import com.vjstb.ledscheme.model.Scene;
@@ -35,7 +37,7 @@ public class SchemaPanel extends JPanel {
 
     private static final int SIDE_WIDTH = 260;
     /** Сентинел в presetCombo — «свой текст» вместо пресета библиотеки. */
-    private static final String OTHER_SENTINEL = "Другое (свой текст)";
+    private static final String OTHER_SENTINEL = UiText.get("blockDiagram", "preset.custom");
 
     private final AppModel model;
     private final SchemaMode mode;
@@ -55,13 +57,13 @@ public class SchemaPanel extends JPanel {
     private final JTextField labelField = new JTextField();
     /** Подпись и зазор над {@link #labelField} -- прячутся вместе с полем, см.
      *  {@link #updateAddFormEnablement()}. */
-    private final JLabel labelCaption = new JLabel("Подпись (свой текст)");
+    private final JLabel labelCaption = new JLabel(UiText.get("blockDiagram", "label.custom"));
     private final java.awt.Component labelGap = UiKit.vgap();
     /** Секция «Добавить узел» -- её максимальную высоту надо пересчитывать, когда
      *  поле подписи появляется/исчезает (иначе BoxLayout отдаёт лишнее место полю). */
     private javax.swing.JComponent addSection;
-    private final JToggleButton moveBtn = new JToggleButton("Перемещение", true);
-    private final JToggleButton connectBtn = new JToggleButton("Соединение");
+    private final JToggleButton moveBtn = new JToggleButton(UiText.get("blockDiagram", "tool.move"), true);
+    private final JToggleButton connectBtn = new JToggleButton(UiText.get("blockDiagram", "tool.connect"));
     private final JLabel selectionHint = new JLabel(" ");
     /** «Перетрассировать выделенные/все» — переводят связи в {@code
      *  EdgeRouteMode.AUTO} (ортогональная трассировка через {@code
@@ -147,57 +149,49 @@ public class SchemaPanel extends JPanel {
      *  Раньше обе кнопки стояли внизу боковой панели под длинным списком других
      *  (запрос 2026-10-01: вынести наверх, строкой над холстом, вправо). */
     private JPanel buildSchemeActionsBar() {
-        JButton fontBtn = new JButton("Шрифт схемы");
-        fontBtn.setToolTipText("Размер шрифта по умолчанию для блоков и подписей линий этой схемы."
-                + " Блоки и линии с собственным размером (ПКМ → «Размер шрифта…») не меняются.");
+        JButton fontBtn = new JButton(UiText.get("blockDiagram", "font.diagram"));
+        fontBtn.setToolTipText(UiText.get("blockDiagram", "font.tip"));
         fontBtn.addActionListener(e -> editSchemeFont());
-        JButton clear = new JButton("Очистить схему");
+        JButton clear = new JButton(UiText.get("blockDiagram", "clear"));
         clear.addActionListener(e -> {
             if (JOptionPane.showConfirmDialog(this,
-                    "Удалить все узлы и связи этой схемы (" + (mode == SchemaMode.POWER ? "питание" : "сигнал") + ")?",
-                    "Подтверждение", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+                    UiText.get("blockDiagram", "clear.confirm",
+                            (mode == SchemaMode.POWER ? UiText.get("blockDiagram", "power") : UiText.get("blockDiagram", "signal"))),
+                    UiText.get("blockDiagram", "confirm"), JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
                 model.clearSchema(mode);
             }
         });
-        JButton fitBtn = new JButton("Подогнать блоки");
-        fitBtn.setToolTipText("Подогнать размер ВСЕХ блоков открытой схемы под их содержимое (по текущим настройкам"
-                + " отображения групп гнёзд). Размеры, заданные вручную, будут заменены; отменяется Ctrl+Z."
-                + " Для одного блока — ПКМ → «Подогнать размер под содержимое».");
+        JButton fitBtn = new JButton(UiText.get("blockDiagram", "size.fitBlocks"));
+        fitBtn.setToolTipText(UiText.get("blockDiagram", "size.fitTip"));
         fitBtn.addActionListener(e -> {
             if (JOptionPane.showConfirmDialog(this,
-                    "Подогнать размер всех блоков схемы под содержимое? Размеры, заданные вручную, будут заменены.",
-                    "Подтверждение", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+                    UiText.get("blockDiagram", "size.confirm"),
+                    UiText.get("blockDiagram", "confirm"), JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
                 canvas.fitNodesToContent(model.schemaNodesForCurrentScene(mode));
             }
         });
-        JButton arrangeBtn = new JButton("Расставить блоки");
+        JButton arrangeBtn = new JButton(UiText.get("blockDiagram", "arrange"));
         arrangeBtn.setToolTipText(mode == SchemaMode.POWER
-                ? "Автоматически расставить блоки слева направо: источники без входных разъёмов → источники с"
-                + " входными → распределение → экраны и всё остальное. Размеры блоков не меняются; отменяется Ctrl+Z."
-                : "Автоматически расставить блоки слева направо: серверы → другое оборудование → контроллеры →"
-                + " конвертеры → экраны. Размеры блоков не меняются; отменяется Ctrl+Z.");
+                ? UiText.get("blockDiagram", "arrange.powerTip")
+                : UiText.get("blockDiagram", "arrange.signalTip"));
         arrangeBtn.addActionListener(e -> {
             if (model.schemaNodesForCurrentScene(mode).isEmpty()) {
                 return;
             }
             if (JOptionPane.showConfirmDialog(this,
-                    "Расставить все блоки схемы колонками по типу оборудования? Текущее положение блоков будет"
-                            + " заменено, а связи с ручными изломами станут «Авто под 90°».",
-                    "Расставить блоки", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+                    UiText.get("blockDiagram", "arrange.confirm"),
+                    UiText.get("blockDiagram", "arrange"), JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
                 model.arrangeSchemaNodes(mode);
             }
         });
-        JButton importBtn = new JButton("Импорт .graphml");
-        importBtn.setToolTipText("Перенести схему из файла yEd (.graphml) на НОВЫЙ лист: блоки подбираются из библиотеки"
-                + " оборудования по названию, экраны вы сопоставляете с экранами проекта, связи подключаются к гнёздам"
-                + " по типу разъёма. Текущие схемы не меняются; весь импорт отменяется одним Ctrl+Z.");
+        JButton importBtn = new JButton(UiText.get("blockDiagram", "import.graphml"));
+        importBtn.setToolTipText(UiText.get("blockDiagram", "import.tip"));
         importBtn.addActionListener(e -> SchemaGraphImportDialog.run(this, model, mode, settings));
-        JButton viewFitBtn = new JButton("Вписать");
-        viewFitBtn.setToolTipText("Показать всю схему в окне (Ctrl+0). Единственная команда, которая сжимает холст;"
-                + " при перетаскивании блоков и обычной работе вид не пересчитывается.");
+        JButton viewFitBtn = new JButton(UiText.get("blockDiagram", "view.fit"));
+        viewFitBtn.setToolTipText(UiText.get("blockDiagram", "view.fitTip"));
         viewFitBtn.addActionListener(e -> canvas.fitToWindow());
         JButton viewActualBtn = new JButton("100 %");
-        viewActualBtn.setToolTipText("Масштаб 1:1 вокруг центра видимой области (Ctrl+1). Колесо с Ctrl — масштаб вокруг курсора.");
+        viewActualBtn.setToolTipText(UiText.get("blockDiagram", "view.actualTip"));
         viewActualBtn.addActionListener(e -> canvas.zoomToActualSize());
         JPanel bar = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 4, 2));
         bar.add(viewFitBtn);
@@ -232,7 +226,7 @@ public class SchemaPanel extends JPanel {
                     int index, boolean isSelected, boolean cellHasFocus) {
                 super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                 if (value instanceof SchemaNodeType t) {
-                    setText(model.categoryLabel(t));
+                    setText(model.categoryDisplayLabel(t));
                 }
                 return this;
             }
@@ -240,10 +234,10 @@ public class SchemaPanel extends JPanel {
         typeCombo.addActionListener(e -> { refreshPresetCombo(); updateAddFormEnablement(); });
 
         JPanel addBody = UiKit.vbox();
-        addBody.add(new JLabel("Тип узла"));
+        addBody.add(new JLabel(UiText.get("blockDiagram", "node.type")));
         addBody.add(typeCombo);
         addBody.add(UiKit.vgap());
-        addBody.add(new JLabel("Экран (для типа «Экран»)"));
+        addBody.add(new JLabel(UiText.get("blockDiagram", "node.screen")));
         screenCombo.setRenderer(new javax.swing.DefaultListCellRenderer() {
             @Override
             public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> list, Object value,
@@ -257,7 +251,7 @@ public class SchemaPanel extends JPanel {
         });
         addBody.add(screenCombo);
         addBody.add(UiKit.vgap());
-        addBody.add(new JLabel("Пресет (для прочих типов)"));
+        addBody.add(new JLabel(UiText.get("blockDiagram", "node.preset")));
         presetCombo.setRenderer(new javax.swing.DefaultListCellRenderer() {
             @Override
             public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> list, Object value,
@@ -279,38 +273,35 @@ public class SchemaPanel extends JPanel {
         // всю свободную высоту панели -- поэтому высота поля ограничена одной строкой.
         addBody.add(labelGap);
         addBody.add(labelCaption);
-        labelField.putClientProperty("JTextField.placeholderText", "например, «Щит А1»…");
+        labelField.putClientProperty("JTextField.placeholderText", UiText.get("blockDiagram", "node.placeholder"));
         labelField.setMaximumSize(new Dimension(Integer.MAX_VALUE, labelField.getPreferredSize().height));
         labelField.setAlignmentX(LEFT_ALIGNMENT);
         addBody.add(labelField);
         addBody.add(UiKit.vgap());
-        JButton addBtn = new JButton("+ Добавить узел");
+        JButton addBtn = new JButton(UiText.get("blockDiagram", "node.add"));
         addBtn.addActionListener(e -> addNode());
         addBody.add(addBtn);
         leftAlignChildren(addBody);
-        addSection = UiKit.dynamicSection("Добавить узел", addBody);
+        addSection = UiKit.dynamicSection(UiText.get("blockDiagram", "node.section"), addBody);
         body.add(addSection);
         body.add(UiKit.vgap());
 
-        JButton lineLegendBtn = new JButton("+ Легенда линий");
-        lineLegendBtn.setToolTipText("Автоблок: цвет — " + (mode == SchemaMode.SIGNAL ? "роль" : "номинал разъёма")
-                + " для линий, реально присутствующих на этой схеме. Содержимое пересчитывается само,"
-                + " перетаскивается и масштабируется как любой узел.");
+        JButton lineLegendBtn = new JButton(UiText.get("blockDiagram", "legend.addLines"));
+        lineLegendBtn.setToolTipText(UiText.get("blockDiagram", "legend.linesTip",
+                (mode == SchemaMode.SIGNAL ? UiText.get("blockDiagram", "legend.role") : UiText.get("blockDiagram", "legend.rating"))));
         lineLegendBtn.addActionListener(e -> addLineLegendNode());
         body.add(lineLegendBtn);
         body.add(UiKit.vgap());
 
         if (mode == SchemaMode.SIGNAL) {
-            JButton legendBtn = new JButton("+ Легенда портов");
-            legendBtn.setToolTipText("Автоблок: по каждому экрану — основной и резервный контроллер/порты."
-                    + " Содержимое пересчитывается само, перетаскивается и масштабируется как любой узел.");
+            JButton legendBtn = new JButton(UiText.get("blockDiagram", "legend.addPorts"));
+            legendBtn.setToolTipText(UiText.get("blockDiagram", "legend.portsTip"));
             legendBtn.addActionListener(e -> addPortLegendNode());
             body.add(legendBtn);
             body.add(UiKit.vgap());
 
-            JButton exportLegendBtn = new JButton("Экспорт легенды портов");
-            exportLegendBtn.setToolTipText("Сохранить ту же таблицу (экран / main / backup) отдельным PNG-файлом"
-                    + " — для передачи заказчику/монтажникам без открытия программы");
+            JButton exportLegendBtn = new JButton(UiText.get("blockDiagram", "legend.export"));
+            exportLegendBtn.setToolTipText(UiText.get("blockDiagram", "legend.exportTip"));
             exportLegendBtn.addActionListener(e -> exportPortLegend());
             body.add(exportLegendBtn);
             body.add(UiKit.vgap());
@@ -322,7 +313,7 @@ public class SchemaPanel extends JPanel {
                         int index, boolean isSelected, boolean cellHasFocus) {
                     super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                     if (value instanceof NetworkDeviceType t) {
-                        setText(t.getName() + " (" + t.getCategory().getLabel() + ")");
+                        setText(t.getName() + " (" + com.vjstb.ledscheme.service.NetworkDeviceLabels.categoryLabel(t.getCategory()) + ")");
                     }
                     return this;
                 }
@@ -335,11 +326,11 @@ public class SchemaPanel extends JPanel {
             networkDeviceCombo.setAlignmentX(LEFT_ALIGNMENT);
             netBody.add(networkDeviceCombo);
             netBody.add(UiKit.vgap());
-            JButton addNetworkBtn = new JButton("+ Добавить из библиотеки");
+            JButton addNetworkBtn = new JButton(UiText.get("blockDiagram", "node.addLibrary"));
             addNetworkBtn.addActionListener(e -> addNetworkDeviceNode());
             netBody.add(addNetworkBtn);
             leftAlignChildren(netBody);
-            javax.swing.JComponent netSection = UiKit.dynamicSection("Сетевое оборудование", netBody);
+            javax.swing.JComponent netSection = UiKit.dynamicSection(UiText.get("blockDiagram", "network"), netBody);
             UiKit.recapHeight(netSection);
             body.add(netSection);
             body.add(UiKit.vgap());
@@ -360,7 +351,7 @@ public class SchemaPanel extends JPanel {
 
         selectionHint.setForeground(Palette.MUTED);
         body.add(selectionHint);
-        JButton delSelected = new JButton("Удалить выбранное");
+        JButton delSelected = new JButton(UiText.get("blockDiagram", "selection.delete"));
         delSelected.addActionListener(e -> canvas.deleteSelected());
         UiKit.bindDeleteKey(canvas, canvas::deleteSelected);
         body.add(UiKit.vgap());
@@ -370,15 +361,15 @@ public class SchemaPanel extends JPanel {
         // задача T4.4/§2.6) — переводит связи в EdgeRouteMode.AUTO, стирает
         // сохранённые изломы (см. AppModel#rerouteEdges).
         body.add(UiKit.vgap());
-        rerouteSelectedBtn = new JButton("Перетрассировать выделенные");
+        rerouteSelectedBtn = new JButton(UiText.get("blockDiagram", "route.selected"));
         rerouteSelectedBtn.setToolTipText(
-                "Выделенные связи (Shift/Ctrl+клик по связи — несколько; или все связи выделенных узлов) — под 90°, автоматически");
+                UiText.get("blockDiagram", "route.selectedTip"));
         rerouteSelectedBtn.addActionListener(e -> canvas.rerouteSelected());
         body.add(rerouteSelectedBtn);
         body.add(UiKit.vgap());
-        rerouteAllBtn = new JButton("Перетрассировать все");
-        rerouteAllBtn.setToolTipText("Все связи этой схемы (" + (mode == SchemaMode.POWER ? "питание" : "сигнал")
-                + ") — под 90°, автоматически");
+        rerouteAllBtn = new JButton(UiText.get("blockDiagram", "route.all"));
+        rerouteAllBtn.setToolTipText(UiText.get("blockDiagram", "route.allTip",
+                (mode == SchemaMode.POWER ? UiText.get("blockDiagram", "power") : UiText.get("blockDiagram", "signal"))));
         rerouteAllBtn.addActionListener(e -> canvas.rerouteAll());
         body.add(rerouteAllBtn);
 
@@ -392,7 +383,7 @@ public class SchemaPanel extends JPanel {
     private void editSchemeFont() {
         com.vjstb.ledscheme.model.SchemaSheet sheet = model.currentSchemaSheet(mode);
         if (sheet == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите сцену", "Нет сцены", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("blockDiagram", "scene.choose"), UiText.get("blockDiagram", "scene.none"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         SchemaFontSizeDialog.Result r = SchemaFontSizeDialog.show(this, sheet.getName(),
@@ -445,7 +436,7 @@ public class SchemaPanel extends JPanel {
     private void addNode() {
         Scene scene = model.getCurrentScene();
         if (scene == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите сцену", "Нет сцены", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("blockDiagram", "scene.choose"), UiText.get("blockDiagram", "scene.none"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         SchemaNodeType type = (SchemaNodeType) typeCombo.getSelectedItem();
@@ -453,7 +444,7 @@ public class SchemaPanel extends JPanel {
         if (type == SchemaNodeType.SCREEN) {
             Screen sel = (Screen) screenCombo.getSelectedItem();
             if (sel == null) {
-                JOptionPane.showMessageDialog(this, "На сцене нет экранов", "Нет экранов", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this, UiText.get("blockDiagram", "screens.empty"), UiText.get("blockDiagram", "screens.none"), JOptionPane.WARNING_MESSAGE);
                 return;
             }
             canvas.beginPlacement(sel.getName(), 175, 56,
@@ -479,7 +470,7 @@ public class SchemaPanel extends JPanel {
                 } else {
                     cardOrder = new AssembleCardsDialog(
                             SwingUtilities.getWindowAncestor(this), preset, templates,
-                            defaults, "Состав карт — " + preset.getName(), "Добавить узел")
+                            defaults, UiText.get("blockDiagram", "cards.title", preset.getName()), UiText.get("blockDiagram", "node.section"))
                             .showDialog();
                     if (cardOrder == null) {
                         return;
@@ -497,7 +488,7 @@ public class SchemaPanel extends JPanel {
 
         String label = labelField.getText().trim();
         if (label.isEmpty()) {
-            label = model.categoryLabel(type);
+            label = model.categoryDisplayLabel(type);
         }
         String nodeLabel = label;
         canvas.beginPlacement(nodeLabel, 175, 56, p -> model.addSchemaNode(mode, type, nodeLabel, p.x, p.y, null));
@@ -510,13 +501,12 @@ public class SchemaPanel extends JPanel {
     private void addNetworkDeviceNode() {
         Scene scene = model.getCurrentScene();
         if (scene == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите сцену", "Нет сцены", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("blockDiagram", "scene.choose"), UiText.get("blockDiagram", "scene.none"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         NetworkDeviceType type = (NetworkDeviceType) networkDeviceCombo.getSelectedItem();
         if (type == null) {
-            JOptionPane.showMessageDialog(this, "В библиотеке нет сетевого оборудования — добавьте его на"
-                    + " вкладке «Библиотеки»", "Библиотека пуста", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("blockDiagram", "library.noNetwork"), UiText.get("blockDiagram", "library.empty"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         canvas.beginPlacement(type.getName(), 220, 110, p -> model.addSchemaNodeFromNetworkDevice(type, p.x, p.y));
@@ -525,19 +515,19 @@ public class SchemaPanel extends JPanel {
     private void addPortLegendNode() {
         Scene scene = model.getCurrentScene();
         if (scene == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите сцену", "Нет сцены", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("blockDiagram", "scene.choose"), UiText.get("blockDiagram", "scene.none"), JOptionPane.WARNING_MESSAGE);
             return;
         }
-        canvas.beginPlacement("Легенда портов", 340, 160, p -> model.addSignalPortLegendNode(p.x, p.y));
+        canvas.beginPlacement(UiText.get("blockDiagram", "legend.ports"), 340, 160, p -> model.addSignalPortLegendNode(p.x, p.y));
     }
 
     private void addLineLegendNode() {
         Scene scene = model.getCurrentScene();
         if (scene == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите сцену", "Нет сцены", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("blockDiagram", "scene.choose"), UiText.get("blockDiagram", "scene.none"), JOptionPane.WARNING_MESSAGE);
             return;
         }
-        canvas.beginPlacement("Легенда линий", 220, 160, p -> model.addLineLegendNode(mode, p.x, p.y));
+        canvas.beginPlacement(UiText.get("blockDiagram", "legend.lines"), 220, 160, p -> model.addLineLegendNode(mode, p.x, p.y));
     }
 
     /** Сохраняет ТУ ЖЕ таблицу, что рисует авто-блок «Легенда портов» на холсте (см.
@@ -551,16 +541,18 @@ public class SchemaPanel extends JPanel {
     private void exportPortLegend() {
         Scene scene = model.getCurrentScene();
         if (scene == null) {
-            JOptionPane.showMessageDialog(this, "Сначала выберите сцену", "Нет сцены", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("blockDiagram", "scene.choose"), UiText.get("blockDiagram", "scene.none"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         List<AppModel.SignalPortLegendRow> rows = model.signalPortLegendRows(scene);
         if (rows.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "На сцене нет расключённых экранов — нечего экспортировать",
-                    "Легенда пуста", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("blockDiagram", "legend.emptyMessage"),
+                    UiText.get("blockDiagram", "legend.empty"), JOptionPane.WARNING_MESSAGE);
             return;
         }
-        CurrentSchemeExporter.export(this, model, settings, scene.getName() + " — легенда портов",
+        String name = scene.getName() + OutputPaths.term(settings.getSettings().isEnglishExportNames(),
+                " — легенда портов", " - port legend");
+        CurrentSchemeExporter.export(this, model, settings, name,
                 dpiScale -> SchemeRenderer.renderPortLegendImage(scene.getName(), rows, dpiScale));
     }
 
@@ -598,16 +590,15 @@ public class SchemaPanel extends JPanel {
         int selectedCount = canvas.getSelectedNodes().size();
         int selectedEdgeCount = canvas.getSelectedEdges().size();
         if (selectedCount > 1) {
-            selectionHint.setText("Выбрано узлов: " + selectedCount
-                    + " (Shift/Ctrl+клик или протяжка по пустому месту — изменить выделение)");
+            selectionHint.setText(UiText.get("blockDiagram", "selection.nodes", selectedCount));
         } else if (canvas.getSelectedNode() != null) {
-            selectionHint.setText("Выбран узел: " + safeLabel(canvas.getSelectedNode().getLabel()));
+            selectionHint.setText(UiText.get("blockDiagram", "selection.node", safeLabel(canvas.getSelectedNode().getLabel())));
         } else if (selectedEdgeCount > 1) {
-            selectionHint.setText("Выбрано связей: " + selectedEdgeCount + " (Shift/Ctrl+клик — изменить выделение)");
+            selectionHint.setText(UiText.get("blockDiagram", "selection.lines", selectedEdgeCount));
         } else if (canvas.getSelectedEdge() != null) {
-            selectionHint.setText("Выбрана связь");
+            selectionHint.setText(UiText.get("blockDiagram", "selection.line"));
         } else {
-            selectionHint.setText("Ничего не выбрано");
+            selectionHint.setText(UiText.get("blockDiagram", "selection.none"));
         }
 
         canvas.revalidate();
@@ -615,6 +606,6 @@ public class SchemaPanel extends JPanel {
     }
 
     private static String safeLabel(String s) {
-        return s == null || s.isEmpty() ? "(без подписи)" : s;
+        return s == null || s.isEmpty() ? UiText.get("blockDiagram", "label.none") : s;
     }
 }

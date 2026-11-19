@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.settings.SettingsManager;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -7,6 +8,7 @@ import java.awt.Container;
 import java.awt.Desktop;
 import java.awt.Dimension;
 import java.net.URI;
+import java.util.concurrent.ExecutionException;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -24,6 +26,15 @@ public final class UiKit {
     private UiKit() {
     }
 
+    /** SwingWorker.get wraps the operation's own diagnostic in an ExecutionException. */
+    static String errorMessage(Throwable error) {
+        while (error.getCause() != null
+                && (error instanceof ExecutionException || error.getMessage() == null)) {
+            error = error.getCause();
+        }
+        return error.getMessage() != null ? error.getMessage() : error.getClass().getSimpleName();
+    }
+
     /** Открывает {@code url} в системном браузере по умолчанию — вынесено сюда из
      *  {@code MainMenuBar.openUrl} (был единственным местом с этим кодом), чтобы
      *  использовать и там, и в новых местах (например, «Открыть веб-интерфейс»
@@ -34,8 +45,8 @@ public final class UiKit {
                 Desktop.getDesktop().browse(new URI(url));
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(owner, "Не удалось открыть ссылку:\n" + url, "Ошибка",
-                    JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(owner, UiText.get("cabinetControls", "link.failed", url),
+                    UiText.get("cabinetControls", "error"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -52,22 +63,22 @@ public final class UiKit {
      *  приложение запущено не из jar-а — см. {@code UpdateManager.supportsAutoApply})
      *  — просто информирует, без кнопки «Перезапустить». */
     public static void promptRestartRequired(Component owner, String reasonSentence) {
-        String message = reasonSentence + " Изменение вступит в силу только после перезапуска приложения.";
+        String message = UiText.get("appearanceDialog", "restart.notice", reasonSentence);
         if (com.vjstb.ledscheme.update.UpdateManager.supportsAutoApply()) {
-            int choice = JOptionPane.showConfirmDialog(owner, message + "\n\nПерезапустить сейчас?",
-                    "Требуется перезапуск", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
+            int choice = JOptionPane.showConfirmDialog(owner, UiText.get("appearanceDialog", "restart.now", message),
+                    UiText.get("appearanceDialog", "restart.title"), JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
             if (choice == JOptionPane.YES_OPTION) {
                 try {
                     com.vjstb.ledscheme.update.UpdateManager.restartCurrentJar();
                     System.exit(0);
                 } catch (Exception ex) {
                     JOptionPane.showMessageDialog(owner,
-                            "Не удалось перезапустить автоматически — закройте и откройте приложение вручную.",
-                            "Ошибка", JOptionPane.ERROR_MESSAGE);
+                            UiText.get("appearanceDialog", "restart.failed"),
+                            UiText.get("appearanceDialog", "restart.error"), JOptionPane.ERROR_MESSAGE);
                 }
             }
         } else {
-            JOptionPane.showMessageDialog(owner, message, "Требуется перезапуск", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(owner, message, UiText.get("appearanceDialog", "restart.title"), JOptionPane.INFORMATION_MESSAGE);
         }
     }
 
@@ -470,14 +481,20 @@ public final class UiKit {
      *  запятой (иначе {@link #fmt}'s один знак стирал бы разницу вроде 1200 Вт vs
      *  1290 Вт, обе стали бы "1.2 кВт" или "1.3 кВт" в зависимости от округления). */
     public static String fmtPower(double watts, boolean kw) {
-        if (!kw) {
-            return fmt(watts) + " Вт";
-        }
+        return powerValue(watts, kw) + (kw ? " кВт" : " Вт");
+    }
+
+    /** Unit labels in the interactive panels follow the interface language. */
+    public static String displayPower(double watts, boolean kw) {
+        return UiText.get("stageDetails", kw ? "unit.kilowatt" : "unit.watt", powerValue(watts, kw));
+    }
+
+    private static String powerValue(double watts, boolean kw) {
+        if (!kw) return fmt(watts);
         double kilowatts = watts / 1000.0;
-        String rounded = kilowatts == Math.rint(kilowatts)
+        return kilowatts == Math.rint(kilowatts)
                 ? String.valueOf((long) kilowatts)
                 : String.format("%.2f", kilowatts);
-        return rounded + " кВт";
     }
 
     /**

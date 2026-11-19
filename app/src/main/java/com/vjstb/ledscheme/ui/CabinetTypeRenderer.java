@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.CabinetType;
 import java.awt.Component;
 import javax.swing.DefaultListCellRenderer;
@@ -15,7 +17,7 @@ public class CabinetTypeRenderer extends DefaultListCellRenderer {
         if (value instanceof CabinetType ct) {
             setText(ct.getName());
         } else if (value == null) {
-            setText("— нет кабинетов —");
+            setText(UiText.get("stageDetails", "cabinet.empty"));
         }
         return this;
     }

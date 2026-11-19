@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui.stage;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.EquipmentPreset;
 import com.vjstb.ledscheme.model.MaskColorPreset;
 import com.vjstb.ledscheme.model.ProjectionSurface;
@@ -64,8 +66,8 @@ public class SurfaceInspectorPanel extends JPanel {
     static final int MIN_RESOLUTION_PX = 1;
     static final int MAX_RESOLUTION_PX = 100_000;
 
-    private static final String EDIT_LABEL = "Параметры проекционной плоскости";
-    private static final String PROJECTORS_LABEL = "Проекторы проекционной плоскости";
+    private static final String EDIT_LABEL = UiText.get("stageSetup", "surface.properties");
+    private static final String PROJECTORS_LABEL = UiText.get("stageSetup", "surface.projectors");
 
     private final AppModel model;
     private final SettingsManager settings;
@@ -74,7 +76,7 @@ public class SurfaceInspectorPanel extends JPanel {
     private boolean syncing;
     private boolean reloadPending;
 
-    private final JLabel emptyLabel = UiKit.muted("Плоскость не выбрана.");
+    private final JLabel emptyLabel = UiKit.muted(UiText.get("stageSetup", "surface.none"));
     private final JPanel content = UiKit.vbox();
     private final JTextField nameField = new JTextField(10);
     private final JSpinner widthSpinner = mmSpinner(ProjectionSurface.DEFAULT_SIZE_MM, MIN_SIZE_MM);
@@ -90,8 +92,7 @@ public class SurfaceInspectorPanel extends JPanel {
     private final JTextArea notesArea = new JTextArea(3, 10);
     private final JPanel projectorsBox = UiKit.vbox();
     private final JLabel projectorsHint = UiKit.muted(
-            "<html>В библиотеке оборудования создайте категорию «" + SurfaceProjector.LIBRARY_CATEGORY
-                    + "» (пресеты с этой подкатегорией станут доступны здесь).</html>");
+            UiText.get("stageSetup", "surface.libraryHint", SurfaceProjector.LIBRARY_CATEGORY));
     private final List<ProjectorRow> rows = new ArrayList<>();
 
     public SurfaceInspectorPanel(AppModel model, SettingsManager settings) {
@@ -144,8 +145,8 @@ public class SurfaceInspectorPanel extends JPanel {
 
     /** «1000×1000 мм · 1080×1080 px» — серая приписка узла дерева проекта. */
     public static String nodeMeta(ProjectionSurface s) {
-        return UiKit.fmt(s.getWidthMm()) + "×" + UiKit.fmt(s.getHeightMm()) + " мм · " + s.getResolutionWidth() + "×"
-                + s.getResolutionHeight() + " px";
+        return UiText.get("stageSetup", "surface.summary", UiKit.fmt(s.getWidthMm()), UiKit.fmt(s.getHeightMm()),
+                s.getResolutionWidth(), s.getResolutionHeight());
     }
 
     /** Подпись узла одной строкой: «название · 1000×1000 мм · 1080×1080 px». */
@@ -204,7 +205,7 @@ public class SurfaceInspectorPanel extends JPanel {
     }
 
     private void buildContent() {
-        nameField.setToolTipText("Название плоскости (в дереве проекта, на схемах, в масках и экспорте).");
+        nameField.setToolTipText(UiText.get("stageSetup", "surface.nameTip"));
         nameField.addActionListener(e -> commitName());
         nameField.addFocusListener(new FocusAdapter() {
             @Override
@@ -212,23 +213,23 @@ public class SurfaceInspectorPanel extends JPanel {
                 commitName();
             }
         });
-        content.add(UiKit.formRow("Название", nameField));
+        content.add(UiKit.formRow(UiText.get("stageSetup", "name"), nameField));
         content.add(UiKit.vgap(10));
 
-        widthSpinner.setToolTipText("Ширина плоскости, мм. От размера считается физический масштаб маски.");
-        heightSpinner.setToolTipText("Высота плоскости, мм.");
-        depthSpinner.setToolTipText("Толщина плиты в 3D-сцене, мм (не меньше 1). На маску не влияет.");
-        content.add(UiKit.formRow("Ширина, мм", widthSpinner));
+        widthSpinner.setToolTipText(UiText.get("stageSetup", "surface.widthTip"));
+        heightSpinner.setToolTipText(UiText.get("stageSetup", "surface.heightTip"));
+        depthSpinner.setToolTipText(UiText.get("stageSetup", "surface.depthTip"));
+        content.add(UiKit.formRow(UiText.get("stageSetup", "surface.width"), widthSpinner));
         content.add(UiKit.vgap());
-        content.add(UiKit.formRow("Высота, мм", heightSpinner));
+        content.add(UiKit.formRow(UiText.get("stageSetup", "surface.height"), heightSpinner));
         content.add(UiKit.vgap());
-        content.add(UiKit.formRow("Глубина (толщина в 3D), мм", depthSpinner));
+        content.add(UiKit.formRow(UiText.get("stageSetup", "surface.depth"), depthSpinner));
         content.add(UiKit.vgap(10));
-        resXSpinner.setToolTipText("Разрешение маски по горизонтали, px.");
-        resYSpinner.setToolTipText("Разрешение маски по вертикали, px.");
-        content.add(UiKit.formRow("Разрешение по X, px", resXSpinner));
+        resXSpinner.setToolTipText(UiText.get("stageSetup", "surface.resXTip"));
+        resYSpinner.setToolTipText(UiText.get("stageSetup", "surface.resYTip"));
+        content.add(UiKit.formRow(UiText.get("stageSetup", "surface.resX"), resXSpinner));
         content.add(UiKit.vgap());
-        content.add(UiKit.formRow("Разрешение по Y, px", resYSpinner));
+        content.add(UiKit.formRow(UiText.get("stageSetup", "surface.resY"), resYSpinner));
         content.add(UiKit.vgap(10));
 
         widthSpinner.addChangeListener(e -> onSizeChanged(widthSpinner, true));
@@ -247,9 +248,9 @@ public class SurfaceInspectorPanel extends JPanel {
         resXSpinner.addChangeListener(e -> onResolutionChanged(resXSpinner, true));
         resYSpinner.addChangeListener(e -> onResolutionChanged(resYSpinner, false));
 
-        backgroundCombo.setToolTipText("Цвет шахматки маски этой плоскости. «Свои цвета…» — две собственные краски.");
+        backgroundCombo.setToolTipText(UiText.get("stageSetup", "surface.maskTip"));
         backgroundCombo.addActionListener(e -> onBackgroundChanged());
-        content.add(UiKit.formRow("Фон маски", backgroundCombo));
+        content.add(UiKit.formRow(UiText.get("stageSetup", "surface.mask"), backgroundCombo));
         colorAButton.addActionListener(e -> pickCustomColor(true));
         colorBButton.addActionListener(e -> pickCustomColor(false));
         customColorsRow.add(colorAButton);
@@ -265,13 +266,13 @@ public class SurfaceInspectorPanel extends JPanel {
                                                           boolean cellHasFocus) {
                 Component c = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                 if (value instanceof ScreenTagColor tag && c instanceof JLabel lbl) {
-                    lbl.setText(tag.getLabel());
+                    lbl.setText(tag.toString());
                     lbl.setIcon(new SwatchIcon(tag.color()));
                 }
                 return c;
             }
         });
-        tagCombo.setToolTipText("Чисто визуальная метка зоны: тонирует плоскость на схеме прерига и в дереве проекта.");
+        tagCombo.setToolTipText(UiText.get("stageSetup", "surface.zoneTip"));
         tagCombo.addActionListener(e -> {
             if (syncing) {
                 return;
@@ -279,7 +280,7 @@ public class SurfaceInspectorPanel extends JPanel {
             ScreenTagColor tag = (ScreenTagColor) tagCombo.getSelectedItem();
             edit(EDIT_LABEL, s -> s.setTagColor(tag), s -> tag != null && tag != s.getTagColor());
         });
-        content.add(UiKit.formRow("Метка (цвет зоны)", tagCombo));
+        content.add(UiKit.formRow(UiText.get("stageSetup", "zone.label"), tagCombo));
         content.add(UiKit.vgap(10));
 
         notesArea.setLineWrap(true);
@@ -290,10 +291,10 @@ public class SurfaceInspectorPanel extends JPanel {
                 commitNotes();
             }
         });
-        content.add(UiKit.formRow("Заметки", new JScrollPane(notesArea)));
+        content.add(UiKit.formRow(UiText.get("stageSetup", "surface.notes"), new JScrollPane(notesArea)));
         content.add(UiKit.vgap(10));
 
-        JLabel projectorsTitle = new JLabel("Проекторы");
+        JLabel projectorsTitle = new JLabel(UiText.get("stageSetup", "projectors"));
         projectorsTitle.setFont(projectorsTitle.getFont().deriveFont(java.awt.Font.BOLD));
         projectorsTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
         content.add(projectorsTitle);
@@ -301,11 +302,9 @@ public class SurfaceInspectorPanel extends JPanel {
         content.add(projectorsBox);
         content.add(projectorsHint);
         content.add(UiKit.vgap(4));
-        JButton add = new JButton("Добавить проектор");
+        JButton add = new JButton(UiText.get("stageSetup", "projector.add"));
         add.setAlignmentX(Component.LEFT_ALIGNMENT);
-        add.setToolTipText("Добавляет строку «проектор + линза + количество». Проекторы берутся из библиотеки"
-                + " оборудования (категория «" + SurfaceProjector.LIBRARY_CATEGORY + "»), линзы — из карт выбранного"
-                + " проектора.");
+        add.setToolTipText(UiText.get("stageSetup", "projector.addTip", SurfaceProjector.LIBRARY_CATEGORY));
         add.addActionListener(e -> addProjector());
         content.add(add);
     }
@@ -415,7 +414,7 @@ public class SurfaceInspectorPanel extends JPanel {
             return;
         }
         Color initial = maskColor(s, first ? 0 : 1);
-        Color picked = UiKit.showColorChooser(this, first ? "Цвет 1 маски" : "Цвет 2 маски", initial, settings,
+        Color picked = UiKit.showColorChooser(this, first ? UiText.get("stageSetup", "mask.first") : UiText.get("stageSetup", "mask.second"), initial, settings,
                 RecentColorsChooserPanel.Channel.MASKS);
         if (picked == null) {
             return;
@@ -492,8 +491,8 @@ public class SurfaceInspectorPanel extends JPanel {
             boolean custom = s.getBackground() == MaskColorPreset.CUSTOM;
             customColorsRow.setVisible(custom);
             if (custom) {
-                styleSwatch(colorAButton, "Цвет 1", maskColor(s, 0));
-                styleSwatch(colorBButton, "Цвет 2", maskColor(s, 1));
+                styleSwatch(colorAButton, UiText.get("stageSetup", "color.first"), maskColor(s, 0));
+                styleSwatch(colorBButton, UiText.get("stageSetup", "color.second"), maskColor(s, 1));
             }
             if (tagCombo.getSelectedItem() != s.getTagColor()) {
                 tagCombo.setSelectedItem(s.getTagColor());
@@ -576,25 +575,24 @@ public class SurfaceInspectorPanel extends JPanel {
             panel.setAlignmentX(Component.LEFT_ALIGNMENT);
             panel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Palette.BORDER),
                     BorderFactory.createEmptyBorder(4, 6, 4, 6)));
-            presetCombo.setPrototypeDisplayValue(new Item(null, "Проектор — длинное название"));
-            lensCombo.setPrototypeDisplayValue(new Item(null, "Линза — длинное название"));
-            presetCombo.setToolTipText("Проектор из библиотеки оборудования (категория «"
-                    + SurfaceProjector.LIBRARY_CATEGORY + "»).");
-            lensCombo.setToolTipText("Линза — одна из карт выбранного проектора в библиотеке.");
-            countSpinner.setToolTipText("Сколько таких проекторов светит на эту плоскость.");
-            panel.add(UiKit.formRow("Проектор", presetCombo));
+            presetCombo.setPrototypeDisplayValue(new Item(null, UiText.get("stageSetup", "projector.prototype")));
+            lensCombo.setPrototypeDisplayValue(new Item(null, UiText.get("stageSetup", "lens.prototype")));
+            presetCombo.setToolTipText(UiText.get("stageSetup", "projector.tip", SurfaceProjector.LIBRARY_CATEGORY));
+            lensCombo.setToolTipText(UiText.get("stageSetup", "lens.tip"));
+            countSpinner.setToolTipText(UiText.get("stageSetup", "projector.quantityTip"));
+            panel.add(UiKit.formRow(UiText.get("stageSetup", "projector"), presetCombo));
             panel.add(UiKit.vgap(4));
-            panel.add(UiKit.formRow("Линза", lensCombo));
+            panel.add(UiKit.formRow(UiText.get("stageSetup", "lens"), lensCombo));
             panel.add(UiKit.vgap(4));
             JPanel countRow = new JPanel(new BorderLayout(6, 0));
             countRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-            JButton remove = new JButton("✕ Удалить");
-            remove.setToolTipText("Убрать этот проектор из списка плоскости.");
+            JButton remove = new JButton(UiText.get("stageSetup", "delete.selected"));
+            remove.setToolTipText(UiText.get("stageSetup", "projector.remove"));
             remove.addActionListener(e -> removeProjector(this));
             countRow.add(countSpinner, BorderLayout.CENTER);
             countRow.add(remove, BorderLayout.EAST);
             countRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, countRow.getPreferredSize().height));
-            panel.add(UiKit.formRow("Количество", countRow));
+            panel.add(UiKit.formRow(UiText.get("stageSetup", "quantity"), countRow));
 
             presetCombo.addActionListener(e -> {
                 if (syncing) {
@@ -627,14 +625,14 @@ public class SurfaceInspectorPanel extends JPanel {
         void load(SurfaceProjector p, List<EquipmentPreset> presets, List<EquipmentPreset> all) {
             // проектор
             List<Item> presetItems = new ArrayList<>();
-            presetItems.add(new Item(null, "— проектор не выбран —"));
+            presetItems.add(new Item(null, UiText.get("stageSetup", "projector.none")));
             boolean found = p.getPresetId() == null;
             for (EquipmentPreset ep : presets) {
                 presetItems.add(new Item(ep.getId(), presetLabel(ep)));
                 found |= ep.getId().equals(p.getPresetId());
             }
             if (!found) {
-                presetItems.add(new Item(p.getPresetId(), "(нет в библиотеке)"));
+                presetItems.add(new Item(p.getPresetId(), UiText.get("stageSetup", "projector.missing")));
             }
             String sig = signature(presetItems);
             if (!sig.equals(presetSig)) {
@@ -645,7 +643,7 @@ public class SurfaceInspectorPanel extends JPanel {
 
             // линза — карты выбранного пресета (он может быть и вне категории «Проекторы», если её переименовали)
             List<Item> lensItems = new ArrayList<>();
-            lensItems.add(new Item(null, "— линза не выбрана —"));
+            lensItems.add(new Item(null, UiText.get("stageSetup", "lens.none")));
             boolean lensFound = p.getLensCardId() == null;
             EquipmentPreset owner = null;
             for (EquipmentPreset ep : all) {
@@ -661,7 +659,7 @@ public class SurfaceInspectorPanel extends JPanel {
                 }
             }
             if (!lensFound) {
-                lensItems.add(new Item(p.getLensCardId(), "(линза не найдена)"));
+                lensItems.add(new Item(p.getLensCardId(), UiText.get("stageSetup", "lens.missing")));
             }
             String lsig = signature(lensItems);
             if (!lsig.equals(lensSig)) {

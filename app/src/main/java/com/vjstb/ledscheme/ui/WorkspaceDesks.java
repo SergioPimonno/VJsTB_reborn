@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -48,12 +50,12 @@ public final class WorkspaceDesks {
 
     public static List<Desk> defaults() {
         List<Desk> d = new ArrayList<>();
-        d.add(new Desk("Экраны", List.of(StageSwitcher.SETUP)));
-        d.add(new Desk("Монтаж", List.of(StageSwitcher.SETUP, StageSwitcher.POWER)));
-        d.add(new Desk("Сигнал", List.of(StageSwitcher.SIGNAL, StageSwitcher.LIBRARIES)));
-        d.add(new Desk("Питание и сигнал", List.of(StageSwitcher.POWER, StageSwitcher.SIGNAL)));
-        d.add(new Desk("Контент", List.of(StageSwitcher.VISUALIZATION, StageSwitcher.SCENE_3D)));
-        d.add(new Desk("Выдача", List.of(StageSwitcher.OUTPUT)));
+        d.add(new Desk(UiText.get("stageNavigation", "desk.screens"), List.of(StageSwitcher.SETUP)));
+        d.add(new Desk(UiText.get("stageNavigation", "desk.installation"), List.of(StageSwitcher.SETUP, StageSwitcher.POWER)));
+        d.add(new Desk(UiText.get("stageNavigation", "stage.signal"), List.of(StageSwitcher.SIGNAL, StageSwitcher.LIBRARIES)));
+        d.add(new Desk(UiText.get("stageNavigation", "desk.wiring"), List.of(StageSwitcher.POWER, StageSwitcher.SIGNAL)));
+        d.add(new Desk(UiText.get("stageNavigation", "desk.content"), List.of(StageSwitcher.VISUALIZATION, StageSwitcher.SCENE_3D)));
+        d.add(new Desk(UiText.get("stageNavigation", "desk.delivery"), List.of(StageSwitcher.OUTPUT)));
         return d;
     }
 
@@ -104,7 +106,7 @@ public final class WorkspaceDesks {
     /** Почему {@code candidate} нельзя добавить на стол с этапами {@code present}, или {@code null}, если можно. */
     public static String conflict(List<String> present, String candidate) {
         if (present.contains(candidate) && !isPinnable(candidate)) {
-            return "Этап «" + candidate + "» уже есть на этом столе";
+            return UiText.get("stageNavigation", "desk.stageInUse", StageSwitcher.displayName(candidate));
         }
         return null;
     }

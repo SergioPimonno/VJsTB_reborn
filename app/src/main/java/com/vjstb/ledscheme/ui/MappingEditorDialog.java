@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ContentCanvas;
 import com.vjstb.ledscheme.model.ContentLayer;
 import com.vjstb.ledscheme.model.ContentMapping;
@@ -66,8 +67,8 @@ public class MappingEditorDialog extends JDialog {
     private final JSpinner wSpin = pct();
     private final JSpinner hSpin = pct();
     private final JComboBox<Integer> rotCombo = new JComboBox<>(new Integer[]{0, 90, 180, 270});
-    private final JCheckBox flipXCheck = new JCheckBox("Зеркало по горизонтали");
-    private final JCheckBox flipYCheck = new JCheckBox("Зеркало по вертикали");
+    private final JCheckBox flipXCheck = new JCheckBox(UiText.get("sceneMediaUi", "mapping.flipX"));
+    private final JCheckBox flipYCheck = new JCheckBox(UiText.get("sceneMediaUi", "mapping.flipY"));
     private final JComboBox<Screen> addCombo = new JComboBox<>();
     /** Единицы размеров и положений вхождений: пиксели кадра маппинга (по умолчанию, как в SMODE) или проценты. */
     private static boolean unitPx = true;
@@ -93,7 +94,7 @@ public class MappingEditorDialog extends JDialog {
     private int selectedRect = -1;
 
     public MappingEditorDialog(Window owner, AppModel model, com.vjstb.ledscheme.settings.SettingsManager settings) {
-        super(owner, "Маппинги контента", ModalityType.MODELESS);
+        super(owner, UiText.get("sceneMediaUi", "mapping.title"), ModalityType.MODELESS);
         this.model = model;
         this.settings = settings;
         setDefaultCloseOperation(HIDE_ON_CLOSE);
@@ -176,25 +177,25 @@ public class MappingEditorDialog extends JDialog {
                 syncView();
             }
         });
-        p.add(new JLabel("Маппинги сцены"), BorderLayout.NORTH);
+        p.add(new JLabel(UiText.get("sceneMediaUi", "mapping.list")), BorderLayout.NORTH);
         p.add(new JScrollPane(list), BorderLayout.CENTER);
 
         JPanel btns = new JPanel(new java.awt.GridLayout(0, 1, 0, 4));
-        JButton direct = new JButton("+ Direct (все экраны целиком)");
-        direct.setToolTipText("Direct: каждый экран из списка показывает весь контент, вписанный по режиму слоя");
+        JButton direct = new JButton(UiText.get("sceneMediaUi", "mapping.addDirect"));
+        direct.setToolTipText(UiText.get("sceneMediaUi", "mapping.directHint"));
         direct.addActionListener(e -> {
             if (model.getCurrentScene() != null) {
                 select(model.addDirectMapping(null));
             }
         });
-        JButton empty = new JButton("+ Feed: пустой");
+        JButton empty = new JButton(UiText.get("sceneMediaUi", "mapping.emptyFeed"));
         empty.addActionListener(e -> {
             if (model.getCurrentScene() != null) {
                 select(model.addContentMapping(null));
             }
         });
-        JButton full = new JButton("+ Feed: все экраны на весь кадр");
-        full.setToolTipText("Каждый экран и плоскость сцены показывает весь кадр контента");
+        JButton full = new JButton(UiText.get("sceneMediaUi", "mapping.fullFeed"));
+        full.setToolTipText(UiText.get("sceneMediaUi", "mapping.fullFeedHint"));
         full.addActionListener(e -> {
             if (model.getCurrentScene() != null) {
                 select(model.addFullFrameMapping(null));
@@ -232,17 +233,17 @@ public class MappingEditorDialog extends JDialog {
     private JPanel buildCenter() {
         JPanel p = new JPanel(new BorderLayout(0, 6));
         JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        top.add(new JLabel("Разрешение маппинга:"));
+        top.add(new JLabel(UiText.get("sceneMediaUi", "mapping.resolutionLabel")));
         top.add(resW);
         top.add(new JLabel("×"));
         top.add(resH);
-        JButton fromCanvas = new JButton("Выровнять по канвасу");
-        fromCanvas.setToolTipText("Взять разрешение опорного канваса");
+        JButton fromCanvas = new JButton(UiText.get("sceneMediaUi", "mapping.matchCanvas"));
+        fromCanvas.setToolTipText(UiText.get("sceneMediaUi", "mapping.matchCanvasHint"));
         fromCanvas.addActionListener(e -> {
             ContentMapping m = list.getSelectedValue();
             ContentCanvas c = referenceCanvas(m);
             if (m != null && c != null) {
-                model.updateContentMapping(m, "Разрешение маппинга", () -> {
+                model.updateContentMapping(m, UiText.get("sceneMediaUi", "mapping.resolution"), () -> {
                     m.setWidthPx(c.getWidthPx());
                     m.setHeightPx(c.getHeightPx());
                 });
@@ -250,15 +251,14 @@ public class MappingEditorDialog extends JDialog {
         });
         top.add(fromCanvas);
         JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        row2.add(new JLabel("Опорный канвас:"));
-        refCombo.setToolTipText("<html>Канвас проекта, маска которого показывается на странице для ориентира.<br>"
-                + "«Без опоры» — просто пустой прямоугольник заданного разрешения. На результат не влияет.</html>");
+        row2.add(new JLabel(UiText.get("sceneMediaUi", "mapping.referenceCanvas")));
+        refCombo.setToolTipText(UiText.get("sceneMediaUi", "mapping.referenceHint"));
         row2.add(refCombo);
-        resW.addChangeListener(e -> editMapping("Разрешение маппинга",
+        resW.addChangeListener(e -> editMapping(UiText.get("sceneMediaUi", "mapping.resolution"),
                 m -> m.setWidthPx(((Number) resW.getValue()).intValue())));
-        resH.addChangeListener(e -> editMapping("Разрешение маппинга",
+        resH.addChangeListener(e -> editMapping(UiText.get("sceneMediaUi", "mapping.resolution"),
                 m -> m.setHeightPx(((Number) resH.getValue()).intValue())));
-        refCombo.addActionListener(e -> editMapping("Опора маппинга", m -> {
+        refCombo.addActionListener(e -> editMapping(UiText.get("sceneMediaUi", "mapping.reference"), m -> {
             Ref r = (Ref) refCombo.getSelectedItem();
             m.setReferenceId(r != null ? r.id() : null);
         }));
@@ -270,43 +270,43 @@ public class MappingEditorDialog extends JDialog {
         hint.setForeground(Palette.MUTED);
         JPanel south = new JPanel(new BorderLayout(0, 4));
         JPanel viewRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        JButton fit = new JButton("Вписать");
-        fit.setToolTipText("Показать страницу целиком (клавиша F)");
+        JButton fit = new JButton(UiText.get("sceneMediaUi", "mapping.fit"));
+        fit.setToolTipText(UiText.get("sceneMediaUi", "mapping.fitHint"));
         fit.addActionListener(e -> canvas.fit());
         JButton one = new JButton("1:1");
-        one.setToolTipText("Один пиксель маппинга — один пиксель экрана");
+        one.setToolTipText(UiText.get("sceneMediaUi", "mapping.actualSizeHint"));
         one.addActionListener(e -> canvas.oneToOne());
         viewRow.add(fit);
         viewRow.add(one);
-        viewRow.add(new JLabel("Колесо — масштаб, СКМ или ПКМ — сдвиг, Delete — удалить, стрелки — на 1 px (Shift — 10), Ctrl+D — дубль"));
+        viewRow.add(new JLabel(UiText.get("sceneMediaUi", "mapping.shortcuts")));
         JPanel rowsPanel = new JPanel(new BorderLayout(0, 4));
         rowsPanel.add(viewRow, BorderLayout.NORTH);
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        row.add(new JLabel("Добавить:"));
+        row.add(new JLabel(UiText.get("sceneMediaUi", "mapping.addLabel")));
         addCombo.setRenderer(screenRenderer());
         row.add(addCombo);
-        JButton add = new JButton("+ Вхождение");
+        JButton add = new JButton(UiText.get("sceneMediaUi", "mapping.addRegion"));
         add.addActionListener(e -> {
             ContentMapping m = list.getSelectedValue();
             Screen s = (Screen) addCombo.getSelectedItem();
             if (m != null && s != null) {
-                model.updateContentMapping(m, "Вхождение в маппинг", () -> m.getRects().add(new MappingRect(s.getId(), 0, 0, 1, 1)));
+                model.updateContentMapping(m, UiText.get("sceneMediaUi", "mapping.region"), () -> m.getRects().add(new MappingRect(s.getId(), 0, 0, 1, 1)));
                 selectedRect = m.getRects().size() - 1;
             }
         });
         row.add(add);
-        JButton dupRect = new JButton("Дублировать");
+        JButton dupRect = new JButton(UiText.get("sceneMediaUi", "mapping.duplicateRegion"));
         dupRect.addActionListener(e -> duplicateRect());
         row.add(dupRect);
-        JButton delRect = new JButton("Убрать вхождение");
+        JButton delRect = new JButton(UiText.get("sceneMediaUi", "mapping.removeRegion"));
         delRect.addActionListener(e -> deleteRect());
         row.add(delRect);
         JPanel layouts = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        layouts.add(new JLabel("Разложить все экраны:"));
-        layouts.add(layoutButton("Все на весь кадр", 0));
-        layouts.add(layoutButton("В ряд", 1));
-        layouts.add(layoutButton("В столбец", 2));
-        layouts.add(layoutButton("Сеткой", 3));
+        layouts.add(new JLabel(UiText.get("sceneMediaUi", "mapping.layoutAll")));
+        layouts.add(layoutButton(UiText.get("sceneMediaUi", "mapping.fullFrameAll"), 0));
+        layouts.add(layoutButton(UiText.get("sceneMediaUi", "mapping.row"), 1));
+        layouts.add(layoutButton(UiText.get("sceneMediaUi", "mapping.column"), 2));
+        layouts.add(layoutButton(UiText.get("sceneMediaUi", "mapping.grid"), 3));
         rowsPanel.add(row, BorderLayout.CENTER);
         south.add(rowsPanel, BorderLayout.NORTH);
         south.add(layouts, BorderLayout.CENTER);
@@ -317,7 +317,7 @@ public class MappingEditorDialog extends JDialog {
 
     private JButton layoutButton(String text, int kind) {
         JButton b = new JButton(text);
-        b.setToolTipText("Заменяет вхождения маппинга: по одному на каждый экран и плоскость сцены, по порядку списка");
+        b.setToolTipText(UiText.get("sceneMediaUi", "mapping.arrangeHint"));
         b.addActionListener(e -> autoLayout(kind));
         return b;
     }
@@ -325,31 +325,31 @@ public class MappingEditorDialog extends JDialog {
     private JPanel buildRight() {
         JPanel p = UiKit.vbox();
         p.setPreferredSize(new Dimension(260, 100));
-        p.add(new JLabel("Выбранное вхождение"));
+        p.add(new JLabel(UiText.get("sceneMediaUi", "mapping.selectedRegion")));
         screenCombo.setRenderer(screenRenderer());
-        p.add(UiKit.formRow("Экран", screenCombo));
-        unitCombo.setToolTipText("Единицы положения и размера: пиксели кадра маппинга или проценты кадра");
-        p.add(UiKit.formRow("Единицы", unitCombo));
+        p.add(UiKit.formRow(UiText.get("sceneMediaUi", "mapping.screen"), screenCombo));
+        unitCombo.setToolTipText(UiText.get("sceneMediaUi", "mapping.unitsHint"));
+        p.add(UiKit.formRow(UiText.get("sceneMediaUi", "mapping.units"), unitCombo));
         p.add(UiKit.formRow("X", xSpin));
         p.add(UiKit.formRow("Y", ySpin));
-        p.add(UiKit.formRow("Ширина", wSpin));
-        p.add(UiKit.formRow("Высота", hSpin));
-        p.add(UiKit.formRow("Поворот, °", rotCombo));
+        p.add(UiKit.formRow(UiText.get("sceneMediaUi", "mapping.width"), wSpin));
+        p.add(UiKit.formRow(UiText.get("sceneMediaUi", "mapping.height"), hSpin));
+        p.add(UiKit.formRow(UiText.get("sceneMediaUi", "mapping.rotationDegrees"), rotCombo));
         p.add(flipXCheck);
         p.add(flipYCheck);
-        screenCombo.addActionListener(e -> editRect("Экран вхождения", r -> {
+        screenCombo.addActionListener(e -> editRect(UiText.get("sceneMediaUi", "mapping.regionScreen"), r -> {
             Screen s = (Screen) screenCombo.getSelectedItem();
             if (s != null) {
                 r.setScreenId(s.getId());
             }
         }));
-        xSpin.addChangeListener(e -> editRect("Участок маппинга", r -> r.setX(fromUi(xSpin, true))));
-        ySpin.addChangeListener(e -> editRect("Участок маппинга", r -> r.setY(fromUi(ySpin, false))));
-        wSpin.addChangeListener(e -> editRect("Участок маппинга", r -> r.setW(Math.max(MIN_SIZE, fromUi(wSpin, true)))));
-        hSpin.addChangeListener(e -> editRect("Участок маппинга", r -> r.setH(Math.max(MIN_SIZE, fromUi(hSpin, false)))));
-        rotCombo.addActionListener(e -> editRect("Поворот вхождения", r -> r.setRotation((Integer) rotCombo.getSelectedItem())));
-        flipXCheck.addActionListener(e -> editRect("Зеркало вхождения", r -> r.setFlipX(flipXCheck.isSelected())));
-        flipYCheck.addActionListener(e -> editRect("Зеркало вхождения", r -> r.setFlipY(flipYCheck.isSelected())));
+        xSpin.addChangeListener(e -> editRect(UiText.get("sceneMediaUi", "mapping.bounds"), r -> r.setX(fromUi(xSpin, true))));
+        ySpin.addChangeListener(e -> editRect(UiText.get("sceneMediaUi", "mapping.bounds"), r -> r.setY(fromUi(ySpin, false))));
+        wSpin.addChangeListener(e -> editRect(UiText.get("sceneMediaUi", "mapping.bounds"), r -> r.setW(Math.max(MIN_SIZE, fromUi(wSpin, true)))));
+        hSpin.addChangeListener(e -> editRect(UiText.get("sceneMediaUi", "mapping.bounds"), r -> r.setH(Math.max(MIN_SIZE, fromUi(hSpin, false)))));
+        rotCombo.addActionListener(e -> editRect(UiText.get("sceneMediaUi", "mapping.rotate"), r -> r.setRotation((Integer) rotCombo.getSelectedItem())));
+        flipXCheck.addActionListener(e -> editRect(UiText.get("sceneMediaUi", "mapping.flip"), r -> r.setFlipX(flipXCheck.isSelected())));
+        flipYCheck.addActionListener(e -> editRect(UiText.get("sceneMediaUi", "mapping.flip"), r -> r.setFlipY(flipYCheck.isSelected())));
         return p;
     }
 
@@ -419,7 +419,7 @@ public class MappingEditorDialog extends JDialog {
         MappingRect r = currentRect();
         ContentMapping m = list.getSelectedValue();
         if (r != null) {
-            model.updateContentMapping(m, "Копия вхождения", () -> m.getRects().add(r.copy()));
+            model.updateContentMapping(m, UiText.get("sceneMediaUi", "mapping.copyRegion"), () -> m.getRects().add(r.copy()));
             selectedRect = m.getRects().size() - 1;
             syncView();
         }
@@ -429,7 +429,7 @@ public class MappingEditorDialog extends JDialog {
         MappingRect r = currentRect();
         ContentMapping m = list.getSelectedValue();
         if (r != null) {
-            model.updateContentMapping(m, "Убрать вхождение", () -> m.getRects().remove(r));
+            model.updateContentMapping(m, UiText.get("sceneMediaUi", "mapping.removeRegion"), () -> m.getRects().remove(r));
             selectedRect = -1;
             syncView();
         }
@@ -442,14 +442,14 @@ public class MappingEditorDialog extends JDialog {
         if (r == null || m == null || m.getType() != com.vjstb.ledscheme.model.MappingType.FEED) {
             return;
         }
-        model.updateContentMapping(m, "Сдвиг вхождения", () -> {
+        model.updateContentMapping(m, UiText.get("sceneMediaUi", "mapping.nudge"), () -> {
             r.setX(r.getX() + dxPx / (double) Math.max(1, m.getWidthPx()));
             r.setY(r.getY() + dyPx / (double) Math.max(1, m.getHeightPx()));
         });
     }
 
     private void rotateRect() {
-        editRectNow("Поворот вхождения", r -> r.setRotation(r.getRotation() + 90));
+        editRectNow(UiText.get("sceneMediaUi", "mapping.rotate"), r -> r.setRotation(r.getRotation() + 90));
     }
 
     private void editRectNow(String label, Consumer<MappingRect> change) {
@@ -464,19 +464,19 @@ public class MappingEditorDialog extends JDialog {
     private javax.swing.JPopupMenu mappingPopup() {
         javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
         ContentMapping m = list.getSelectedValue();
-        addItem(menu, "Копия", () -> {
+        addItem(menu, UiText.get("sceneMediaUi", "mapping.duplicateMapping"), () -> {
             if (m != null) {
                 select(model.duplicateContentMapping(m));
             }
         });
-        addItem(menu, "Имя", () -> {
-            String name = m != null ? JOptionPane.showInputDialog(this, "Название маппинга", m.getName()) : null;
+        addItem(menu, UiText.get("sceneMediaUi", "mapping.rename"), () -> {
+            String name = m != null ? JOptionPane.showInputDialog(this, UiText.get("sceneMediaUi", "mapping.namePrompt"), m.getName()) : null;
             if (name != null && !name.isBlank()) {
-                model.updateContentMapping(m, "Имя маппинга", () -> m.setName(name.trim()));
+                model.updateContentMapping(m, UiText.get("sceneMediaUi", "mapping.name"), () -> m.setName(name.trim()));
             }
         });
         menu.addSeparator();
-        addItem(menu, "Удалить маппинг", () -> {
+        addItem(menu, UiText.get("sceneMediaUi", "mapping.delete"), () -> {
             if (m != null) {
                 model.deleteContentMapping(m);
             }
@@ -487,18 +487,18 @@ public class MappingEditorDialog extends JDialog {
     /** Меню вхождения (на странице и в списке): дубль, удаление, поворот, зеркала. */
     private javax.swing.JPopupMenu rectPopup() {
         javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
-        addItem(menu, "Дублировать (Ctrl+D)", this::duplicateRect);
-        addItem(menu, "Повернуть на 90° (R)", this::rotateRect);
-        addItem(menu, "Зеркало по горизонтали", () -> editRectNow("Зеркало вхождения", r -> r.setFlipX(!r.isFlipX())));
-        addItem(menu, "Зеркало по вертикали", () -> editRectNow("Зеркало вхождения", r -> r.setFlipY(!r.isFlipY())));
-        addItem(menu, "На весь кадр", () -> editRectNow("Вхождение на весь кадр", r -> {
+        addItem(menu, UiText.get("sceneMediaUi", "mapping.duplicateShortcut"), this::duplicateRect);
+        addItem(menu, UiText.get("sceneMediaUi", "mapping.rotateShortcut"), this::rotateRect);
+        addItem(menu, UiText.get("sceneMediaUi", "mapping.flipX"), () -> editRectNow(UiText.get("sceneMediaUi", "mapping.flip"), r -> r.setFlipX(!r.isFlipX())));
+        addItem(menu, UiText.get("sceneMediaUi", "mapping.flipY"), () -> editRectNow(UiText.get("sceneMediaUi", "mapping.flip"), r -> r.setFlipY(!r.isFlipY())));
+        addItem(menu, UiText.get("sceneMediaUi", "mapping.fullFrame"), () -> editRectNow(UiText.get("sceneMediaUi", "mapping.expand"), r -> {
             r.setX(0);
             r.setY(0);
             r.setW(1);
             r.setH(1);
         }));
         menu.addSeparator();
-        addItem(menu, "Удалить (Delete)", this::deleteRect);
+        addItem(menu, UiText.get("sceneMediaUi", "mapping.deleteShortcut"), this::deleteRect);
         return menu;
     }
 
@@ -511,7 +511,7 @@ public class MappingEditorDialog extends JDialog {
     /** Нижняя половина окна: список вхождений выбранного маппинга. */
     private JPanel buildOccurrences() {
         JPanel p = new JPanel(new BorderLayout(0, 4));
-        p.add(new JLabel("Вхождения маппинга (порядок списка — порядок наложения)"), BorderLayout.NORTH);
+        p.add(new JLabel(UiText.get("sceneMediaUi", "mapping.regions")), BorderLayout.NORTH);
         occTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         occTable.setFillsViewportHeight(true);
         occTable.setRowHeight(22);
@@ -581,7 +581,11 @@ public class MappingEditorDialog extends JDialog {
 
     /** Таблица вхождений выбранного маппинга: экран, положение и размер в выбранных единицах, поворот, зеркала. */
     private final class OccurrencesModel extends javax.swing.table.AbstractTableModel {
-        private final String[] cols = {"№", "Экран", "X", "Y", "Ширина", "Высота", "Поворот", "Зеркало"};
+        private final String[] cols = {
+                "№", UiText.get("sceneMediaUi", "mapping.screen"), "X", "Y",
+                UiText.get("sceneMediaUi", "mapping.width"), UiText.get("sceneMediaUi", "mapping.height"),
+                UiText.get("sceneMediaUi", "mapping.rotation"), UiText.get("sceneMediaUi", "mapping.mirror")
+        };
 
         private java.util.List<MappingRect> rects() {
             ContentMapping m = list.getSelectedValue();
@@ -725,11 +729,11 @@ public class MappingEditorDialog extends JDialog {
                 Scene sc = model.getCurrentScene();
                 if (sc != null) {
                     for (ContentCanvas c : sc.getCanvases()) {
-                        refCombo.addItem(new Ref(c.getId(), "канвас " + c.getName()));
+                        refCombo.addItem(new Ref(c.getId(), UiText.get("sceneMediaUi", "mapping.canvasName", c.getName())));
                     }
                 }
-                refCombo.addItem(new Ref(ContentMapping.REFERENCE_FILE, "файл слоя"));
-                refCombo.addItem(new Ref(ContentMapping.REFERENCE_NONE, "без опоры (пустой прямоугольник)"));
+                refCombo.addItem(new Ref(ContentMapping.REFERENCE_FILE, UiText.get("sceneMediaUi", "mapping.layerFile")));
+                refCombo.addItem(new Ref(ContentMapping.REFERENCE_NONE, UiText.get("sceneMediaUi", "mapping.noReference")));
                 ContentCanvas rc = referenceCanvas(m);
                 String want = rc != null ? rc.getId() : m.getReferenceId() != null ? m.getReferenceId()
                         : ContentMapping.REFERENCE_NONE;
@@ -768,10 +772,8 @@ public class MappingEditorDialog extends JDialog {
         } finally {
             syncing = false;
         }
-        hint.setText(m == null ? "Создайте маппинг слева"
-                : "Перетаскивайте прямоугольники и их углы; колесо — масштаб, СКМ/ПКМ — сдвиг; Shift при переносе — прилипание к краям и соседям, "
-                + "Shift при растяжении — сохранить пропорции. "
-                + "Слой выбирает маппинг в панели слоёв (проекция «По маппингу»).");
+        hint.setText(m == null ? UiText.get("sceneMediaUi", "mapping.empty")
+                : UiText.get("sceneMediaUi", "mapping.editHint"));
     }
 
     /** Опорное изображение страницы: маска опорного канваса (по умолчанию первый канвас), кадр файла слоя или ничего. */
@@ -838,7 +840,7 @@ public class MappingEditorDialog extends JDialog {
         }
         int cols = kind == 1 ? n : kind == 2 ? 1 : kind == 3 ? (int) Math.ceil(Math.sqrt(n)) : 1;
         int rows = kind == 1 ? 1 : kind == 2 ? n : kind == 3 ? (int) Math.ceil(n / (double) cols) : 1;
-        model.updateContentMapping(m, "Раскладка маппинга", () -> {
+        model.updateContentMapping(m, UiText.get("sceneMediaUi", "mapping.arrange"), () -> {
             List<MappingRect> rects = new ArrayList<>();
             for (int i = 0; i < n; i++) {
                 if (kind == 0) {
@@ -1004,7 +1006,7 @@ public class MappingEditorDialog extends JDialog {
                 g.setColor(Palette.BG);
                 g.fillRect(0, 0, getWidth(), getHeight());
                 g.setColor(Color.WHITE);
-                g.drawString("Direct-маппинг: каждый экран из списка показывает весь контент целиком", 16, 24);
+                g.drawString(UiText.get("sceneMediaUi", "mapping.directHelp"), 16, 24);
                 g.setFont(getFont().deriveFont(Font.PLAIN, 12f));
                 for (int i = 0; i < mapping.getRects().size(); i++) {
                     int y = DIRECT_TOP + i * DIRECT_ROW;
@@ -1250,7 +1252,7 @@ public class MappingEditorDialog extends JDialog {
                 r.setY(sy);
                 r.setW(sw);
                 r.setH(sh);
-                model.updateContentMapping(m, dragMode == 1 ? "Перенос вхождения" : "Размер вхождения", () -> {
+                model.updateContentMapping(m, dragMode == 1 ? UiText.get("sceneMediaUi", "mapping.move") : UiText.get("sceneMediaUi", "mapping.resize"), () -> {
                     r.setX(fx);
                     r.setY(fy);
                     r.setW(fw);

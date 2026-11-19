@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.AppInfo;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.service.Modules;
@@ -34,45 +35,45 @@ public final class AppCommands {
     public static List<Command> build(JFrame owner, AppModel model, SettingsManager settings, Consumer<String> goStage,
                                       List<String> stageIds) {
         List<Command> c = new ArrayList<>();
-        c.add(new Command("undo", "Отменить действие", "Правка", null, model::undo));
-        c.add(new Command("settings", "Настройки", "Настройки", null, () -> SettingsDialog.open(owner, settings, null)));
-        c.add(new Command("hotkeys", "Горячие клавиши", "Настройки", null, () -> new HotkeysDialog(owner, settings).setVisible(true)));
-        c.add(new Command("modules", "Модули", "Настройки", null, () -> new ModulesDialog(owner).setVisible(true)));
-        c.add(new Command("look", "Цвета, шрифт и профили", "Персонализация", null,
+        c.add(new Command("undo", UiText.get("mainMenus", "undo"), UiText.get("mainMenus", "edit"), null, model::undo));
+        c.add(new Command("settings", UiText.get("mainMenus", "settings"), UiText.get("mainMenus", "settings"), null, () -> SettingsDialog.open(owner, settings, null)));
+        c.add(new Command("hotkeys", UiText.get("mainMenus", "hotkeys"), UiText.get("mainMenus", "settings"), null, () -> new HotkeysDialog(owner, settings).setVisible(true)));
+        c.add(new Command("modules", UiText.get("mainMenus", "modules"), UiText.get("mainMenus", "settings"), null, () -> new ModulesDialog(owner).setVisible(true)));
+        c.add(new Command("look", UiText.get("mainMenus", "appearance"), UiText.get("mainMenus", "personalize"), null,
                 () -> SettingsDialog.open(owner, settings, SettingsDialog.LOOK)));
 
-        c.add(new Command("sync", "Синхронизировать библиотеку", "База данных", null,
+        c.add(new Command("sync", UiText.get("mainMenus", "sync"), UiText.get("mainMenus", "database"), null,
                 () -> LibrarySyncDialog.show(owner, model, settings)));
-        c.add(new Command("archive", "Архив проектов", "База данных", null,
+        c.add(new Command("archive", UiText.get("mainMenus", "archive"), UiText.get("mainMenus", "database"), null,
                 () -> LocalArchiveDialog.show(owner, model, settings)));
-        c.add(new Command("cloud", "Облачные проекты", "База данных", null,
+        c.add(new Command("cloud", UiText.get("mainMenus", "cloud"), UiText.get("mainMenus", "database"), null,
                 () -> CloudProjectsDialog.show(owner, model, settings)));
-        c.add(new Command("moderation", "Модерация предложений", "База данных", null,
+        c.add(new Command("moderation", UiText.get("mainMenus", "moderation"), UiText.get("mainMenus", "database"), null,
                 () -> ModerationDialog.show(owner, settings)));
-        c.add(new Command("account", "Аккаунт", "База данных", null, () -> AccountDialog.show(owner, settings,
+        c.add(new Command("account", UiText.get("mainMenus", "account"), UiText.get("mainMenus", "database"), null, () -> AccountDialog.show(owner, settings,
                 () -> com.vjstb.ledscheme.sync.LibrarySync.runInBackground(model, settings, null))));
-        c.add(new Command("cabcfg", "Скачать конфиг приёмной карты", "База данных", Modules.RECEIVERS,
+        c.add(new Command("cabcfg", UiText.get("mainMenus", "receiverConfig"), UiText.get("mainMenus", "database"), Modules.RECEIVERS,
                 () -> CabinetConfigPickerDialog.show(owner, model, settings)));
 
-        c.add(new Command("novalct", "Экспорт NovaLCT для контроллера", "Инструменты", null,
+        c.add(new Command("novalct", UiText.get("mainMenus", "nova"), UiText.get("mainMenus", "tools"), null,
                 () -> NovaLctControllerExportDialog.showExportFlow(owner, model, settings)));
-        c.add(new Command("vtiming", "Калькулятор видеотайминга", "Инструменты", null,
+        c.add(new Command("vtiming", UiText.get("mainMenus", "timing"), UiText.get("mainMenus", "tools"), null,
                 () -> new VideoTimingCalculatorDialog(owner).setVisible(true)));
-        c.add(new Command("vehicle", "Калькулятор транспорта", "Инструменты", Modules.VEHICLE,
+        c.add(new Command("vehicle", UiText.get("mainMenus", "transport"), UiText.get("mainMenus", "tools"), Modules.VEHICLE,
                 () -> new VehicleCalculatorDialog(owner, model, settings).setVisible(true)));
-        c.add(new Command("planner", "Планер пультовой", "Инструменты", Modules.PLANNER,
+        c.add(new Command("planner", UiText.get("mainMenus", "planner"), UiText.get("mainMenus", "tools"), Modules.PLANNER,
                 () -> ControlRoomPlannerDialog.showWindow(owner, model, settings)));
 
-        c.add(new Command("guide", "Руководство", "О программе", null, () -> new GuideDialog(owner, model).setVisible(true)));
-        c.add(new Command("welcome", "Показать приветствие снова", "О программе", null,
+        c.add(new Command("guide", UiText.get("mainMenus", "guide"), UiText.get("mainMenus", "about"), null, () -> new GuideDialog(owner, model).setVisible(true)));
+        c.add(new Command("welcome", UiText.get("mainMenus", "welcome"), UiText.get("mainMenus", "about"), null,
                 () -> new OnboardingDialog(owner, model, settings).setVisible(true)));
-        c.add(new Command("bug", "Сообщить о баге", "О программе", null, () -> UiKit.openUrl(owner, AppInfo.NEW_ISSUE_URL)));
-        c.add(new Command("chat", "Чат поддержки (Telegram)", "О программе", null,
+        c.add(new Command("bug", UiText.get("mainMenus", "bug"), UiText.get("mainMenus", "about"), null, () -> UiKit.openUrl(owner, AppInfo.NEW_ISSUE_URL)));
+        c.add(new Command("chat", UiText.get("mainMenus", "support"), UiText.get("mainMenus", "about"), null,
                 () -> UiKit.openUrl(owner, AppInfo.SUPPORT_CHAT_URL)));
-        c.add(new Command("update", "Обновить версию", "О программе", null, () -> UpdateDialog.show(owner, settings)));
+        c.add(new Command("update", UiText.get("mainMenus", "update"), UiText.get("mainMenus", "about"), null, () -> UpdateDialog.show(owner, settings)));
 
         for (String stage : stageIds) {
-            c.add(new Command("stage:" + stage, "Перейти: " + stage, "Этапы", null, () -> goStage.accept(stage)));
+            c.add(new Command("stage:" + stage, UiText.get("mainMenus", "stage.go", StageSwitcher.displayName(stage)), UiText.get("mainMenus", "stages"), null, () -> goStage.accept(stage)));
         }
         c.removeIf(x -> !x.available());
         return c;

@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.Screen;
 import java.util.ArrayList;
@@ -21,23 +23,23 @@ public final class ChainPatterns {
     }
 
     public enum Pattern {
-        TOP_LEFT_HORIZONTAL("Слева-сверху, по строкам"),
-        TOP_LEFT_VERTICAL("Слева-сверху, по столбцам"),
-        TOP_RIGHT_HORIZONTAL("Справа-сверху, по строкам"),
-        TOP_RIGHT_VERTICAL("Справа-сверху, по столбцам"),
-        BOTTOM_LEFT_HORIZONTAL("Слева-снизу, по строкам"),
-        BOTTOM_LEFT_VERTICAL("Слева-снизу, по столбцам"),
-        BOTTOM_RIGHT_HORIZONTAL("Справа-снизу, по строкам"),
-        BOTTOM_RIGHT_VERTICAL("Справа-снизу, по столбцам");
+        TOP_LEFT_HORIZONTAL("pattern.topLeftRows"),
+        TOP_LEFT_VERTICAL("pattern.topLeftColumns"),
+        TOP_RIGHT_HORIZONTAL("pattern.topRightRows"),
+        TOP_RIGHT_VERTICAL("pattern.topRightColumns"),
+        BOTTOM_LEFT_HORIZONTAL("pattern.bottomLeftRows"),
+        BOTTOM_LEFT_VERTICAL("pattern.bottomLeftColumns"),
+        BOTTOM_RIGHT_HORIZONTAL("pattern.bottomRightRows"),
+        BOTTOM_RIGHT_VERTICAL("pattern.bottomRightColumns");
 
-        private final String label;
+        private final String labelKey;
 
-        Pattern(String label) {
-            this.label = label;
+        Pattern(String labelKey) {
+            this.labelKey = labelKey;
         }
 
         public String getLabel() {
-            return label;
+            return UiText.get("stageDetails", labelKey);
         }
 
         boolean startBottom() {

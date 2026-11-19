@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.service.AppModel;
 import java.awt.AWTEvent;
@@ -163,7 +165,7 @@ final class WorkspaceShell {
         }
         desks.removeIf(d -> d.stages().isEmpty());
         if (desks.isEmpty()) {
-            desks.add(new WorkspaceDesks.Desk("Экраны", List.of(available.get(0))));
+            desks.add(new WorkspaceDesks.Desk(UiText.get("stageNavigation", "desk.screens"), List.of(available.get(0))));
         }
     }
 
@@ -334,8 +336,7 @@ final class WorkspaceShell {
                 // этот экран уже открыт в другой панели того же этапа: возвращаем выбор
                 SwingUtilities.invokeLater(() -> {
                     selectPinnedScreen(f.panel);
-                    JOptionPane.showMessageDialog(root, "Экран «" + cur.getName() + "» уже открыт в другой панели этапа «"
-                            + f.stage + "»");
+                    JOptionPane.showMessageDialog(root, UiText.get("stageNavigation", "desk.screenInUse", cur.getName(), StageSwitcher.displayName(f.stage)));
                 });
                 return;
             }
@@ -365,12 +366,12 @@ final class WorkspaceShell {
             group.add(b);
             tabBar.add(b);
         }
-        JButton addDesk = new JButton("Стол", ShellIcons.of("plus", 14));
+        JButton addDesk = new JButton(UiText.get("stageNavigation", "desk.add"), ShellIcons.of("plus", 14));
         addDesk.putClientProperty("JButton.buttonType", "toolBarButton");
-        addDesk.setToolTipText("Новый стол из текущей раскладки");
+        addDesk.setToolTipText(UiText.get("stageNavigation", "desk.cloneTip"));
         addDesk.setFocusable(false);
         addDesk.addActionListener(e -> {
-            desks.add(new WorkspaceDesks.Desk("Стол " + (desks.size() + 1), desk().stages()));
+            desks.add(new WorkspaceDesks.Desk(UiText.get("stageNavigation", "desk.newName", (desks.size() + 1)), desk().stages()));
             persist.accept(desks);
             selectDesk(desks.size() - 1);
         });
@@ -381,16 +382,16 @@ final class WorkspaceShell {
 
     private JPopupMenu deskMenu(int idx) {
         JPopupMenu m = new JPopupMenu();
-        JMenuItem rename = new JMenuItem("Переименовать стол");
+        JMenuItem rename = new JMenuItem(UiText.get("stageNavigation", "desk.rename"));
         rename.addActionListener(e -> {
-            String name = JOptionPane.showInputDialog(root, "Название стола:", desks.get(idx).name());
+            String name = JOptionPane.showInputDialog(root, UiText.get("stageNavigation", "desk.name"), desks.get(idx).name());
             if (name != null && !name.isBlank()) {
                 desks.get(idx).rename(name.trim());
                 persist.accept(desks);
                 rebuildTabs();
             }
         });
-        JMenuItem delete = new JMenuItem("Удалить стол");
+        JMenuItem delete = new JMenuItem(UiText.get("stageNavigation", "desk.delete"));
         delete.setEnabled(desks.size() > 1);
         delete.addActionListener(e -> {
             desks.remove(idx);
@@ -404,7 +405,7 @@ final class WorkspaceShell {
 
     private void addPane() {
         if (desk().stages().size() >= WorkspaceDesks.MAX_PANES) {
-            JOptionPane.showMessageDialog(root, "На столе не больше " + WorkspaceDesks.MAX_PANES + " панелей");
+            JOptionPane.showMessageDialog(root, UiText.get("stageNavigation", "desk.limit", WorkspaceDesks.MAX_PANES));
             return;
         }
         // сначала новый этап, затем второй экземпляр закрепляемого этапа с ещё не открытым экраном
@@ -420,7 +421,7 @@ final class WorkspaceShell {
                 return;
             }
         }
-        JOptionPane.showMessageDialog(root, "Свободных этапов и экранов для этого стола нет");
+        JOptionPane.showMessageDialog(root, UiText.get("stageNavigation", "desk.noStages"));
     }
 
     private void addStage(String stage) {
@@ -460,7 +461,7 @@ final class WorkspaceShell {
             return;
         }
         if (dup >= 0 && others.stream().filter(stage::equals).count() >= sceneScreens().size()) {
-            JOptionPane.showMessageDialog(root, "Свободных экранов для ещё одной панели этапа «" + stage + "» нет");
+            JOptionPane.showMessageDialog(root, UiText.get("stageNavigation", "desk.noScreens", StageSwitcher.displayName(stage)));
             rebuildBody();
             return;
         }
@@ -520,14 +521,14 @@ final class WorkspaceShell {
     }
 
     private JComponent addPaneButton() {
-        JButton b = new JButton("Панель", ShellIcons.of("plus", 20));
+        JButton b = new JButton(UiText.get("stageNavigation", "desk.panel"), ShellIcons.of("plus", 20));
         b.setVerticalTextPosition(JButton.BOTTOM);
         b.setHorizontalTextPosition(JButton.CENTER);
         b.setIconTextGap(6);
         b.setFocusable(false);
         b.setContentAreaFilled(false);
         b.setBorder(new DashedBorder(borderColor()));
-        b.setToolTipText("Добавить на стол ещё одну панель с этапом рядом (для «Питания» и «Сигнала» можно ещё раз, с другим экраном)");
+        b.setToolTipText(UiText.get("stageNavigation", "desk.panelTip"));
         b.addActionListener(e -> addPane());
         JPanel wrap = new JPanel(new BorderLayout());
         wrap.setOpaque(false);
@@ -599,6 +600,15 @@ final class WorkspaceShell {
 
         void build() {
             JComboBox<String> combo = new JComboBox<>(available.toArray(new String[0]));
+            combo.setRenderer(new javax.swing.DefaultListCellRenderer() {
+                @Override
+                public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> list, Object value,
+                        int index, boolean selected, boolean focused) {
+                    super.getListCellRendererComponent(list, value, index, selected, focused);
+                    if (value instanceof String id) setText(StageSwitcher.displayName(id));
+                    return this;
+                }
+            });
             combo.setSelectedItem(stage);
             combo.setFocusable(false);
             combo.addActionListener(e -> {
@@ -612,12 +622,12 @@ final class WorkspaceShell {
                     + String.format("%06x", Palette.PANEL.getRGB() & 0xFFFFFF) + "; font:bold");
             JButton close = new JButton(ShellIcons.of("x", 14));
             close.putClientProperty("JButton.buttonType", "toolBarButton");
-            close.setToolTipText("Закрыть панель");
+            close.setToolTipText(UiText.get("stageNavigation", "desk.closePanel"));
             close.setFocusable(false);
             close.setEnabled(desk().stages().size() > 1);
             close.addActionListener(e -> closePane(panes.indexOf(this)));
             screenCombo.setFocusable(false);
-            screenCombo.setToolTipText("Экран этой панели; уже открытые в других панелях этого этапа недоступны");
+            screenCombo.setToolTipText(UiText.get("stageNavigation", "desk.screenTip"));
             screenCombo.addActionListener(e -> {
                 if (fillingScreens || screenCombo.getSelectedItem() == null) {
                     return;

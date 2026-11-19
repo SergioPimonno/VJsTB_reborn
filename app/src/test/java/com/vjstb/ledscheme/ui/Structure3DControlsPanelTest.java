@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.model.ScreenCurveType;
@@ -142,6 +143,18 @@ class Structure3DControlsPanelTest {
             p.shapeCombo().setSelectedItem(ScreenCurveType.CONVEX);
             drag(p.radiusSlider(), 1); // 3 м, выпуклый — основания пересекаются
             assertTrue(p.statusText().contains("пересекаются"), p.statusText());
+
+            String prior = UiText.locale().getLanguage();
+            try {
+                UiText.initialize("en");
+                Structure3DControlsPanel english = new Structure3DControlsPanel(model);
+                assertEquals("Towers: 7", english.towersText());
+                assertTrue(english.radiusText().contains("3.0 m"), english.radiusText());
+                assertTrue(english.statusText().contains("Adjacent tower bases overlap"), english.statusText());
+                assertEquals(ScreenCurveType.CONVEX, english.shapeCombo().getSelectedItem());
+            } finally {
+                UiText.initialize(prior);
+            }
         });
     }
 

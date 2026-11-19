@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.content;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,19 +29,19 @@ public final class FfmpegCheck {
         public String describe() {
             StringBuilder sb = new StringBuilder();
             if (!missingFiles.isEmpty()) {
-                sb.append("Не хватает файлов: ").append(String.join(", ", missingFiles)).append(". ");
+                sb.append(UiText.get("sceneMedia", "ffmpegCheck.missing", String.join(", ", missingFiles)));
             }
             if (missingFiles.isEmpty() && !runs) {
-                sb.append("ffmpeg не запускается (возможно, не хватает DLL). ");
+                sb.append(UiText.get("sceneMedia", "ffmpegCheck.startup"));
             }
             if (runs) {
-                sb.append("Версия: ").append(version).append(". ");
+                sb.append(UiText.get("sceneMedia", "ffmpegCheck.version", version));
             }
             if (!missingCodecs.isEmpty()) {
-                sb.append("Сборка не поддерживает: ").append(String.join(", ", missingCodecs)).append(". ");
+                sb.append(UiText.get("sceneMedia", "ffmpegCheck.codecs", String.join(", ", missingCodecs)));
             }
             if (ok()) {
-                sb.append("Всё нужное есть.");
+                sb.append(UiText.get("sceneMedia", "ffmpegCheck.ready"));
             }
             return sb.toString().trim();
         }
@@ -73,7 +74,7 @@ public final class FfmpegCheck {
                 for (String[] r : REQUIRED) {
                     String listing = "encoder".equals(r[1]) ? enc : dec;
                     if (listing == null || !hasCodec(listing, r[0])) {
-                        missingCodecs.add(r[0] + ("encoder".equals(r[1]) ? " (кодировщик)" : " (декодер)"));
+                        missingCodecs.add(r[0] + ("encoder".equals(r[1]) ? UiText.get("sceneMedia", "ffmpegCheck.encoder") : UiText.get("sceneMedia", "ffmpegCheck.decoder")));
                     }
                 }
             }

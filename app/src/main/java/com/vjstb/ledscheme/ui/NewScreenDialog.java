@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.ScreenDefaults;
 import com.vjstb.ledscheme.model.ScreenMountType;
@@ -69,7 +71,7 @@ public class NewScreenDialog extends JDialog {
      *  ровно чтобы явный выбор в ЭТОМ диалоге всегда был окончательным). */
     public NewScreenDialog(Window owner, AppModel model, List<CabinetType> cabinetTypes, String suggestedName,
                             double suggestedX, double suggestedY, ScreenDefaults defaults) {
-        super(owner, "Новый экран", ModalityType.APPLICATION_MODAL);
+        super(owner, UiText.get("stageSetup", "screen.newTitle"), ModalityType.APPLICATION_MODAL);
         this.model = model;
 
         for (CabinetType t : cabinetTypes) {
@@ -99,29 +101,29 @@ public class NewScreenDialog extends JDialog {
 
         JPanel form = new JPanel(new GridLayout(0, 2, 8, 6));
         form.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
-        form.add(new JLabel("Название"));
+        form.add(new JLabel(UiText.get("stageSetup", "name")));
         form.add(nameField);
-        form.add(new JLabel("Кабинет"));
+        form.add(new JLabel(UiText.get("stageSetup", "cabinet")));
         JPanel typeRow = new JPanel(new BorderLayout(6, 0));
         typeRow.add(typeField, BorderLayout.CENTER);
         typeRow.add(buildNewCabinetButton(), BorderLayout.EAST);
         form.add(typeRow);
-        form.add(new JLabel("Способ монтажа"));
+        form.add(new JLabel(UiText.get("stageSetup", "mount")));
         form.add(mountTypeField);
-        form.add(new JLabel("Колонны"));
+        form.add(new JLabel(UiText.get("stageSetup", "columns")));
         form.add(colsField);
         MathFields.enableExpressions(colsField);
-        form.add(new JLabel("Строки"));
+        form.add(new JLabel(UiText.get("stageSetup", "rows")));
         form.add(rowsField);
         MathFields.enableExpressions(rowsField);
-        form.add(new JLabel("X (мм)"));
+        form.add(new JLabel(UiText.get("stageSetup", "x")));
         form.add(xField);
-        form.add(new JLabel("Y (мм)"));
+        form.add(new JLabel(UiText.get("stageSetup", "y")));
         form.add(yField);
 
-        JButton ok = new JButton("Создать");
+        JButton ok = new JButton(UiText.get("stageSetup", "create"));
         ok.addActionListener(e -> onOk());
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(UiText.get("stageSetup", "cancel"));
         cancel.addActionListener(e -> { result = null; dispose(); });
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
@@ -145,7 +147,7 @@ public class NewScreenDialog extends JDialog {
      * покрыть размер поверхности выбранными кабинетами (пересчитывается при смене кабинета).
      */
     public void coverSurface(double widthMm, double heightMm) {
-        setTitle("Преобразовать поверхность в экран");
+        setTitle(UiText.get("stageSetup", "screen.convertTitle"));
         Runnable fit = () -> {
             CabinetType t = (CabinetType) typeField.getSelectedItem();
             if (t != null && t.getWidthMm() > 0 && t.getHeightMm() > 0) {
@@ -163,7 +165,7 @@ public class NewScreenDialog extends JDialog {
      *  Созданный тип сразу попадает в личную библиотеку ({@code
      *  model.addCabinetType}) и становится выбранным в {@link #typeField}. */
     private JButton buildNewCabinetButton() {
-        JButton btn = new JButton("Новый кабинет");
+        JButton btn = new JButton(UiText.get("stageSetup", "cabinet.new"));
         btn.addActionListener(e -> {
             CabinetType ct = new CabinetTypeDialog(this, model, null).showDialog();
             if (ct == null) {
@@ -172,7 +174,7 @@ public class NewScreenDialog extends JDialog {
             try {
                 model.addCabinetType(ct);
             } catch (RuntimeException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("stageSetup", "error"), JOptionPane.ERROR_MESSAGE);
                 return;
             }
             typeField.addItem(ct);
@@ -185,11 +187,11 @@ public class NewScreenDialog extends JDialog {
         try {
             String name = nameField.getText().trim();
             if (name.isEmpty()) {
-                throw new IllegalArgumentException("Укажите название экрана");
+                throw new IllegalArgumentException(UiText.get("stageSetup", "screen.nameRequired"));
             }
             CabinetType type = (CabinetType) typeField.getSelectedItem();
             if (type == null) {
-                throw new IllegalArgumentException("Выберите тип кабинета");
+                throw new IllegalArgumentException(UiText.get("stageSetup", "cabinet.required"));
             }
             double x = parseDouble(xField.getText(), "X");
             double y = parseDouble(yField.getText(), "Y");
@@ -198,7 +200,7 @@ public class NewScreenDialog extends JDialog {
                     mountType);
             dispose();
         } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Проверка данных", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("stageSetup", "validation"), JOptionPane.WARNING_MESSAGE);
         }
     }
 
@@ -206,7 +208,7 @@ public class NewScreenDialog extends JDialog {
         try {
             return MathExpr.eval(s);
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(field + ": введите число или выражение");
+            throw new IllegalArgumentException(UiText.get("stageSetup", "number.expression", field));
         }
     }
 

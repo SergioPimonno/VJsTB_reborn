@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui.stage;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.settings.SettingsManager;
 import com.vjstb.ledscheme.ui.room.ControlRoomExporter.View;
 import java.awt.Component;
@@ -52,17 +54,17 @@ public record ControlRoomExportOptions(Set<View> views, boolean spec) {
     public static ControlRoomExportOptions ask(Component parent, SettingsManager settings) {
         ControlRoomExportOptions current = fromProfile(settings);
         JPanel panel = new JPanel(new GridLayout(0, 1, 0, 4));
-        panel.add(new JLabel("Какие виды раскладки нарисовать?"));
+        panel.add(new JLabel(UiText.get("stageOutput", "controlRoom.views")));
         List<JCheckBox> boxes = new ArrayList<>();
         for (View v : View.values()) {
             JCheckBox b = new JCheckBox(v.label(), current.views().contains(v));
             boxes.add(b);
             panel.add(b);
         }
-        JCheckBox specBox = new JCheckBox("Спецификация текстом (.txt)", current.spec());
+        JCheckBox specBox = new JCheckBox(UiText.get("stageOutput", "controlRoom.text"), current.spec());
         panel.add(specBox);
         while (true) {
-            if (JOptionPane.showConfirmDialog(parent, panel, "Экспорт: Планер пультовой",
+            if (JOptionPane.showConfirmDialog(parent, panel, UiText.get("stageOutput", "controlRoom.title"),
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
                 return null;
             }
@@ -74,8 +76,8 @@ public record ControlRoomExportOptions(Set<View> views, boolean spec) {
             }
             ControlRoomExportOptions result = new ControlRoomExportOptions(chosen, specBox.isSelected());
             if (result.isEmpty()) {
-                JOptionPane.showMessageDialog(parent, "Отметьте хотя бы один вид или спецификацию.",
-                        "Нечего экспортировать", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(parent, UiText.get("stageOutput", "controlRoom.select"),
+                        UiText.get("stageOutput", "parts.empty"), JOptionPane.WARNING_MESSAGE);
                 continue;
             }
             List<String> names = new ArrayList<>();

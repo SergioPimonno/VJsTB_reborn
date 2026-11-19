@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ControlRoomLayout;
 import com.vjstb.ledscheme.model.RoomFurniture;
 import com.vjstb.ledscheme.model.RoomLooseItem;
@@ -96,10 +97,9 @@ final class InspectorBar extends JPanel implements PlannerSession.Listener {
             text.setLayout(new javax.swing.BoxLayout(text, javax.swing.BoxLayout.Y_AXIS));
             JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
             if (l == null || session.calc() == null) {
-                text.add(meta("Создайте раскладку кнопкой «Новая…» вверху."));
+                text.add(meta(UiText.get("room", "inspector.empty")));
             } else if (sel == null) {
-                text.add(RoomText.hint("Перетащите оборудование из библиотеки в кофр, в стопку без кофра или на план. Кнопка "
-                        + "«Добавить» кладёт сразу. Выбранное можно убрать клавишей Delete или перетащив обратно в библиотеку."));
+                text.add(RoomText.hint(UiText.get("room", "inspector.hint")));
             } else {
                 describe(sel, l, text, actions);
             }
@@ -122,10 +122,11 @@ final class InspectorBar extends JPanel implements PlannerSession.Listener {
                 }
                 RoomItemSpec s = cat.resolve(f.item().getRef());
                 text.add(title(s.name()));
-                text.add(meta("Башня " + f.tower().getTag() + " · U" + (f.item().getU0() + 1)
-                        + (s.rackUnits() > 1 ? "–" + (f.item().getU0() + s.rackUnits()) : "") + " в кофре · " + s.rackUnits() + "U · гл. "
-                        + cm(s.depthCm()) + " см · " + RoomUnits.num(s.weightKg(), 1) + " кг · " + RoomUnits.num(s.powerW(), 0) + " Вт"));
-                actions.add(button("Убрать из стойки", this::removeSelection));
+                int firstUnit = f.item().getU0() + 1;
+                String rangeEnd = s.rackUnits() > 1 ? "–" + (f.item().getU0() + s.rackUnits()) : "";
+                text.add(meta(UiText.get("room", "inspector.rackUnit", f.tower().getTag(), firstUnit, rangeEnd,
+                        s.rackUnits(), cm(s.depthCm()), RoomUnits.num(s.weightKg(), 1), RoomUnits.num(s.powerW(), 0))));
+                actions.add(button(UiText.get("room", "removeFromRack"), this::removeSelection));
             }
             case SITEM -> {
                 RoomEditor.Located f = RoomEditor.locateItem(l, sel.id());
@@ -134,11 +135,11 @@ final class InspectorBar extends JPanel implements PlannerSession.Listener {
                 }
                 RoomItemSpec s = cat.resolve(f.item().getRef());
                 text.add(title(s.name()));
-                text.add(meta("Башня " + f.tower().getTag() + " · без кофра, в стопке · " + cm(s.widthCm()) + "×" + cm(s.heightCm())
-                        + "×" + cm(s.depthCm()) + " см · " + RoomUnits.num(s.weightKg(), 1) + " кг"));
-                actions.add(button("Выше", () -> session.edit(() -> RoomEditor.moveStackItem(l, sel.id(), true))));
-                actions.add(button("Ниже", () -> session.edit(() -> RoomEditor.moveStackItem(l, sel.id(), false))));
-                actions.add(button("Убрать из стопки", this::removeSelection));
+                text.add(meta(UiText.get("room", "inspector.stackItem",
+                        f.tower().getTag(), cm(s.widthCm()), cm(s.heightCm()), cm(s.depthCm()), RoomUnits.num(s.weightKg(), 1))));
+                actions.add(button(UiText.get("room", "moveUp"), () -> session.edit(() -> RoomEditor.moveStackItem(l, sel.id(), true))));
+                actions.add(button(UiText.get("room", "moveDown"), () -> session.edit(() -> RoomEditor.moveStackItem(l, sel.id(), false))));
+                actions.add(button(UiText.get("room", "removeFromStack"), this::removeSelection));
             }
             case TOWER -> {
                 RoomTower t = RoomEditor.tower(l, sel.id());
@@ -146,13 +147,13 @@ final class InspectorBar extends JPanel implements PlannerSession.Listener {
                 if (t == null) {
                     return;
                 }
-                text.add(title(t.getName().isEmpty() ? "Башня " + t.getTag() : t.getName()));
-                text.add(meta(c.caseCount() + " кофр." + (c.stackItems() > 0 ? " + " + c.stackItems() + " шт. без кофра" : "")
-                        + " · " + c.unitsUsed() + "/" + c.unitsTotal() + "U · " + RoomUnits.num(c.heightCm(), 0) + " см высота · "
-                        + RoomUnits.num(c.widthCm(), 0) + "×" + RoomUnits.num(c.depthCm(), 0) + " см на полу · "
-                        + RoomUnits.num(c.weightKg(), 0) + " кг"));
-                JComboBox<String> lay = new JComboBox<>(new String[] {"Положение: авто", "На столе или станке",
-                        "Под столом или станком"});
+                text.add(title(t.getName().isEmpty() ? UiText.get("room", "tower.name", t.getTag()) : t.getName()));
+                String stack = c.stackItems() > 0 ? UiText.get("room", "inspector.uncasedCount", c.stackItems()) : "";
+                text.add(meta(UiText.get("room", "inspector.tower", c.caseCount(), stack, c.unitsUsed(), c.unitsTotal(),
+                        RoomUnits.num(c.heightCm(), 0), RoomUnits.num(c.widthCm(), 0),
+                        RoomUnits.num(c.depthCm(), 0), RoomUnits.num(c.weightKg(), 0))));
+                JComboBox<String> lay = new JComboBox<>(new String[] {UiText.get("room", "position.auto"), UiText.get("room", "position.on"),
+                        UiText.get("room", "position.under")});
                 lay.setSelectedIndex(t.getLay() == null ? 0 : t.getLay() == RoomTower.Lay.ON ? 1 : 2);
                 lay.addActionListener(e -> {
                     if (building) {
@@ -162,8 +163,8 @@ final class InspectorBar extends JPanel implements PlannerSession.Listener {
                     session.edit(() -> t.setLay(i == 0 ? null : i == 1 ? RoomTower.Lay.ON : RoomTower.Lay.UNDER));
                 });
                 actions.add(lay);
-                actions.add(button("Повернуть на 90°", () -> session.edit(() -> RoomEditor.rotate(l, sel))));
-                actions.add(button("Убрать башню", this::removeSelection));
+                actions.add(button(UiText.get("room", "rotate"), () -> session.edit(() -> RoomEditor.rotate(l, sel))));
+                actions.add(button(UiText.get("room", "tower.remove"), this::removeSelection));
             }
             case FURN -> {
                 RoomFurniture f = RoomEditor.furniture(l, sel.id());
@@ -172,11 +173,12 @@ final class InspectorBar extends JPanel implements PlannerSession.Listener {
                 }
                 RoomItemSpec s = RoomGeometry.effective(f, cat);
                 text.add(title(s.name()));
-                text.add(meta(cm(s.widthCm()) + "×" + cm(s.depthCm()) + " см" + (s.heightCm() > 0 ? " · выс. " + cm(s.heightCm()) + " см" : "")
-                        + " · " + RoomUnits.num(s.weightKg(), 0) + " кг" + (s.powerW() > 0 ? " · " + RoomUnits.num(s.powerW(), 0) + " Вт" : "")
-                        + " · поворот " + f.getRotation() + "°"));
+                String height = s.heightCm() > 0 ? UiText.get("room", "inspector.height", cm(s.heightCm())) : "";
+                String power = s.powerW() > 0 ? UiText.get("room", "inspector.power", RoomUnits.num(s.powerW(), 0)) : "";
+                text.add(meta(UiText.get("room", "inspector.object", cm(s.widthCm()), cm(s.depthCm()), height,
+                        RoomUnits.num(s.weightKg(), 0), power, f.getRotation())));
                 if (s.type() == RoomItemSpec.Type.DECK) {
-                    JComboBox<String> pos = new JComboBox<>(new String[] {"Станок на полу", "Сверху на станках (как стол)"});
+                    JComboBox<String> pos = new JComboBox<>(new String[] {UiText.get("room", "deck.floor"), UiText.get("room", "deck.onDeck")});
                     pos.setSelectedIndex(f.isOnTop() ? 1 : 0);
                     pos.addActionListener(e -> {
                         if (!building) {
@@ -187,9 +189,9 @@ final class InspectorBar extends JPanel implements PlannerSession.Listener {
                     actions.add(pos);
                 }
                 Window w = SwingUtilities.getWindowAncestor(this);
-                actions.add(button("Параметры", () -> RoomOverridesDialog.show(w, session, f)));
-                actions.add(button("Повернуть на 90°", () -> session.edit(() -> RoomEditor.rotate(l, sel))));
-                actions.add(button("Убрать", this::removeSelection));
+                actions.add(button(UiText.get("room", "properties"), () -> RoomOverridesDialog.show(w, session, f)));
+                actions.add(button(UiText.get("room", "rotate"), () -> session.edit(() -> RoomEditor.rotate(l, sel))));
+                actions.add(button(UiText.get("room", "remove"), this::removeSelection));
             }
             case LOOSE -> {
                 RoomLooseItem li = RoomEditor.loose(l, sel.id());
@@ -200,20 +202,20 @@ final class InspectorBar extends JPanel implements PlannerSession.Listener {
                 String where = switch (li.getMode()) {
                     case RUN -> {
                         RoomRun r = RoomEditor.run(l, li.getRunId());
-                        yield "на трассе «" + (r != null ? r.getName() : "?") + "», "
-                                + RoomUnits.num((li.getSCm() != null ? li.getSCm() : 0) / 100, 1) + " м от ввода";
+                        yield UiText.get("room", "accessory.onRun",
+                                (r != null ? r.getName() : "?"), RoomUnits.num((li.getSCm() != null ? li.getSCm() : 0) / 100, 1));
                     }
-                    case FREE -> "свободно на площадке";
-                    case BOX -> "лежит в кофре мелочёвки";
+                    case FREE -> UiText.get("room", "accessory.free");
+                    case BOX -> UiText.get("room", "accessory.inCase");
                 };
                 text.add(title(s.name()));
-                text.add(meta(cm(s.widthCm()) + "×" + cm(s.heightCm()) + "×" + cm(s.depthCm()) + " см · "
-                        + RoomUnits.num(s.weightKg(), 2) + " кг · " + where));
+                text.add(meta(UiText.get("room", "inspector.accessory",
+                        cm(s.widthCm()), cm(s.heightCm()), cm(s.depthCm()), RoomUnits.num(s.weightKg(), 2), where)));
                 for (RoomLooseItem.Mode m : RoomLooseItem.Mode.values()) {
                     String label = switch (m) {
-                        case FREE -> "Свободно";
-                        case RUN -> "На трассе";
-                        case BOX -> "В кофре";
+                        case FREE -> UiText.get("room", "position.free");
+                        case RUN -> UiText.get("room", "position.run");
+                        case BOX -> UiText.get("room", "position.case");
                     };
                     JButton b = button(label, () -> session.edit(() ->
                             RoomEditor.setLooseMode(l, li, m, li.getRunId())));
@@ -242,7 +244,7 @@ final class InspectorBar extends JPanel implements PlannerSession.Listener {
                     });
                     actions.add(runs);
                 }
-                actions.add(button("Убрать", this::removeSelection));
+                actions.add(button(UiText.get("room", "remove"), this::removeSelection));
             }
             case RUN -> {
                 RoomRun r = RoomEditor.run(l, sel.id());
@@ -250,7 +252,7 @@ final class InspectorBar extends JPanel implements PlannerSession.Listener {
                     return;
                 }
                 JTextField name = new JTextField(r.getName(), 18);
-                name.setToolTipText("Название трассы — подписывается на плане");
+                name.setToolTipText(UiText.get("room", "run.nameTip"));
                 name.addActionListener(e -> rename(r, name.getText()));
                 name.addFocusListener(new java.awt.event.FocusAdapter() {
                     @Override
@@ -263,8 +265,8 @@ final class InspectorBar extends JPanel implements PlannerSession.Listener {
                 long on = l.getLoose().stream().filter(x -> x.getMode() == RoomLooseItem.Mode.RUN && r.getId().equals(x.getRunId()))
                         .count();
                 text.add(name);
-                text.add(meta(RoomUnits.num(RoomRunMath.length(r) / 100, 2) + " м · " + r.getPoints().size()
-                        + " точек · мелочи на трассе: " + on));
+                text.add(meta(UiText.get("room", "inspector.run",
+                        RoomUnits.num(RoomRunMath.length(r) / 100, 2), r.getPoints().size(), on)));
                 JComboBox<RoomRunKind> kinds = new JComboBox<>(RoomRunKind.values());
                 kinds.setSelectedItem(RoomRunKind.of(r.getKind()));
                 kinds.addActionListener(e -> {
@@ -274,8 +276,8 @@ final class InspectorBar extends JPanel implements PlannerSession.Listener {
                     }
                 });
                 actions.add(kinds);
-                actions.add(button("Развернуть", () -> session.edit(() -> RoomRunMath.reverse(r, l.getLoose()))));
-                actions.add(button("Удалить трассу", this::removeSelection));
+                actions.add(button(UiText.get("room", "run.reverse"), () -> session.edit(() -> RoomRunMath.reverse(r, l.getLoose()))));
+                actions.add(button(UiText.get("room", "run.delete"), this::removeSelection));
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.CanvasPlacement;
 import com.vjstb.ledscheme.model.ContentCanvas;
@@ -335,7 +336,7 @@ public class CanvasEditorPanel extends JPanel {
         if (canvas == null) {
             g2.setColor(Palette.MUTED);
             g2.setFont(getFont().deriveFont(14f));
-            String msg = "Выберите или создайте канвас справа.";
+            String msg = UiText.get("sceneMediaUi", "canvasEditor.empty");
             g2.drawString(msg, PADDING, PADDING + 20);
             g2.dispose();
             return;
@@ -429,7 +430,7 @@ public class CanvasEditorPanel extends JPanel {
         if (downgradedTo > 0) {
             // Пометка в углу холста (решение D7): превью какого-то размещения не влезло в
             // бюджет памяти при выбранной дроби и нарисовано грубее, чем выбрано.
-            String note = "превью понижено до 1/" + downgradedTo;
+            String note = UiText.get("sceneMediaUi", "canvasEditor.reduced", downgradedTo);
             g2.setFont(metaFont);
             int nw = g2.getFontMetrics().stringWidth(note);
             g2.setColor(new Color(0, 0, 0, 190));

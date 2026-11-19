@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import static com.vjstb.ledscheme.i18n.ModelMessages.modelMessage;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -181,18 +183,16 @@ public final class NovaLctScrParser {
 
     public static ImportResult parse(byte[] data) {
         if (data.length < MAGIC.length || !startsWith(data, 0, MAGIC)) {
-            throw new IllegalArgumentException("Не похоже на файл NovaLCT (.scr): нет сигнатуры DSCI");
+            throw new IllegalArgumentException(modelMessage("nova.signature"));
         }
         int jsonOffset = indexOf(data, JSON_MARKER, 0);
         if (jsonOffset < 0) {
-            throw new IllegalArgumentException("Не найден завершающий JSON-блок — файл повреждён"
-                    + " либо это не поддерживаемая версия формата .scr");
+            throw new IllegalArgumentException(modelMessage("nova.noJson"));
         }
 
         int firstRecord = indexOf(data, ANCHOR, 0);
         if (firstRecord < 0 || firstRecord < 17) {
-            throw new IllegalArgumentException("Не найдена ни одна запись кабинета — файл повреждён"
-                    + " либо это не поддерживаемая версия формата .scr");
+            throw new IllegalArgumentException(modelMessage("nova.noRecords"));
         }
 
         List<ImportedScreen> screens = new ArrayList<>();

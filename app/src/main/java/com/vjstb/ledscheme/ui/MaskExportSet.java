@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ContentCanvas;
 import com.vjstb.ledscheme.model.Scene;
 import com.vjstb.ledscheme.model.Screen;
@@ -90,12 +91,12 @@ public final class MaskExportSet {
 
     /** Подпись маски экрана для списков: «[Сцена — ]экран «имя»». */
     public static String screenLabel(Scene scene, Screen screen, boolean includeScene) {
-        return (includeScene && scene != null ? scene.getName() + " — " : "") + "экран «" + screen.getName() + "»";
+        return (includeScene && scene != null ? scene.getName() + " — " : "") + UiText.get("sceneMediaUi", "maskExport.screen", screen.getName());
     }
 
     /** Подпись маски канваса для списков: «[Сцена — ]канвас «имя»». */
     public static String canvasLabel(Scene scene, ContentCanvas canvas, boolean includeScene) {
-        return (includeScene && scene != null ? scene.getName() + " — " : "") + "канвас «" + canvas.getName() + "»";
+        return (includeScene && scene != null ? scene.getName() + " — " : "") + UiText.get("sceneMediaUi", "maskExport.canvas", canvas.getName());
     }
 
     /** Текст единого подтверждения (без вопроса) или {@code null}, если предупреждать не о
@@ -105,8 +106,7 @@ public final class MaskExportSet {
     public static String warningText(String cropReport, MaskExportSet set) {
         StringBuilder sb = new StringBuilder();
         if (cropReport != null && !cropReport.isBlank()) {
-            sb.append("Канвас обрежет маски — часть масок выходит за границы канваса и в PNG канваса будет"
-                    + " обрезана (в пресетах Resolume/After Effects координаты останутся как есть):\n");
+            sb.append(UiText.get("sceneMediaUi", "maskExport.cropped"));
             sb.append(cropReport).append('\n');
         }
         List<MaskLimits.Item> large = set != null ? set.large() : List.of();
@@ -114,8 +114,7 @@ public final class MaskExportSet {
             if (sb.length() > 0) {
                 sb.append('\n');
             }
-            sb.append("Сторона ≥ ").append(MaskLimits.WARN_SIDE_PX).append(" px — не все медиасерверы и видеокарты"
-                    + " откроют такие файлы (Resolume и многие плееры ограничены 16384 px):\n");
+            sb.append(UiText.get("sceneMediaUi", "maskExport.large", MaskLimits.WARN_SIDE_PX));
             sb.append(indent(MaskLimits.describe(large))).append('\n');
         }
         List<MaskLimits.Item> skipped = set != null ? set.skipped() : List.of();
@@ -123,8 +122,7 @@ public final class MaskExportSet {
             if (sb.length() > 0) {
                 sb.append('\n');
             }
-            sb.append("Сторона больше ").append(MaskLimits.MAX_SIDE_PX).append(" px — эти маски НЕ будут"
-                    + " экспортированы (предел After Effects); остальные файлы будут записаны:\n");
+            sb.append(UiText.get("sceneMediaUi", "maskExport.skipped", MaskLimits.MAX_SIDE_PX));
             sb.append(indent(MaskLimits.describe(skipped))).append('\n');
         }
         return sb.length() == 0 ? null : sb.toString().stripTrailing();
@@ -146,10 +144,10 @@ public final class MaskExportSet {
         area.setEditable(false);
         area.setCaretPosition(0);
         JPanel panel = new JPanel(new BorderLayout(0, 6));
-        panel.add(new JLabel("Проверьте набор перед экспортом:"), BorderLayout.NORTH);
+        panel.add(new JLabel(UiText.get("sceneMediaUi", "maskExport.check")), BorderLayout.NORTH);
         panel.add(new JScrollPane(area), BorderLayout.CENTER);
         panel.add(new JLabel(question), BorderLayout.SOUTH);
-        return JOptionPane.showConfirmDialog(parent, panel, "Проверка перед экспортом", JOptionPane.YES_NO_OPTION,
+        return JOptionPane.showConfirmDialog(parent, panel, UiText.get("sceneMediaUi", "maskExport.title"), JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
     }
 

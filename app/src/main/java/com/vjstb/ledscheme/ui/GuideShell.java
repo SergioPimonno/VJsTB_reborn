@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.service.AppModel;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -38,22 +40,22 @@ final class GuideShell {
     private static final Map<String, String> DESCRIPTIONS = new LinkedHashMap<>();
 
     static {
-        HINTS.put(StageSwitcher.SETUP, "Экраны и кабинеты");
-        HINTS.put(StageSwitcher.POWER, "Цепи и нагрузка");
-        HINTS.put(StageSwitcher.SIGNAL, "Цепочки и порты");
-        HINTS.put(StageSwitcher.VISUALIZATION, "Картинки для контента");
-        HINTS.put(StageSwitcher.SCENE_3D, "Экраны в пространстве");
-        HINTS.put(StageSwitcher.OUTPUT, "Спецификация и экспорт");
-        HINTS.put(StageSwitcher.LIBRARIES, "Оборудование и кабели");
-        DESCRIPTIONS.put(StageSwitcher.SETUP, "Добавьте экраны и задайте размер в кабинетах, а форму подправьте: разрешение, вес и мощность посчитаются сами.");
-        DESCRIPTIONS.put(StageSwitcher.POWER, "Распределите кабинеты по фазам и постройте цепи питания. Нагрузка по фазам считается сама.");
-        DESCRIPTIONS.put(StageSwitcher.SIGNAL, "Разведите кабинеты по портам контроллера и постройте цепочки сигнала.");
+        HINTS.put(StageSwitcher.SETUP, UiText.get("stageNavigation", "hint.setup"));
+        HINTS.put(StageSwitcher.POWER, UiText.get("stageNavigation", "hint.power"));
+        HINTS.put(StageSwitcher.SIGNAL, UiText.get("stageNavigation", "hint.signal"));
+        HINTS.put(StageSwitcher.VISUALIZATION, UiText.get("stageNavigation", "hint.masks"));
+        HINTS.put(StageSwitcher.SCENE_3D, UiText.get("stageNavigation", "hint.scene3d"));
+        HINTS.put(StageSwitcher.OUTPUT, UiText.get("stageNavigation", "hint.output"));
+        HINTS.put(StageSwitcher.LIBRARIES, UiText.get("stageNavigation", "hint.libraries"));
+        DESCRIPTIONS.put(StageSwitcher.SETUP, UiText.get("stageNavigation", "help.setup"));
+        DESCRIPTIONS.put(StageSwitcher.POWER, UiText.get("stageNavigation", "help.power"));
+        DESCRIPTIONS.put(StageSwitcher.SIGNAL, UiText.get("stageNavigation", "help.signal"));
     }
 
     /** Быстрые действия шапки: id команды, подпись, значок. Показываются те, что есть в реестре команд. */
     private static final String[][] QUICK = {
-        {"undo", "Отменить", "undo"}, {"vtiming", "Видеотайминг", "clock"}, {"planner", "Планер", "layout"},
-        {"vehicle", "Транспорт", "truck"}, {"sync", "Синхронизация", "network"}};
+        {"undo", UiText.get("stageNavigation", "action.undo"), "undo"}, {"vtiming", UiText.get("stageNavigation", "action.timing"), "clock"}, {"planner", UiText.get("stageNavigation", "action.planner"), "layout"},
+        {"vehicle", UiText.get("stageNavigation", "action.transport"), "truck"}, {"sync", UiText.get("stageNavigation", "action.sync"), "network"}};
 
     /** В простом режиме шаг «Библиотеки» не показывается: до него добираются из меню и палитры Ctrl+K. */
     private static final Set<String> SIMPLE_HIDDEN = Set.of(StageSwitcher.LIBRARIES);
@@ -71,8 +73,8 @@ final class GuideShell {
     private final JLabel title = new JLabel();
     private final JLabel description = new JLabel();
     private final JLabel footerStatus = new JLabel();
-    private final JButton back = new JButton("Назад");
-    private final JButton next = new JButton("Далее");
+    private final JButton back = new JButton(UiText.get("stageNavigation", "back"));
+    private final JButton next = new JButton(UiText.get("stageNavigation", "next"));
     private final Consumer<Boolean> onMode;
     private boolean simple;
     private String current;
@@ -112,9 +114,9 @@ final class GuideShell {
         names.add(projectName);
         names.add(sceneName);
 
-        SegmentedControl mode = new SegmentedControl(List.of("Простой", "Эксперт"), simple ? 0 : 1, true)
+        SegmentedControl mode = new SegmentedControl(List.of(UiText.get("stageNavigation", "simple"), UiText.get("stageNavigation", "expert")), simple ? 0 : 1, true)
                 .onChange(i -> setSimple(i == 0));
-        JButton search = iconButton("search", "Поиск команд и этапов (Ctrl+K)");
+        JButton search = iconButton("search", UiText.get("stageNavigation", "search"));
         search.addActionListener(e -> ctx.openPalette());
 
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
@@ -129,7 +131,7 @@ final class GuideShell {
 
         JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         chips.setOpaque(false);
-        JLabel quick = new JLabel("Быстрые действия");
+        JLabel quick = new JLabel(UiText.get("stageNavigation", "quick"));
         quick.setForeground(Palette.MUTED);
         quick.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 6));
         chips.add(quick);
@@ -241,14 +243,14 @@ final class GuideShell {
         int i = vis.indexOf(stage);
         long ready = vis.stream().filter(this::isDone).count();
         ring.setFraction(vis.isEmpty() ? 0 : (double) ready / vis.size());
-        ringText.setText("Готово " + ready + " из " + vis.size());
-        title.setText((i >= 0 ? (i + 1) + ". " : "") + stage);
+        ringText.setText(UiText.get("stageNavigation", "ready", ready, vis.size()));
+        title.setText((i >= 0 ? (i + 1) + ". " : "") + StageSwitcher.displayName(stage));
         description.setText(DESCRIPTIONS.getOrDefault(stage, HINTS.getOrDefault(stage, "")));
-        footerStatus.setText(isDone(stage) ? "Этот шаг готов." : "Шаг в работе.");
+        footerStatus.setText(isDone(stage) ? UiText.get("stageNavigation", "step.done") : UiText.get("stageNavigation", "step.active"));
         back.setEnabled(i > 0);
         boolean hasNext = i >= 0 && i < vis.size() - 1;
         next.setEnabled(hasNext);
-        next.setText(hasNext ? "Далее: " + vis.get(i + 1) : "Далее");
+        next.setText(hasNext ? UiText.get("stageNavigation", "next.stage", StageSwitcher.displayName(vis.get(i + 1))) : UiText.get("stageNavigation", "next"));
         next.setIcon(ShellIcons.of("arrow-right", 18, SegmentedControl::onAccent));
         refreshNames();
         rail.repaint();
@@ -258,9 +260,10 @@ final class GuideShell {
         if (model == null) {
             return;
         }
-        projectName.setText(model.getCurrentProject() != null ? model.getCurrentProject().getName() : "Нет проекта");
+        projectName.setText(model.getCurrentProject() != null ? model.getCurrentProject().getName() : UiText.get("stageNavigation", "project.none"));
         int n = model.getCurrentScene() != null ? model.getCurrentScene().getScreens().size() : 0;
-        sceneName.setText((model.getCurrentScene() != null ? model.getCurrentScene().getName() + " · " : "") + n + " экр.");
+        sceneName.setText(UiText.get("stageNavigation", "scene.screens",
+                (model.getCurrentScene() != null ? model.getCurrentScene().getName() + " · " : ""), n));
     }
 
     /** Шаги, показанные в текущем режиме. */
@@ -393,7 +396,7 @@ final class GuideShell {
             g2.setFont(getFont().deriveFont(Font.BOLD));
             g2.setColor(Palette.TEXT);
             FontMetrics fm = g2.getFontMetrics();
-            g2.drawString(stage, tx, getHeight() / 2 - 2);
+            g2.drawString(StageSwitcher.displayName(stage), tx, getHeight() / 2 - 2);
             g2.setFont(getFont().deriveFont(getFont().getSize2D() - 2f));
             g2.setColor(Palette.MUTED);
             String hint = HINTS.getOrDefault(stage, "");

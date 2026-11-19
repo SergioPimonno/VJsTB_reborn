@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.sync;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.http.HttpClient;
@@ -95,7 +96,7 @@ public final class TrustedHttp {
     private static SSLContext buildSslContext() {
         try (InputStream in = TrustedHttp.class.getResourceAsStream(CERT_RESOURCE)) {
             if (in == null) {
-                throw new IllegalStateException("Не найден встроенный сертификат сервера: " + CERT_RESOURCE);
+                throw new IllegalStateException(UiText.get("clientErrors", "tls.missingCertificate", CERT_RESOURCE));
             }
             Certificate cert = CertificateFactory.getInstance("X.509").generateCertificate(in);
             KeyStore trustStore = KeyStore.getInstance(KeyStore.getDefaultType());
@@ -109,7 +110,7 @@ public final class TrustedHttp {
             ctx.init(null, tmf.getTrustManagers(), null);
             return ctx;
         } catch (IOException | GeneralSecurityException ex) {
-            throw new IllegalStateException("Не удалось настроить доверие к сертификату сервера", ex);
+            throw new IllegalStateException(UiText.get("clientErrors", "tls.configureTrust"), ex);
         }
     }
 }

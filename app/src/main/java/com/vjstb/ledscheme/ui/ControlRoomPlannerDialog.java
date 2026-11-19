@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ControlRoomLayout;
 import com.vjstb.ledscheme.model.RoomEquipmentType;
 import com.vjstb.ledscheme.model.RoomFurnitureType;
@@ -65,23 +66,23 @@ public class ControlRoomPlannerDialog extends JDialog {
     private final AppModel.Listener modelListener;
     private final JLabel sceneLabel = new JLabel(" ");
     private final JComboBox<ControlRoomLayout> layoutBox = new JComboBox<>();
-    private final JButton addBtn = new JButton("Новая");
-    private final JButton renameBtn = new JButton("Переименовать");
-    private final JButton dupBtn = new JButton("Дублировать");
-    private final JButton delBtn = new JButton("Удалить");
+    private final JButton addBtn = new JButton(UiText.get("room", "layout.new"));
+    private final JButton renameBtn = new JButton(UiText.get("room", "rename"));
+    private final JButton dupBtn = new JButton(UiText.get("room", "duplicate"));
+    private final JButton delBtn = new JButton(UiText.get("room", "delete"));
     private final PlannerEditorPanel editor;
     private final RoomLibraryUi libraryUi;
     /** Журнал зависаний интерфейса, пока окно открыто из меню (в тестах не запускается). */
     private EdtStallWatchdog stallWatchdog;
     private final LibraryTableModel libModel = new LibraryTableModel();
-    private final JCheckBox onlyMissing = new JCheckBox("Только без габаритов");
+    private final JCheckBox onlyMissing = new JCheckBox(UiText.get("room", "library.onlyMissing"));
     private final JLabel libCount = new JLabel(" ");
     private final JTable libTable = new JTable(libModel);
-    private final JButton dimsBtn = new JButton("Указать габариты");
-    private final JButton newItemBtn = new JButton("Новая позиция ▾");
-    private final JButton editItemBtn = new JButton("Изменить");
-    private final JButton deleteItemBtn = new JButton("Удалить");
-    private final JButton proposeBtn = new JButton("Предложить на сервер");
+    private final JButton dimsBtn = new JButton(UiText.get("room", "dimensions.set"));
+    private final JButton newItemBtn = new JButton(UiText.get("room", "item.new"));
+    private final JButton editItemBtn = new JButton(UiText.get("room", "edit"));
+    private final JButton deleteItemBtn = new JButton(UiText.get("room", "delete"));
+    private final JButton proposeBtn = new JButton(UiText.get("room", "submit"));
     private RoomLibraryAdapter libAdapter;
     private boolean updating;
 
@@ -105,15 +106,15 @@ public class ControlRoomPlannerDialog extends JDialog {
 
     /** {@code settings == null} (тесты) отключает только «Предложить на сервер…». */
     public ControlRoomPlannerDialog(Window owner, AppModel model, SettingsManager settings) {
-        super(owner, "Планер пультовой", ModalityType.MODELESS);
+        super(owner, UiText.get("room", "title"), ModalityType.MODELESS);
         this.model = model;
         this.settings = settings;
         libraryUi = new RoomLibraryUi(this, model, settings);
         editor = new PlannerEditorPanel(model, libraryUi);
 
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        bar.add(new JLabel("Раскладка:"));
-        layoutBox.setPrototypeDisplayValue(new ControlRoomLayout("Раскладка пультовой для длинного названия"));
+        bar.add(new JLabel(UiText.get("room", "layout")));
+        layoutBox.setPrototypeDisplayValue(new ControlRoomLayout(UiText.get("room", "layout.prototype")));
         layoutBox.setRenderer(new javax.swing.DefaultListCellRenderer() {
             @Override
             public Component getListCellRendererComponent(javax.swing.JList<?> l, Object v, int i, boolean sel,
@@ -137,11 +138,11 @@ public class ControlRoomPlannerDialog extends JDialog {
         renameBtn.addActionListener(e -> renameLayout());
         dupBtn.addActionListener(e -> duplicateLayout());
         delBtn.addActionListener(e -> deleteLayout());
-        addBtn.setToolTipText("Новая пустая раскладка у текущей сцены. У каждой сцены свой список раскладок.");
+        addBtn.setToolTipText(UiText.get("room", "layout.newTip"));
 
         JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("Редактор", editor);
-        tabs.addTab("Библиотека (габариты)", buildLibraryTab());
+        tabs.addTab(UiText.get("room", "editor"), editor);
+        tabs.addTab(UiText.get("room", "library.dimensions"), buildLibraryTab());
 
         JPanel content = new JPanel(new BorderLayout(0, 4));
         content.setBorder(BorderFactory.createEmptyBorder(6, 8, 8, 8));
@@ -196,7 +197,7 @@ public class ControlRoomPlannerDialog extends JDialog {
         JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
         top.add(onlyMissing);
         top.add(libCount);
-        top.add(UiKit.muted("Янтарным выделены позиции без габаритов — укажите их сами или предложите на сервер."));
+        top.add(UiKit.muted(UiText.get("room", "library.highlight")));
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         actions.add(dimsBtn);
         actions.add(newItemBtn);
@@ -207,19 +208,18 @@ public class ControlRoomPlannerDialog extends JDialog {
         editItemBtn.addActionListener(e -> editPersonalItem());
         deleteItemBtn.addActionListener(e -> deletePersonalItem());
         proposeBtn.addActionListener(e -> proposeSelected());
-        dimsBtn.setToolTipText("Указать (или поправить) габариты выбранной позиции. Они сохранятся у вас и будут действовать, "
-                + "пока в общей библиотеке нет данных.");
-        proposeBtn.setToolTipText("Отправить габариты администратору: они появятся в общей библиотеке у всех.");
+        dimsBtn.setToolTipText(UiText.get("room", "dimensions.tip"));
+        proposeBtn.setToolTipText(UiText.get("room", "submit.tip"));
         JPopupMenu newMenu = new JPopupMenu();
-        JMenuItem newDeck = new JMenuItem("Станок");
+        JMenuItem newDeck = new JMenuItem(UiText.get("room", "deck"));
         newDeck.addActionListener(e -> libraryUi.createFurniture(RoomFurnitureType.Kind.DECK));
-        JMenuItem newMon = new JMenuItem("Монитор");
+        JMenuItem newMon = new JMenuItem(UiText.get("room", "monitor"));
         newMon.addActionListener(e -> libraryUi.createFurniture(RoomFurnitureType.Kind.MONITOR));
-        JMenuItem newEquip = new JMenuItem("Блок в стойку или мелочь");
-        JMenuItem newFurn = new JMenuItem("Стол, стул, мебель");
+        JMenuItem newEquip = new JMenuItem(UiText.get("room", "type.rackOrSmall"));
+        JMenuItem newFurn = new JMenuItem(UiText.get("room", "type.furniture"));
         newEquip.addActionListener(e -> libraryUi.createEquipment());
         newFurn.addActionListener(e -> libraryUi.createFurniture(RoomFurnitureType.Kind.FURNITURE));
-        JMenuItem newCase = new JMenuItem("Рэк-кофр");
+        JMenuItem newCase = new JMenuItem(UiText.get("room", "rackCase"));
         newCase.addActionListener(e -> libraryUi.createCase());
         newMenu.add(newDeck);
         newMenu.add(newFurn);
@@ -269,8 +269,8 @@ public class ControlRoomPlannerDialog extends JDialog {
             updating = false;
         }
         boolean hasScene = model.getCurrentScene() != null;
-        sceneLabel.setText(hasScene ? "   Сцена: " + model.getCurrentScene().getName() : "   Сцена не выбрана");
-        setTitle("Планер пультовой" + (hasScene ? " — " + model.getCurrentScene().getName() : ""));
+        sceneLabel.setText(hasScene ? UiText.get("room", "scene.name", model.getCurrentScene().getName()) : UiText.get("room", "scene.none"));
+        setTitle(UiText.get("room", "title.scene", (hasScene ? " — " + model.getCurrentScene().getName() : "")));
         addBtn.setEnabled(hasScene);
         boolean any = selected() != null;
         renameBtn.setEnabled(any);
@@ -281,7 +281,7 @@ public class ControlRoomPlannerDialog extends JDialog {
     }
 
     private void addLayout() {
-        String name = JOptionPane.showInputDialog(this, "Название раскладки:", "Новая раскладка",
+        String name = JOptionPane.showInputDialog(this, UiText.get("room", "layout.name"), UiText.get("room", "layout.newTitle"),
                 JOptionPane.PLAIN_MESSAGE);
         if (name == null) {
             return;
@@ -296,7 +296,7 @@ public class ControlRoomPlannerDialog extends JDialog {
         if (l == null) {
             return;
         }
-        String name = (String) JOptionPane.showInputDialog(this, "Новое название:", "Переименовать раскладку",
+        String name = (String) JOptionPane.showInputDialog(this, UiText.get("room", "layout.newName"), UiText.get("room", "layout.renameTitle"),
                 JOptionPane.PLAIN_MESSAGE, null, null, l.getName());
         if (name != null) {
             model.renameControlRoomLayout(l, name);
@@ -318,8 +318,8 @@ public class ControlRoomPlannerDialog extends JDialog {
         if (l == null) {
             return;
         }
-        int ok = JOptionPane.showConfirmDialog(this, "Удалить раскладку «" + l.getName() + "» из этой сцены?",
-                "Удаление раскладки", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+        int ok = JOptionPane.showConfirmDialog(this, UiText.get("room", "layout.deleteConfirm", l.getName()),
+                UiText.get("room", "layout.deleteTitle"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
         if (ok == JOptionPane.OK_OPTION) {
             model.deleteControlRoomLayout(l);
             refresh();
@@ -383,7 +383,7 @@ public class ControlRoomPlannerDialog extends JDialog {
             }
         }
         libModel.set(shown, personal);
-        libCount.setText("Позиций: " + all.size() + ", без габаритов: " + missing);
+        libCount.setText(UiText.get("room", "library.count", all.size(), missing));
         if (keep != null) {
             for (int i = 0; i < shown.size(); i++) {
                 if (keep.equals(shown.get(i).ref())) {
@@ -397,29 +397,34 @@ public class ControlRoomPlannerDialog extends JDialog {
     }
 
     private static String dims(RoomItemSpec s) {
-        String cm = RoomUnits.num(s.widthCm(), 1) + "×" + RoomUnits.num(s.heightCm(), 1) + "×"
-                + RoomUnits.num(s.depthCm(), 1) + " см";
+        String cm = UiText.get("room", "dimensions.cm",
+                RoomUnits.num(s.widthCm(), 1), RoomUnits.num(s.heightCm(), 1), RoomUnits.num(s.depthCm(), 1));
         return switch (s.type()) {
             case RACK -> s.rackUnits() + "U" + (s.widthTwelfths() < 12 ? " · " + s.widthTwelfths() + "/12" : "") + " · " + cm;
-            case CASE -> s.rackUnits() + "U · снаружи " + cm;
+            case CASE -> UiText.get("room", "case.external", s.rackUnits(), cm);
             default -> cm;
         };
     }
 
     private static String typeLabel(RoomItemSpec s) {
         return switch (s.type()) {
-            case CASE -> "Кофр";
-            case RACK -> "В стойку";
-            case LOOSE -> "Мелочь";
-            case FURNITURE -> "Мебель";
-            case DECK -> "Станок";
-            case MONITOR -> "Монитор";
-            case DEVICE -> "Отдельно";
+            case CASE -> UiText.get("room", "case");
+            case RACK -> UiText.get("room", "rack");
+            case LOOSE -> UiText.get("room", "small");
+            case FURNITURE -> UiText.get("room", "furniture");
+            case DECK -> UiText.get("room", "deck");
+            case MONITOR -> UiText.get("room", "monitor");
+            case DEVICE -> UiText.get("room", "standalone");
         };
     }
 
     private static final class LibraryTableModel extends AbstractTableModel {
-        private final String[] cols = {"Позиция", "Категория", "Тип", "Размеры", "Вес, кг", "Мощность, Вт", "Габариты"};
+        private final String[] cols = {
+                UiText.get("room", "item"), UiText.get("room", "category"),
+                UiText.get("room", "type"), UiText.get("room", "size"),
+                UiText.get("room", "weightKg"), UiText.get("room", "powerW"),
+                UiText.get("room", "dimensions")
+        };
         private List<RoomItemSpec> rows = List.of();
         private java.util.Set<RoomLibRef> personal = java.util.Set.of();
 
@@ -458,8 +463,8 @@ public class ControlRoomPlannerDialog extends JDialog {
                 case 3 -> dims(s);
                 case 4 -> RoomUnits.num(s.weightKg(), 2);
                 case 5 -> RoomUnits.num(s.powerW(), 0);
-                default -> s.complete() ? (personal.contains(s.ref()) ? "указаны (ваши)" : "указаны")
-                        : "нет: " + String.join(", ", s.missing());
+                default -> s.complete() ? (personal.contains(s.ref()) ? UiText.get("room", "dimensions.personal") : UiText.get("room", "dimensions.provided"))
+                        : UiText.get("room", "dimensions.missingList", String.join(", ", s.missing()));
             };
         }
     }

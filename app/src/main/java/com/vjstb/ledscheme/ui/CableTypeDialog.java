@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
 import com.vjstb.ledscheme.model.ConnectorGender;
 import com.vjstb.ledscheme.model.SchemaMode;
 import com.vjstb.ledscheme.service.AppModel;
@@ -64,7 +66,7 @@ public class CableTypeDialog extends JDialog {
     }
 
     public CableTypeDialog(Window owner, AppModel model, SchemaMode initialMode) {
-        super(owner, "Новый кабель/переходник", ModalityType.APPLICATION_MODAL);
+        super(owner, libraryText("newCableOrAdapter"), ModalityType.APPLICATION_MODAL);
         typeComboOutput.setEditable(true);
         typeComboInput.setEditable(true);
         pickerOutput = new InterfaceTypeVersionPicker(model);
@@ -77,7 +79,7 @@ public class CableTypeDialog extends JDialog {
         form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
 
         JPanel modeRow = new JPanel(new GridLayout(0, 2, 6, 4));
-        modeRow.add(new JLabel("Режим"));
+        modeRow.add(new JLabel(libraryText("mode")));
         modeRow.add(modeCombo);
         form.add(modeRow);
         form.add(Box.createVerticalStrut(6));
@@ -86,8 +88,8 @@ public class CableTypeDialog extends JDialog {
         outputHost.add(pickerOutput, CARD_SIGNAL);
         JPanel endOutput = new JPanel(new GridLayout(0, 2, 6, 4));
         endOutput.setBorder(BorderFactory.createTitledBorder(
-                "Выход источника — «" + OUTPUT_END_GENDER.getLabel() + "»"));
-        endOutput.add(new JLabel("Тип"));
+                libraryText("cable.sourceEnd")));
+        endOutput.add(new JLabel(libraryText("type")));
         endOutput.add(outputHost);
         form.add(endOutput);
         form.add(Box.createVerticalStrut(6));
@@ -96,14 +98,14 @@ public class CableTypeDialog extends JDialog {
         inputHost.add(pickerInput, CARD_SIGNAL);
         JPanel endInput = new JPanel(new GridLayout(0, 2, 6, 4));
         endInput.setBorder(BorderFactory.createTitledBorder(
-                "Вход нагрузки — «" + INPUT_END_GENDER.getLabel() + "»"));
-        endInput.add(new JLabel("Тип"));
+                libraryText("cable.loadEnd")));
+        endInput.add(new JLabel(libraryText("type")));
         endInput.add(inputHost);
         form.add(endInput);
         form.add(Box.createVerticalStrut(6));
 
         JPanel lengthRow = new JPanel(new GridLayout(0, 2, 6, 4));
-        lengthRow.add(new JLabel("Фиксированная длина, м (необязательно)"));
+        lengthRow.add(new JLabel(libraryText("fixedLengthMOptional")));
         lengthRow.add(fixedLengthField);
         form.add(lengthRow);
         form.add(Box.createVerticalStrut(8));
@@ -113,9 +115,9 @@ public class CableTypeDialog extends JDialog {
 
         content.add(form, BorderLayout.CENTER);
 
-        JButton save = new JButton("Сохранить");
+        JButton save = new JButton(libraryText("save"));
         save.addActionListener(e -> onSave());
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(libraryText("cancel"));
         cancel.addActionListener(e -> {
             result = null;
             dispose();
@@ -213,8 +215,8 @@ public class CableTypeDialog extends JDialog {
         String output = typeOutput();
         String input = typeInput();
         if (output.isEmpty() || input.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Укажите тип разъёма на обоих концах кабеля",
-                    "Проверка данных", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, libraryText("specifyTheConnectorTypeAtEachEnd"),
+                    libraryText("checkInput"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         result = buildLabel(output, input);

@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.CardPort;
@@ -121,7 +123,7 @@ final class SchemaContextMenus {
             panel.selectedNodes.clear();
             panel.selectSingleEdge(chipHit);
             panel.repaint();
-            promptFontSize("Размер шрифта подписи связи", chipHit.getFontSize(), schemeEdgeFontSize(), size -> {
+            promptFontSize(UiText.get("blockDiagram", "font.edge"), chipHit.getFontSize(), schemeEdgeFontSize(), size -> {
                 panel.model.setSchemaEdgeFontSize(chipHit, size);
                 panel.onChanged.run();
                 panel.repaint();
@@ -171,11 +173,11 @@ final class SchemaContextMenus {
         addEdgeColorMenuItems(menu, List.copyOf(panel.selectedEdges));
         menu.addSeparator();
         javax.swing.JMenuItem reroute = new javax.swing.JMenuItem(
-                "Перетрассировать выбранные (" + panel.selectedEdges.size() + ")");
+                UiText.get("blockDiagram", "route.count", panel.selectedEdges.size()));
         reroute.addActionListener(ev -> panel.rerouteSelected());
         menu.add(reroute);
         menu.addSeparator();
-        javax.swing.JMenuItem del = new javax.swing.JMenuItem("Удалить выбранные (" + panel.selectedEdges.size() + ")");
+        javax.swing.JMenuItem del = new javax.swing.JMenuItem(UiText.get("blockDiagram", "delete.count", panel.selectedEdges.size()));
         del.addActionListener(ev -> panel.deleteSelected());
         menu.add(del);
         return menu;
@@ -191,7 +193,7 @@ final class SchemaContextMenus {
         menu.addSeparator();
         addBlockLayoutMenuItems(menu, panel.selectedNodes);
         menu.addSeparator();
-        javax.swing.JMenuItem del = new javax.swing.JMenuItem("Удалить выбранные (" + panel.selectedNodes.size() + ")");
+        javax.swing.JMenuItem del = new javax.swing.JMenuItem(UiText.get("blockDiagram", "delete.count", panel.selectedNodes.size()));
         del.addActionListener(ev -> panel.deleteSelected());
         menu.add(del);
         menu.show(panel, x, y);
@@ -201,22 +203,22 @@ final class SchemaContextMenus {
      *  и без гнёзд, поэтому добавляются отдельно от меню раскладки портов. */
     void addSelectionGeometryMenuItems(JPopupMenu menu, Collection<SchemaNode> targets) {
         boolean allLocked = !targets.isEmpty() && targets.stream().allMatch(SchemaNode::isPositionLocked);
-        javax.swing.JMenu arrange = new javax.swing.JMenu("Расположить");
-        addAlignmentItem(arrange, "По левому краю", AppModel.SchemaNodeAlignment.LEFT);
-        addAlignmentItem(arrange, "По центру по горизонтали", AppModel.SchemaNodeAlignment.CENTER_HORIZONTAL);
-        addAlignmentItem(arrange, "По правому краю", AppModel.SchemaNodeAlignment.RIGHT);
+        javax.swing.JMenu arrange = new javax.swing.JMenu(UiText.get("blockDiagram", "align"));
+        addAlignmentItem(arrange, UiText.get("blockDiagram", "align.left"), AppModel.SchemaNodeAlignment.LEFT);
+        addAlignmentItem(arrange, UiText.get("blockDiagram", "align.centerX"), AppModel.SchemaNodeAlignment.CENTER_HORIZONTAL);
+        addAlignmentItem(arrange, UiText.get("blockDiagram", "align.right"), AppModel.SchemaNodeAlignment.RIGHT);
         arrange.addSeparator();
-        addAlignmentItem(arrange, "По верхнему краю", AppModel.SchemaNodeAlignment.TOP);
-        addAlignmentItem(arrange, "По центру по вертикали", AppModel.SchemaNodeAlignment.CENTER_VERTICAL);
-        addAlignmentItem(arrange, "По нижнему краю", AppModel.SchemaNodeAlignment.BOTTOM);
+        addAlignmentItem(arrange, UiText.get("blockDiagram", "align.top"), AppModel.SchemaNodeAlignment.TOP);
+        addAlignmentItem(arrange, UiText.get("blockDiagram", "align.centerY"), AppModel.SchemaNodeAlignment.CENTER_VERTICAL);
+        addAlignmentItem(arrange, UiText.get("blockDiagram", "align.bottom"), AppModel.SchemaNodeAlignment.BOTTOM);
         if (targets.size() >= 3) {
             arrange.addSeparator();
-            addAlignmentItem(arrange, "Равные промежутки по горизонтали", AppModel.SchemaNodeAlignment.DISTRIBUTE_HORIZONTAL);
-            addAlignmentItem(arrange, "Равные промежутки по вертикали", AppModel.SchemaNodeAlignment.DISTRIBUTE_VERTICAL);
+            addAlignmentItem(arrange, UiText.get("blockDiagram", "align.spaceX"), AppModel.SchemaNodeAlignment.DISTRIBUTE_HORIZONTAL);
+            addAlignmentItem(arrange, UiText.get("blockDiagram", "align.spaceY"), AppModel.SchemaNodeAlignment.DISTRIBUTE_VERTICAL);
         }
         arrange.setEnabled(targets.stream().filter(n -> !n.isPositionLocked()).count() >= 2);
         menu.add(arrange);
-        javax.swing.JMenuItem lock = new javax.swing.JMenuItem(allLocked ? "Освободить положение" : "Закрепить положение");
+        javax.swing.JMenuItem lock = new javax.swing.JMenuItem(allLocked ? UiText.get("blockDiagram", "position.unlock") : UiText.get("blockDiagram", "position.lock"));
         lock.addActionListener(ev -> {
             panel.model.setSchemaNodesPositionLocked(targets, !allLocked);
             panel.onChanged.run();
@@ -254,7 +256,7 @@ final class SchemaContextMenus {
         }
         SchemaNode single = targets.size() == 1 ? targets.iterator().next() : null;
 
-        javax.swing.JMenu orientationMenu = new javax.swing.JMenu("Ориентация");
+        javax.swing.JMenu orientationMenu = new javax.swing.JMenu(UiText.get("blockDiagram", "orientation"));
         for (NodeOrientation o : NodeOrientation.values()) {
             boolean current = single != null
                     && (single.getOrientation() == o || (single.getOrientation() == null && o == NodeOrientation.RIGHT));
@@ -268,12 +270,12 @@ final class SchemaContextMenus {
         }
         menu.add(orientationMenu);
 
-        javax.swing.JMenuItem rotate = new javax.swing.JMenuItem("Повернуть по часовой");
+        javax.swing.JMenuItem rotate = new javax.swing.JMenuItem(UiText.get("blockDiagram", "orientation.clockwise"));
         rotate.addActionListener(ev -> panel.rotateSelectedNodes());
         menu.add(rotate);
 
         javax.swing.JCheckBoxMenuItem onlyUsed = new javax.swing.JCheckBoxMenuItem(
-                "Только задействованные гнёзда", single != null && single.isOnlyUsedPorts());
+                UiText.get("blockDiagram", "sockets.used"), single != null && single.isOnlyUsedPorts());
         onlyUsed.addActionListener(ev -> {
             panel.model.setOnlyUsedPorts(targets, onlyUsed.isSelected());
             panel.onChanged.run();
@@ -287,9 +289,8 @@ final class SchemaContextMenus {
         if (unitsScreen != null
                 && com.vjstb.ledscheme.service.ScreenModules.of(unitsScreen, panel.model.getWorkspace()).isModular()) {
             javax.swing.JCheckBoxMenuItem unitsWhenSmall = new javax.swing.JCheckBoxMenuItem(
-                    "Мелкие модули — рисовать картами / блоками", single.isUnitsWhenSmall());
-            unitsWhenSmall.setToolTipText("Пока подписи на модулях не помещаются, на блоке рисуются только приёмные "
-                    + "карты (в питании — блоки питания); при увеличении блока появляются отдельные модули");
+                    UiText.get("blockDiagram", "modules.compact"), single.isUnitsWhenSmall());
+            unitsWhenSmall.setToolTipText(UiText.get("blockDiagram", "modules.compactTip"));
             unitsWhenSmall.addActionListener(ev -> {
                 panel.model.setSchemaNodesUnitsWhenSmall(targets, unitsWhenSmall.isSelected());
                 panel.onChanged.run();
@@ -299,7 +300,7 @@ final class SchemaContextMenus {
         }
 
         boolean anyPlacements = targets.stream().anyMatch(n -> !n.getPortPlacements().isEmpty());
-        javax.swing.JMenuItem resetLayout = new javax.swing.JMenuItem("Вернуть раскладку гнёзд по умолчанию");
+        javax.swing.JMenuItem resetLayout = new javax.swing.JMenuItem(UiText.get("blockDiagram", "sockets.reset"));
         resetLayout.setEnabled(anyPlacements);
         resetLayout.addActionListener(ev -> {
             panel.model.resetPortPlacements(targets);
@@ -311,10 +312,10 @@ final class SchemaContextMenus {
 
     static final Map<NodeSide, String> SIDE_LABELS = new java.util.LinkedHashMap<>();
     static {
-        SIDE_LABELS.put(NodeSide.TOP, "Сверху");
-        SIDE_LABELS.put(NodeSide.RIGHT, "Справа");
-        SIDE_LABELS.put(NodeSide.BOTTOM, "Снизу");
-        SIDE_LABELS.put(NodeSide.LEFT, "Слева");
+        SIDE_LABELS.put(NodeSide.TOP, UiText.get("blockDiagram", "side.top"));
+        SIDE_LABELS.put(NodeSide.RIGHT, UiText.get("blockDiagram", "side.right"));
+        SIDE_LABELS.put(NodeSide.BOTTOM, UiText.get("blockDiagram", "side.bottom"));
+        SIDE_LABELS.put(NodeSide.LEFT, UiText.get("blockDiagram", "side.left"));
     }
 
     /** Меню ГРУППЫ гнёзд (ПКМ по пину, PLAN.md, задача T3.3) — «Свернуть/Развернуть/
@@ -330,13 +331,13 @@ final class SchemaContextMenus {
         JPopupMenu menu = new JPopupMenu();
 
         Boolean collapsed = current != null ? current.getCollapsed() : null;
-        javax.swing.JMenuItem collapseAuto = new javax.swing.JMenuItem((collapsed == null ? "✓ " : "") + "Авто");
+        javax.swing.JMenuItem collapseAuto = new javax.swing.JMenuItem(UiText.get("blockDiagram", "group.auto", (collapsed == null ? "✓ " : "")));
         collapseAuto.addActionListener(ev -> applyGroupCollapsed(node, portId, null));
         javax.swing.JMenuItem collapseYes = new javax.swing.JMenuItem(
-                (Boolean.TRUE.equals(collapsed) ? "✓ " : "") + "Свернуть");
+                UiText.get("blockDiagram", "group.collapse", (Boolean.TRUE.equals(collapsed) ? "✓ " : "")));
         collapseYes.addActionListener(ev -> applyGroupCollapsed(node, portId, Boolean.TRUE));
         javax.swing.JMenuItem collapseNo = new javax.swing.JMenuItem(
-                (Boolean.FALSE.equals(collapsed) ? "✓ " : "") + "Развернуть");
+                UiText.get("blockDiagram", "group.expand", (Boolean.FALSE.equals(collapsed) ? "✓ " : "")));
         collapseNo.addActionListener(ev -> applyGroupCollapsed(node, portId, Boolean.FALSE));
         menu.add(collapseAuto);
         menu.add(collapseYes);
@@ -345,8 +346,8 @@ final class SchemaContextMenus {
 
         NodeSide currentSide = current != null ? current.getSide() : null;
         Double currentOrder = current != null ? current.getOrder() : null;
-        javax.swing.JMenu sideMenu = new javax.swing.JMenu("Сторона");
-        javax.swing.JMenuItem sideAuto = new javax.swing.JMenuItem((currentSide == null ? "✓ " : "") + "Авто");
+        javax.swing.JMenu sideMenu = new javax.swing.JMenu(UiText.get("blockDiagram", "side"));
+        javax.swing.JMenuItem sideAuto = new javax.swing.JMenuItem(UiText.get("blockDiagram", "group.auto", (currentSide == null ? "✓ " : "")));
         sideAuto.addActionListener(ev -> {
             panel.model.setPortPlacement(node, portId, null, currentOrder);
             panel.onChanged.run();
@@ -366,26 +367,26 @@ final class SchemaContextMenus {
         menu.add(sideMenu);
 
         InterfaceRole currentRole = current != null ? current.getRoleOverride() : null;
-        javax.swing.JMenu roleMenu = new javax.swing.JMenu("Роль в этом проекте");
-        javax.swing.JMenuItem roleAuto = new javax.swing.JMenuItem((currentRole == null ? "✓ " : "") + "Авто (из библиотеки)");
+        javax.swing.JMenu roleMenu = new javax.swing.JMenu(UiText.get("blockDiagram", "role"));
+        javax.swing.JMenuItem roleAuto = new javax.swing.JMenuItem(UiText.get("blockDiagram", "role.default", (currentRole == null ? "✓ " : "")));
         roleAuto.addActionListener(ev -> applyGroupRole(node, portId, null));
         roleMenu.add(roleAuto);
         for (InterfaceRole role : InterfaceRole.values()) {
-            javax.swing.JMenuItem item = new javax.swing.JMenuItem((role == currentRole ? "✓ " : "") + role.getLabel());
+            javax.swing.JMenuItem item = new javax.swing.JMenuItem((role == currentRole ? "✓ " : "") + SettingsChoices.label(role));
             item.addActionListener(ev -> applyGroupRole(node, portId, role));
             roleMenu.add(item);
         }
         menu.add(roleMenu);
 
         Boolean currentThru = current != null ? current.getThruOverride() : null;
-        javax.swing.JMenu thruMenu = new javax.swing.JMenu("Транзит");
-        javax.swing.JMenuItem thruAuto = new javax.swing.JMenuItem((currentThru == null ? "✓ " : "") + "Авто");
+        javax.swing.JMenu thruMenu = new javax.swing.JMenu(UiText.get("blockDiagram", "thru"));
+        javax.swing.JMenuItem thruAuto = new javax.swing.JMenuItem(UiText.get("blockDiagram", "group.auto", (currentThru == null ? "✓ " : "")));
         thruAuto.addActionListener(ev -> applyGroupThru(node, portId, null));
         javax.swing.JMenuItem thruYes = new javax.swing.JMenuItem(
-                (Boolean.TRUE.equals(currentThru) ? "✓ " : "") + "Да");
+                UiText.get("blockDiagram", "yes", (Boolean.TRUE.equals(currentThru) ? "✓ " : "")));
         thruYes.addActionListener(ev -> applyGroupThru(node, portId, Boolean.TRUE));
         javax.swing.JMenuItem thruNo = new javax.swing.JMenuItem(
-                (Boolean.FALSE.equals(currentThru) ? "✓ " : "") + "Нет");
+                UiText.get("blockDiagram", "no", (Boolean.FALSE.equals(currentThru) ? "✓ " : "")));
         thruNo.addActionListener(ev -> applyGroupThru(node, portId, Boolean.FALSE));
         thruMenu.add(thruAuto);
         thruMenu.add(thruYes);
@@ -416,19 +417,19 @@ final class SchemaContextMenus {
     void showNodeMenu(SchemaNode node, int x, int y) {
         JPopupMenu menu = new JPopupMenu();
         if (node.isAutoLineLegend()) {
-            javax.swing.JMenuItem cableColors = new javax.swing.JMenuItem("Цвета кабелей");
+            javax.swing.JMenuItem cableColors = new javax.swing.JMenuItem(UiText.get("blockDiagram", "cables.colors"));
             cableColors.addActionListener(ev -> panel.showCableColorsDialog());
             menu.add(cableColors);
             menu.addSeparator();
         }
         if (node.getType() != SchemaNodeType.SCREEN) {
             addRenameMenuItem(menu, node);
-            javax.swing.JMenu typeMenu = new javax.swing.JMenu("Изменить тип (внешний вид)");
+            javax.swing.JMenu typeMenu = new javax.swing.JMenu(UiText.get("blockDiagram", "node.appearance"));
             for (SchemaNodeType t : SchemaNodeType.values()) {
                 if (t == SchemaNodeType.SCREEN) {
                     continue;
                 }
-                javax.swing.JMenuItem item = new javax.swing.JMenuItem(panel.model.categoryLabel(t));
+                javax.swing.JMenuItem item = new javax.swing.JMenuItem(panel.model.categoryDisplayLabel(t));
                 item.setBackground(panel.nodeColor(t));
                 item.setOpaque(true);
                 item.addActionListener(ev -> {
@@ -450,7 +451,7 @@ final class SchemaContextMenus {
             Scene scene = panel.model.getCurrentScene();
             List<com.vjstb.ledscheme.model.ControllerInstance> controllers =
                     scene != null ? panel.model.controllersInScene(scene) : List.of();
-            javax.swing.JMenu linkMenu = new javax.swing.JMenu("Связать с");
+            javax.swing.JMenu linkMenu = new javax.swing.JMenu(UiText.get("blockDiagram", "link.to"));
             linkMenu.setEnabled(!controllers.isEmpty());
             for (com.vjstb.ledscheme.model.ControllerInstance ci : controllers) {
                 boolean current = ci.getId().equals(node.getControllerInstanceRefId());
@@ -473,7 +474,7 @@ final class SchemaContextMenus {
                 if (!controllers.isEmpty()) {
                     linkMenu.addSeparator();
                 }
-                javax.swing.JMenuItem unlink = new javax.swing.JMenuItem("Отвязать");
+                javax.swing.JMenuItem unlink = new javax.swing.JMenuItem(UiText.get("blockDiagram", "unlink"));
                 unlink.addActionListener(ev -> {
                     panel.model.linkSchemaNodeToController(node, null);
                     panel.onChanged.run();
@@ -490,7 +491,7 @@ final class SchemaContextMenus {
         // прочее оборудование) не было способа добавить/отредактировать карты
         // вручную — хотя они могли УЖЕ иметь карты (например, из пресета).
         if (node.getMode() == SchemaMode.SIGNAL && node.getType() != SchemaNodeType.SCREEN && !node.isAutoPortLegend()) {
-            javax.swing.JMenuItem cards = new javax.swing.JMenuItem("Комплектация карт");
+            javax.swing.JMenuItem cards = new javax.swing.JMenuItem(UiText.get("blockDiagram", "cards.configure"));
             cards.addActionListener(ev -> {
                 CardsConfigDialog dlg = new CardsConfigDialog(SwingUtilities.getWindowAncestor(panel), panel.model, node);
                 dlg.setVisible(true);
@@ -505,11 +506,11 @@ final class SchemaContextMenus {
         // экранов, авто-легенд и сетевого оборудования (у него своя библиотека типов).
         if (node.getType() != SchemaNodeType.SCREEN && !node.isAutoPortLegend() && !node.isAutoLineLegend()
                 && node.getNetworkDeviceTypeId() == null) {
-            javax.swing.JMenuItem saveToLibrary = new javax.swing.JMenuItem("Сохранить блок в библиотеку");
+            javax.swing.JMenuItem saveToLibrary = new javax.swing.JMenuItem(UiText.get("blockDiagram", "preset.save"));
             boolean hasContent = !node.getCards().isEmpty() || !node.getPowerConnectors().isEmpty();
             saveToLibrary.setEnabled(hasContent);
             if (!hasContent) {
-                saveToLibrary.setToolTipText("Добавьте блоку карты или разъёмы — пустой пресет сохранить нельзя");
+                saveToLibrary.setToolTipText(UiText.get("blockDiagram", "preset.empty"));
             }
             saveToLibrary.addActionListener(ev -> promptSaveNodeToLibrary(node));
             menu.add(saveToLibrary);
@@ -519,23 +520,23 @@ final class SchemaContextMenus {
         // ПОСЛЕ того, как блок поставили на схему; пункт пересобирает карту "Сеть"
         // по актуальным данным {@code NetworkDeviceType} (см. AppModel#refreshNetworkDevicePorts).
         if (node.getNetworkDeviceTypeId() != null) {
-            javax.swing.JMenuItem refreshPorts = new javax.swing.JMenuItem("Обновить порты из библиотеки");
+            javax.swing.JMenuItem refreshPorts = new javax.swing.JMenuItem(UiText.get("blockDiagram", "ports.refresh"));
             refreshPorts.addActionListener(ev -> {
                 try {
                     panel.model.refreshNetworkDevicePorts(node);
                     panel.onChanged.run();
                     panel.repaint();
                 } catch (RuntimeException ex) {
-                    JOptionPane.showMessageDialog(panel.dialogOwner(), ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(panel.dialogOwner(), ex.getMessage(), UiText.get("blockDiagram", "error"), JOptionPane.ERROR_MESSAGE);
                 }
             });
             menu.add(refreshPorts);
         }
         if (node.getMode() == SchemaMode.POWER && node.getType() != SchemaNodeType.SCREEN) {
-            javax.swing.JMenuItem connectors = new javax.swing.JMenuItem("Разъёмы питания");
+            javax.swing.JMenuItem connectors = new javax.swing.JMenuItem(UiText.get("blockDiagram", "power.connectors"));
             connectors.addActionListener(ev -> {
                 String title = node.getLabel() == null || node.getLabel().isEmpty()
-                        ? panel.model.categoryLabel(node.getType()) : node.getLabel();
+                        ? panel.model.categoryDisplayLabel(node.getType()) : node.getLabel();
                 PowerConnectorsConfigDialog dlg = new PowerConnectorsConfigDialog(
                         SwingUtilities.getWindowAncestor(panel), title,
                         PowerConnectorsConfigDialog.forNode(panel.model, node), panel.model);
@@ -544,12 +545,12 @@ final class SchemaContextMenus {
                 panel.repaint();
             });
             menu.add(connectors);
-            javax.swing.JMenuItem stats = new javax.swing.JMenuItem("Статистика блока");
+            javax.swing.JMenuItem stats = new javax.swing.JMenuItem(UiText.get("blockDiagram", "node.stats"));
             stats.addActionListener(ev -> showNodeLoadStats(node));
             menu.add(stats);
         }
         if (node.getType() == SchemaNodeType.SCREEN && panel.onScreenActivated != null) {
-            javax.swing.JMenuItem open = new javax.swing.JMenuItem("Открыть цепочки этого экрана");
+            javax.swing.JMenuItem open = new javax.swing.JMenuItem(UiText.get("blockDiagram", "chain.open"));
             open.addActionListener(ev -> {
                 Screen scr = panel.screenById(node.getScreenRefId());
                 if (scr != null) {
@@ -568,19 +569,19 @@ final class SchemaContextMenus {
         menu.addSeparator();
         if (panel.contentFitSize(node) != null) {
             javax.swing.JMenuItem fitItem = new javax.swing.JMenuItem(panel.selectedNodes.size() > 1 && panel.selectedNodes.contains(node)
-                    ? "Подогнать размер выделенных блоков" : "Подогнать размер под содержимое");
+                    ? UiText.get("blockDiagram", "size.fitSelected") : UiText.get("blockDiagram", "size.fitOne"));
             fitItem.addActionListener(ev -> panel.fitNodesToContent(
                     panel.selectedNodes.size() > 1 && panel.selectedNodes.contains(node) ? new ArrayList<>(panel.selectedNodes) : List.of(node)));
             menu.add(fitItem);
         }
-        javax.swing.JMenuItem fontSizeItem = new javax.swing.JMenuItem("Размер шрифта");
-        fontSizeItem.addActionListener(ev -> promptFontSize("Размер шрифта блока", node.getFontSize(), schemeNodeFontSize(), size -> {
+        javax.swing.JMenuItem fontSizeItem = new javax.swing.JMenuItem(UiText.get("blockDiagram", "font.size"));
+        fontSizeItem.addActionListener(ev -> promptFontSize(UiText.get("blockDiagram", "font.block"), node.getFontSize(), schemeNodeFontSize(), size -> {
             panel.model.setSchemaNodesFontSize(List.of(node), size);
             panel.onChanged.run();
             panel.repaint();
         }));
         menu.add(fontSizeItem);
-        javax.swing.JMenuItem del = new javax.swing.JMenuItem("Удалить узел");
+        javax.swing.JMenuItem del = new javax.swing.JMenuItem(UiText.get("blockDiagram", "node.delete"));
         del.addActionListener(ev -> {
             panel.model.deleteSchemaNode(node);
             panel.selectedNodes.remove(node);
@@ -600,7 +601,7 @@ final class SchemaContextMenus {
             return;
         }
         String title = node.getLabel() == null || node.getLabel().isEmpty()
-                ? panel.model.categoryLabel(node.getType()) : node.getLabel();
+                ? panel.model.categoryDisplayLabel(node.getType()) : node.getLabel();
         NodeLoadStatsDialog.show(SwingUtilities.getWindowAncestor(panel), title,
                 com.vjstb.ledscheme.service.SchemaLoadCalc.stats(node, scene, panel.model),
                 panel.settings.activeProfile().isPowerUnitKw());
@@ -621,36 +622,34 @@ final class SchemaContextMenus {
         }
         int connectorCount = node.getPowerConnectors().size();
         String defaultName = node.getLabel() == null || node.getLabel().isBlank()
-                ? panel.model.categoryLabel(node.getType()) : node.getLabel();
+                ? panel.model.categoryDisplayLabel(node.getType()) : node.getLabel();
         javax.swing.JTextField nameField = new javax.swing.JTextField(defaultName, 28);
         javax.swing.JTextField descField = new javax.swing.JTextField(28);
         JPanel form = new JPanel(new java.awt.GridLayout(0, 1, 0, 4));
-        form.add(new javax.swing.JLabel("Название пресета:"));
+        form.add(new javax.swing.JLabel(UiText.get("blockDiagram", "preset.name")));
         form.add(nameField);
-        form.add(new javax.swing.JLabel("Описание (необязательно):"));
+        form.add(new javax.swing.JLabel(UiText.get("blockDiagram", "preset.description")));
         form.add(descField);
-        form.add(new javax.swing.JLabel("Будет сохранено: " + cardCount + " карт, " + portCount
-                + " портов, " + connectorCount + " разъёмов питания"));
+        form.add(new javax.swing.JLabel(UiText.get("blockDiagram", "preset.summary", cardCount, portCount, connectorCount)));
         while (true) {
-            int result = JOptionPane.showConfirmDialog(panel.dialogOwner(), form, "Сохранить блок в библиотеку",
+            int result = JOptionPane.showConfirmDialog(panel.dialogOwner(), form, UiText.get("blockDiagram", "preset.save"),
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (result != JOptionPane.OK_OPTION) {
                 return;
             }
             String name = nameField.getText().trim();
             if (name.isEmpty()) {
-                JOptionPane.showMessageDialog(panel.dialogOwner(), "Укажите название пресета", "Ошибка",
+                JOptionPane.showMessageDialog(panel.dialogOwner(), UiText.get("blockDiagram", "preset.nameRequired"), UiText.get("blockDiagram", "error"),
                         JOptionPane.ERROR_MESSAGE);
                 continue;
             }
             try {
                 com.vjstb.ledscheme.model.EquipmentPreset existing = panel.model.findPersonalPresetForNode(node, name);
                 if (existing != null) {
-                    Object[] options = {"Заменить", "Другое имя", "Отмена"};
+                    Object[] options = {UiText.get("blockDiagram", "replace"), UiText.get("blockDiagram", "preset.otherName"), UiText.get("blockDiagram", "cancel")};
                     int choice = JOptionPane.showOptionDialog(panel.dialogOwner(),
-                            "В личной библиотеке уже есть пресет «" + existing.getName() + "» этой категории.\n"
-                                    + "Заменить его карты и разъёмы содержимым блока?",
-                            "Пресет уже существует", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE,
+                            UiText.get("blockDiagram", "preset.replacePrompt", existing.getName()),
+                            UiText.get("blockDiagram", "preset.exists"), JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE,
                             null, options, options[1]);
                     if (choice == 1) {
                         continue;
@@ -666,7 +665,7 @@ final class SchemaContextMenus {
                 announcePresetSaved(name, node, false);
                 return;
             } catch (RuntimeException ex) {
-                JOptionPane.showMessageDialog(panel.dialogOwner(), ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(panel.dialogOwner(), ex.getMessage(), UiText.get("blockDiagram", "error"), JOptionPane.ERROR_MESSAGE);
                 return;
             }
         }
@@ -676,10 +675,10 @@ final class SchemaContextMenus {
      *  «Добавить узел» обновляется сам — SchemaPanel подписан на изменения модели. */
     void announcePresetSaved(String name, SchemaNode node, boolean replaced) {
         JOptionPane.showMessageDialog(panel.dialogOwner(),
-                "Пресет «" + name + "» " + (replaced ? "обновлён" : "сохранён") + " в личную библиотеку.\n"
-                        + "Найти его можно на этапе «Библиотеки» (категория «" + panel.model.categoryLabel(node.getType())
-                        + "») и в списке пресетов формы «Добавить узел».",
-                "Готово", JOptionPane.INFORMATION_MESSAGE);
+                UiText.get("blockDiagram", "preset.savedMessage", name,
+                        (replaced ? UiText.get("blockDiagram", "preset.updated") : UiText.get("blockDiagram", "preset.saved")),
+                        panel.model.categoryDisplayLabel(node.getType())),
+                UiText.get("blockDiagram", "done"), JOptionPane.INFORMATION_MESSAGE);
     }
 
     /** Размер шрифта блоков ТЕКУЩЕЙ схемы по умолчанию (то, к чему возвращает «0 —
@@ -711,7 +710,7 @@ final class SchemaContextMenus {
         // «0 — как у схемы» (запрос 2026-09-30, пункт 1): с появлением «Шрифта схемы…»
         // ноль больше не «стандартный», а «не переопределять размер схемы»; сам
         // размер схемы показываем в подписи, чтобы было понятно, к чему вернётся блок
-        form.add(new javax.swing.JLabel("Размер шрифта, пункты (0 — как у схемы, сейчас " + schemeSize + "):"),
+        form.add(new javax.swing.JLabel(UiText.get("blockDiagram", "font.prompt", schemeSize)),
                 java.awt.BorderLayout.WEST);
         form.add(spinner, java.awt.BorderLayout.CENTER);
         int result = JOptionPane.showConfirmDialog(panel.dialogOwner(), form, title, JOptionPane.OK_CANCEL_OPTION,
@@ -724,9 +723,9 @@ final class SchemaContextMenus {
     }
 
     void addRenameMenuItem(JPopupMenu menu, SchemaNode node) {
-        javax.swing.JMenuItem rename = new javax.swing.JMenuItem("Переименовать");
+        javax.swing.JMenuItem rename = new javax.swing.JMenuItem(UiText.get("blockDiagram", "rename"));
         rename.addActionListener(ev -> {
-            String input = LabelEditDialog.show(panel, "Название блока", "Подпись узла:", node.getLabel());
+            String input = LabelEditDialog.show(panel, UiText.get("blockDiagram", "node.name"), UiText.get("blockDiagram", "node.label"), node.getLabel());
             if (input != null) {
                 panel.model.updateSchemaNode(node, input.trim(), node.getType(), node.getScreenRefId());
                 panel.onChanged.run();
@@ -738,11 +737,11 @@ final class SchemaContextMenus {
 
     void showEdgeMenu(SchemaEdge edge, int x, int y) {
         JPopupMenu menu = new JPopupMenu();
-        javax.swing.JMenuItem label = new javax.swing.JMenuItem("Подпись связи");
+        javax.swing.JMenuItem label = new javax.swing.JMenuItem(UiText.get("blockDiagram", "edge.label"));
         label.addActionListener(ev -> panel.editEdgeLabel(edge));
         menu.add(label);
 
-        javax.swing.JCheckBoxMenuItem dashedItem = new javax.swing.JCheckBoxMenuItem("Пунктиром", edge.isDashed());
+        javax.swing.JCheckBoxMenuItem dashedItem = new javax.swing.JCheckBoxMenuItem(UiText.get("blockDiagram", "edge.dashed"), edge.isDashed());
         dashedItem.addActionListener(ev -> {
             panel.model.setSchemaEdgeDashed(edge, dashedItem.isSelected());
             panel.onChanged.run();
@@ -752,15 +751,15 @@ final class SchemaContextMenus {
 
         addEdgeColorMenuItems(menu, List.of(edge));
 
-        javax.swing.JMenuItem fontSizeItem = new javax.swing.JMenuItem("Размер шрифта");
-        fontSizeItem.addActionListener(ev -> promptFontSize("Размер шрифта подписи связи", edge.getFontSize(), schemeEdgeFontSize(), size -> {
+        javax.swing.JMenuItem fontSizeItem = new javax.swing.JMenuItem(UiText.get("blockDiagram", "font.size"));
+        fontSizeItem.addActionListener(ev -> promptFontSize(UiText.get("blockDiagram", "font.edge"), edge.getFontSize(), schemeEdgeFontSize(), size -> {
             panel.model.setSchemaEdgeFontSize(edge, size);
             panel.onChanged.run();
             panel.repaint();
         }));
         menu.add(fontSizeItem);
         if (edge.getLabelDx() != 0 || edge.getLabelDy() != 0) {
-            javax.swing.JMenuItem resetLabelPos = new javax.swing.JMenuItem("Вернуть подпись на линию");
+            javax.swing.JMenuItem resetLabelPos = new javax.swing.JMenuItem(UiText.get("blockDiagram", "edge.resetLabel"));
             resetLabelPos.addActionListener(ev -> {
                 panel.model.setSchemaEdgeLabelOffset(edge, 0, 0);
                 panel.onChanged.run();
@@ -777,7 +776,7 @@ final class SchemaContextMenus {
     void addEdgeColorMenuItems(JPopupMenu menu, List<SchemaEdge> targets) {
         if (targets.isEmpty()) return;
         boolean multi = targets.size() > 1;
-        String title = multi ? "Цвет выбранных линий (" + targets.size() + ")" : "Цвет линии";
+        String title = multi ? UiText.get("blockDiagram", "edge.colors", targets.size()) : UiText.get("blockDiagram", "edge.color");
         javax.swing.JMenuItem colorItem = new javax.swing.JMenuItem(title);
         colorItem.addActionListener(ev -> {
             Integer first = targets.getFirst().getColor();
@@ -793,7 +792,7 @@ final class SchemaContextMenus {
         menu.add(colorItem);
         if (targets.stream().anyMatch(e -> e.getColor() != null)) {
             javax.swing.JMenuItem resetColor = new javax.swing.JMenuItem(multi
-                    ? "Сбросить цвет выбранных линий (" + targets.size() + ")" : "Сбросить цвет линии");
+                    ? UiText.get("blockDiagram", "edge.resetColors", targets.size()) : UiText.get("blockDiagram", "edge.resetColor"));
             resetColor.addActionListener(ev -> {
                 panel.model.setSchemaEdgesColor(targets, null);
                 panel.onChanged.run();
@@ -808,10 +807,10 @@ final class SchemaContextMenus {
         // «Маршрут ▸» (docs/schema-ports-rework/PLAN.md, задача T4.4/§2.6) — прямое
         // переключение режима прокладки, в отличие от «Выпрямить» ниже (которое
         // только стирает изломы, не трогая сам режим).
-        javax.swing.JMenu routeMenu = new javax.swing.JMenu("Маршрут");
+        javax.swing.JMenu routeMenu = new javax.swing.JMenu(UiText.get("blockDiagram", "edge.route"));
         EdgeRouteMode currentRouteMode = edge.effectiveRouteMode();
         javax.swing.JRadioButtonMenuItem autoItem =
-                new javax.swing.JRadioButtonMenuItem("Авто под 90°", currentRouteMode == EdgeRouteMode.AUTO);
+                new javax.swing.JRadioButtonMenuItem(UiText.get("blockDiagram", "edge.orthogonal"), currentRouteMode == EdgeRouteMode.AUTO);
         autoItem.addActionListener(ev -> {
             panel.model.setEdgeRouteMode(edge, EdgeRouteMode.AUTO);
             panel.onChanged.run();
@@ -819,7 +818,7 @@ final class SchemaContextMenus {
         });
         routeMenu.add(autoItem);
         javax.swing.JRadioButtonMenuItem manualItem =
-                new javax.swing.JRadioButtonMenuItem("Вручную", currentRouteMode == EdgeRouteMode.MANUAL);
+                new javax.swing.JRadioButtonMenuItem(UiText.get("blockDiagram", "edge.manual"), currentRouteMode == EdgeRouteMode.MANUAL);
         manualItem.addActionListener(ev -> {
             panel.model.setEdgeRouteMode(edge, EdgeRouteMode.MANUAL);
             panel.onChanged.run();
@@ -827,7 +826,7 @@ final class SchemaContextMenus {
         });
         routeMenu.add(manualItem);
         javax.swing.JRadioButtonMenuItem straightItem =
-                new javax.swing.JRadioButtonMenuItem("Прямая", currentRouteMode == EdgeRouteMode.STRAIGHT);
+                new javax.swing.JRadioButtonMenuItem(UiText.get("blockDiagram", "edge.direct"), currentRouteMode == EdgeRouteMode.STRAIGHT);
         straightItem.addActionListener(ev -> {
             panel.model.setEdgeRouteMode(edge, EdgeRouteMode.STRAIGHT);
             panel.onChanged.run();
@@ -836,7 +835,7 @@ final class SchemaContextMenus {
         routeMenu.add(straightItem);
         menu.add(routeMenu);
 
-        javax.swing.JMenuItem straighten = new javax.swing.JMenuItem("Выпрямить");
+        javax.swing.JMenuItem straighten = new javax.swing.JMenuItem(UiText.get("blockDiagram", "edge.straighten"));
         straighten.setEnabled(!edge.getWaypoints().isEmpty());
         straighten.addActionListener(ev -> {
             panel.model.setSchemaEdgeWaypoints(edge, List.of());
@@ -845,7 +844,7 @@ final class SchemaContextMenus {
         });
         menu.add(straighten);
 
-        javax.swing.JMenuItem del = new javax.swing.JMenuItem("Удалить связь");
+        javax.swing.JMenuItem del = new javax.swing.JMenuItem(UiText.get("blockDiagram", "edge.delete"));
         del.addActionListener(ev -> {
             panel.model.deleteSchemaEdge(edge);
             panel.selectSingleEdge(null);
@@ -857,7 +856,7 @@ final class SchemaContextMenus {
 
     void showWaypointMenu(SchemaEdge edge, int index, int x, int y) {
         JPopupMenu menu = new JPopupMenu();
-        javax.swing.JMenuItem del = new javax.swing.JMenuItem("Удалить точку излома");
+        javax.swing.JMenuItem del = new javax.swing.JMenuItem(UiText.get("blockDiagram", "edge.deleteWaypoint"));
         del.addActionListener(ev -> {
             List<EdgeWaypoint> updated = new ArrayList<>(edge.getWaypoints());
             updated.remove(index);

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.CanvasPlacement;
 import com.vjstb.ledscheme.model.ContentCanvas;
 import com.vjstb.ledscheme.model.Scene;
@@ -58,10 +59,10 @@ public final class CanvasFit {
             sb.append("«").append(o.screen().getName()).append("» — ");
             List<String> parts = new ArrayList<>();
             if (o.overflowX() > 0) {
-                parts.add("по ширине на " + o.overflowX() + " px");
+                parts.add(UiText.get("sceneMedia", "canvasFit.widthOverflow", o.overflowX()));
             }
             if (o.overflowY() > 0) {
-                parts.add("по высоте на " + o.overflowY() + " px");
+                parts.add(UiText.get("sceneMedia", "canvasFit.heightOverflow", o.overflowY()));
             }
             sb.append(String.join(", ", parts));
         }
@@ -77,8 +78,7 @@ public final class CanvasFit {
         if (over.isEmpty()) {
             return null;
         }
-        String head = (includeSceneName ? scene.getName() + " — " : "") + "канвас «" + canvas.getName() + "» ("
-                + canvas.getWidthPx() + "×" + canvas.getHeightPx() + " px):";
+        String head = (includeSceneName ? scene.getName() + " — " : "") + UiText.get("sceneMedia", "canvasFit.canvas", canvas.getName(), canvas.getWidthPx(), canvas.getHeightPx());
         return head + "\n" + describe(over).replaceAll("(?m)^", "    ");
     }
 

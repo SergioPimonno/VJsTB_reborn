@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.service.VideoTimingCalc;
 import com.vjstb.ledscheme.service.VideoTimingCalc.Bandwidth;
 import com.vjstb.ledscheme.service.VideoTimingCalc.ColorFormat;
@@ -51,7 +54,7 @@ import javax.swing.table.DefaultTableCellRenderer;
 public class VideoTimingCalculatorDialog extends JDialog {
 
     private static final Standard[] STANDARDS = {Standard.CVT, Standard.CVT_RB, Standard.CVT_RB2, Standard.CUSTOM};
-    private static final String[] STANDARD_LABELS = {"CVT", "CVT-RB", "CVT-RBv2", "Пользовательский"};
+    private final String[] standardLabels = {"CVT", "CVT-RB", "CVT-RBv2", UiText.get("libraryForms", "timing.custom")};
 
     private record PresetMode(String name, int h, int v, double refresh) {
     }
@@ -73,33 +76,34 @@ public class VideoTimingCalculatorDialog extends JDialog {
     private final JTextField horizField = new JTextField("5120", 6);
     private final JTextField vertField = new JTextField("2048", 6);
     private final JTextField refreshField = new JTextField("60", 5);
-    private final JComboBox<String> marginsBox = new JComboBox<>(new String[]{"Нет", "Да"});
-    private final JComboBox<String> interlacedBox = new JComboBox<>(new String[]{"Нет", "Да"});
+    private final JComboBox<String> marginsBox = new JComboBox<>(new String[]{UiText.get("libraryForms", "timing.no"), UiText.get("libraryForms", "timing.yes")});
+    private final JComboBox<String> interlacedBox = new JComboBox<>(new String[]{UiText.get("libraryForms", "timing.no"), UiText.get("libraryForms", "timing.yes")});
     private final JComboBox<Integer> bpcBox = new JComboBox<>(new Integer[]{5, 6, 8, 10, 12, 16});
     {
         bpcBox.setSelectedItem(8);
     }
     private final JComboBox<ColorFormat> colorFmtBox = new JComboBox<>(ColorFormat.values());
-    private final JComboBox<String> videoOptBox = new JComboBox<>(new String[]{"Нет", "Да"});
+    private final JComboBox<String> videoOptBox = new JComboBox<>(new String[]{UiText.get("libraryForms", "timing.no"), UiText.get("libraryForms", "timing.yes")});
     private final JTextField customHBlankField = new JTextField("80", 5);
     private final JTextField customVBlankField = new JTextField("6", 5);
     private final JLabel statusLabel = UiKit.muted(" ");
 
+    private final List<LinkStandard> linkStandards = VideoTimingCalc.localizedLinkStandards();
     private final TimingTableModel timingModel = new TimingTableModel();
     private final BandwidthTableModel bwModel = new BandwidthTableModel();
     private final JLabel[] modelineFields = new JLabel[STANDARDS.length];
 
     public VideoTimingCalculatorDialog(Window owner) {
-        super(owner, "Калькулятор видеотайминга", ModalityType.MODELESS);
+        super(owner, libraryText("videoTimingCalculator"), ModalityType.MODELESS);
 
         JPanel content = new JPanel(new BorderLayout(0, 10));
         content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
         content.add(buildInputPanel(), BorderLayout.NORTH);
 
         JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("Тайминги", buildTimingsTab());
+        tabs.addTab(libraryText("timings"), buildTimingsTab());
         tabs.addTab("Modeline", buildModelinesTab());
-        tabs.addTab("Пропускная способность", buildBandwidthTab());
+        tabs.addTab(libraryText("bandwidth"), buildBandwidthTab());
         // Явный размер вкладок — иначе pack() ниже сжал бы диалог до естественной
         // высоты таблицы (все 36 строк «Пропускной способности» без скролла).
         tabs.setPreferredSize(new Dimension(900, 420));
@@ -108,7 +112,7 @@ public class VideoTimingCalculatorDialog extends JDialog {
         JPanel bottom = new JPanel(new BorderLayout());
         bottom.add(statusLabel, BorderLayout.WEST);
         JPanel closeRow = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(libraryText("close"));
         close.addActionListener(e -> dispose());
         closeRow.add(close);
         bottom.add(closeRow, BorderLayout.EAST);
@@ -138,9 +142,9 @@ public class VideoTimingCalculatorDialog extends JDialog {
         // горизонталь", "RGB 4:4" — подписи и значения обрезались из-за того, что
         // 4 колонки в ряд не помещались в ширину диалога).
         JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 4));
-        panel.setBorder(BorderFactory.createTitledBorder("Параметры"));
+        panel.setBorder(BorderFactory.createTitledBorder(libraryText("parameters")));
 
-        presetBox.addItem("— свои значения —");
+        presetBox.addItem(UiText.get("libraryForms", "timing.ownValues"));
         for (PresetMode p : PRESETS) {
             presetBox.addItem(p.name());
         }
@@ -154,8 +158,7 @@ public class VideoTimingCalculatorDialog extends JDialog {
             vertField.setText(String.valueOf(p.v()));
             refreshField.setText(fmtRefresh(p.refresh()));
         });
-        videoOptBox.setToolTipText("Только для CVT-RBv2 — снижает частоту кадров в 1000/1001 раз"
-                + " (как 59.94 Гц вместо 60), совместимость со старыми декодерами.");
+        videoOptBox.setToolTipText(libraryText("cvtRbv2OnlyMultiplyTheFrameRate"));
 
         horizField.setColumns(6);
         vertField.setColumns(6);
@@ -163,17 +166,17 @@ public class VideoTimingCalculatorDialog extends JDialog {
         customHBlankField.setColumns(5);
         customVBlankField.setColumns(5);
 
-        panel.add(UiKit.formRow("Готовый режим", presetBox));
-        panel.add(UiKit.formRow("Пикселей по горизонтали", horizField));
-        panel.add(UiKit.formRow("Пикселей по вертикали", vertField));
-        panel.add(UiKit.formRow("Частота обновления, Гц", refreshField));
-        panel.add(UiKit.formRow("Поля (margins)", marginsBox));
-        panel.add(UiKit.formRow("Чересстрочная развёртка", interlacedBox));
-        panel.add(UiKit.formRow("Бит на компонент", bpcBox));
-        panel.add(UiKit.formRow("Формат цвета", colorFmtBox));
+        panel.add(UiKit.formRow(UiText.get("libraryForms", "timing.preset"), presetBox));
+        panel.add(UiKit.formRow(UiText.get("libraryForms", "timing.horizontal"), horizField));
+        panel.add(UiKit.formRow(UiText.get("libraryForms", "timing.vertical"), vertField));
+        panel.add(UiKit.formRow(UiText.get("libraryForms", "timing.refresh"), refreshField));
+        panel.add(UiKit.formRow(UiText.get("libraryForms", "timing.margins"), marginsBox));
+        panel.add(UiKit.formRow(UiText.get("libraryForms", "timing.interlaced"), interlacedBox));
+        panel.add(UiKit.formRow(UiText.get("libraryForms", "timing.bits"), bpcBox));
+        panel.add(UiKit.formRow(UiText.get("libraryForms", "timing.color"), colorFmtBox));
         panel.add(UiKit.formRow("Video Optimized", videoOptBox));
-        panel.add(UiKit.formRow("Свой режим: H Blank", customHBlankField));
-        panel.add(UiKit.formRow("Свой режим: V Blank", customVBlankField));
+        panel.add(UiKit.formRow(UiText.get("libraryForms", "timing.hBlank"), customHBlankField));
+        panel.add(UiKit.formRow(UiText.get("libraryForms", "timing.vBlank"), customVBlankField));
 
         return panel;
     }
@@ -234,7 +237,7 @@ public class VideoTimingCalculatorDialog extends JDialog {
         Integer vBlank = parseIntOrNull(customVBlankField.getText());
         if (h == null || v == null || refresh == null || hBlank == null || vBlank == null
                 || h <= 0 || v <= 0 || refresh <= 0) {
-            statusLabel.setText(" Заполните числовые поля корректными положительными значениями.");
+            statusLabel.setText(libraryText("enterPositiveValuesInTheNumericFields"));
             return;
         }
         statusLabel.setText(" ");
@@ -256,7 +259,7 @@ public class VideoTimingCalculatorDialog extends JDialog {
         for (int i = 0; i < STANDARDS.length; i++) {
             Timing t = timings[i];
             String ml = t == null ? null : t.modeline(h + "x" + v);
-            modelineFields[i].setText(ml != null ? ml : "— (нет разбивки на порчи для этого режима)");
+            modelineFields[i].setText(ml != null ? ml : libraryText("noPorchBreakdownIsAvailableForThis"));
         }
     }
 
@@ -290,31 +293,31 @@ public class VideoTimingCalculatorDialog extends JDialog {
         return c == null ? "" : String.valueOf(c);
     }
 
-    private static final List<TimingRow> TIMING_ROWS = List.of(
-            new TimingRow("Соотношение сторон", "", (t, bw) -> t.aspectRatio()),
-            new TimingRow("Частота пикселей", "МГц", (t, bw) -> num(t.pixelClockHz() / 1_000_000.0, 3)),
-            new TimingRow("H Total", "пикс.", (t, bw) -> String.valueOf(t.hTotal())),
-            new TimingRow("H Active", "пикс.", (t, bw) -> String.valueOf(t.hActive())),
-            new TimingRow("H Blank", "пикс.", (t, bw) -> String.valueOf(t.hBlank())),
-            new TimingRow("H Front Porch", "пикс.", (t, bw) -> opt(t.hFrontPorch())),
-            new TimingRow("H Sync", "пикс.", (t, bw) -> opt(t.hSync())),
-            new TimingRow("H Back Porch", "пикс.", (t, bw) -> opt(t.hBackPorch())),
-            new TimingRow("H Sync полярность", "", (t, bw) -> optChar(t.hPol())),
-            new TimingRow("H Freq", "кГц", (t, bw) -> num(t.hFreqHz() / 1000.0, 3)),
-            new TimingRow("H Period", "мкс", (t, bw) -> num(t.hPeriodUs(), 3)),
-            new TimingRow("V Total", "строк", (t, bw) -> String.valueOf(t.vTotal())),
-            new TimingRow("V Active", "строк", (t, bw) -> String.valueOf(t.vActive())),
-            new TimingRow("V Blank", "строк", (t, bw) -> String.valueOf(t.vBlank())),
-            new TimingRow("V Blank Duration", "мкс", (t, bw) -> num(t.vBlankDurationUs(), 0)),
-            new TimingRow("V Front Porch", "строк", (t, bw) -> opt(t.vFrontPorch())),
-            new TimingRow("V Sync", "строк", (t, bw) -> opt(t.vSync())),
-            new TimingRow("V Back Porch", "строк", (t, bw) -> opt(t.vBackPorch())),
-            new TimingRow("V Sync полярность", "", (t, bw) -> optChar(t.vPol())),
-            new TimingRow("V Freq", "Гц", (t, bw) -> num(t.vFreqHz(), 3)),
-            new TimingRow("V Period", "мс", (t, bw) -> num(t.vPeriodMs(), 3)),
-            new TimingRow("Peak BW", "Мбит/с", (t, bw) -> num(bw.peakBps() / 1_000_000.0, 0)),
-            new TimingRow("Line BW", "Мбит/с", (t, bw) -> num(bw.lineBps() / 1_000_000.0, 0)),
-            new TimingRow("Active BW", "Мбит/с", (t, bw) -> num(bw.activeBps() / 1_000_000.0, 0)));
+    private final List<TimingRow> timingRows = List.of(
+            new TimingRow(UiText.get("libraryForms", "timing.aspect"), "", (t, bw) -> t.aspectRatio()),
+            new TimingRow(UiText.get("libraryForms", "timing.pixelClock"), UiText.get("libraryForms", "timing.mhz"), (t, bw) -> num(t.pixelClockHz() / 1_000_000.0, 3)),
+            new TimingRow("H Total", UiText.get("libraryForms", "timing.pixels"), (t, bw) -> String.valueOf(t.hTotal())),
+            new TimingRow("H Active", UiText.get("libraryForms", "timing.pixels"), (t, bw) -> String.valueOf(t.hActive())),
+            new TimingRow("H Blank", UiText.get("libraryForms", "timing.pixels"), (t, bw) -> String.valueOf(t.hBlank())),
+            new TimingRow("H Front Porch", UiText.get("libraryForms", "timing.pixels"), (t, bw) -> opt(t.hFrontPorch())),
+            new TimingRow("H Sync", UiText.get("libraryForms", "timing.pixels"), (t, bw) -> opt(t.hSync())),
+            new TimingRow("H Back Porch", UiText.get("libraryForms", "timing.pixels"), (t, bw) -> opt(t.hBackPorch())),
+            new TimingRow(UiText.get("libraryForms", "timing.hPolarity"), "", (t, bw) -> optChar(t.hPol())),
+            new TimingRow("H Freq", UiText.get("libraryForms", "timing.khz"), (t, bw) -> num(t.hFreqHz() / 1000.0, 3)),
+            new TimingRow("H Period", UiText.get("libraryForms", "timing.microseconds"), (t, bw) -> num(t.hPeriodUs(), 3)),
+            new TimingRow("V Total", UiText.get("libraryForms", "timing.lines"), (t, bw) -> String.valueOf(t.vTotal())),
+            new TimingRow("V Active", UiText.get("libraryForms", "timing.lines"), (t, bw) -> String.valueOf(t.vActive())),
+            new TimingRow("V Blank", UiText.get("libraryForms", "timing.lines"), (t, bw) -> String.valueOf(t.vBlank())),
+            new TimingRow("V Blank Duration", UiText.get("libraryForms", "timing.microseconds"), (t, bw) -> num(t.vBlankDurationUs(), 0)),
+            new TimingRow("V Front Porch", UiText.get("libraryForms", "timing.lines"), (t, bw) -> opt(t.vFrontPorch())),
+            new TimingRow("V Sync", UiText.get("libraryForms", "timing.lines"), (t, bw) -> opt(t.vSync())),
+            new TimingRow("V Back Porch", UiText.get("libraryForms", "timing.lines"), (t, bw) -> opt(t.vBackPorch())),
+            new TimingRow(UiText.get("libraryForms", "timing.vPolarity"), "", (t, bw) -> optChar(t.vPol())),
+            new TimingRow("V Freq", UiText.get("libraryForms", "timing.hz"), (t, bw) -> num(t.vFreqHz(), 3)),
+            new TimingRow("V Period", UiText.get("libraryForms", "timing.ms"), (t, bw) -> num(t.vPeriodMs(), 3)),
+            new TimingRow("Peak BW", UiText.get("libraryForms", "timing.mbps"), (t, bw) -> num(bw.peakBps() / 1_000_000.0, 0)),
+            new TimingRow("Line BW", UiText.get("libraryForms", "timing.mbps"), (t, bw) -> num(bw.lineBps() / 1_000_000.0, 0)),
+            new TimingRow("Active BW", UiText.get("libraryForms", "timing.mbps"), (t, bw) -> num(bw.activeBps() / 1_000_000.0, 0)));
 
     private final class TimingTableModel extends AbstractTableModel {
         private Timing[] timings = new Timing[STANDARDS.length];
@@ -330,7 +333,7 @@ public class VideoTimingCalculatorDialog extends JDialog {
 
         @Override
         public int getRowCount() {
-            return TIMING_ROWS.size();
+            return timingRows.size();
         }
 
         @Override
@@ -340,12 +343,12 @@ public class VideoTimingCalculatorDialog extends JDialog {
 
         @Override
         public String getColumnName(int column) {
-            return column == 0 ? "Параметр" : STANDARD_LABELS[column - 1];
+            return column == 0 ? UiText.get("libraryForms", "timing.parameter") : standardLabels[column - 1];
         }
 
         @Override
         public Object getValueAt(int rowIndex, int columnIndex) {
-            TimingRow row = TIMING_ROWS.get(rowIndex);
+            TimingRow row = timingRows.get(rowIndex);
             if (columnIndex == 0) {
                 return row.label() + (row.unit().isEmpty() ? "" : ", " + row.unit());
             }
@@ -365,7 +368,7 @@ public class VideoTimingCalculatorDialog extends JDialog {
         panel.setLayout(new javax.swing.BoxLayout(panel, javax.swing.BoxLayout.Y_AXIS));
         panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         for (int i = 0; i < STANDARDS.length; i++) {
-            JLabel titleLabel = new JLabel(STANDARD_LABELS[i]);
+            JLabel titleLabel = new JLabel(standardLabels[i]);
             titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD));
             titleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
             panel.add(titleLabel);
@@ -377,7 +380,7 @@ public class VideoTimingCalculatorDialog extends JDialog {
             field.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
             modelineFields[i] = field;
             row.add(field, BorderLayout.CENTER);
-            JButton copy = new JButton("Копировать");
+            JButton copy = new JButton(libraryText("copy"));
             int idx = i;
             copy.addActionListener(e -> {
                 String text = modelineFields[idx].getText();
@@ -433,17 +436,16 @@ public class VideoTimingCalculatorDialog extends JDialog {
         private Timing[] timings = new Timing[STANDARDS.length];
         private int bpc = 8;
         private ColorFormat colorFormat = ColorFormat.RGB_444;
-        private final LinkCheck[][] cache = new LinkCheck[VideoTimingCalc.LINK_STANDARDS.size()][STANDARDS.length];
+        private final LinkCheck[][] cache = new LinkCheck[linkStandards.size()][STANDARDS.length];
 
         void update(Timing[] timings, int bpc, ColorFormat colorFormat) {
             this.timings = timings;
             this.bpc = bpc;
             this.colorFormat = colorFormat;
-            List<LinkStandard> standards = VideoTimingCalc.LINK_STANDARDS;
-            for (int r = 0; r < standards.size(); r++) {
+            for (int r = 0; r < linkStandards.size(); r++) {
                 for (int c = 0; c < STANDARDS.length; c++) {
                     Timing t = timings[c];
-                    cache[r][c] = t == null ? null : VideoTimingCalc.checkLink(standards.get(r), t, bpc, colorFormat);
+                    cache[r][c] = t == null ? null : VideoTimingCalc.checkLink(linkStandards.get(r), t, bpc, colorFormat);
                 }
             }
             fireTableDataChanged();
@@ -458,7 +460,7 @@ public class VideoTimingCalculatorDialog extends JDialog {
 
         @Override
         public int getRowCount() {
-            return VideoTimingCalc.LINK_STANDARDS.size();
+            return linkStandards.size();
         }
 
         @Override
@@ -468,19 +470,19 @@ public class VideoTimingCalculatorDialog extends JDialog {
 
         @Override
         public String getColumnName(int column) {
-            if (column == 0) return "Группа";
-            if (column == 1) return "Стандарт";
-            return STANDARD_LABELS[column - 2];
+            if (column == 0) return UiText.get("libraryForms", "timing.group");
+            if (column == 1) return UiText.get("libraryForms", "timing.standard");
+            return standardLabels[column - 2];
         }
 
         @Override
         public Object getValueAt(int rowIndex, int columnIndex) {
-            LinkStandard std = VideoTimingCalc.LINK_STANDARDS.get(rowIndex);
+            LinkStandard std = linkStandards.get(rowIndex);
             if (columnIndex == 0) {
                 return std.group();
             }
             if (columnIndex == 1) {
-                return std.name() + " — макс. " + Math.round(std.maxMbit()) + " Мбит/с";
+                return UiText.get("libraryForms", "timing.maxRate", std.name(), Math.round(std.maxMbit()));
             }
             LinkCheck check = cache[rowIndex][columnIndex - 2];
             if (check == null) {
@@ -488,10 +490,10 @@ public class VideoTimingCalculatorDialog extends JDialog {
             }
             return switch (check.status()) {
                 case OK -> "Ok (" + check.percentOfMax() + "%)";
-                case FAIL -> "Нет (" + check.percentOfMax() + "%)";
-                case DSC_OK -> "Нет (" + check.percentOfMax() + "%) — DSC Ok (" + check.dscBpp() + " бит/пикс)";
-                case INVALID_8BPC_ONLY -> "Только 8 бит/компонент";
-                case INVALID_RGB_ONLY -> "Только RGB";
+                case FAIL -> UiText.get("libraryForms", "timing.fail", check.percentOfMax());
+                case DSC_OK -> UiText.get("libraryForms", "timing.dsc", check.percentOfMax(), check.dscBpp());
+                case INVALID_8BPC_ONLY -> UiText.get("libraryForms", "timing.eightBit");
+                case INVALID_RGB_ONLY -> UiText.get("libraryForms", "timing.rgbOnly");
             };
         }
     }

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.SchemaSheet;
 import com.vjstb.ledscheme.ui.NetworkCanvasPanel.ImportGroup;
 import com.vjstb.ledscheme.ui.NetworkCanvasPanel.SchemaImportPreview;
@@ -46,7 +47,7 @@ public class SchemaImportDialog extends JDialog {
     private final JPanel groupsPanel = new JPanel();
     private final JPanel northPanel = new JPanel(new BorderLayout());
     private final JLabel skippedLabel = new JLabel();
-    private final JButton importBtn = new JButton("Импортировать выбранное");
+    private final JButton importBtn = new JButton(UiText.get("network", "import.selected"));
     private final JComboBox<SchemaSheet> sheetCombo;
 
     /** Диалог для одной, заранее посчитанной схемы — без выбора схемы (одна схема
@@ -68,7 +69,7 @@ public class SchemaImportDialog extends JDialog {
      *         #previewSchemaImport(String)}) */
     public SchemaImportDialog(Window owner, List<SchemaSheet> signalSheets, String initialSheetId,
             Function<String, SchemaImportPreview> previewOf) {
-        super(owner, "Перенести из схемы", ModalityType.APPLICATION_MODAL);
+        super(owner, UiText.get("network", "import.open"), ModalityType.APPLICATION_MODAL);
 
         JPanel content = new JPanel(new BorderLayout(8, 8));
         content.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
@@ -83,7 +84,7 @@ public class SchemaImportDialog extends JDialog {
             }
             JPanel pick = new JPanel(new BorderLayout(6, 0));
             pick.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
-            pick.add(new JLabel("Схема сигнала:"), BorderLayout.WEST);
+            pick.add(new JLabel(UiText.get("network", "import.sheet")), BorderLayout.WEST);
             pick.add(sheetCombo, BorderLayout.CENTER);
             northPanel.add(pick, BorderLayout.NORTH);
             sheetCombo.addActionListener(e -> showPreview(previewOf.apply(selectedSheetId())));
@@ -104,7 +105,7 @@ public class SchemaImportDialog extends JDialog {
             confirmed = true;
             dispose();
         });
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(UiText.get("network", "cancel"));
         cancel.addActionListener(e -> dispose());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         buttons.add(cancel);
@@ -130,7 +131,7 @@ public class SchemaImportDialog extends JDialog {
         groupsPanel.removeAll();
         northPanel.remove(skippedLabel);
         if (preview.alreadyImportedCount() > 0) {
-            skippedLabel.setText(preview.alreadyImportedCount() + " устройств уже в менеджере — пропущены.");
+            skippedLabel.setText(UiText.get("network", "import.skipped", preview.alreadyImportedCount()));
             skippedLabel.setFont(skippedLabel.getFont().deriveFont(Font.ITALIC));
             skippedLabel.setForeground(Color.GRAY);
             skippedLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
@@ -138,8 +139,8 @@ public class SchemaImportDialog extends JDialog {
         }
         if (preview.newGroups().isEmpty()) {
             JLabel empty = new JLabel(preview.alreadyImportedCount() > 0
-                    ? "Все сетевые устройства схемы уже перенесены в менеджер."
-                    : "На общей схеме нет сетевых устройств/связей для переноса.");
+                    ? UiText.get("network", "import.allImported")
+                    : UiText.get("network", "import.empty"));
             empty.setBorder(BorderFactory.createEmptyBorder(12, 4, 12, 4));
             groupsPanel.add(empty);
         } else {
@@ -166,9 +167,9 @@ public class SchemaImportDialog extends JDialog {
         JTextField name = new JTextField(group.suggestedName());
 
         List<String> memberLabels = new ArrayList<>();
-        group.switches().forEach(s -> memberLabels.add(s.label() + " (коммутатор)"));
+        group.switches().forEach(s -> memberLabels.add(UiText.get("network", "import.switch", s.label())));
         group.devices().forEach(d -> memberLabels.add(d.label()));
-        JLabel members = new JLabel("<html>" + String.join(", ", memberLabels) + "</html>");
+        JLabel members = new JLabel(UiKit.wrappedCellHtml(String.join(", ", memberLabels), 380));
         members.setFont(members.getFont().deriveFont(members.getFont().getSize2D() - 1f));
         members.setForeground(Color.DARK_GRAY);
 

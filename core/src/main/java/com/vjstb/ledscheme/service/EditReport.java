@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.util.List;
 
 /**
@@ -42,7 +43,7 @@ public record EditReport(boolean noop, int replaced, int orphaned, List<String> 
         if (autoWidth <= 0) {
             return "";
         }
-        return "Подобрано: " + autoWidth + "×" + autoHeight + " мод. на блок, блоков: " + createdIds.size()
-                + (autoOk ? "" : " — проверки не прошли даже для 1×1");
+        return UiText.get("moduleEdits", autoOk ? "supply.autoSize" : "supply.autoSizeFailed",
+                autoWidth, autoHeight, createdIds.size());
     }
 }

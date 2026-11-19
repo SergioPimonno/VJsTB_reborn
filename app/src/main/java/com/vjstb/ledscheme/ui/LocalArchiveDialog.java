@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
 import com.vjstb.ledscheme.model.Project;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.settings.SettingsManager;
@@ -61,7 +63,7 @@ public class LocalArchiveDialog extends JDialog {
     }
 
     private LocalArchiveDialog(Window owner, AppModel model, SettingsManager settings) {
-        super(owner, "Архив проектов", ModalityType.APPLICATION_MODAL);
+        super(owner, libraryText("projectArchive"), ModalityType.APPLICATION_MODAL);
         this.model = model;
         this.settings = settings;
 
@@ -69,14 +71,14 @@ public class LocalArchiveDialog extends JDialog {
         content.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
 
         JPanel folderRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        JButton chooseFolder = new JButton("Папка архива");
+        JButton chooseFolder = new JButton(libraryText("archiveFolder"));
         chooseFolder.addActionListener(e -> chooseFolder());
         folderRow.add(chooseFolder);
         folderRow.add(folderLabel);
         content.add(folderRow, BorderLayout.NORTH);
 
         JPanel left = new JPanel(new BorderLayout(4, 4));
-        left.add(new JLabel("Рабочие проекты"), BorderLayout.NORTH);
+        left.add(new JLabel(libraryText("activeProjects")), BorderLayout.NORTH);
         workingList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         workingList.setCellRenderer(new NamedRenderer<Project>(Project::getName, this::meta));
         for (Project p : model.getProjects()) {
@@ -87,7 +89,7 @@ public class LocalArchiveDialog extends JDialog {
         left.add(workingScroll, BorderLayout.CENTER);
 
         JPanel right = new JPanel(new BorderLayout(4, 4));
-        right.add(new JLabel("В архиве"), BorderLayout.NORTH);
+        right.add(new JLabel(libraryText("archivedProjects")), BorderLayout.NORTH);
         archivedList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         archivedList.setCellRenderer(new NamedRenderer<Project>(Project::getName, this::meta));
         JScrollPane archivedScroll = new JScrollPane(archivedList);
@@ -97,14 +99,13 @@ public class LocalArchiveDialog extends JDialog {
         JPanel mid = new JPanel();
         mid.setLayout(new BoxLayout(mid, BoxLayout.Y_AXIS));
         mid.add(Box.createVerticalGlue());
-        JButton toArchive = new JButton("В архив →");
-        toArchive.setToolTipText("Убрать проект с рабочего стола в папку архива — для правок его нужно будет"
-                + " сначала извлечь обратно");
+        JButton toArchive = new JButton(libraryText("archive"));
+        toArchive.setToolTipText(libraryText("moveTheProjectToTheArchiveRestore"));
         toArchive.addActionListener(e -> archiveSelected());
         mid.add(toArchive);
         mid.add(Box.createVerticalStrut(8));
-        JButton fromArchive = new JButton("← Извлечь");
-        fromArchive.setToolTipText("Вернуть проект из архива в рабочий список для редактирования");
+        JButton fromArchive = new JButton(libraryText("restore"));
+        fromArchive.setToolTipText(libraryText("returnTheProjectToTheActiveList"));
         fromArchive.addActionListener(e -> restoreSelected());
         mid.add(fromArchive);
         mid.add(Box.createVerticalGlue());
@@ -119,9 +120,9 @@ public class LocalArchiveDialog extends JDialog {
         status.setForeground(Palette.MUTED);
         bottom.add(status, BorderLayout.WEST);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton deleteArchived = new JButton("Удалить из архива навсегда");
+        JButton deleteArchived = new JButton(libraryText("permanentlyDeleteFromArchive"));
         deleteArchived.addActionListener(e -> deleteSelected());
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(libraryText("close"));
         close.addActionListener(e -> dispose());
         buttons.add(deleteArchived);
         buttons.add(close);
@@ -137,8 +138,8 @@ public class LocalArchiveDialog extends JDialog {
     }
 
     private String meta(Project p) {
-        return "сцен: " + p.getScenes().size() + " · изменён: "
-                + Instant.ofEpochMilli(p.getUpdatedAt()).atZone(ZoneId.systemDefault()).format(DATE_FMT);
+        return libraryText("archive.meta", p.getScenes().size(),
+                Instant.ofEpochMilli(p.getUpdatedAt()).atZone(ZoneId.systemDefault()).format(DATE_FMT));
     }
 
     private File archiveDir() {
@@ -148,13 +149,13 @@ public class LocalArchiveDialog extends JDialog {
 
     private void refreshFolderLabel() {
         File dir = archiveDir();
-        folderLabel.setText(dir != null ? dir.getAbsolutePath() : "не выбрана");
+        folderLabel.setText(dir != null ? dir.getAbsolutePath() : libraryText("notSelected"));
     }
 
     private void chooseFolder() {
         JFileChooser fc = new JFileChooser();
         fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        fc.setDialogTitle("Выберите папку для архива проектов");
+        fc.setDialogTitle(libraryText("selectAProjectArchiveFolder"));
         File current = archiveDir();
         if (current != null) {
             fc.setCurrentDirectory(current);
@@ -181,14 +182,14 @@ public class LocalArchiveDialog extends JDialog {
         if (archiveDir() != null) {
             return true;
         }
-        status.setText("Сначала выберите папку архива.");
+        status.setText(libraryText("selectTheArchiveFolderFirst"));
         return false;
     }
 
     private void archiveSelected() {
         Project selected = workingList.getSelectedValue();
         if (selected == null) {
-            status.setText("Выберите рабочий проект слева.");
+            status.setText(libraryText("selectAnActiveProjectOnTheLeft"));
             return;
         }
         if (!requireFolder()) {
@@ -197,19 +198,19 @@ public class LocalArchiveDialog extends JDialog {
         try {
             store.save(archiveDir(), selected);
         } catch (RuntimeException ex) {
-            status.setText(CloudProjectsDialog.rootMessage(ex));
+            status.setText(UiKit.errorMessage(ex));
             return;
         }
         model.removeProjectForArchive(selected);
         workingModel.removeElement(selected);
         archivedModel.addElement(selected);
-        status.setText("«" + selected.getName() + "» перемещён в архив.");
+        status.setText(libraryText("archive.moved", selected.getName()));
     }
 
     private void restoreSelected() {
         Project selected = archivedList.getSelectedValue();
         if (selected == null) {
-            status.setText("Выберите архивный проект справа.");
+            status.setText(libraryText("selectAnArchivedProjectOnTheRight"));
             return;
         }
         if (!requireFolder()) {
@@ -219,36 +220,35 @@ public class LocalArchiveDialog extends JDialog {
         try {
             store.delete(archiveDir(), selected.getId());
         } catch (RuntimeException ex) {
-            status.setText("Проект возвращён в работу, но файл архива не удалось удалить: "
-                    + CloudProjectsDialog.rootMessage(ex));
+            status.setText(libraryText("archive.partial", UiKit.errorMessage(ex)));
             archivedModel.removeElement(selected);
             workingModel.addElement(selected);
             return;
         }
         archivedModel.removeElement(selected);
         workingModel.addElement(selected);
-        status.setText("«" + selected.getName() + "» возвращён в рабочий список.");
+        status.setText(libraryText("archive.restored", selected.getName()));
     }
 
     private void deleteSelected() {
         Project selected = archivedList.getSelectedValue();
         if (selected == null) {
-            status.setText("Выберите архивный проект справа.");
+            status.setText(libraryText("selectAnArchivedProjectOnTheRight"));
             return;
         }
         int confirm = JOptionPane.showConfirmDialog(this,
-                "Удалить «" + selected.getName() + "» из архива навсегда? Это действие необратимо.",
-                "Подтверждение", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                libraryText("archive.remove", selected.getName()),
+                libraryText("confirm"), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (confirm != JOptionPane.YES_OPTION) {
             return;
         }
         try {
             store.delete(archiveDir(), selected.getId());
         } catch (RuntimeException ex) {
-            status.setText(CloudProjectsDialog.rootMessage(ex));
+            status.setText(UiKit.errorMessage(ex));
             return;
         }
         archivedModel.removeElement(selected);
-        status.setText("Удалено из архива.");
+        status.setText(libraryText("deletedFromArchive"));
     }
 }

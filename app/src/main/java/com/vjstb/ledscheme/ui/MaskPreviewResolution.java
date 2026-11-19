@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 /**
  * Разрешение превью масок — как выпадающий список «Resolution» в окне композиции After
  * Effects (Full / Half / Third / Quarter / Custom / Auto). Запрос пользователя 2026-09-30
@@ -18,26 +20,26 @@ package com.vjstb.ledscheme.ui;
  * ({@code UserProfile.maskPreviewResolution}, по умолчанию «Авто»).
  */
 public enum MaskPreviewResolution {
-    FULL("Полное", 1),
-    HALF("1/2", 2),
-    THIRD("1/3", 3),
-    QUARTER("1/4", 4),
-    EIGHTH("1/8", 8),
-    AUTO("Авто", 0);
+    FULL("previewSize.full", 1),
+    HALF("previewSize.half", 2),
+    THIRD("previewSize.third", 3),
+    QUARTER("previewSize.quarter", 4),
+    EIGHTH("previewSize.eighth", 8),
+    AUTO("previewSize.auto", 0);
 
     /** ~64 Мпикс на одно превью (×4 Б = 256 МБ) — 8192×8192 ещё влезает целиком. */
     public static final long BUDGET_PX = 64L * 1024 * 1024;
 
-    private final String label;
+    private final String labelKey;
     private final int divisor;
 
-    MaskPreviewResolution(String label, int divisor) {
-        this.label = label;
+    MaskPreviewResolution(String labelKey, int divisor) {
+        this.labelKey = labelKey;
         this.divisor = divisor;
     }
 
     public String label() {
-        return label;
+        return UiText.get("sceneMediaUi", labelKey);
     }
 
     /** Знаменатель дроби (1 — полное), 0 — «Авто». */
@@ -47,7 +49,7 @@ public enum MaskPreviewResolution {
 
     @Override
     public String toString() {
-        return label;
+        return label();
     }
 
     /** Из строки профиля; неизвестное/пустое — {@link #AUTO} (значение по умолчанию). */
@@ -72,7 +74,7 @@ public enum MaskPreviewResolution {
     public record Choice(double scale, int divisor, boolean downgraded) {
         /** Пометка для угла холста, {@code null} — понижения не было. */
         public String note() {
-            return downgraded ? "превью понижено до 1/" + divisor : null;
+            return downgraded ? UiText.get("sceneMediaUi", "previewSize.reduced", divisor) : null;
         }
     }
 

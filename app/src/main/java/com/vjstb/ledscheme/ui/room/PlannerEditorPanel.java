@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ControlRoomLayout;
 import com.vjstb.ledscheme.model.RoomLibRef;
 import com.vjstb.ledscheme.model.RoomRun;
@@ -69,15 +70,15 @@ public final class PlannerEditorPanel extends JPanel implements PlannerSession.L
     private final JLabel stats = new JLabel(" ");
     private final JLabel toast = new JLabel(" ");
     private final JLabel viewHint = new JLabel(" ");
-    private final JToggleButton racksTab = new JToggleButton("Стойки и башни", true);
-    private final JToggleButton planTab = new JToggleButton("План");
-    private final JToggleButton frontView = new JToggleButton("Спереди", true);
-    private final JToggleButton topView = new JToggleButton("Сверху");
-    private final JButton undoBtn = new JButton("Отменить");
-    private final JButton redoBtn = new JButton("Вернуть");
-    private final JToggleButton libToggle = new JToggleButton("Библиотека", true);
-    private final JToggleButton specToggle = new JToggleButton("Спецификация");
-    private final JButton roomBtn = new JButton("Размер зоны");
+    private final JToggleButton racksTab = new JToggleButton(UiText.get("room", "view.racks"), true);
+    private final JToggleButton planTab = new JToggleButton(UiText.get("room", "view.plan"));
+    private final JToggleButton frontView = new JToggleButton(UiText.get("room", "front"), true);
+    private final JToggleButton topView = new JToggleButton(UiText.get("room", "top"));
+    private final JButton undoBtn = new JButton(UiText.get("room", "undo"));
+    private final JButton redoBtn = new JButton(UiText.get("room", "redo"));
+    private final JToggleButton libToggle = new JToggleButton(UiText.get("room", "library"), true);
+    private final JToggleButton specToggle = new JToggleButton(UiText.get("room", "specification"));
+    private final JButton roomBtn = new JButton(UiText.get("room", "area.size"));
     private final JComboBox<RoomUnitsFormat.Mode> unitsBox = new JComboBox<>(RoomUnitsFormat.Mode.values());
     private final JSplitPane leftSplit;
     private final JSplitPane rightSplit;
@@ -161,8 +162,8 @@ public final class PlannerEditorPanel extends JPanel implements PlannerSession.L
         left.add(Box.createHorizontalStrut(8));
         undoBtn.addActionListener(e -> session.undo());
         redoBtn.addActionListener(e -> session.redo());
-        undoBtn.setToolTipText("Отменить последнюю правку раскладки (Ctrl+Z)");
-        redoBtn.setToolTipText("Вернуть отменённую правку (Ctrl+Y)");
+        undoBtn.setToolTipText(UiText.get("room", "undo.tip"));
+        redoBtn.setToolTipText(UiText.get("room", "redo.tip"));
         left.add(undoBtn);
         left.add(redoBtn);
         left.add(Box.createHorizontalStrut(8));
@@ -171,14 +172,14 @@ public final class PlannerEditorPanel extends JPanel implements PlannerSession.L
         left.add(libToggle);
         left.add(specToggle);
         left.add(Box.createHorizontalStrut(8));
-        left.add(new JLabel("Единицы:"));
+        left.add(new JLabel(UiText.get("room", "units")));
         unitsBox.setSelectedItem(RoomUnitsFormat.Mode.BOTH);
-        unitsBox.setToolTipText("Как подписывать размеры: в юнитах, в сантиметрах или вместе");
+        unitsBox.setToolTipText(UiText.get("room", "units.tip"));
         unitsBox.addActionListener(e -> session.setUnits((RoomUnitsFormat.Mode) unitsBox.getSelectedItem()));
         left.add(unitsBox);
         left.add(Box.createHorizontalStrut(4));
         roomBtn.addActionListener(e -> editRoomSize());
-        roomBtn.setToolTipText("Размер зоны пультовой: ширина и глубина");
+        roomBtn.setToolTipText(UiText.get("room", "area.tip"));
         left.add(roomBtn);
         bar.add(left, BorderLayout.NORTH);
         JPanel info = new JPanel(new BorderLayout(10, 0));
@@ -232,17 +233,17 @@ public final class PlannerEditorPanel extends JPanel implements PlannerSession.L
     private void editRoomSize() {
         ControlRoomLayout l = session.layout();
         if (l == null) {
-            showToast("Сначала создайте раскладку");
+            showToast(UiText.get("room", "layout.required"));
             return;
         }
         JTextField w = new JTextField(RoomUnits.num(l.getRoomWidthCm() / 100, 2), 6);
         JTextField d = new JTextField(RoomUnits.num(l.getRoomDepthCm() / 100, 2), 6);
         JPanel p = new JPanel(new java.awt.GridLayout(0, 2, 8, 6));
-        p.add(new JLabel("Ширина, м"));
+        p.add(new JLabel(UiText.get("room", "area.width")));
         p.add(w);
-        p.add(new JLabel("Глубина (от сцены), м"));
+        p.add(new JLabel(UiText.get("room", "area.depth")));
         p.add(d);
-        if (JOptionPane.showConfirmDialog(this, p, "Размер зоны", JOptionPane.OK_CANCEL_OPTION,
+        if (JOptionPane.showConfirmDialog(this, p, UiText.get("room", "area.size"), JOptionPane.OK_CANCEL_OPTION,
                 JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
             return;
         }
@@ -257,7 +258,7 @@ public final class PlannerEditorPanel extends JPanel implements PlannerSession.L
                 l.setRoomDepthCm(Math.round(dm * 100));
             });
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this, "Размер — число метров от 1 до 60.", "Размер зоны",
+            JOptionPane.showMessageDialog(this, UiText.get("room", "area.range"), UiText.get("room", "area.size"),
                     JOptionPane.WARNING_MESSAGE);
         }
     }
@@ -289,14 +290,14 @@ public final class PlannerEditorPanel extends JPanel implements PlannerSession.L
             racks.setTopView(racksTop);
             if (tab == Tab.RACKS) {
                 cards.show(center, "racks");
-                viewHint.setText(racksTop ? "Глубина оборудования от передней крышки. Только просмотр"
-                        : "Лицевые панели: юниты слева, высота в см справа");
+                viewHint.setText(racksTop ? UiText.get("room", "view.depthHint")
+                        : UiText.get("room", "view.frontHint"));
             } else if (planFront) {
                 cards.show(center, "elev");
-                viewHint.setText("Тяните объекты: вбок — по плану, вверх — на опору, вниз — на пол или под стол");
+                viewHint.setText(UiText.get("room", "view.moveHint"));
             } else {
                 cards.show(center, "plan");
-                viewHint.setText("Перетаскивайте башни, мебель и мелочь");
+                viewHint.setText(UiText.get("room", "view.planHint"));
             }
             refreshPlanTools();
         } finally {
@@ -348,15 +349,14 @@ public final class PlannerEditorPanel extends JPanel implements PlannerSession.L
         RoomPlanCalc.Result r = session.calc();
         ControlRoomLayout l = session.layout();
         if (r == null || l == null) {
-            stats.setText("Раскладки нет — создайте её кнопкой «Новая…».");
+            stats.setText(UiText.get("room", "view.empty"));
             return;
         }
         RoomPlanCalc.Totals t = r.totals();
-        stats.setText("Башен " + t.towers() + " · юниты " + t.unitsUsed() + "/" + t.unitsTotal() + " · кофров " + t.cases()
-                + " · " + RoomUnits.num(t.kg(), 0) + " кг · " + RoomUnits.num(t.powerW() / 1000, 2) + " кВт ("
-                + RoomUnits.num(t.powerW() / 230, 1) + " А)"
-                + (t.deck().count() > 0 ? " · пол из станков " + RoomUnits.num(t.floorM2(), 1) + " м²" : "")
-                + " · зона " + RoomUnits.num(l.getRoomWidthCm() / 100, 1) + "×" + RoomUnits.num(l.getRoomDepthCm() / 100, 1) + " м");
+        String deckFloor = t.deck().count() > 0 ? UiText.get("room", "area.deckFloor", RoomUnits.num(t.floorM2(), 1)) : "";
+        stats.setText(UiText.get("room", "layout.totals", t.towers(), t.unitsUsed(), t.unitsTotal(), t.cases(),
+                RoomUnits.num(t.kg(), 0), RoomUnits.num(t.powerW() / 1000, 2), RoomUnits.num(t.powerW() / 230, 1),
+                deckFloor, RoomUnits.num(l.getRoomWidthCm() / 100, 1), RoomUnits.num(l.getRoomDepthCm() / 100, 1)));
     }
 
     // ---------------------------------------------------------------- инструменты плана
@@ -396,8 +396,8 @@ public final class PlannerEditorPanel extends JPanel implements PlannerSession.L
         }
         PlanView.Mode mode = plan.view().mode;
         ButtonGroup g = new ButtonGroup();
-        JToggleButton obj = new JToggleButton("Объекты", mode == PlanView.Mode.OBJECTS);
-        JToggleButton runs = new JToggleButton("Трассы", mode != PlanView.Mode.OBJECTS);
+        JToggleButton obj = new JToggleButton(UiText.get("room", "plan.objects"), mode == PlanView.Mode.OBJECTS);
+        JToggleButton runs = new JToggleButton(UiText.get("room", "plan.runs"), mode != PlanView.Mode.OBJECTS);
         g.add(obj);
         g.add(runs);
         obj.addActionListener(e -> plan.setMode(PlanView.Mode.OBJECTS));
@@ -407,18 +407,18 @@ public final class PlannerEditorPanel extends JPanel implements PlannerSession.L
         if (mode != PlanView.Mode.OBJECTS) {
             JComboBox<RoomRunKind> kind = new JComboBox<>(RoomRunKind.values());
             kind.setSelectedItem(plan.view().drawKind);
-            kind.setToolTipText("Тип новой трассы");
+            kind.setToolTipText(UiText.get("room", "run.type"));
             kind.addActionListener(e -> plan.setDrawKind((RoomRunKind) kind.getSelectedItem()));
             planTools.add(kind);
             if (mode == PlanView.Mode.DRAW) {
-                JButton done = new JButton("Готово");
+                JButton done = new JButton(UiText.get("room", "done"));
                 done.addActionListener(e -> plan.finishDrawing());
-                JButton cancel = new JButton("Отмена");
+                JButton cancel = new JButton(UiText.get("room", "cancel"));
                 cancel.addActionListener(e -> plan.cancelDrawing());
                 planTools.add(done);
                 planTools.add(cancel);
             } else {
-                JButton draw = new JButton("＋ Нарисовать трассу");
+                JButton draw = new JButton(UiText.get("room", "run.draw"));
                 draw.addActionListener(e -> plan.setMode(PlanView.Mode.DRAW));
                 planTools.add(draw);
             }
@@ -428,8 +428,8 @@ public final class PlannerEditorPanel extends JPanel implements PlannerSession.L
             planTools.add(Box.createHorizontalStrut(10));
             RoomTheme th = RoomTheme.current();
             for (RoomRun r : l.getRuns()) {
-                JButton b = new JButton("●" + r.getName() + " · "
-                        + RoomUnits.num(com.vjstb.ledscheme.service.room.RoomRunMath.length(r) / 100, 1) + " м");
+                JButton b = new JButton(UiText.get("room", "run.label",
+                        r.getName(), RoomUnits.num(com.vjstb.ledscheme.service.room.RoomRunMath.length(r) / 100, 1)));
                 b.setForeground(th.runColor(RoomRunKind.of(r.getKind())));
                 b.setBorderPainted(false);
                 b.setContentAreaFilled(false);
@@ -444,23 +444,19 @@ public final class PlannerEditorPanel extends JPanel implements PlannerSession.L
             boolean hasDeck = l.getFurniture().stream().anyMatch(f ->
                     session.catalog().resolve(f.getRef()).type() == com.vjstb.ledscheme.service.room.RoomItemSpec.Type.DECK);
             if (hasDeck) {
-                planTools.add(swatch("Станок на полу", th.deck, th.deckLine));
-                planTools.add(swatch("Станок-стол", th.tableDeck, th.tableDeckLine));
+                planTools.add(swatch(UiText.get("room", "deck.floor"), th.deck, th.deckLine));
+                planTools.add(swatch(UiText.get("room", "deck.table"), th.tableDeck, th.tableDeckLine));
             }
             if (l.getRuns().isEmpty()) {
-                JLabel none = new JLabel("Трасс пока нет");
+                JLabel none = new JLabel(UiText.get("room", "run.none"));
                 none.setForeground(th.muted);
                 planTools.add(none);
             }
         }
         planHint.setText(switch (mode) {
-            case OBJECTS -> "Рамка пина — мелочь в реальном размере. Если отпустить её ближе 30 см к трассе, она встанет на "
-                    + "трассу и запомнит расстояние от ввода. Синяя черта у башни — лицевая сторона. Правый клик по мебели "
-                    + "или станку открывает параметры.";
-            case RUNS -> "Выберите трассу кликом по линии или в списке. Тяните белые точки, чтобы изменить маршрут. Кружок с "
-                    + "плюсом на середине отрезка добавляет точку. Двойной клик по точке удаляет её.";
-            case DRAW -> "Кликайте по плану, чтобы ставить точки. Двойной клик, Enter или «Готово» завершает, Backspace убирает "
-                    + "последнюю точку, Esc отменяет. У стен точки примагничиваются к краю.";
+            case OBJECTS -> UiText.get("room", "plan.objectHint");
+            case RUNS -> UiText.get("room", "plan.runHint");
+            case DRAW -> UiText.get("room", "plan.drawHint");
         });
         planTools.revalidate();
         planTools.repaint();

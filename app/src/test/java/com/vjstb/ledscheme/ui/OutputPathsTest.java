@@ -20,6 +20,31 @@ import org.junit.jupiter.api.io.TempDir;
  *  в РЕАЛЬНОЙ домашней директории машины, на которой гоняются тесты. */
 class OutputPathsTest {
 
+    @Test
+    void asciiNamesAreIndependentOfTheInterfaceAndKeepTheChosenRoot(@TempDir Path dir) {
+        SettingsManager settings = freshSettings(dir);
+        settings.setInterfaceLanguage("en");
+        File root = dir.resolve("Архив проектов").toFile();
+        settings.setExportRootFolder(root.toString());
+        var project = new Project("ХХС");
+        var scene = new Scene("Сцена №1");
+        assertEquals(new File(new File(root, "ХХС"), "Сцена №1"), OutputPaths.defaultFolder(project, scene, settings));
+        settings.setEnglishExportNames(true);
+        settings.setInterfaceLanguage("ru");
+        SettingsManager reopened = freshSettings(dir);
+        assertTrue(reopened.getSettings().isEnglishExportNames());
+        assertEquals(new File(new File(root, "KhKhS"), "Scene No1"), OutputPaths.defaultFolder(project, scene, reopened));
+        assertEquals("Yolka-Shchit", OutputPaths.name("Ёлка-Щит", true));
+        assertEquals("Scene_2-Screen3", OutputPaths.name("сцена_2-ЭКРАН3", true));
+        assertEquals("Projection Surface 1", OutputPaths.name("Проекционная плоскость 1", true));
+        assertEquals("Canvas_Vesna", OutputPaths.name("Канвас_Весна", true));
+        assertEquals("Ekranoplan", OutputPaths.name("Экраноплан", true));
+        assertEquals("Cafe", OutputPaths.name("Café", true));
+        assertEquals("Unnamed", OutputPaths.name("..", true));
+        assertEquals("_COM1", OutputPaths.name("COM1", true));
+        assertEquals("Сцена №1", scene.getName());
+    }
+
     private SettingsManager freshSettings(Path dir) {
         return new SettingsManager(new SettingsStore(new File(dir.toFile(), "settings.json")));
     }

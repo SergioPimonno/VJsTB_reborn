@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.settings.HotkeyAction;
 import com.vjstb.ledscheme.settings.SettingsManager;
@@ -48,7 +50,7 @@ public class MainFrame extends JFrame {
     private final LibrariesStagePanel librariesStage;
 
     private final JLabel statusBar = new JLabel(" ");
-    private final javax.swing.JButton undoButton = new javax.swing.JButton("↶ Отменить");
+    private final javax.swing.JButton undoButton = new javax.swing.JButton(UiText.get("stageNavigation", "undo.button"));
 
     /** Панели этапов, доступные при установленных модулях, в порядке показа ({@link StagePanel}). */
     private final List<StagePanel> stagePanels = new java.util.ArrayList<>();
@@ -128,7 +130,7 @@ public class MainFrame extends JFrame {
         UiShellKind shell = SetupVariant.onlySetup() ? UiShellKind.CLASSIC
                 : UiShellKind.byId(settings.activeProfile().getUiShell());
         JPanel toolRow = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 4));
-        undoButton.setToolTipText("Отменить последнее действие (Ctrl+Z). ПКМ — список действий для отмены сразу нескольких");
+        undoButton.setToolTipText(UiText.get("stageNavigation", "undo.tip"));
         undoButton.addActionListener(e -> model.undo());
         undoButton.addMouseListener(new MouseAdapter() {
             @Override
@@ -142,11 +144,10 @@ public class MainFrame extends JFrame {
             }
         });
         javax.swing.JButton shortcutsBtn = new javax.swing.JButton("⌨");
-        shortcutsBtn.setToolTipText("Горячие клавиши");
+        shortcutsBtn.setToolTipText(UiText.get("stageNavigation", "shortcuts"));
         shortcutsBtn.addActionListener(e -> showShortcuts());
-        javax.swing.JButton guideBtn = new javax.swing.JButton("📖 Руководство");
-        guideBtn.setToolTipText("Как пользоваться: построение цепочек, контроллеры/порты, радиальное меню,"
-                + " коммутация через гнёзда, библиотека карт");
+        javax.swing.JButton guideBtn = new javax.swing.JButton(UiText.get("stageNavigation", "guide"));
+        guideBtn.setToolTipText(UiText.get("stageNavigation", "guide.tip"));
         guideBtn.addActionListener(e -> new GuideDialog(this, model).setVisible(true));
         java.util.function.Supplier<List<AppCommands.Command>> commandList = () -> AppCommands.build(this, model, settings,
                 this::switchStage, stagePanels.stream().map(StagePanel::stageId).toList());
@@ -260,8 +261,8 @@ public class MainFrame extends JFrame {
         MainMenuBar menuBar = new MainMenuBar(this, model, settings, this::showShortcuts);
         // справа в строке меню, в одном ряду с кнопками окна: «Библиотеки» (вспомогательный раздел, не этап) и синхронизация
         menuBar.add(javax.swing.Box.createHorizontalGlue());
-        javax.swing.JButton librariesBtn = new javax.swing.JButton("Библиотеки", ShellIcons.of("layers", 16));
-        librariesBtn.setToolTipText("Оборудование, кабели, контроллеры и другие библиотеки");
+        javax.swing.JButton librariesBtn = new javax.swing.JButton(UiText.get("stageNavigation", "stage.libraries"), ShellIcons.of("layers", 16));
+        librariesBtn.setToolTipText(UiText.get("stageNavigation", "libraries.tip"));
         librariesBtn.setFocusable(false);
         librariesBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         librariesBtn.setMaximumSize(librariesBtn.getPreferredSize());
@@ -283,14 +284,14 @@ public class MainFrame extends JFrame {
         List<String> labels = model.undoLabels();
         JPopupMenu menu = new JPopupMenu();
         if (labels.isEmpty()) {
-            JMenuItem empty = new JMenuItem("Нет действий для отмены");
+            JMenuItem empty = new JMenuItem(UiText.get("stageNavigation", "undo.empty"));
             empty.setEnabled(false);
             menu.add(empty);
         } else {
             for (int i = 0; i < labels.size(); i++) {
                 int steps = i + 1;
                 JMenuItem item = new JMenuItem(steps + ". " + labels.get(i)
-                        + (steps > 1 ? "   (отменить действий: " + steps + ")" : ""));
+                        + (steps > 1 ? UiText.get("stageNavigation", "undo.count", steps) : ""));
                 item.addActionListener(ev -> model.undo(steps));
                 menu.add(item);
             }
@@ -318,10 +319,9 @@ public class MainFrame extends JFrame {
                     com.vjstb.ledscheme.sync.LibrarySyncClient.ChangesResult result = get();
                     model.applyLibrarySyncItems(result.items());
                     com.vjstb.ledscheme.sync.LibrarySync.remember(settings, result);
-                    message = "Библиотека синхронизирована";
+                    message = UiText.get("stageNavigation", "sync.done");
                 } catch (Exception ex) {
-                    Throwable c = ex.getCause() != null ? ex.getCause() : ex;
-                    message = "Не удалось синхронизировать библиотеку: " + c.getMessage();
+                    message = UiText.get("stageNavigation", "sync.failed", UiKit.errorMessage(ex));
                 }
                 button.setBusy(false);
                 statusBar.setText(message);
@@ -462,43 +462,31 @@ public class MainFrame extends JFrame {
     }
 
     private void showShortcuts() {
-        String msg = settings.bindingFor(HotkeyAction.UNDO).label() + " — отменить действие (везде)\n\n"
-                + "На этапах «Питание» / «Сигнал»:\n"
-                + "Клик по фазе/порту — начать новую цепочку\n"
-                + "Клик, зажатая ЛКМ или стрелки — добавить кабинеты\n"
-                + settings.bindingFor(HotkeyAction.FINISH_CHAIN).label() + " — завершить цепочку\n"
-                + "ПКМ по порту (Сигнал) — переключить бэкап\n"
-                + settings.bindingFor(HotkeyAction.TOGGLE_HIDDEN).label()
-                + " — скрыть/показать кабинет под курсором (вне построения)\n"
-                + "Ctrl+колесо — масштаб холста\n\n"
-                + "На «Общей схеме» (Питание/Сигнал):\n"
-                + settings.bindingFor(HotkeyAction.TOGGLE_SCHEMA_INTERACTION).label()
-                + " — переключить инструмент «Перемещение»/«Соединение»\n\n"
-                + "В окне 3D-превью конструктива:\n"
-                + settings.bindingFor(HotkeyAction.TOGGLE_STRUCTURE_MODE).label()
-                + " — переключить режим «Рамы»/«Раскладка»\n"
-                + "Shift/Ctrl+клик по башне — выбрать несколько, Delete — удалить выбранные, Esc — снять выбор\n\n"
-                + "Все горячие клавиши выше можно переназначить: Персонализация → «Горячие клавиши».";
-        JOptionPane.showMessageDialog(this, msg, "Горячие клавиши", JOptionPane.INFORMATION_MESSAGE);
+        String msg = UiText.get("stageNavigation", "shortcuts.help", settings.bindingFor(HotkeyAction.UNDO).label(),
+                settings.bindingFor(HotkeyAction.FINISH_CHAIN).label(),
+                settings.bindingFor(HotkeyAction.TOGGLE_HIDDEN).label(),
+                settings.bindingFor(HotkeyAction.TOGGLE_SCHEMA_INTERACTION).label(),
+                settings.bindingFor(HotkeyAction.TOGGLE_STRUCTURE_MODE).label());
+        JOptionPane.showMessageDialog(this, msg, UiText.get("stageNavigation", "shortcuts"), JOptionPane.INFORMATION_MESSAGE);
     }
 
     private void refresh() {
         SwingUtilities.invokeLater(() -> {
             undoButton.setEnabled(model.canUndo());
-            undoButton.setText(model.undoDepth() > 0 ? "↶ Отменить (" + model.undoDepth() + ")" : "↶ Отменить");
+            undoButton.setText(model.undoDepth() > 0 ? UiText.get("stageNavigation", "undo.depth", model.undoDepth()) : UiText.get("stageNavigation", "undo.button"));
             updateStatus();
         });
     }
 
     private void updateStatus() {
         if (model.getCurrentScreen() != null) {
-            statusBar.setText("Экран «" + model.getCurrentScreen().getName() + "»  ·  этап: " + currentStage);
+            statusBar.setText(UiText.get("stageNavigation", "status.screen", model.getCurrentScreen().getName(), StageSwitcher.displayName(currentStage)));
         } else if (model.getCurrentScene() != null) {
-            statusBar.setText("Сцена «" + model.getCurrentScene().getName() + "»  ·  этап: " + currentStage);
+            statusBar.setText(UiText.get("stageNavigation", "status.scene", model.getCurrentScene().getName(), StageSwitcher.displayName(currentStage)));
         } else if (model.getCurrentProject() != null) {
-            statusBar.setText("Проект «" + model.getCurrentProject().getName() + "»  ·  этап: " + currentStage);
+            statusBar.setText(UiText.get("stageNavigation", "status.project", model.getCurrentProject().getName(), StageSwitcher.displayName(currentStage)));
         } else {
-            statusBar.setText("Создайте или выберите проект в разделе «Сетап»  ·  этап: " + currentStage);
+            statusBar.setText(UiText.get("stageNavigation", "status.empty", StageSwitcher.displayName(currentStage)));
         }
     }
 }

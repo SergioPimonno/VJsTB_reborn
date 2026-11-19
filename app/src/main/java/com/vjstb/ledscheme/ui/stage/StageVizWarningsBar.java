@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui.stage;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.service.stageviz.StageVizChecks;
 import com.vjstb.ledscheme.service.stageviz.StageVizChecks.Level;
 import com.vjstb.ledscheme.service.stageviz.StageVizChecks.Warning;
@@ -32,7 +33,7 @@ final class StageVizWarningsBar extends JPanel {
     private static final Color OK = new Color(0x3fb950);
     private static final Color ERR = new Color(0xe24b4a);
 
-    private final JButton head = new JButton("Замечания");
+    private final JButton head = new JButton(UiText.get("sceneMediaUi", "warnings.title"));
     private final JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
     private final JLabel first = new JLabel(" ");
     private final DefaultListModel<Warning> model = new DefaultListModel<>();
@@ -95,16 +96,16 @@ final class StageVizWarningsBar extends JPanel {
         }
         chips.removeAll();
         if (warnings.isEmpty()) {
-            chips.add(chip("Всё в порядке", OK));
+            chips.add(chip(UiText.get("sceneMediaUi", "warnings.ok"), OK));
         } else {
             if (err > 0) {
-                chips.add(chip("Ошибки " + err, ERR));
+                chips.add(chip(UiText.get("sceneMediaUi", "warnings.errors", err), ERR));
             }
             if (warn > 0) {
-                chips.add(chip("Предупреждения " + warn, Palette.WARN));
+                chips.add(chip(UiText.get("sceneMediaUi", "warnings.warnings", warn), Palette.WARN));
             }
             if (info > 0) {
-                chips.add(chip("К сведению " + info, Palette.MUTED));
+                chips.add(chip(UiText.get("sceneMediaUi", "warnings.info", info), Palette.MUTED));
             }
         }
         Warning firstW = null;
@@ -118,7 +119,7 @@ final class StageVizWarningsBar extends JPanel {
             firstW = warnings.get(0);
         }
         first.setText(open || firstW == null ? " " : firstW.text());
-        head.setText((open ? "▾ " : "▴ ") + "Замечания");
+        head.setText((open ? "▾ " : "▴ ") + UiText.get("sceneMediaUi", "warnings.title"));
         model.clear();
         warnings.forEach(model::addElement);
         remove(scroll);

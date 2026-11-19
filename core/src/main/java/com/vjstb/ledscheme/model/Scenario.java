@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.model;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -16,6 +17,8 @@ import java.util.UUID;
 public class Scenario {
 
     private String id = UUID.randomUUID().toString();
+    /** Optional BCP 47 tag on synced content. Older records are Russian. */
+    private String language;
     private String title = "";
     private List<ScenarioStep> steps = new ArrayList<>();
 
@@ -28,6 +31,15 @@ public class Scenario {
 
     public void setId(String id) {
         this.id = id;
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public String getLanguage() {
+        return language;
+    }
+
+    public void setLanguage(String language) {
+        this.language = language;
     }
 
     public String getTitle() {
@@ -50,6 +62,7 @@ public class Scenario {
         Scenario s = new Scenario();
         s.id = id;
         s.title = title;
+        s.language = language;
         s.steps = new ArrayList<>();
         for (ScenarioStep step : steps) {
             s.steps.add(step.copy());

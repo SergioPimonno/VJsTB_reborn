@@ -1,5 +1,8 @@
 package com.vjstb.ledscheme.ui;
 
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ControllerInstance;
 import com.vjstb.ledscheme.model.EquipmentPreset;
 import com.vjstb.ledscheme.model.EquipmentSeries;
@@ -47,23 +50,23 @@ public class EquipmentPresetDialog extends JDialog {
     /** Сентинел «без подкатегории» в комбобоксе — не может совпасть с реальным
      *  названием подкатегории (список подкатегорий — общая справочная данные,
      *  синхронизируется с сервера, см. AppModel.getCustomEquipmentCategories). */
-    private static final String NO_SUBCATEGORY = "— без подкатегории —";
+    private static final LibraryFormChoice NO_SUBCATEGORY = new LibraryFormChoice("preset.noSubcategory");
     private static final String[] BANDWIDTH_PRESETS = {"100", "1000", "2500", "10000"};
 
     private final JComboBox<SchemaNodeType> categoryField = new JComboBox<>(SchemaNodeType.values());
     private final JTextField nameField = new JTextField();
     private final JTextField descriptionField = new JTextField();
-    private final JComboBox<String> subcategoryField = new JComboBox<>();
-    private final JLabel subcategoryLabel = new JLabel("Подкатегория");
+    private final JComboBox<Object> subcategoryField = new JComboBox<>();
+    private final JLabel subcategoryLabel = new JLabel(libraryText("subcategory"));
     private final JComboBox<String> companyField = new JComboBox<>();
 
     // ---- серия оборудования (запрос 2026-10-02): список серий этой категории + лимиты карт ----
     private final JComboBox<EquipmentSeries> seriesField = new JComboBox<>();
-    private final JLabel seriesLabel = new JLabel("Серия");
+    private final JLabel seriesLabel = new JLabel(libraryText("series"));
     private final JSpinner maxInputSpinner = new JSpinner(new SpinnerNumberModel(-1, -1, 99, 1));
     private final JSpinner maxOutputSpinner = new JSpinner(new SpinnerNumberModel(-1, -1, 99, 1));
-    private final JLabel maxInputLabel = new JLabel("Макс. входных карт (-1 = без лимита)");
-    private final JLabel maxOutputLabel = new JLabel("Макс. выходных карт (-1 = без лимита)");
+    private final JLabel maxInputLabel = new JLabel(libraryText("maximumInputCards1Unlimited"));
+    private final JLabel maxOutputLabel = new JLabel(libraryText("maximumOutputCards1Unlimited"));
     private final AppModel model;
     private final boolean seriesApplicable;
     /** Серия, записанная в пресете, и менял ли её пользователь: серия может отсутствовать в локальной
@@ -79,7 +82,7 @@ public class EquipmentPresetDialog extends JDialog {
     private final JComboBox<String> bandwidthCombo = new JComboBox<>(BANDWIDTH_PRESETS);
     private final JTextField pixelsField = new JTextField();
     private final JTextField inputPortsField = new JTextField();
-    private final JCheckBox loopPortCheck = new JCheckBox("Есть Loop-порт (например, HDMI loop у VX1000)");
+    private final JCheckBox loopPortCheck = new JCheckBox(libraryText("hasALoopThroughPortEG"));
     private boolean syncingBandwidth;
 
     public record Result(SchemaNodeType category, String name, String description, String customCategoryLabel,
@@ -107,7 +110,7 @@ public class EquipmentPresetDialog extends JDialog {
      *  карт) бывают только у оборудования СИГНАЛА, для питания строки серии нет. */
     public EquipmentPresetDialog(Window owner, AppModel model, EquipmentPreset existing, SchemaNodeType initialCategory,
                                   SchemaMode mode) {
-        super(owner, existing == null ? "Новый пресет оборудования" : "Редактирование пресета",
+        super(owner, existing == null ? libraryText("newEquipmentPreset") : libraryText("editEquipmentPreset"),
                 ModalityType.APPLICATION_MODAL);
         this.model = model;
         this.seriesApplicable = mode == SchemaMode.SIGNAL;
@@ -122,7 +125,7 @@ public class EquipmentPresetDialog extends JDialog {
                     int index, boolean isSelected, boolean cellHasFocus) {
                 super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                 if (value instanceof SchemaNodeType t) {
-                    setText(model.categoryLabel(t));
+                    setText(model.categoryDisplayLabel(t));
                 }
                 return this;
             }
@@ -156,32 +159,30 @@ public class EquipmentPresetDialog extends JDialog {
             public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> list, Object value,
                     int index, boolean isSelected, boolean cellHasFocus) {
                 super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-                setText(value instanceof EquipmentSeries s ? s.getName() : "— без серии —");
+                setText(value instanceof EquipmentSeries s ? s.getName() : libraryText("noSeries"));
                 return this;
             }
         });
-        seriesField.setToolTipText("Серия даёт модели общий каталог карт (карты серии доступны при сборке узла"
-                + " и в «Картах…»); сами серии создаются в админ-консоли.");
+        seriesField.setToolTipText(libraryText("equipmentInASeriesSharesACard"));
         seriesField.addActionListener(e -> {
             if (!refillingSeries) {
                 seriesTouched = true;
             }
             syncSeriesVisibility();
         });
-        String limitTip = "Сколько карт можно собрать в узле этой модели (-1 — без ограничения). Карта «не требует"
-                + " слота» не считается ни во входных, ни в выходных.";
+        String limitTip = UiText.get("libraryForms", "preset.cardLimitHint");
         maxInputSpinner.setToolTipText(limitTip);
         maxOutputSpinner.setToolTipText(limitTip);
 
         JPanel form = new JPanel(new GridLayout(0, 2, 8, 6));
         form.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
-        form.add(new JLabel("Категория"));
+        form.add(new JLabel(libraryText("category")));
         form.add(categoryField);
-        form.add(new JLabel("Название"));
+        form.add(new JLabel(libraryText("name")));
         form.add(nameField);
-        form.add(new JLabel("Компания (владелец техники)"));
+        form.add(new JLabel(libraryText("companyEquipmentOwner")));
         form.add(companyField);
-        form.add(new JLabel("Описание"));
+        form.add(new JLabel(libraryText("description")));
         form.add(descriptionField);
         form.add(subcategoryLabel);
         form.add(subcategoryField);
@@ -199,6 +200,9 @@ public class EquipmentPresetDialog extends JDialog {
             descriptionField.setText(existing.getDescription());
             String cur = existing.getCustomCategoryLabel();
             if (cur != null && !cur.isEmpty()) {
+                if (!model.getCustomEquipmentCategories().contains(cur)) {
+                    subcategoryField.addItem(cur);
+                }
                 subcategoryField.setSelectedItem(cur);
             }
             vendorField.setText(existing.getVendor());
@@ -216,9 +220,9 @@ public class EquipmentPresetDialog extends JDialog {
         syncCategoryVisibility.run();
         refillSeries(existingSeriesId);
 
-        JButton ok = new JButton("Сохранить");
+        JButton ok = new JButton(libraryText("save"));
         ok.addActionListener(e -> onOk());
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(libraryText("cancel"));
         cancel.addActionListener(e -> { result = null; dispose(); });
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
@@ -293,18 +297,18 @@ public class EquipmentPresetDialog extends JDialog {
      *  диалога вместо отдельного модального окна. */
     private JPanel buildControllerFieldsPanel() {
         JPanel form = new JPanel(new GridLayout(0, 2, 8, 6));
-        form.setBorder(BorderFactory.createTitledBorder("Параметры контроллера"));
-        form.add(new JLabel("Производитель"));
+        form.setBorder(BorderFactory.createTitledBorder(libraryText("controllerSettings")));
+        form.add(new JLabel(libraryText("manufacturer")));
         form.add(vendorField);
-        form.add(new JLabel("Число портов вывода"));
+        form.add(new JLabel(libraryText("numberOfOutputPorts")));
         form.add(portCountField);
-        form.add(new JLabel("Пропускная способность порта, Мбит/с"));
+        form.add(new JLabel(libraryText("portBandwidthMbitS")));
         form.add(bandwidthCombo);
-        form.add(new JLabel("Пикселей на порт (при 60 Гц/8 бит)"));
+        form.add(new JLabel(libraryText("pixelsPerPortAt60Hz8")));
         form.add(pixelsField);
 
         JPanel inputRow = new JPanel(new BorderLayout(6, 0));
-        JLabel inputLabel = new JLabel("Входных портов");
+        JLabel inputLabel = new JLabel(libraryText("inputPorts"));
         inputLabel.setForeground(Palette.MUTED);
         inputPortsField.setColumns(4);
         inputRow.add(inputLabel, BorderLayout.WEST);
@@ -367,15 +371,13 @@ public class EquipmentPresetDialog extends JDialog {
     private void onOk() {
         String name = nameField.getText().trim();
         if (name.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Укажите название пресета", "Проверка данных",
+            JOptionPane.showMessageDialog(this, libraryText("enterAPresetName"), libraryText("checkInput"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
         SchemaNodeType category = (SchemaNodeType) categoryField.getSelectedItem();
-        String subcategory = category == SchemaNodeType.CUSTOM ? (String) subcategoryField.getSelectedItem() : null;
-        if (NO_SUBCATEGORY.equals(subcategory)) {
-            subcategory = null;
-        }
+        String subcategory = category == SchemaNodeType.CUSTOM && subcategoryField.getSelectedItem() instanceof String label
+                ? label : null;
         String company = String.valueOf(companyField.getEditor().getItem()).trim();
         String vendor = "";
         int portCount = 0;
@@ -385,12 +387,12 @@ public class EquipmentPresetDialog extends JDialog {
         if (category == SchemaNodeType.CONTROLLER) {
             try {
                 vendor = vendorField.getText().trim();
-                portCount = (int) parseNonNeg(portCountField.getText(), "Число портов");
-                portBandwidthMbps = parseNonNeg(bandwidthField().getText(), "Пропускная способность порта");
-                inputPortCount = (int) parseNonNeg(inputPortsField.getText(), "Входных портов");
+                portCount = (int) parseNonNeg(portCountField.getText(), UiText.get("libraryForms", "preset.ports"));
+                portBandwidthMbps = parseNonNeg(bandwidthField().getText(), UiText.get("libraryForms", "preset.bandwidth"));
+                inputPortCount = (int) parseNonNeg(inputPortsField.getText(), UiText.get("libraryForms", "preset.inputPorts"));
                 loopPort = loopPortCheck.isSelected();
             } catch (IllegalArgumentException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Проверка данных", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this, ex.getMessage(), libraryText("checkInput"), JOptionPane.WARNING_MESSAGE);
                 return;
             }
         }
@@ -412,11 +414,11 @@ public class EquipmentPresetDialog extends JDialog {
         try {
             double v = MathExpr.eval(s);
             if (v < 0) {
-                throw new IllegalArgumentException(field + ": значение не может быть отрицательным");
+                throw new IllegalArgumentException(UiText.get("libraryForms", "preset.nonnegative", field));
             }
             return v;
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(field + ": введите число");
+            throw new IllegalArgumentException(UiText.get("libraryForms", "preset.number", field));
         }
     }
 

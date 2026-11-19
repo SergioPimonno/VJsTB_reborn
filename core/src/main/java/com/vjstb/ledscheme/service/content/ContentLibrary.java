@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.service.content;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.io.File;
 import java.io.IOException;
 import java.util.Locale;
@@ -29,7 +30,10 @@ public final class ContentLibrary implements ContentCompositor.SourceProvider {
         return all;
     }
 
-    private record Entry(long modified, long length, ContentSource source, String error) {
+    private record Entry(long modified, long length, ContentSource source, String error, boolean preparing) {
+        Entry(long modified, long length, ContentSource source, String error) {
+            this(modified, length, source, error, false);
+        }
     }
 
     private final Map<String, Entry> cache = new ConcurrentHashMap<>();
@@ -58,10 +62,8 @@ public final class ContentLibrary implements ContentCompositor.SourceProvider {
     /** Видео ещё раскладывается на кадры (источник появится позже). */
     public boolean isPreparing(String path) {
         Entry e = cache.get(path);
-        return e != null && e.source() == null && PREPARING.equals(e.error());
+        return e != null && e.preparing();
     }
-
-    private static final String PREPARING = "Видео подготавливается (раскладывается на кадры)…";
 
     @Override
     public ContentSource get(String path) {
@@ -73,7 +75,7 @@ public final class ContentLibrary implements ContentCompositor.SourceProvider {
 
     public Status inspect(String path) {
         Entry e = entry(path);
-        return new Status(e.source(), PREPARING.equals(e.error()), e.error());
+        return new Status(e.source(), e.preparing(), e.error());
     }
 
     /** Почему файл не открылся; {@code null} — открыт или ещё не запрашивался. */
@@ -88,7 +90,7 @@ public final class ContentLibrary implements ContentCompositor.SourceProvider {
 
     private Entry entry(String path) {
         if (path == null || path.isBlank()) {
-            return new Entry(0, 0, null, "Файл не выбран");
+            return new Entry(0, 0, null, UiText.get("sceneMedia", "library.noFile"));
         }
         File f = new File(path);
         long mod = f.lastModified();
@@ -99,11 +101,11 @@ public final class ContentLibrary implements ContentCompositor.SourceProvider {
         }
         if (f.isFile() && VideoContentSource.isVideo(extension(f.getName()))) {
             if (!com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.CONTENT_PREVIEW)) {
-                Entry off = new Entry(mod, len, null, "Видео требует модуля «Контент превью» (он выключен в окне «Модули»)");
+                Entry off = new Entry(mod, len, null, UiText.get("sceneMedia", "library.moduleOff"));
                 cache.put(path, off);
                 return off;
             }
-            Entry pending = new Entry(mod, len, null, PREPARING);
+            Entry pending = new Entry(mod, len, null, UiText.get("sceneMedia", "library.preparing"), true);
             cache.put(path, pending);
             videoWorker.submit(() -> {
                 Entry done;
@@ -124,7 +126,7 @@ public final class ContentLibrary implements ContentCompositor.SourceProvider {
 
     private static Entry load(File f, long mod, long len) {
         if (!f.isFile()) {
-            return new Entry(mod, len, null, "Файл не найден: " + f.getPath());
+            return new Entry(mod, len, null, UiText.get("sceneMedia", "library.missing", f.getPath()));
         }
         String ext = extension(f.getName());
         try {
@@ -134,15 +136,15 @@ public final class ContentLibrary implements ContentCompositor.SourceProvider {
             } else if (isImage(ext)) {
                 java.awt.image.BufferedImage img = ImageIO.read(f);
                 if (img == null) {
-                    return new Entry(mod, len, null, "Не удалось прочитать картинку: " + f.getName());
+                    return new Entry(mod, len, null, UiText.get("sceneMedia", "library.imageFailed", f.getName()));
                 }
                 src = new ImageContentSource(img);
             } else {
-                return new Entry(mod, len, null, "Формат «" + ext + "» пока не поддерживается");
+                return new Entry(mod, len, null, UiText.get("sceneMedia", "library.unsupported", ext));
             }
             return new Entry(mod, len, src, null);
         } catch (IOException | RuntimeException e) {
-            return new Entry(mod, len, null, "Не удалось открыть " + f.getName() + ": " + e.getMessage());
+            return new Entry(mod, len, null, UiText.get("sceneMedia", "library.openFailed", f.getName(), e.getMessage()));
         }
     }
 

@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
@@ -77,7 +79,7 @@ public final class LocalNetworkInterfaces {
         try {
             return InetAddress.getLocalHost().getHostName();
         } catch (UnknownHostException e) {
-            return "Мой компьютер";
+            return UiText.get("networkService", "computer");
         }
     }
 }

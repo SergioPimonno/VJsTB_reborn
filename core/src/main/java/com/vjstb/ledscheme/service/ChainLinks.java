@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.service;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.PowerSupplyInstance;
 import com.vjstb.ledscheme.model.ReceiverCardInstance;
@@ -343,15 +345,20 @@ public final class ChainLinks {
         }
         List<String> parts = new ArrayList<>();
         if (cards > 0) {
-            parts.add(cards + " " + plural(cards, "карта", "карты", "карт"));
+            parts.add(countLabel(cards, "count.cardOne", "count.cardFew", "count.cardMany"));
         }
         if (supplies > 0) {
-            parts.add(supplies + " " + plural(supplies, "блок", "блока", "блоков"));
+            parts.add(countLabel(supplies, "count.supplyOne", "count.supplyFew", "count.supplyMany"));
         }
         if (cabinets > 0 || parts.isEmpty()) {
-            parts.add(cabinets + " каб.");
+            parts.add(UiText.get("stageModel", "count.cabinets", Integer.toString(cabinets)));
         }
         return String.join(", ", parts);
+    }
+
+    private static String countLabel(int count, String one, String few, String many) {
+        String key = UiText.en() ? (count == 1 ? one : many) : plural(count, one, few, many);
+        return UiText.get("stageModel", key, Integer.toString(count));
     }
 
     /** Русское склонение по числу: 1 карта, 2–4 карты, 5–20 карт, 21 карта… */

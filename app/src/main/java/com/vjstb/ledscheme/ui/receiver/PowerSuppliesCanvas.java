@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui.receiver;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
 import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.GridRect;
 import com.vjstb.ledscheme.model.ReceiverCardInstance;
@@ -91,9 +93,8 @@ public final class PowerSuppliesCanvas extends ModuleGridCanvas {
     @Override
     String placeholder() {
         return data == null
-                ? "Нет выбранного экрана"
-                : "Экран не модульный.\nОтметьте у типа кабинета флаг «Приёмная карта отдельно»\n"
-                + "(Библиотеки → Кабинеты), чтобы собирать экран из модулей.";
+                ? UiText.get("stageDetails", "screen.empty")
+                : UiText.get("stageDetails", "module.required");
     }
 
     @Override
@@ -264,7 +265,7 @@ public final class PowerSuppliesCanvas extends ModuleGridCanvas {
                 if (host == null) {
                     continue;
                 }
-                String label = sup.name() + (sup.feedsCards() ? " +К" : "");
+                String label = sup.name() + (sup.feedsCards() ? UiText.get("stageDetails", "cardOutput") : "");
                 ModuleDraw.plate(g, label, geo.centerX(host.col()), geo.centerY(host.row()) - s * 0.3,
                         Math.max(7, Math.min(12, s * 0.22)),
                         sup.hasProblem() ? st.problem : ModuleViewStyle.darker(st.area(indexOfSupply.get(sup.instance().getId())), 0.8),

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.AppInfo;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.settings.SettingsManager;
@@ -27,15 +28,16 @@ public class MainMenuBar extends JMenuBar {
     /** «Настройки» — только то, что настраивает само приложение: единое окно настроек, горячие клавиши, состав модулей.
      *  Внешний вид — в «Персонализации», справочные пункты, обновление и обратная связь — в «О программе». */
     private JMenu buildSettingsMenu(JFrame owner, AppModel model, SettingsManager settings) {
-        JMenu menu = new JMenu("Настройки");
+        JMenu menu = new JMenu(UiText.get("mainMenus", "settings"));
 
-        JMenuItem all = new JMenuItem("Настройки");
-        all.setToolTipText("Единое окно: разделы слева, поиск сверху");
+        JMenuItem all = new JMenuItem(UiText.get("mainMenus", "settings"));
+        all.setToolTipText(UiText.get("mainMenus", "settings.tip"));
         all.addActionListener(e -> SettingsDialog.open(owner, settings, null));
         menu.add(all);
+        menu.add(new InterfaceLanguageMenu(owner, settings));
 
-        JMenuItem hotkeys = new JMenuItem("Горячие клавиши");
-        hotkeys.setToolTipText("Назначить свои сочетания клавиш");
+        JMenuItem hotkeys = new JMenuItem(UiText.get("mainMenus", "hotkeys"));
+        hotkeys.setToolTipText(UiText.get("mainMenus", "hotkeys.tip"));
         hotkeys.addActionListener(e -> {
             if (hotkeysDialog == null) {
                 hotkeysDialog = new HotkeysDialog(owner, settings);
@@ -45,14 +47,14 @@ public class MainMenuBar extends JMenuBar {
         });
         menu.add(hotkeys);
 
-        JMenuItem modulesItem = new JMenuItem("Модули");
-        modulesItem.setToolTipText("Какие необязательные модули включены; докачка ffmpeg для «Контента превью»");
+        JMenuItem modulesItem = new JMenuItem(UiText.get("mainMenus", "modules"));
+        modulesItem.setToolTipText(UiText.get("mainMenus", "modules.tip"));
         modulesItem.addActionListener(e -> new ModulesDialog(owner).setVisible(true));
         menu.add(modulesItem);
 
         if (com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.EXTERNAL_API)) {
-            JMenuItem apiItem = new JMenuItem("Внешний API");
-            apiItem.setToolTipText("ИИ-агенты, n8n и скрипты: включение, токены, журнал вызовов");
+            JMenuItem apiItem = new JMenuItem(UiText.get("mainMenus", "api"));
+            apiItem.setToolTipText(UiText.get("mainMenus", "api.tip"));
             apiItem.addActionListener(e -> ApiSettingsDialog.open(owner,
                     com.vjstb.ledscheme.api.ExternalApi.forGui(model)));
             menu.add(apiItem);
@@ -67,36 +69,31 @@ public class MainMenuBar extends JMenuBar {
      *  собрано в одном месте вместо того, чтобы быть раскиданным по «Настройки»
      *  и «Инструменты» вперемешку с чисто локальными действиями. */
     private JMenu buildDatabaseMenu(JFrame owner, AppModel model, SettingsManager settings) {
-        JMenu menu = new JMenu("База данных");
+        JMenu menu = new JMenu(UiText.get("mainMenus", "database"));
 
-        JMenuItem librarySync = new JMenuItem("Синхронизировать библиотеку");
-        librarySync.setToolTipText("Забрать обновления общей библиотеки с сервера — анонимно, только чтение"
-                + " (первый шаг синхронизации клиент-сервер, без входа в аккаунт)");
+        JMenuItem librarySync = new JMenuItem(UiText.get("mainMenus", "sync"));
+        librarySync.setToolTipText(UiText.get("mainMenus", "sync.tip"));
         librarySync.addActionListener(e -> LibrarySyncDialog.show(owner, model, settings));
         menu.add(librarySync);
 
-        JMenuItem moderation = new JMenuItem("Модерация предложений");
-        moderation.setToolTipText("Список предложений в общую библиотеку, ожидающих решения — нужна роль"
-                + " модератора/админа (Аккаунт…)");
+        JMenuItem moderation = new JMenuItem(UiText.get("mainMenus", "moderation"));
+        moderation.setToolTipText(UiText.get("mainMenus", "moderation.tip"));
         moderation.addActionListener(e -> ModerationDialog.show(owner, settings));
         menu.add(moderation);
 
-        JMenuItem cloudProjects = new JMenuItem("Облачные проекты");
-        cloudProjects.setToolTipText("Загрузить/скачать свои проекты целиком на сервер — нужен вход в аккаунт"
-                + " (Аккаунт…), но подойдёт любая роль");
+        JMenuItem cloudProjects = new JMenuItem(UiText.get("mainMenus", "cloud"));
+        cloudProjects.setToolTipText(UiText.get("mainMenus", "cloud.tip"));
         cloudProjects.addActionListener(e -> CloudProjectsDialog.show(owner, model, settings));
         menu.add(cloudProjects);
 
-        JMenuItem cabinetConfig = new JMenuItem("Скачать конфиг приёмной карты");
-        cabinetConfig.setToolTipText("Файл настроек приёмной карты NovaLCT (.rcfgx) для типа кабинета —"
-                + " по герцовке и требуемой яркости, из общей библиотеки на сервере");
+        JMenuItem cabinetConfig = new JMenuItem(UiText.get("mainMenus", "receiverConfig"));
+        cabinetConfig.setToolTipText(UiText.get("mainMenus", "receiverConfig.tip"));
         cabinetConfig.addActionListener(e -> CabinetConfigPickerDialog.show(owner, model, settings));
         menu.add(cabinetConfig);
 
         menu.addSeparator();
-        JMenuItem account = new JMenuItem("Аккаунт");
-        account.setToolTipText("Вход/регистрация — предложения в библиотеку, облачные проекты и записи библиотеки"
-                + " вашей команды; без входа видны только записи без команды");
+        JMenuItem account = new JMenuItem(UiText.get("mainMenus", "account"));
+        account.setToolTipText(UiText.get("mainMenus", "account.tip"));
         account.addActionListener(e -> AccountDialog.show(owner, settings,
                 () -> com.vjstb.ledscheme.sync.LibrarySync.runInBackground(model, settings, null)));
         menu.add(account);
@@ -105,7 +102,7 @@ public class MainMenuBar extends JMenuBar {
     }
 
     private JMenu buildToolsMenu(JFrame owner, AppModel model, SettingsManager settings) {
-        JMenu menu = new JMenu("Инструменты");
+        JMenu menu = new JMenu(UiText.get("mainMenus", "tools"));
 
         // Импорт из NovaLCT (.scr) временно отключён из меню — формат разобран лишь
         // частично (см. NovaLctScrParser/NovaLctImportDialog), доработка в следующих
@@ -119,37 +116,32 @@ public class MainMenuBar extends JMenuBar {
         // несколько экранов сразу (LCTPresetMaster). И Standard, и Complex Screen
         // полностью подтверждены (побайтовое совпадение с
         // реальными файлами NovaLCT).
-        JMenuItem novaLctControllerExport = new JMenuItem("Экспорт NovaLCT для контроллера");
+        JMenuItem novaLctControllerExport = new JMenuItem(UiText.get("mainMenus", "nova"));
         novaLctControllerExport.addActionListener(e ->
                 com.vjstb.ledscheme.ui.NovaLctControllerExportDialog.showExportFlow(owner, model, settings));
         menu.add(novaLctControllerExport);
 
-        JMenuItem videoTiming = new JMenuItem("Калькулятор видеотайминга");
-        videoTiming.setToolTipText("Расчёт частоты пикселей (VESA CVT/CVT-RB/CVT-RBv2) и проверка, помещается ли"
-                + " она в полосу DisplayPort/HDMI/SDI/Ethernet без сжатия — полезно при подборе медиасервера"
-                + " и разъёма под нестандартное разрешение LED-стены");
+        JMenuItem videoTiming = new JMenuItem(UiText.get("mainMenus", "timing"));
+        videoTiming.setToolTipText(UiText.get("mainMenus", "timing.tip"));
         videoTiming.addActionListener(e -> new VideoTimingCalculatorDialog(owner).setVisible(true));
         menu.add(videoTiming);
 
-        JMenuItem vehicleCalc = new JMenuItem("Калькулятор транспорта");
-        vehicleCalc.setToolTipText("Подбор минимально достаточной машины для перевозки кофров проекта"
-                + " (кабинетов, коммутации, прочего оборудования) с учётом штабелирования и габаритов кузова");
+        JMenuItem vehicleCalc = new JMenuItem(UiText.get("mainMenus", "transport"));
+        vehicleCalc.setToolTipText(UiText.get("mainMenus", "transport.tip"));
         vehicleCalc.addActionListener(e -> new VehicleCalculatorDialog(owner, model, settings).setVisible(true));
         if (com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.VEHICLE)) {
             menu.add(vehicleCalc);
         }
 
-        JMenuItem planner = new JMenuItem("Планер пультовой");
-        planner.setToolTipText("Планирование пультовой на FOH: башни из кофров и стопки без кофра, станки, мебель,"
-                + " мониторы, трассы кабеля; у каждой сцены свой список раскладок (этап 1: каркас, редактор — далее)");
+        JMenuItem planner = new JMenuItem(UiText.get("mainMenus", "planner"));
+        planner.setToolTipText(UiText.get("mainMenus", "planner.tip"));
         planner.addActionListener(e -> ControlRoomPlannerDialog.showWindow(owner, model, settings));
         if (com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.PLANNER)) {
             menu.add(planner);
         }
 
-        JMenuItem tz = new JMenuItem("ТЗ на контент");
-        tz.setToolTipText("Конструктор технического задания для контентщиков: блоки, таблицы поверхностей, маски и"
-                + " требования к файлам; шаблоны сохраняются, выход — документ Word");
+        JMenuItem tz = new JMenuItem(UiText.get("mainMenus", "brief"));
+        tz.setToolTipText(UiText.get("mainMenus", "brief.tip"));
         tz.addActionListener(e -> TzEditorDialog.showWindow(owner, model, settings));
         if (com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.CONTENT_TZ)) {
             menu.add(tz);
@@ -165,23 +157,21 @@ public class MainMenuBar extends JMenuBar {
                 try { addon.instance().open(owner); }
                 catch (RuntimeException | LinkageError failure) {
                     JOptionPane.showMessageDialog(owner, failure.getMessage(),
-                            "Не удалось открыть надстройку", JOptionPane.ERROR_MESSAGE);
+                            UiText.get("mainMenus", "addonOpenFailed"), JOptionPane.ERROR_MESSAGE);
                 }
             });
             menu.add(addonItem);
         }
         if (!addons.problems().isEmpty()) {
-            JMenuItem addonProblems = new JMenuItem("Ошибки загрузки надстроек…");
+            JMenuItem addonProblems = new JMenuItem(UiText.get("mainMenus", "addonErrors"));
             addonProblems.addActionListener(e -> JOptionPane.showMessageDialog(owner,
-                    String.join("\n", addons.problems()), "Надстройки", JOptionPane.WARNING_MESSAGE));
+                    String.join("\n", addons.problems()), UiText.get("mainMenus", "addons"), JOptionPane.WARNING_MESSAGE));
             menu.add(addonProblems);
         }
 
         menu.addSeparator();
-        JMenuItem localArchive = new JMenuItem("Архив проектов");
-        localArchive.setToolTipText("Убрать проект с рабочего стола в отдельную папку на диске (контроль версий"
-                + " и автосохранение там не ведутся) и вернуть его обратно для правок — папка архива"
-                + " выбирается в этом же окне");
+        JMenuItem localArchive = new JMenuItem(UiText.get("mainMenus", "archive"));
+        localArchive.setToolTipText(UiText.get("mainMenus", "archive.tip"));
         localArchive.addActionListener(e -> LocalArchiveDialog.show(owner, model, settings));
         menu.add(localArchive);
 
@@ -189,7 +179,7 @@ public class MainMenuBar extends JMenuBar {
         // ещё осталось что переносить — пункт меню тут ТОЛЬКО на случай, если
         // пользователь нажал "Не сейчас" и хочет вернуться к переносу вручную,
         // не перезапуская приложение (см. class-javadoc ControllerLibraryMigrationDialog).
-        JMenuItem controllerMigration = new JMenuItem("Перенос библиотеки контроллеров");
+        JMenuItem controllerMigration = new JMenuItem(UiText.get("mainMenus", "migrate"));
         controllerMigration.addActionListener(e -> {
             if (new com.vjstb.ledscheme.ui.ControllerLibraryMigrationDialog(owner, model).showDialog()) {
                 settings.setControllerLibraryMigrated(true);
@@ -203,7 +193,7 @@ public class MainMenuBar extends JMenuBar {
     /** «Персонализация» — только внешний вид: тема и раздел «Внешний вид» единого окна настроек (стиль, шрифт,
      *  цвета, профили). Поведенческие настройки и горячие клавиши — в меню «Настройки». */
     private JMenu buildPersonalizationMenu(JFrame owner, SettingsManager settings) {
-        JMenu menu = new JMenu("Персонализация");
+        JMenu menu = new JMenu(UiText.get("mainMenus", "personalize"));
         ButtonGroup group = new ButtonGroup();
 
         // Отражает LafStyle (см. PersonalizationDialog#buildStylePanel — 4-вариантный
@@ -216,8 +206,8 @@ public class MainMenuBar extends JMenuBar {
         // "Тёмная"/"Светлая" здесь — ярлык на FLAT_DARK/FLAT_LIGHT, за Darcula/
         // IntelliJ — в «Персонализация → Цвета и профили…».
         boolean currentlyDark = LafStyle.byId(settings.activeProfile().getLafStyle()).isDark();
-        JRadioButtonMenuItem dark = new JRadioButtonMenuItem("Тёмная тема", currentlyDark);
-        JRadioButtonMenuItem light = new JRadioButtonMenuItem("Светлая тема", !currentlyDark);
+        JRadioButtonMenuItem dark = new JRadioButtonMenuItem(UiText.get("mainMenus", "dark"), currentlyDark);
+        JRadioButtonMenuItem light = new JRadioButtonMenuItem(UiText.get("mainMenus", "light"), !currentlyDark);
         dark.addActionListener(e -> applyTheme(true, settings, owner));
         light.addActionListener(e -> applyTheme(false, settings, owner));
         group.add(dark);
@@ -226,8 +216,8 @@ public class MainMenuBar extends JMenuBar {
         menu.add(light);
 
         menu.addSeparator();
-        JMenuItem look = new JMenuItem("Цвета, шрифт и профили");
-        look.setToolTipText("Стиль оформления, шрифт, масштаб, цвета фаз и связей, оформление схемы, профили");
+        JMenuItem look = new JMenuItem(UiText.get("mainMenus", "appearance"));
+        look.setToolTipText(UiText.get("mainMenus", "appearance.tip"));
         look.addActionListener(e -> SettingsDialog.open(owner, settings, SettingsDialog.LOOK));
         menu.add(look);
 
@@ -263,54 +253,51 @@ public class MainMenuBar extends JMenuBar {
             return;
         }
         settings.setLafStyle(target.getId());
-        UiKit.promptRestartRequired(owner, "Тема будет применена при следующем запуске — при живом"
-                + " переключении некоторые элементы с собственной отрисовкой (расключение, общая схема,"
-                + " генерация масок) остаются цветов старой темы.");
+        UiKit.promptRestartRequired(owner, UiText.get("mainMenus", "themeRestart"));
     }
 
     /** «О программе» (бывшая «Справка», в неё переехали пункты из «Настроек»): как пользоваться, обратная связь, обновление
      *  и сведения о версии. */
     private JMenu buildAboutMenu(JFrame owner, AppModel model, SettingsManager settings, Runnable onShowShortcuts) {
-        JMenu menu = new JMenu("О программе");
+        JMenu menu = new JMenu(UiText.get("mainMenus", "about"));
 
-        JMenuItem guide = new JMenuItem("Руководство");
+        JMenuItem guide = new JMenuItem(UiText.get("mainMenus", "guide"));
         guide.addActionListener(e -> new GuideDialog(owner, model).setVisible(true));
         menu.add(guide);
 
-        JMenuItem scenarios = new JMenuItem("Интерактивные примеры");
+        JMenuItem scenarios = new JMenuItem(UiText.get("mainMenus", "examples"));
         scenarios.addActionListener(e ->
                 ScenarioListDialog.show(owner, model.getWorkspace().getLibrary().getInteractiveScenarios()));
         menu.add(scenarios);
 
-        JMenuItem onboarding = new JMenuItem("Показать приветствие снова");
+        JMenuItem onboarding = new JMenuItem(UiText.get("mainMenus", "welcome"));
         onboarding.addActionListener(e -> new OnboardingDialog(owner, model, settings).setVisible(true));
         menu.add(onboarding);
 
-        JMenuItem shortcuts = new JMenuItem("Список горячих клавиш");
+        JMenuItem shortcuts = new JMenuItem(UiText.get("mainMenus", "shortcutList"));
         shortcuts.addActionListener(e -> onShowShortcuts.run());
         menu.add(shortcuts);
 
         menu.addSeparator();
-        JMenuItem reportBug = new JMenuItem("Сообщить о баге");
+        JMenuItem reportBug = new JMenuItem(UiText.get("mainMenus", "bug"));
         reportBug.addActionListener(e -> UiKit.openUrl(owner, AppInfo.NEW_ISSUE_URL));
         menu.add(reportBug);
 
-        JMenuItem supportChat = new JMenuItem("Чат поддержки (Telegram)");
+        JMenuItem supportChat = new JMenuItem(UiText.get("mainMenus", "support"));
         supportChat.addActionListener(e -> UiKit.openUrl(owner, AppInfo.SUPPORT_CHAT_URL));
         menu.add(supportChat);
 
         menu.addSeparator();
-        JMenuItem update = new JMenuItem("Обновить версию");
+        JMenuItem update = new JMenuItem(UiText.get("mainMenus", "update"));
         update.addActionListener(e -> com.vjstb.ledscheme.ui.UpdateDialog.show(owner, settings));
         menu.add(update);
 
-        JMenuItem about = new JMenuItem("Сведения о версии");
+        JMenuItem about = new JMenuItem(UiText.get("mainMenus", "versionInfo"));
         about.addActionListener(e -> JOptionPane.showMessageDialog(owner,
-                "AVE_ToolBox\nv" + AppInfo.VERSION + "\nАвтор: " + AppInfo.AUTHOR
-                        + "\n\nПроектирование схем коммутации LED-экранов и видеосопровождения.",
-                "О программе", JOptionPane.INFORMATION_MESSAGE));
+                UiText.get("mainMenus", "version.body", AppInfo.VERSION, AppInfo.AUTHOR),
+                UiText.get("mainMenus", "about"), JOptionPane.INFORMATION_MESSAGE));
         menu.add(about);
-        JMenuItem version = new JMenuItem("Версия:" + AppInfo.VERSION);
+        JMenuItem version = new JMenuItem(UiText.get("mainMenus", "version.label", AppInfo.VERSION));
         version.setEnabled(false);
         menu.add(version);
         return menu;

@@ -1,6 +1,8 @@
 package com.vjstb.ledscheme.ui;
 
 import com.vjstb.ledscheme.api.ApiActivity;
+import com.vjstb.ledscheme.api.ApiCaller;
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.*;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.settings.*;
@@ -90,6 +92,52 @@ class AgentVisualsTest {
         var conflict = new ApiActivity.Call(1, "screen.update", "Правка экрана", "REJECTED", target, 5, 100, 409, "revision_conflict");
         display = AgentVisuals.visible(List.of(new ApiActivity.Agent("a", "A", null, conflict, null, 0))).getFirst();
         assertEquals("Запрос отклонён (409)", display.state()); assertFalse(display.animated());
+    }
+    @Test void localizedCursorsPreserveNamesReportsAndMachineActivity() {
+        var activity = new ApiActivity();
+        var named = new ApiCaller("Агент", "named", java.util.Set.of());
+        var unnamed = new ApiCaller(null, "unnamed", java.util.Set.of());
+        var target = ApiActivity.Target.NONE;
+        activity.report(named, "THINKING", "Проверяю {1}", 20, target, 90);
+        var first = activity.begin(unnamed, "model.state", "Состояние", target);
+        var ticket = activity.begin(unnamed, "screen.update", "Изменить экран", target);
+        String previous = UiText.locale().getLanguage();
+        try {
+            for (String language : List.of("en", "ru")) {
+                UiText.initialize(language);
+                boolean english = UiText.en();
+                var agents = activity.snapshotForDisplay(UiText.get("agentVisuals", "agent.unnamed"));
+                var signal = AgentVisuals.visible(List.of(agents.getFirst())).getFirst();
+                assertEquals("Агент", signal.name());
+                assertEquals("Проверяю {1}", signal.detail());
+                assertEquals(english ? "Thinking · reported by agent" : "Обдумывает · сообщил агент", signal.state());
+                var call = AgentVisuals.visible(List.of(agents.getLast())).getFirst();
+                assertEquals(english ? "Agent" : "Агент", call.name());
+                assertEquals(english ? "Edit screen · 1 more" : "Изменить экран · ещё 1", call.detail());
+                assertEquals(english ? "Waiting for the app" : "Ожидает приложение", call.state());
+                assertEquals(english ? "Animated cursors" : "Анимация", AgentVisuals.Mode.ANIMATION.toString());
+                assertEquals("ANIMATION", AgentVisuals.Mode.ANIMATION.name());
+                var machine = activity.snapshot(unnamed).getFirst();
+                assertEquals("Агент", machine.name());
+                assertEquals("screen.update", machine.current().operation());
+                assertEquals("Изменить экран", machine.current().title());
+                assertEquals("QUEUED", machine.current().phase());
+            }
+            UiText.initialize("en");
+            activity.finish(first, 200, null);
+            activity.finish(ticket, 409, "revision_conflict");
+            var rejected = AgentVisuals.visible(activity.snapshot(unnamed)).getFirst();
+            assertEquals("Request rejected (409)", rejected.state());
+            assertEquals("Edit screen", rejected.detail());
+            var extension = new ApiCaller("Extension", "addon", java.util.Set.of());
+            var addon = activity.begin(extension, "addon.custom", "Custom · {1}", target);
+            activity.finish(addon, 503, "busy");
+            var last = AgentVisuals.visible(activity.snapshot(extension)).getFirst();
+            assertEquals("Call failed (503)", last.state());
+            assertEquals("Custom · {1}", last.detail());
+        } finally {
+            UiText.initialize(previous);
+        }
     }
     @Test void anchorsFollowZoomAndRejectOtherScenesOrSheetsWithoutChangingSelection() throws Exception {
         SwingUtilities.invokeAndWait(() -> {

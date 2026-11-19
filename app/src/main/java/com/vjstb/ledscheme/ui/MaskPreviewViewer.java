@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -55,7 +56,7 @@ public final class MaskPreviewViewer {
         status.setForeground(Palette.MUTED);
 
         JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
-        top.add(new JLabel("Разрешение превью:"));
+        top.add(new JLabel(UiText.get("sceneMediaUi", "maskViewer.resolution")));
         top.add(preset);
         top.add(new JLabel(image.width() + "×" + image.height() + " px"));
         top.add(status);
@@ -114,7 +115,7 @@ public final class MaskPreviewViewer {
             if (pending != null) {
                 pending.cancel(false);
             }
-            status.setText("Рендер…");
+            status.setText(UiText.get("sceneMediaUi", "maskViewer.rendering"));
             SwingWorker<BufferedImage, Void> w = new SwingWorker<>() {
                 @Override
                 protected BufferedImage doInBackground() {
@@ -134,7 +135,7 @@ public final class MaskPreviewViewer {
                         revalidate();
                         repaint();
                     } catch (Exception | OutOfMemoryError ex) {
-                        status.setText("Не удалось построить превью: " + ex.getMessage());
+                        status.setText(UiText.get("sceneMediaUi", "maskViewer.failed", ex.getMessage()));
                     }
                 }
             };

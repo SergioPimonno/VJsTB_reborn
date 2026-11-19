@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.settings.SettingsManager;
 import com.vjstb.ledscheme.settings.WireHopStyle;
 import java.awt.BorderLayout;
@@ -143,7 +144,7 @@ public class PreferencesDialog extends JDialog {
     }
 
     PreferencesDialog(Window owner, SettingsManager settings, boolean embedded) {
-        super(owner, "Персонализация — предпочтения", ModalityType.MODELESS);
+        super(owner, UiText.get("preferencesDialog", "prefs.title"), ModalityType.MODELESS);
         this.settings = settings;
         this.embedded = embedded;
         // Реагируем на внешние изменения настроек: смену активного профиля, правку
@@ -163,7 +164,7 @@ public class PreferencesDialog extends JDialog {
         bodyHost.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
         JPanel closeRow = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(UiText.get("preferencesDialog", "close"));
         close.addActionListener(e -> dispose());
         closeRow.add(close);
 
@@ -181,39 +182,32 @@ public class PreferencesDialog extends JDialog {
     // ==================================================================
 
     private void createControls() {
-        previewWidgetCheck = check("Мини-превью всей сцены в углу холста (Питание/Сигнал)",
+        previewWidgetCheck = check(UiText.get("preferencesDialog", "prefs.overview"),
                 settings.activeProfile().isPreviewWidgetEnabled(),
-                "Показывает уменьшенную схему всех экранов сцены поверх холста с текущей прописью этапа — видно"
-                        + " общую картину, не переключаясь между экранами.",
+                UiText.get("preferencesDialog", "prefs.overview.tip"),
                 settings::setPreviewWidgetEnabled);
 
-        canvasSnapToCenterCheck = check("«Генерация масок»: Shift-перетаскивание экрана — доп. прилипание"
-                        + " к центру холста",
+        canvasSnapToCenterCheck = check(UiText.get("preferencesDialog", "prefs.snap"),
                 settings.activeProfile().isCanvasSnapToCenter(),
-                "При зажатом Shift экран и так прилипает к краям холста и других экранов — этот пункт добавляет"
-                        + " ещё и прилипание к центру холста.",
+                UiText.get("preferencesDialog", "prefs.snap.tip"),
                 settings::setCanvasSnapToCenter);
 
-        stageVizGizmoCheck = check("«3D-сцена»: показывать гизмо у выбранных экранов",
+        stageVizGizmoCheck = check(UiText.get("preferencesDialog", "prefs.gizmo"),
                 settings.activeProfile().isStageVizGizmo(),
-                "Красная/зелёная/синяя стрелки (X, высота, глубина) и кольцо поворота у выбранных экранов: тянете"
-                        + " за стрелку — экран движется строго по оси, за кольцо — вращается. Выключено — экран"
-                        + " тянется левой кнопкой мыши за корпус по полу (Z — по высоте).",
+                UiText.get("preferencesDialog", "prefs.gizmo.tip"),
                 settings::setStageVizGizmo);
 
         snapRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         snapRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        snapRow.setToolTipText("Общая настройка для холста «Генерация масок», кабинетов внутри экрана и общей"
-                + " схемы: порог — на каком расстоянии начинает притягивать; сила — насколько жёстко (100% —"
-                + " прилипает точно к цели, меньше — курсор лишь частично тянется к ней, не прилипая намертво).");
-        snapRow.add(new JLabel("Прилипание при Shift-перетаскивании — порог (px):"));
+        snapRow.setToolTipText(UiText.get("preferencesDialog", "prefs.snapControls.tip"));
+        snapRow.add(new JLabel(UiText.get("preferencesDialog", "prefs.snapDistance")));
         snapThresholdSpinner = new JSpinner(
                 new SpinnerNumberModel(settings.activeProfile().getSnapThresholdPx(), 2, 40, 1));
         snapThresholdSpinner.addChangeListener(e ->
                 settings.setSnapThresholdPx((Integer) snapThresholdSpinner.getValue()));
         MathFields.enableExpressions(snapThresholdSpinner);
         snapRow.add(snapThresholdSpinner);
-        snapRow.add(new JLabel("сила (%):"));
+        snapRow.add(new JLabel(UiText.get("preferencesDialog", "prefs.snapStrength")));
         snapStrengthSpinner = new JSpinner(
                 new SpinnerNumberModel(settings.activeProfile().getSnapStrengthPercent(), 10, 100, 5));
         snapStrengthSpinner.addChangeListener(e ->
@@ -221,26 +215,17 @@ public class PreferencesDialog extends JDialog {
         MathFields.enableExpressions(snapStrengthSpinner);
         snapRow.add(snapStrengthSpinner);
 
-        foolProofWiringCheck = check("«Защита от дурака» (нельзя соединять вход со входом и выход с выходом)",
+        foolProofWiringCheck = check(UiText.get("preferencesDialog", "prefs.guard"),
                 settings.activeProfile().isFoolProofWiringEnabled(),
-                "Блокирует попытку провести линию между двумя входами или двумя выходами на общей схеме — частая"
-                        + " случайная ошибка при рисовании. Действует одинаково для сигнала и питания, отдельной"
-                        + " настройки на каждый режим нет.",
+                UiText.get("preferencesDialog", "prefs.guard.tip"),
                 settings::setFoolProofWiringEnabled);
 
-        schemaScreensAsWiringCheck = check("Узел экрана на общей схеме показывает схему расключения"
-                        + " его кабинетов",
+        schemaScreensAsWiringCheck = check(UiText.get("preferencesDialog", "prefs.screenNode"),
                 settings.activeProfile().isSchemaScreensAsWiringDiagram(),
-                "Включено — узел экрана рисует уменьшенную схему коммутации его кабинетов (как в Питании/Сигнале)."
-                        + " Выключено — узел экрана выглядит как обычный прямоугольный блок с названием, без деталей"
-                        + " расключения. Действует одинаково для сигнала и питания.",
+                UiText.get("preferencesDialog", "prefs.screenNode.tip"),
                 settings::setSchemaScreensAsWiringDiagram);
 
-        String entryTip = "С какой стороны блока экрана подходят линии в режиме «Авто под 90°» — даже если другой"
-                + " конец левее, правее или выше, линия обойдёт блок и зайдёт с выбранной стороны (к гнезду-кабинету"
-                + " миниатюры расключения — прямо напротив него). «Снизу» обычно выглядит аккуратнее всего;"
-                + " «Ближайшая грань» — прежнее поведение. Выходы экранов и узлы с настоящими гнёздами не"
-                + " затрагиваются. Своя отдельная копия для схемы питания.";
+        String entryTip = UiText.get("preferencesDialog", "prefs.entry.tip");
         signalScreenEntryCombo = screenEntryCombo(
                 settings.activeProfile().getSchemaScreenEntrySide(com.vjstb.ledscheme.model.SchemaMode.SIGNAL), entryTip,
                 side -> settings.setSchemaScreenEntrySide(com.vjstb.ledscheme.model.SchemaMode.SIGNAL, side));
@@ -250,13 +235,9 @@ public class PreferencesDialog extends JDialog {
 
         wireHopRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         wireHopRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        wireHopRow.setToolTipText("В месте пересечения двух линий связи верхняя рисуется дугой в обход нижней, а не"
-                + " простым перекрестьем. Сверху считается линия, чей сегмент в точке пересечения длиннее. Только"
-                + " внешний вид, действует на сигнал и питание сразу. «Дуга» — компактная полукруглая (как в ГОСТ);"
-                + " «усечённая дуга» держит просвет по всей ширине, когда одна дуга накрывает две близкие линии;"
-                + " «не рисовать обходы» — обычное перекрестье.");
-        wireHopRow.add(new JLabel("«Мостики» на пересечениях линий связи:"));
-        wireHopStyleCombo = new JComboBox<>(WireHopStyle.values());
+        wireHopRow.setToolTipText(UiText.get("preferencesDialog", "prefs.crossing.tip"));
+        wireHopRow.add(new JLabel(UiText.get("preferencesDialog", "prefs.crossing")));
+        wireHopStyleCombo = SettingsChoices.combo(WireHopStyle.values());
         wireHopStyleCombo.setSelectedItem(settings.activeProfile().getSchemaWireHopStyle());
         wireHopStyleCombo.addActionListener(e -> {
             if (!refreshingWireHop) {
@@ -278,11 +259,8 @@ public class PreferencesDialog extends JDialog {
         // спиннера, что и snapRow выше.
         schemaRouteStubRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         schemaRouteStubRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        schemaRouteStubRow.setToolTipText("Длина прямого отрезка перед первым/последним поворотом ортогональной"
-                + " связи (режим маршрута «Авто под 90°») — та же величина и отступ, с которым линия обходит"
-                + " ЧУЖИЕ блоки на своём пути, а не только точку входа в своё гнездо. Больше значение — заметнее"
-                + " отступ от блоков по всему маршруту, вместо линий, жмущихся вплотную к рамкам.");
-        schemaRouteStubRow.add(new JLabel("Отступ связей общей схемы от блоков (px):"));
+        schemaRouteStubRow.setToolTipText(UiText.get("preferencesDialog", "prefs.stub.tip"));
+        schemaRouteStubRow.add(new JLabel(UiText.get("preferencesDialog", "prefs.stub")));
         schemaRouteStubSpinner = new JSpinner(
                 new SpinnerNumberModel(settings.activeProfile().getSchemaRouteStubPx(), 0, 200, 2));
         schemaRouteStubSpinner.addChangeListener(e ->
@@ -296,9 +274,8 @@ public class PreferencesDialog extends JDialog {
         // (SchemaCanvasPanel#drawBay/#drawPin), и в CLASSIC режиме отрисовки.
         schemaLabelPaddingRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         schemaLabelPaddingRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        schemaLabelPaddingRow.setToolTipText("Небольшой отступ подписи (заголовок карты, подпись гнезда) от края"
-                + " блока/точки-гнезда на общей схеме — чисто декоративный, на раскладку/размер блоков не влияет.");
-        schemaLabelPaddingRow.add(new JLabel("Отступ подписей от края блока/гнезда (px):"));
+        schemaLabelPaddingRow.setToolTipText(UiText.get("preferencesDialog", "prefs.padding.tip"));
+        schemaLabelPaddingRow.add(new JLabel(UiText.get("preferencesDialog", "prefs.padding")));
         schemaLabelPaddingSpinner = new JSpinner(
                 new SpinnerNumberModel(settings.activeProfile().getSchemaLabelPaddingPx(), 0, 20, 1));
         schemaLabelPaddingSpinner.addChangeListener(e ->
@@ -308,14 +285,12 @@ public class PreferencesDialog extends JDialog {
 
         exportRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         exportRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        exportRow.setToolTipText("Папка, в которую по умолчанию сохраняются экспортированные схемы/маски/пресеты"
-                + " (пока не выбрана папка явно на конкретном этапе) — по умолчанию ~/Documents/Video. Явный выбор"
-                + " папки кнопкой «Папка…» на этапе Вывод/Генерация масок по-прежнему приоритетнее.");
-        JButton exportChooseBtn = new JButton("Папка экспорта");
+        exportRow.setToolTipText(UiText.get("preferencesDialog", "prefs.exportFolder.tip"));
+        JButton exportChooseBtn = new JButton(UiText.get("preferencesDialog", "exportFolder"));
         exportChooseBtn.addActionListener(e -> {
             JFileChooser fc = new JFileChooser();
             fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-            fc.setDialogTitle("Выберите папку по умолчанию для экспорта");
+            fc.setDialogTitle(UiText.get("preferencesDialog", "prefs.exportFolder.choose"));
             String current = settings.activeProfile().getExportRootFolder();
             if (current != null && !current.isBlank()) {
                 fc.setCurrentDirectory(new File(current));
@@ -324,7 +299,7 @@ public class PreferencesDialog extends JDialog {
                 settings.setExportRootFolder(fc.getSelectedFile().getAbsolutePath());
             }
         });
-        JButton exportClearBtn = new JButton("Сбросить");
+        JButton exportClearBtn = new JButton(UiText.get("preferencesDialog", "reset.action"));
         exportClearBtn.addActionListener(e -> settings.setExportRootFolder(null));
         exportRootFolderLabel = new JLabel();
         exportRow.add(exportChooseBtn);
@@ -332,138 +307,96 @@ public class PreferencesDialog extends JDialog {
         exportRow.add(exportRootFolderLabel);
 
         signalSocketWiringCheck = check(
-                "Линия связи цепляется за конкретный разъём, а не за блок целиком",
+                UiText.get("preferencesDialog", "prefs.socket"),
                 settings.activeProfile().isSignalSocketWiringEnabled(),
-                "Включено — конец линии привязывается к нужному разъёму/гнезду карты, с проверкой числа свободных"
-                        + " линий на нём. Выключено — линия просто соединяет два блока оборудования целиком, разъёмы"
-                        + " в блоках — только справочная информация о комплектации. Открывает настройки ниже, работающие"
-                        + " только вместе с этим режимом. У питания — своя отдельная копия этой настройки.",
+                UiText.get("preferencesDialog", "prefs.socket.tip"),
                 v -> {
                     settings.setSignalSocketWiringEnabled(v);
                     applySocketDependentEnablement();
                 });
 
         signalOrientationCombo = orientationCombo(settings.activeProfile().getSignalDefaultOrientation(),
-                "Ориентация блоков по умолчанию для схемы СИГНАЛА (→/↓/←/↑, как поворот блока в yEd/Simulink) —"
-                        + " каждый блок можно дополнительно повернуть отдельно (меню блока/Ctrl+R), это умолчание"
-                        + " только для новых/непереопределённых. Заменяет собой прежнее «гнёзда сверху/снизу».",
+                UiText.get("preferencesDialog", "prefs.orientation.tip"),
                 settings::setSignalDefaultOrientation);
         signalGroupDisplayCombo = groupDisplayCombo(settings.activeProfile().getSignalGroupDisplay(),
-                "«Авто» — незанятая группа разъёмов сворачивается в одно гнездо «N×Тип», как только на неё"
-                        + " подводят связь — разворачивается в отдельные пронумерованные гнёзда. «Всегда развёрнуты» —"
-                        + " все группы держатся развёрнутыми независимо от занятости. Отдельную группу можно"
-                        + " дополнительно принудительно свернуть/развернуть (меню группы, ПКМ по гнезду).",
+                UiText.get("preferencesDialog", "prefs.groups.tip"),
                 settings::setSignalGroupDisplay);
 
         signalChainEndpointSocketsCheck = check(
-                "Вводные кабинеты цепочек — тоже гнёзда подключения",
+                UiText.get("preferencesDialog", "prefs.endpoints"),
                 settings.activeProfile().isSignalChainEndpointSocketsEnabled(),
-                "Включено — на миниатюре расключения экрана (см. «Узел экрана показывает схему расключения его"
-                        + " кабинетов») вводной кабинет основной сигнальной цепочки и, если задан резерв, последний"
-                        + " кабинет той же цепочки — становятся гнёздами: к ним можно подвести линию на общей схеме,"
-                        + " как к обычному разъёму. Своя отдельная копия для питания. Доступно только при включённой"
-                        + " настройке «линия цепляется за конкретный разъём».",
+                UiText.get("preferencesDialog", "prefs.endpoints.tip"),
                 settings::setSignalChainEndpointSocketsEnabled);
 
         signalSchemaAutoPopulateCheck = check(
-                "Автозаполнение: при переходе на общую схему добавлять расключенные экраны"
-                        + " и использованные контроллеры",
+                UiText.get("preferencesDialog", "prefs.signalPopulate"),
                 settings.activeProfile().isSignalSchemaAutoPopulateEnabled(),
-                "Включено — при переключении с «Расключение экрана» на «Общая схема» уже расключенные экраны и"
-                        + " использованные контроллеры сцены автоматически появляются в схеме сигнала, если их там ещё"
-                        + " нет (контроллер зеркалит реальную комплектацию карт) — не нужно добавлять их вручную по"
-                        + " одному. Если ВДОБАВОК включено «Вводные кабинеты цепочек — тоже гнёзда подключения» —"
-                        + " гнёзда экранов автоматически соединяются с соответствующими портами использованных"
-                        + " контроллеров. Уже добавленные вручную узлы и связи не трогает, повторный переход дублей не"
-                        + " создаёт, а разорванную вручную связь не восстанавливает. Доступно только при включённой"
-                        + " настройке «линия цепляется за конкретный разъём».",
+                UiText.get("preferencesDialog", "prefs.signalPopulate.tip"),
                 settings::setSignalSchemaAutoPopulateEnabled);
 
-        signalSceneStatsCheck = check("Показывать блок «Статистика сцены» под статистикой экрана",
+        signalSceneStatsCheck = check(UiText.get("preferencesDialog", "prefs.stats"),
                 settings.activeProfile().isSignalSceneStatsEnabled(),
-                "Суммарные показатели ПО ВСЕЙ сцене — отдельно от статистики активного экрана, видна независимо от"
-                        + " «Показать все экраны сцены». Своя отдельная копия для питания.",
+                UiText.get("preferencesDialog", "prefs.stats.tip"),
                 settings::setSignalSceneStatsEnabled);
 
         powerSocketWiringCheck = check(
-                "Линия связи цепляется за конкретный разъём, а не за блок целиком",
+                UiText.get("preferencesDialog", "prefs.socket"),
                 settings.activeProfile().isPowerSocketWiringEnabled(),
-                "То же самое, но для схемы питания — отдельная настройка (см. одноимённый переключатель в группе"
-                        + " «Сигнал»). Открывает настройки ниже, работающие только вместе с этим режимом.",
+                UiText.get("preferencesDialog", "prefs.powerSocket.tip"),
                 v -> {
                     settings.setPowerSocketWiringEnabled(v);
                     applySocketDependentEnablement();
                 });
 
         powerOrientationCombo = orientationCombo(settings.activeProfile().getPowerDefaultOrientation(),
-                "То же самое, но для схемы питания — отдельная настройка (см. группу «Сигнал»).",
+                UiText.get("preferencesDialog", "prefs.powerCopy.tip"),
                 settings::setPowerDefaultOrientation);
         powerGroupDisplayCombo = groupDisplayCombo(settings.activeProfile().getPowerGroupDisplay(),
-                "То же самое, но для схемы питания — отдельная настройка (см. группу «Сигнал»).",
+                UiText.get("preferencesDialog", "prefs.powerCopy.tip"),
                 settings::setPowerGroupDisplay);
 
         powerChainEndpointSocketsCheck = check(
-                "Вводные кабинеты цепочек — тоже гнёзда подключения",
+                UiText.get("preferencesDialog", "prefs.endpoints"),
                 settings.activeProfile().isPowerChainEndpointSocketsEnabled(),
-                "То же самое, но для схемы питания — отдельная настройка (см. группу «Сигнал»): вводной кабинет"
-                        + " каждой силовой цепочки становится гнездом. Доступно только при включённой настройке"
-                        + " «линия цепляется за конкретный разъём».",
+                UiText.get("preferencesDialog", "prefs.powerEndpoints.tip"),
                 settings::setPowerChainEndpointSocketsEnabled);
 
         powerSchemaAutoPopulateCheck = check(
-                "Автозаполнение: при переходе на общую схему добавлять расключенные экраны"
-                        + " и заполнять «проходные»",
+                UiText.get("preferencesDialog", "prefs.powerPopulate"),
                 settings.activeProfile().isPowerSchemaAutoPopulateEnabled(),
-                "Включено — при переключении с «Расключение экрана» на «Общая схема» уже расключенные экраны"
-                        + " автоматически появляются в схеме питания, если их там ещё нет. У питания нет понятия"
-                        + " контроллера — вместо этого, если ВДОБАВОК включено «Вводные кабинеты цепочек — тоже гнёзда"
-                        + " подключения», вводные кабинеты распределяются по СВОБОДНЫМ разъёмам уже добавленных на схему"
-                        + " узлов типа «Распределение» (щиты/проходные) — только разъёмы ОСНОВНОГО (самого ёмкого) типа"
-                        + " узла, разъёмы другого номинала/типа на том же узле пропускаются — максимально заполняя каждый"
-                        + " по очереди, прежде чем переходить к следующему. Новые такие узлы не создаются, их нужно"
-                        + " разместить на схеме заранее. Уже добавленные вручную узлы и связи не трогает, повторный"
-                        + " переход дублей не создаёт, а разорванную вручную связь не восстанавливает. Доступно только"
-                        + " при включённой настройке «линия цепляется за конкретный разъём».",
+                UiText.get("preferencesDialog", "prefs.powerPopulate.tip"),
                 settings::setPowerSchemaAutoPopulateEnabled);
 
-        powerSceneStatsCheck = check("Показывать блок «Статистика сцены» под статистикой экрана",
+        powerSceneStatsCheck = check(UiText.get("preferencesDialog", "prefs.stats"),
                 settings.activeProfile().isPowerSceneStatsEnabled(),
-                "Суммарные кабинеты/мощность/вес и разбивка по фазам ПО ВСЕЙ сцене — отдельно от статистики активного"
-                        + " экрана, видна независимо от «Показать все экраны сцены». Своя отдельная копия для сигнала.",
+                UiText.get("preferencesDialog", "prefs.powerStats.tip"),
                 settings::setPowerSceneStatsEnabled);
 
-        loadTrackingCheck = check("Контроль электрической нагрузки"
-                        + " (предупреждения о перегрузке цепочек/щитов)",
+        loadTrackingCheck = check(UiText.get("preferencesDialog", "prefs.load"),
                 settings.activeProfile().isLoadTrackingEnabled(),
-                "Сравнивает нагрузку каждой силовой цепочки/щита с ёмкостью его разъёма и подсвечивает превышение."
-                        + " Выключите для нестандартного случая, который расчёт не покрывает — дальше считайте нагрузку"
-                        + " самостоятельно (см. Руководство).",
+                UiText.get("preferencesDialog", "prefs.load.tip"),
                 settings::setLoadTrackingEnabled);
 
-        exportLoadRingsCheck = check("Рисовать кольца загрузки блоков в экспорте силовой схемы",
+        exportLoadRingsCheck = check(UiText.get("preferencesDialog", "prefs.rings"),
                 settings.activeProfile().isExportLoadRingsEnabled(),
-                "Круговой индикатор загрузки в углу силового блока всегда виден на экране; эта настройка решает,"
-                        + " попадёт ли он в выгруженную схему (PDF/PNG). Треугольник перегрузки в экспорте остаётся"
-                        + " при любом значении. Работает только при включённом контроле нагрузки.",
+                UiText.get("preferencesDialog", "prefs.rings.tip"),
                 settings::setExportLoadRingsEnabled);
 
-        powerUnitKwCheck = check("Показывать мощность/нагрузку в киловаттах (кВт), а не ваттах (Вт)",
+        powerUnitKwCheck = check(UiText.get("preferencesDialog", "prefs.kilowatts"),
                 settings.activeProfile().isPowerUnitKw(),
-                "Меняет единицы отображения мощности везде в приложении (карточки узлов, статистика этапов,"
-                        + " экспортные документы) — на внутренний расчёт нагрузки не влияет.",
+                UiText.get("preferencesDialog", "prefs.kilowatts.tip"),
                 settings::setPowerUnitKw);
 
         buildReceiverCardPrefs();
 
         logoRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         logoRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        logoRow.setToolTipText("Свой логотип для «Генерация масок»: настраивается один раз здесь и дальше"
-                + " применяется на любом гриде любого проекта, где включён чекбокс «Лого» в таблице гридов.");
-        JButton logoBtn = new JButton("Логотип для масок");
+        logoRow.setToolTipText(UiText.get("preferencesDialog", "prefs.logo.tip"));
+        JButton logoBtn = new JButton(UiText.get("preferencesDialog", "logo"));
         logoBtn.addActionListener(e -> {
             JFileChooser fc = new JFileChooser();
-            fc.setDialogTitle("Выберите файл логотипа");
-            fc.setFileFilter(new FileNameExtensionFilter("Изображения (PNG, JPG, GIF, BMP)",
+            fc.setDialogTitle(UiText.get("preferencesDialog", "prefs.logo.choose"));
+            fc.setFileFilter(new FileNameExtensionFilter(UiText.get("preferencesDialog", "prefs.logo.filter"),
                     "png", "jpg", "jpeg", "gif", "bmp"));
             String current = settings.activeProfile().getMaskLogoImagePath();
             if (current != null) {
@@ -473,7 +406,7 @@ public class PreferencesDialog extends JDialog {
                 settings.setMaskLogoImagePath(fc.getSelectedFile().getAbsolutePath());
             }
         });
-        JButton logoClearBtn = new JButton("Убрать");
+        JButton logoClearBtn = new JButton(UiText.get("preferencesDialog", "remove"));
         logoClearBtn.addActionListener(e -> settings.setMaskLogoImagePath(null));
         maskLogoPathLabel = new JLabel();
         logoRow.add(logoBtn);
@@ -482,10 +415,8 @@ public class PreferencesDialog extends JDialog {
 
         syncRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         syncRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        syncRow.setToolTipText("Альтернативный адрес сервера — используйте, если обычное подключение к"
-                + " https://ledschemedesigner.ru:8443 не проходит (сеть блокирует нестандартный порт)."
-                + " Пусто — адрес по умолчанию.");
-        syncRow.add(new JLabel("Адрес сервера (переопределение):"));
+        syncRow.setToolTipText(UiText.get("preferencesDialog", "prefs.server.tip"));
+        syncRow.add(new JLabel(UiText.get("preferencesDialog", "prefs.server")));
         syncServerUrlField = new JTextField(24);
         Runnable commit = () -> {
             String text = syncServerUrlField.getText().trim();
@@ -521,17 +452,15 @@ public class PreferencesDialog extends JDialog {
         moduleNumberFormatCombo = new JComboBox<>(new String[]{"{n}", "J{n}", "P{n}", "{card}.{n}"});
         moduleNumberFormatCombo.setEditable(true);
         moduleNumberFormatCombo.setSelectedItem(settings.activeProfile().getModuleNumberFormat());
-        moduleNumberFormatCombo.setToolTipText("Как подписан номер модуля на виде «Приёмные карты» и в «Карте подключения»."
-                + " {n} — номер выхода карты, {card} — имя карты (К3). Примеры: {n} → 1; J{n} → J1; {card}.{n} → К3.1."
-                + " Можно вписать свой текст.");
+        moduleNumberFormatCombo.setToolTipText(UiText.get("preferencesDialog", "prefs.moduleFormat.tip"));
         moduleNumberFormatCombo.setAlignmentX(Component.LEFT_ALIGNMENT);
         moduleNumberFormatCombo.setRenderer(new javax.swing.DefaultListCellRenderer() {
             @Override
             public Component getListCellRendererComponent(javax.swing.JList<?> list, Object value, int index,
                                                           boolean sel, boolean focus) {
                 String f = String.valueOf(value);
-                String shown = f + "   →   " + com.vjstb.ledscheme.service.ModuleNumbering.label(f, "К3", 1) + ", "
-                        + com.vjstb.ledscheme.service.ModuleNumbering.label(f, "К3", 2) + ", …";
+                String shown = f + "   →   " + com.vjstb.ledscheme.service.ModuleNumbering.label(f, UiText.get("preferencesDialog", "prefs.cardExample"), 1) + ", "
+                        + com.vjstb.ledscheme.service.ModuleNumbering.label(f, UiText.get("preferencesDialog", "prefs.cardExample"), 2) + ", …";
                 return super.getListCellRendererComponent(list, shown, index, sel, focus);
             }
         });
@@ -545,8 +474,7 @@ public class PreferencesDialog extends JDialog {
                 text = com.vjstb.ledscheme.settings.UserProfile.DEFAULT_MODULE_NUMBER_FORMAT;
             }
             if (!text.contains("{n}")) {
-                JOptionPane.showMessageDialog(this, "В шаблоне должен быть {n} — номер выхода карты.\n"
-                        + "Например: {n}, J{n}, {card}.{n}.", "Обозначение номера модуля", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this, UiText.get("preferencesDialog", "prefs.moduleFormat.invalid"), UiText.get("preferencesDialog", "moduleFormat"), JOptionPane.WARNING_MESSAGE);
                 refreshingReceiverPrefs = true;
                 moduleNumberFormatCombo.setSelectedItem(settings.activeProfile().getModuleNumberFormat());
                 refreshingReceiverPrefs = false;
@@ -564,11 +492,9 @@ public class PreferencesDialog extends JDialog {
             }
         });
 
-        receiverCardNumberingCombo = new JComboBox<>(com.vjstb.ledscheme.model.ReceiverCardNumbering.values());
+        receiverCardNumberingCombo = SettingsChoices.combo(com.vjstb.ledscheme.model.ReceiverCardNumbering.values());
         receiverCardNumberingCombo.setSelectedItem(settings.activeProfile().getReceiverCardNumbering());
-        receiverCardNumberingCombo.setToolTipText("Порядок имён приёмных карт К1…КN на экране: из какого угла и в какую"
-                + " сторону считать (по положению первого модуля карты). Тем же порядком нумеруются блоки питания"
-                + " БП1…БПn. «Как нумерация модулей экрана» берёт шаблон из палитры под холстом «Приёмных карт».");
+        receiverCardNumberingCombo.setToolTipText(UiText.get("preferencesDialog", "prefs.numbering.tip"));
         receiverCardNumberingCombo.setAlignmentX(Component.LEFT_ALIGNMENT);
         receiverCardNumberingCombo.addActionListener(e -> {
             if (!refreshingReceiverPrefs) {
@@ -618,7 +544,7 @@ public class PreferencesDialog extends JDialog {
             com.vjstb.ledscheme.settings.GroupDisplayMode selected, String tooltip,
             Consumer<com.vjstb.ledscheme.settings.GroupDisplayMode> apply) {
         JComboBox<com.vjstb.ledscheme.settings.GroupDisplayMode> combo =
-                new JComboBox<>(com.vjstb.ledscheme.settings.GroupDisplayMode.values());
+                SettingsChoices.combo(com.vjstb.ledscheme.settings.GroupDisplayMode.values());
         combo.setSelectedItem(selected);
         combo.setToolTipText(tooltip);
         combo.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -632,7 +558,7 @@ public class PreferencesDialog extends JDialog {
 
     private JComboBox<com.vjstb.ledscheme.settings.ScreenEntrySide> screenEntryCombo(com.vjstb.ledscheme.settings.ScreenEntrySide selected, String tooltip,
             Consumer<com.vjstb.ledscheme.settings.ScreenEntrySide> apply) {
-        JComboBox<com.vjstb.ledscheme.settings.ScreenEntrySide> combo = new JComboBox<>(com.vjstb.ledscheme.settings.ScreenEntrySide.values());
+        JComboBox<com.vjstb.ledscheme.settings.ScreenEntrySide> combo = SettingsChoices.combo(com.vjstb.ledscheme.settings.ScreenEntrySide.values());
         combo.setSelectedItem(selected);
         combo.setToolTipText(tooltip);
         combo.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -705,29 +631,29 @@ public class PreferencesDialog extends JDialog {
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
 
-        content.add(UiKit.section("Общие", stack(previewWidgetCheck, canvasSnapToCenterCheck, stageVizGizmoCheck, snapRow,
+        content.add(UiKit.section(UiText.get("preferencesDialog", "general.plural"), stack(previewWidgetCheck, canvasSnapToCenterCheck, stageVizGizmoCheck, snapRow,
                 foolProofWiringCheck, schemaScreensAsWiringCheck, wireHopRow,
                 schemaRouteStubRow, schemaLabelPaddingRow, exportRow)));
         content.add(Box.createVerticalStrut(8));
-        content.add(UiKit.section("Сигнал", stack(signalSocketWiringCheck,
-                comboRow("Ориентация блоков по умолчанию:", signalOrientationCombo),
-                comboRow("Незанятые группы гнёзд:", signalGroupDisplayCombo),
-                comboRow("Вход связей в блоки экранов:", signalScreenEntryCombo),
+        content.add(UiKit.section(UiText.get("preferencesDialog", "signal"), stack(signalSocketWiringCheck,
+                comboRow(UiText.get("preferencesDialog", "prefs.orientation"), signalOrientationCombo),
+                comboRow(UiText.get("preferencesDialog", "prefs.groups"), signalGroupDisplayCombo),
+                comboRow(UiText.get("preferencesDialog", "prefs.entry"), signalScreenEntryCombo),
                 signalChainEndpointSocketsCheck, signalSchemaAutoPopulateCheck,
                 signalSceneStatsCheck,
-                comboRow("Обозначение номера модуля:", moduleNumberFormatCombo),
-                comboRow("Нумерация приёмных карт:", receiverCardNumberingCombo))));
+                comboRow(UiText.get("preferencesDialog", "prefs.moduleFormat"), moduleNumberFormatCombo),
+                comboRow(UiText.get("preferencesDialog", "prefs.numbering"), receiverCardNumberingCombo))));
         content.add(Box.createVerticalStrut(8));
-        content.add(UiKit.section("Питание", stack(powerSocketWiringCheck,
-                comboRow("Ориентация блоков по умолчанию:", powerOrientationCombo),
-                comboRow("Незанятые группы гнёзд:", powerGroupDisplayCombo),
-                comboRow("Вход связей в блоки экранов:", powerScreenEntryCombo),
+        content.add(UiKit.section(UiText.get("preferencesDialog", "power"), stack(powerSocketWiringCheck,
+                comboRow(UiText.get("preferencesDialog", "prefs.orientation"), powerOrientationCombo),
+                comboRow(UiText.get("preferencesDialog", "prefs.groups"), powerGroupDisplayCombo),
+                comboRow(UiText.get("preferencesDialog", "prefs.entry"), powerScreenEntryCombo),
                 powerChainEndpointSocketsCheck, powerSchemaAutoPopulateCheck,
                 powerSceneStatsCheck, loadTrackingCheck, exportLoadRingsCheck, powerUnitKwCheck)));
         content.add(Box.createVerticalStrut(8));
-        content.add(UiKit.section("Генерация масок", stack(logoRow)));
+        content.add(UiKit.section(UiText.get("preferencesDialog", "masks"), stack(logoRow)));
         content.add(Box.createVerticalStrut(8));
-        content.add(UiKit.section("Синхронизация", stack(syncRow)));
+        content.add(UiKit.section(UiText.get("preferencesDialog", "sync.section"), stack(syncRow)));
 
         return content;
     }
@@ -755,62 +681,62 @@ public class PreferencesDialog extends JDialog {
         g.setBorder(BorderFactory.createMatteBorder(1, 1, 0, 0, gridColor()));
         int[] row = {0};
 
-        g.add(headCell("Настройка", FlowLayout.LEFT), cellGbc(0, row[0], 1));
-        g.add(headCell("Общие", FlowLayout.CENTER), cellGbc(1, row[0], 1));
-        g.add(headCell("Сигнал", FlowLayout.CENTER), cellGbc(2, row[0], 1));
-        g.add(headCell("Питание", FlowLayout.CENTER), cellGbc(3, row[0], 1));
+        g.add(headCell(UiText.get("preferencesDialog", "prefs.setting"), FlowLayout.LEFT), cellGbc(0, row[0], 1));
+        g.add(headCell(UiText.get("preferencesDialog", "general.plural"), FlowLayout.CENTER), cellGbc(1, row[0], 1));
+        g.add(headCell(UiText.get("preferencesDialog", "signal"), FlowLayout.CENTER), cellGbc(2, row[0], 1));
+        g.add(headCell(UiText.get("preferencesDialog", "power"), FlowLayout.CENTER), cellGbc(3, row[0], 1));
         row[0]++;
 
-        category(g, row, "Холст и сцена");
-        triple(g, row, "Мини-превью всей сцены в углу холста", null,
+        category(g, row, UiText.get("preferencesDialog", "prefs.canvas"));
+        triple(g, row, UiText.get("preferencesDialog", "prefs.overview.short"), null,
                 previewWidgetCheck, DASH, DASH);
-        triple(g, row, "«Генерация масок»: доп. прилипание Shift к центру холста", null,
+        triple(g, row, UiText.get("preferencesDialog", "prefs.snap.short"), null,
                 canvasSnapToCenterCheck, DASH, DASH);
-        triple(g, row, "«3D-сцена»: гизмо у выбранных экранов", null,
+        triple(g, row, UiText.get("preferencesDialog", "prefs.gizmo.short"), null,
                 stageVizGizmoCheck, DASH, DASH);
-        span(g, row, "Прилипание при Shift — порог / сила", snapRow);
+        span(g, row, UiText.get("preferencesDialog", "prefs.snapControls"), snapRow);
 
-        category(g, row, "Действует на сигнал и питание сразу");
-        span(g, row, "«Защита от дурака»: нельзя вход↔вход и выход↔выход", foolProofWiringCheck);
-        span(g, row, "Узел экрана = мини-схема расключения его кабинетов", schemaScreensAsWiringCheck);
-        span(g, row, "«Мостики» на пересечениях линий связи (обход, как в ГОСТ)", wireHopRow);
-        span(g, row, "Отступ связей общей схемы от блоков (px)", schemaRouteStubRow);
-        span(g, row, "Отступ подписей от края блока/гнезда (px)", schemaLabelPaddingRow);
+        category(g, row, UiText.get("preferencesDialog", "prefs.shared"));
+        span(g, row, UiText.get("preferencesDialog", "prefs.guard.short"), foolProofWiringCheck);
+        span(g, row, UiText.get("preferencesDialog", "prefs.screenNode.short"), schemaScreensAsWiringCheck);
+        span(g, row, UiText.get("preferencesDialog", "prefs.crossing.short"), wireHopRow);
+        span(g, row, UiText.get("preferencesDialog", "prefs.stub.short"), schemaRouteStubRow);
+        span(g, row, UiText.get("preferencesDialog", "prefs.padding.short"), schemaLabelPaddingRow);
 
-        category(g, row, "Коммутация через гнёзда разъёмов");
-        triple(g, row, "Линия цепляется за конкретный разъём, а не за блок", "мастер-переключатель для строк ниже",
+        category(g, row, UiText.get("preferencesDialog", "prefs.socketGroup"));
+        triple(g, row, UiText.get("preferencesDialog", "prefs.socket.short"), UiText.get("preferencesDialog", "prefs.master"),
                 DASH, signalSocketWiringCheck, powerSocketWiringCheck);
-        triple(g, row, "Ориентация блоков по умолчанию", null,
+        triple(g, row, UiText.get("preferencesDialog", "orientation"), null,
                 DASH, signalOrientationCombo, powerOrientationCombo);
-        triple(g, row, "Незанятые группы гнёзд", null,
+        triple(g, row, UiText.get("preferencesDialog", "groups"), null,
                 DASH, signalGroupDisplayCombo, powerGroupDisplayCombo);
-        triple(g, row, "Вход связей в блоки экранов", "режим «Авто под 90°»",
+        triple(g, row, UiText.get("preferencesDialog", "entry"), UiText.get("preferencesDialog", "prefs.orthogonal"),
                 DASH, signalScreenEntryCombo, powerScreenEntryCombo);
-        triple(g, row, "Вводные кабинеты цепочек — тоже гнёзда подключения", null,
+        triple(g, row, UiText.get("preferencesDialog", "prefs.endpoints"), null,
                 DASH, signalChainEndpointSocketsCheck, powerChainEndpointSocketsCheck);
-        triple(g, row, "Автозаполнение схемы при переходе с расключения", null,
+        triple(g, row, UiText.get("preferencesDialog", "prefs.populate.short"), null,
                 DASH, signalSchemaAutoPopulateCheck, powerSchemaAutoPopulateCheck);
-        triple(g, row, "Блок «Статистика сцены» под статистикой экрана", null,
+        triple(g, row, UiText.get("preferencesDialog", "prefs.stats.short"), null,
                 DASH, signalSceneStatsCheck, powerSceneStatsCheck);
 
-        category(g, row, "Модульные экраны (приёмные карты) — только сигнал");
-        triple(g, row, "Обозначение номера модуля", "{n}, {card}: 1, J1, К3.1",
+        category(g, row, UiText.get("preferencesDialog", "prefs.modular"));
+        triple(g, row, UiText.get("preferencesDialog", "moduleFormat"), UiText.get("preferencesDialog", "prefs.formatExamples"),
                 DASH, moduleNumberFormatCombo, DASH);
-        triple(g, row, "Нумерация приёмных карт", "К1…КN; так же нумеруются блоки питания",
+        triple(g, row, UiText.get("preferencesDialog", "numbering"), UiText.get("preferencesDialog", "prefs.numbering.short"),
                 DASH, receiverCardNumberingCombo, DASH);
 
-        category(g, row, "Нагрузка и единицы — только питание");
-        triple(g, row, "Контроль электрической нагрузки (перегрузка цепочек/щитов)", null,
+        category(g, row, UiText.get("preferencesDialog", "prefs.powerOnly"));
+        triple(g, row, UiText.get("preferencesDialog", "prefs.load.short"), null,
                 DASH, DASH, loadTrackingCheck);
-        triple(g, row, "Кольца загрузки блоков в экспорте силовой схемы", null,
+        triple(g, row, UiText.get("preferencesDialog", "prefs.rings.short"), null,
                 DASH, DASH, exportLoadRingsCheck);
-        triple(g, row, "Показывать мощность/нагрузку в кВт, а не Вт", null,
+        triple(g, row, UiText.get("preferencesDialog", "prefs.kilowatts.short"), null,
                 DASH, DASH, powerUnitKwCheck);
 
-        category(g, row, "Отдельные параметры — кнопка/поле, не флаг");
-        span(g, row, "Логотип для «Генерация масок»", logoRow);
-        span(g, row, "Папка экспорта по умолчанию", exportRow);
-        span(g, row, "Адрес сервера (переопределение синхронизации)", syncRow);
+        category(g, row, UiText.get("preferencesDialog", "prefs.other"));
+        span(g, row, UiText.get("preferencesDialog", "prefs.logo.short"), logoRow);
+        span(g, row, UiText.get("preferencesDialog", "prefs.exportFolder.short"), exportRow);
+        span(g, row, UiText.get("preferencesDialog", "prefs.server.short"), syncRow);
 
         GridBagConstraints glue = new GridBagConstraints();
         glue.gridx = 0;
@@ -1004,10 +930,10 @@ public class PreferencesDialog extends JDialog {
         exportLoadRingsCheck.setSelected(settings.activeProfile().isExportLoadRingsEnabled());
         powerUnitKwCheck.setSelected(settings.activeProfile().isPowerUnitKw());
         String logoPath = settings.activeProfile().getMaskLogoImagePath();
-        maskLogoPathLabel.setText(logoPath != null ? new File(logoPath).getName() : "не задан");
+        maskLogoPathLabel.setText(logoPath != null ? new File(logoPath).getName() : UiText.get("preferencesDialog", "prefs.logo.none"));
         String exportRoot = settings.activeProfile().getExportRootFolder();
         exportRootFolderLabel.setText(exportRoot != null && !exportRoot.isBlank()
-                ? exportRoot : "не задана (по умолчанию ~/Documents/Video)");
+                ? exportRoot : UiText.get("preferencesDialog", "prefs.exportFolder.none"));
         String urlOverride = settings.getSyncServerUrlOverride();
         if (!syncServerUrlField.getText().equals(urlOverride != null ? urlOverride : "")) {
             syncServerUrlField.setText(urlOverride != null ? urlOverride : "");

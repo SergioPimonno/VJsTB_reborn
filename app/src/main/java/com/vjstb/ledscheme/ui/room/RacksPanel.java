@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.ControlRoomLayout;
 import com.vjstb.ledscheme.model.RoomLibRef;
 import com.vjstb.ledscheme.model.RoomLooseItem;
@@ -253,8 +254,8 @@ final class RacksPanel extends JPanel implements RoomDnd.Target, PlannerSession.
             }
             case SEG_HEAD -> {
                 session.select(RoomSelection.tower(h.tower().tower().getId()));
-                String label = h.seg().seg.isStack() ? "Стопка без кофра"
-                        : "Кофр " + h.seg().caseSpec.rackUnits() + "U";
+                String label = h.seg().seg.isStack() ? UiText.get("room", "stack.uncased")
+                        : UiText.get("room", "case.units", h.seg().caseSpec.rackUnits());
                 dnd.press(this, e, new RoomDnd.Info(RoomDnd.Source.SEGMENT, null, null, h.tower().tower().getId(),
                         h.seg().seg.getId(), label));
             }
@@ -303,7 +304,8 @@ final class RacksPanel extends JPanel implements RoomDnd.Target, PlannerSession.
     }
 
     private void renameTower(RoomTower t) {
-        String name = (String) JOptionPane.showInputDialog(this, "Название башни:", "Башня " + t.getTag(),
+        String name = (String) JOptionPane.showInputDialog(this, UiText.get("room", "tower.namePrompt"), UiText.get("room", "tower.name",
+                t.getTag()),
                 JOptionPane.PLAIN_MESSAGE, null, null, t.getName());
         if (name != null) {
             session.edit(() -> RoomEditor.renameTower(session.layout(), t.getId(), name));
@@ -313,7 +315,7 @@ final class RacksPanel extends JPanel implements RoomDnd.Target, PlannerSession.
     /** Кнопки «＋ сверху…» / «＋ снизу…»: кофр или стопка без кофра. {@code posTop} — позиция среди слоёв сверху. */
     private void showAddMenu(RoomTower t, int posTop, Point at) {
         JPopupMenu menu = new JPopupMenu();
-        JMenuItem stack = new JMenuItem("Стопка без кофра");
+        JMenuItem stack = new JMenuItem(UiText.get("room", "stack.uncased"));
         stack.addActionListener(e -> session.edit(() -> {
             RoomSegment seg = new RoomSegment();
             seg.setStack(true);
@@ -329,12 +331,12 @@ final class RacksPanel extends JPanel implements RoomDnd.Target, PlannerSession.
         }
         cases.sort(Comparator.comparing(RoomItemSpec::name));
         for (RoomItemSpec s : cases) {
-            JMenuItem mi = new JMenuItem(s.name() + (s.complete() ? "" : "  — нет габаритов"));
+            JMenuItem mi = new JMenuItem(s.name() + (s.complete() ? "" : UiText.get("room", "racks.missingSuffix")));
             mi.addActionListener(e -> session.edit(() -> RoomEditor.dropCaseIntoTower(session.layout(), t.getId(), posTop, s.ref())));
             menu.add(mi);
         }
         if (cases.isEmpty()) {
-            JMenuItem none = new JMenuItem("В библиотеке нет рэк-кофров");
+            JMenuItem none = new JMenuItem(UiText.get("room", "racks.noCases"));
             none.setEnabled(false);
             menu.add(none);
         }
@@ -546,23 +548,26 @@ final class RacksPanel extends JPanel implements RoomDnd.Target, PlannerSession.
         g.setColor(theme.onAccent);
         text(g, tw.getTag(), t.header.x + 20, t.header.y + 17, 14, true, true);
         g.setColor(theme.ink);
-        text(g, tw.getName().isEmpty() ? "Башня " + tw.getTag() : tw.getName(), t.header.x + 40, t.header.y + 17, 13, true, false);
+        text(g, tw.getName().isEmpty() ? UiText.get("room", "tower.name", tw.getTag()) : tw.getName(), t.header.x + 40, t.header.y + 17, 13, true, false);
         closeButton(g, t.close);
         // скобка высоты
         g.setColor(theme.muted);
         RoomPlanCalc.Result calc = session.calc();
         text(g, RoomUnitsFormat.height(session.units(), t.calc.heightCm(), t.calc.unitsTotal()),
                 t.card.x + t.card.width / 2, t.header.y + HEADER_BRACKET_Y(), 11, false, true);
-        button(g, t.addTop, "＋ сверху");
+        button(g, t.addTop, UiText.get("room", "racks.above"));
         for (RackGeometry.SegBox s : t.segs) {
             paintSegment(g, t, s);
         }
-        button(g, t.addBottom, "＋ снизу");
+        button(g, t.addBottom, UiText.get("room", "racks.below"));
         g.setColor(theme.muted);
-        String foot = (t.calc.unitsTotal() > 0 ? t.calc.unitsUsed() + "/" + t.calc.unitsTotal() + "U" : "без кофра")
-                + (t.calc.unitsTotal() > 0 && t.calc.stackItems() > 0 ? " · +" + t.calc.stackItems() + " без кофра" : "")
-                + " · " + RoomUnits.num(t.calc.widthCm(), 0) + "×" + RoomUnits.num(t.calc.depthCm(), 0) + " см · "
-                + RoomUnits.num(t.calc.weightKg(), 0) + " кг · " + RoomUnits.num(t.calc.powerW(), 0) + " Вт";
+        String units = t.calc.unitsTotal() > 0 ? t.calc.unitsUsed() + "/" + t.calc.unitsTotal() + "U"
+                : UiText.get("room", "uncased");
+        String stack = t.calc.unitsTotal() > 0 && t.calc.stackItems() > 0
+                ? UiText.get("room", "racks.uncasedDetail", t.calc.stackItems()) : "";
+        String foot = UiText.get("room", "racks.summary", units, stack,
+                RoomUnits.num(t.calc.widthCm(), 0), RoomUnits.num(t.calc.depthCm(), 0),
+                RoomUnits.num(t.calc.weightKg(), 0), RoomUnits.num(t.calc.powerW(), 0));
         text(g, foot, t.footer.x, t.footer.y + 12, 11, false, false);
     }
 
@@ -576,8 +581,8 @@ final class RacksPanel extends JPanel implements RoomDnd.Target, PlannerSession.
         g.fillRoundRect(s.head.x, s.head.y, s.head.width, s.head.height + 6, 8, 8);
         g.setColor(theme.caseInk);
         if (s.seg.isStack()) {
-            text(g, "Без кофра · стопкой", s.head.x + 8, s.head.y + 12, 11, true, false);
-            text(g, s.seg.getItems().size() + " шт.", s.head.x + s.head.width - 48, s.head.y + 12, 11, false, true);
+            text(g, UiText.get("room", "stack.label"), s.head.x + 8, s.head.y + 12, 11, true, false);
+            text(g, UiText.get("room", "count.items", s.seg.getItems().size()), s.head.x + s.head.width - 48, s.head.y + 12, 11, false, true);
         } else {
             RoomItemSpec k = s.caseSpec;
             int used = 0;
@@ -589,7 +594,7 @@ final class RacksPanel extends JPanel implements RoomDnd.Target, PlannerSession.
             text(g, right, s.head.x + s.head.width - 48, s.head.y + 12, 11, false, true);
             if (!k.complete()) {
                 g.setColor(theme.warn);
-                text(g, "нет габаритов", s.head.x + 100, s.head.y + 12, 10, false, false);
+                text(g, UiText.get("room", "dimensions.unknown"), s.head.x + 100, s.head.y + 12, 10, false, false);
             }
         }
         closeButton(g, s.close);
@@ -599,7 +604,7 @@ final class RacksPanel extends JPanel implements RoomDnd.Target, PlannerSession.
             g.fillRect(s.slots.x, s.slots.y, s.slots.width, s.slots.height);
             if (s.stackItems.isEmpty()) {
                 g.setColor(theme.muted);
-                text(g, "Перетащите сюда оборудование", s.slots.x + s.slots.width / 2, s.slots.y + s.slots.height / 2, 11,
+                text(g, UiText.get("room", "racks.dropEquipment"), s.slots.x + s.slots.width / 2, s.slots.y + s.slots.height / 2, 11,
                         false, true);
             }
             for (RackGeometry.StackItem it : s.stackItems) {
@@ -694,7 +699,7 @@ final class RacksPanel extends JPanel implements RoomDnd.Target, PlannerSession.
         g.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[] {6, 4}, 0));
         g.drawRoundRect(z.x, z.y, z.width, z.height, 12, 12);
         g.setColor(theme.muted);
-        String[] lines = {"Перетащите сюда рэк-кофр,", "чтобы собрать башню, или", "любое оборудование: оно ляжет", "стопкой без кофра"};
+        String[] lines = UiText.get("room", "racks.dropTower").split("\n");
         for (int i = 0; i < lines.length; i++) {
             text(g, lines[i], z.x + z.width / 2, z.y + 32 + i * 18, 12, false, true);
         }
@@ -709,34 +714,37 @@ final class RacksPanel extends JPanel implements RoomDnd.Target, PlannerSession.
         g.setStroke(new BasicStroke(1f));
         g.drawRoundRect(b.x, b.y, b.width, b.height, 12, 12);
         g.setColor(theme.ink);
-        text(g, "Кофр мелочёвки", b.x + 12, b.y + 18, 13, true, false);
+        text(g, UiText.get("room", "accessoryCase"), b.x + 12, b.y + 18, 13, true, false);
         g.setColor(theme.muted);
         RoomPlanCalc.BoxCalc box = session.calc().box();
         if (box.count() == 0) {
-            text(g, "Пока пусто. Перетащите сюда мелочь, если", b.x + 12, b.y + 42, 11, false, false);
-            text(g, "она остаётся лежать в кейсе.", b.x + 12, b.y + 58, 11, false, false);
+            String[] lines = UiText.get("room", "racks.dropSmall").split("\n");
+            for (int i = 0; i < lines.length; i++) {
+                text(g, lines[i], b.x + 12, b.y + 42 + i * 16, 11, false, false);
+            }
         } else {
-            text(g, RoomUnits.num(box.volumeLiters(), 1) + " л предметов · " + box.count() + " шт. · "
-                    + RoomUnits.num(box.kg(), 1) + " кг", b.x + 12, b.y + 42, 11, false, false);
+            text(g, UiText.get("room", "racks.caseContents",
+                    RoomUnits.num(box.volumeLiters(), 1), box.count(), RoomUnits.num(box.kg(), 1)), b.x + 12, b.y + 42, 11, false, false);
             if (box.pick() != null) {
                 g.setColor(theme.ink);
-                text(g, "Подойдёт кейс " + (int) box.pick()[0] + "×" + (int) box.pick()[1] + "×" + (int) box.pick()[2] + " см",
+                text(g, UiText.get("room", "racks.caseSize",
+                        (int) box.pick()[0], (int) box.pick()[1], (int) box.pick()[2]),
                         b.x + 12, b.y + 62, 11, true, false);
                 g.setColor(theme.line);
                 g.fillRoundRect(b.x + 12, b.y + 74, b.width - 24, 8, 6, 6);
                 g.setColor(box.fill() > .8 ? theme.warn : theme.ok);
                 g.fillRoundRect(b.x + 12, b.y + 74, (int) ((b.width - 24) * Math.min(1, box.fill())), 8, 6, 6);
                 g.setColor(theme.muted);
-                text(g, "заполнение с запасом на поролон: " + Math.round(box.fill() * 100) + "%", b.x + 12, b.y + 96, 10,
+                text(g, UiText.get("room", "racks.caseFill", Math.round(box.fill() * 100)), b.x + 12, b.y + 96, 10,
                         false, false);
             } else {
                 g.setColor(theme.err);
-                text(g, "Больше самого большого кейса (80×50×30 см).", b.x + 12, b.y + 62, 11, false, false);
-                text(g, "Разбейте на два.", b.x + 12, b.y + 78, 11, false, false);
+                text(g, UiText.get("room", "racks.caseOversize"), b.x + 12, b.y + 62, 11, false, false);
+                text(g, UiText.get("room", "racks.caseSplit"), b.x + 12, b.y + 78, 11, false, false);
             }
         }
         g.setColor(theme.muted);
-        text(g, "В кейсе сейчас", b.x + 12, b.y + 130, 11, true, false);
+        text(g, UiText.get("room", "racks.caseNow"), b.x + 12, b.y + 130, 11, true, false);
         int x = b.x + 12;
         int y = b.y + 150;
         ControlRoomLayout l = session.layout();
@@ -828,7 +836,7 @@ final class RacksPanel extends JPanel implements RoomDnd.Target, PlannerSession.
                 g.setColor(theme.onAccent);
                 text(g, tb.tower.getTag(), x + 20, y + 17, 14, true, true);
                 g.setColor(theme.ink);
-                text(g, tb.tower.getName().isEmpty() ? "Башня " + tb.tower.getTag() : tb.tower.getName(), x + 40, y + 17, 13,
+                text(g, tb.tower.getName().isEmpty() ? UiText.get("room", "tower.name", tb.tower.getTag()) : tb.tower.getName(), x + 40, y + 17, 13,
                         true, false);
                 closeButton(g, tb.close);
             }
@@ -864,7 +872,7 @@ final class RacksPanel extends JPanel implements RoomDnd.Target, PlannerSession.
             int h = (int) Math.round(Math.max(md, 28) * scale);
             if (g != null) {
                 g.setColor(theme.muted);
-                text(g, "Без кофра · сверху · " + RoomUnits.num(mw, 0) + "×" + RoomUnits.num(md, 0) + " см", x, y + 6, 11, true,
+                text(g, UiText.get("room", "racks.stackTop", RoomUnits.num(mw, 0), RoomUnits.num(md, 0)), x, y + 6, 11, true,
                         false);
                 int oy = y + 16;
                 g.setColor(theme.line);
@@ -894,7 +902,7 @@ final class RacksPanel extends JPanel implements RoomDnd.Target, PlannerSession.
         int h = (int) Math.round(od * scale);
         if (g != null) {
             g.setColor(theme.muted);
-            text(g, "Кофр " + k.rackUnits() + "U · сверху · гл. " + RoomUnits.num(k.innerDepthCm(), 0) + " см", x, y + 6, 11,
+            text(g, UiText.get("room", "racks.caseTop", k.rackUnits(), RoomUnits.num(k.innerDepthCm(), 0)), x, y + 6, 11,
                     true, false);
             int oy = y + 16;
             double lid = 8.5;
@@ -925,10 +933,10 @@ final class RacksPanel extends JPanel implements RoomDnd.Target, PlannerSession.
             }
             double gap = k.innerDepthCm() - maxD;
             g.setColor(gap < 5 ? theme.warn : theme.caseInk);
-            text(g, "сзади свободно " + RoomUnits.num(Math.max(gap, 0), 0) + " см", x + w / 2, oy + (int) Math.round(lid * scale / 2), 10,
+            text(g, UiText.get("room", "racks.clearance", RoomUnits.num(Math.max(gap, 0), 0)), x + w / 2, oy + (int) Math.round(lid * scale / 2), 10,
                     false, true);
             g.setColor(theme.caseInk);
-            text(g, "ПЕРЕД", x + w / 2, oy + h - 6, 10, false, true);
+            text(g, UiText.get("room", "racks.front"), x + w / 2, oy + h - 6, 10, false, true);
         }
         return y + 16 + h;
     }

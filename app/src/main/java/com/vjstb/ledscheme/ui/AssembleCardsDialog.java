@@ -1,5 +1,9 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
+
+import static com.vjstb.ledscheme.ui.LibraryText.libraryText;
+
 import com.vjstb.ledscheme.model.EquipmentPreset;
 import com.vjstb.ledscheme.model.SchemaCard;
 import com.vjstb.ledscheme.service.CardLoadout;
@@ -48,7 +52,8 @@ public class AssembleCardsDialog extends JDialog {
     private List<String> result;
 
     public AssembleCardsDialog(Window owner, EquipmentPreset preset) {
-        this(owner, preset, preset.getDefaultCardTemplateIds(), "Состав карт — " + preset.getName(), "Добавить узел");
+        this(owner, preset, preset.getDefaultCardTemplateIds(),
+                UiText.get("blockDiagram", "cards.title", preset.getName()), UiText.get("blockDiagram", "node.section"));
     }
 
     /** initialTemplateIds — комплектация, с которой стартует левый список (см.
@@ -108,7 +113,7 @@ public class AssembleCardsDialog extends JDialog {
 
         JPanel left = new JPanel(new BorderLayout(4, 4));
         left.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 6));
-        JLabel leftTitle = new JLabel("Состав узла (порядок = порядок отрисовки)");
+        JLabel leftTitle = new JLabel(libraryText("installedCardsInDisplayOrder"));
         left.add(leftTitle, BorderLayout.NORTH);
         JScrollPane assembledScroll = new JScrollPane(assembledList);
         assembledScroll.setPreferredSize(new Dimension(240, 220));
@@ -119,7 +124,7 @@ public class AssembleCardsDialog extends JDialog {
         JPanel leftButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
         JButton up = new JButton("▲");
         JButton down = new JButton("▼");
-        JButton removeBtn = new JButton("Удалить");
+        JButton removeBtn = new JButton(libraryText("delete"));
         up.addActionListener(e -> moveSelected(-1));
         down.addActionListener(e -> moveSelected(1));
         Runnable removeSelectedAssembled = () -> {
@@ -154,12 +159,12 @@ public class AssembleCardsDialog extends JDialog {
         updateLimitsLabel();
 
         JPanel right = new JPanel(new BorderLayout(4, 4));
-        JLabel rightTitle = new JLabel("Библиотека карт этого оборудования");
+        JLabel rightTitle = new JLabel(libraryText("cardLibraryForThisEquipment"));
         right.add(rightTitle, BorderLayout.NORTH);
         JScrollPane libraryScroll = new JScrollPane(libraryList);
         libraryScroll.setPreferredSize(new Dimension(240, 220));
         right.add(libraryScroll, BorderLayout.CENTER);
-        JLabel rightHint = new JLabel("<html>Двойной клик или перетаскивание влево — добавить экземпляр карты.</html>");
+        JLabel rightHint = new JLabel(libraryText("doubleClickOrDragLeftToInstall"));
         rightHint.setForeground(Palette.MUTED);
         right.add(rightHint, BorderLayout.SOUTH);
 
@@ -175,7 +180,7 @@ public class AssembleCardsDialog extends JDialog {
         ok.addActionListener(e -> {
             String problem = CardLoadout.problem(preset, assembledCards());
             if (problem != null) {
-                javax.swing.JOptionPane.showMessageDialog(this, problem, "Лимит карт",
+                javax.swing.JOptionPane.showMessageDialog(this, problem, libraryText("cardLimit"),
                         javax.swing.JOptionPane.WARNING_MESSAGE);
                 return;
             }
@@ -185,7 +190,7 @@ public class AssembleCardsDialog extends JDialog {
             }
             dispose();
         });
-        JButton cancel = new JButton("Отмена");
+        JButton cancel = new JButton(libraryText("cancel"));
         cancel.addActionListener(e -> {
             result = null;
             dispose();
@@ -225,7 +230,7 @@ public class AssembleCardsDialog extends JDialog {
             return true;
         }
         java.awt.Toolkit.getDefaultToolkit().beep();
-        limitsLabel.setText("Лимит достигнут: " + CardLoadout.summary(preset, assembledCards()));
+        limitsLabel.setText(UiText.get("stageDetails", "cards.limit", CardLoadout.summary(preset, assembledCards())));
         limitsLabel.setForeground(new java.awt.Color(0xC0392B));
         return false;
     }

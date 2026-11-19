@@ -1,16 +1,17 @@
 package com.vjstb.ledscheme.service.room;
 
+import com.vjstb.ledscheme.i18n.UiText;
 /**
  * Тип трассы (кабельной трассы, по которой приходят сигналы на площадку): оптика, SDI, сеть,
  * силовая и прочая. Хранится в {@code RoomRun.kind} ключом; название и короткая метка берутся
  * отсюда. Цвета — дело рендера (токены прототипа {@code --c-optic}, {@code --c-sdi}…).
  */
 public enum RoomRunKind {
-    OPTIC("optic", "Оптика", "ОПТИКА"),
+    OPTIC("optic", UiText.get("roomService", "run.fiber"), UiText.get("roomService", "run.fiberShort")),
     SDI("sdi", "SDI", "SDI"),
-    NET("net", "Сеть Cat6", "СЕТЬ"),
-    PWR("pwr", "Силовая 230 В", "230 В"),
-    MISC("misc", "Другая", "ТРАССА");
+    NET("net", UiText.get("roomService", "run.network"), UiText.get("roomService", "run.networkShort")),
+    PWR("pwr", UiText.get("roomService", "run.power"), UiText.get("roomService", "run.powerShort")),
+    MISC("misc", UiText.get("roomService", "run.other"), UiText.get("roomService", "run.otherShort"));
 
     private final String key;
     private final String title;

@@ -1,5 +1,6 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.model.Network;
 import com.vjstb.ledscheme.model.NetworkAttachment;
 import com.vjstb.ledscheme.model.NetworkDevicePlacement;
@@ -86,7 +87,7 @@ public class NetworkAddressTableDialog extends JDialog {
     private NetworkManagerPlan currentPlan;
 
     public NetworkAddressTableDialog(Window owner, AppModel model) {
-        super(owner, "Таблица адресов", ModalityType.MODELESS);
+        super(owner, UiText.get("network", "addresses.title"), ModalityType.MODELESS);
         this.model = model;
 
         table.setDefaultRenderer(Object.class, new ConflictRowRenderer());
@@ -99,15 +100,14 @@ public class NetworkAddressTableDialog extends JDialog {
 
         JPanel bottom = new JPanel(new BorderLayout());
         JPanel leftButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        JButton fillSequential = new JButton("Заполнить IP по порядку");
-        fillSequential.setToolTipText("Выделите 2 и более строк (Ctrl/Shift+клик) — заполнит их адреса подряд"
-                + " от введённого начального, увеличивая только последний октет.");
+        JButton fillSequential = new JButton(UiText.get("network", "addresses.fill"));
+        fillSequential.setToolTipText(UiText.get("network", "addresses.fillTip"));
         fillSequential.addActionListener(e -> fillSequentialIps());
         leftButtons.add(fillSequential);
         leftButtons.add(statusLabel);
         bottom.add(leftButtons, BorderLayout.WEST);
         JPanel closeRow = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton close = new JButton("Закрыть");
+        JButton close = new JButton(UiText.get("network", "close"));
         close.addActionListener(e -> setVisible(false));
         closeRow.add(close);
         bottom.add(closeRow, BorderLayout.EAST);
@@ -132,8 +132,8 @@ public class NetworkAddressTableDialog extends JDialog {
         currentPlan = currentScene != null ? currentScene.getNetworkManagerPlan() : null;
         List<Row> rows = buildRows();
         tableModel.setRows(rows);
-        String suffix = currentScene == null ? " Сцена не выбрана." : "";
-        statusLabel.setText(" Устройств: " + rows.size() + "." + suffix);
+        String suffix = currentScene == null ? UiText.get("network", "noScene") : "";
+        statusLabel.setText(UiText.get("network", "addresses.count", rows.size(), suffix));
     }
 
     /** Round 8: одна строка — ОДНО подключение ({@link NetworkAttachment}), не
@@ -196,8 +196,8 @@ public class NetworkAddressTableDialog extends JDialog {
     private void fillSequentialIps() {
         int[] selectedRows = table.getSelectedRows();
         if (selectedRows.length < 2) {
-            JOptionPane.showMessageDialog(this, "Выделите 2 и более строк (Ctrl/Shift+клик по строкам таблицы).",
-                    "Заполнить IP по порядку", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, UiText.get("network", "addresses.selectRows"),
+                    UiText.get("network", "addresses.fill"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         if (currentScene == null || currentPlan == null) {
@@ -205,7 +205,7 @@ public class NetworkAddressTableDialog extends JDialog {
         }
         String startIp = tableModel.rowAt(selectedRows[0]).ip();
         String input = JOptionPane.showInputDialog(this,
-                "Начальный IP-адрес (дальше увеличивается только последний октет):", startIp);
+                UiText.get("network", "addresses.start"), startIp);
         if (input == null || input.isBlank()) {
             return;
         }
@@ -228,15 +228,14 @@ public class NetworkAddressTableDialog extends JDialog {
             }
             prefix = parts[0] + "." + parts[1] + "." + parts[2] + ".";
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this, "Некорректный IPv4-адрес: \"" + input + "\"", "Проверка данных",
+            JOptionPane.showMessageDialog(this, UiText.get("network", "addresses.invalid", input), UiText.get("network", "validation"),
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (lastOctet + selectedRows.length - 1 > 255) {
             JOptionPane.showMessageDialog(this,
-                    "Столько строк подряд от ." + lastOctet + " не помещается до .255 — сократите выделение"
-                            + " или начните с меньшего адреса.",
-                    "Проверка данных", JOptionPane.WARNING_MESSAGE);
+                    UiText.get("network", "addresses.overflow", lastOctet),
+                    UiText.get("network", "validation"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         for (int i = 0; i < selectedRows.length; i++) {
@@ -258,7 +257,12 @@ public class NetworkAddressTableDialog extends JDialog {
     }
 
     private static final class RowsModel extends AbstractTableModel {
-        private static final String[] COLUMNS = {"Сеть", "Устройство", "IP", "Маска", "Шлюз", "Связи", "Примечание"};
+        private static final String[] COLUMNS = {
+                UiText.get("network", "network"), UiText.get("network", "device"),
+                "IP", UiText.get("network", "mask"),
+                UiText.get("network", "gateway"), UiText.get("network", "links"),
+                UiText.get("network", "note")
+        };
         private List<Row> rows = List.of();
 
         void setRows(List<Row> rows) {
