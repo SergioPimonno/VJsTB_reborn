@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.vjstb</groupId>
+    <artifactId>ave-company-equipment</artifactId>
+    <!-- Development coordinate follows the host POM; not a public product release. -->
+    <version>2.0.0</version>
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>21</maven.compiler.release>
+        <ave.host.jar>${project.basedir}/../../testbuild/led-scheme-test.jar</ave.host.jar>
+    </properties>
+    <dependencies>
+        <!-- Compile against the exact assembled host being tested. Never shade it into the addon. -->
+        <dependency>
+            <groupId>com.vjstb</groupId><artifactId>ave-host-sdk</artifactId><version>1</version>
+            <scope>system</scope><systemPath>${ave.host.jar}</systemPath>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.10.3</version><scope>test</scope>
+        </dependency>
+    </dependencies>
+    <build>
+        <finalName>company-equipment</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.2.5</version>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId><version>3.4.1</version>
+                <configuration><archive><manifestEntries>
+                    <AVE-Addon-Id>company_equipment</AVE-Addon-Id>
+                    <AVE-Addon-API>1</AVE-Addon-API>
+                </manifestEntries></archive></configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
