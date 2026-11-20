@@ -322,6 +322,157 @@ class LiveThemeStudioTest {
         }
     }
 
+    /** The second entry: "Choose a parameter" in the instrument's properties re-points it, keeping one source of truth. */
+    @Test void propertiesOfAnInstrumentCanChooseAnotherParameter(@TempDir Path dir) throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        var previous=StartupTheme.active();
+        var location=System.setProperty("ave.studio.session",dir.toString());
+        var task=new FutureTask<Void>(() -> {
+            var settings=new SettingsManager(new SettingsStore(dir.resolve("settings.json").toFile()));
+            var model=new AppModel(new WorkspaceStore(dir.resolve("project.json").toFile()));
+            var draft=ThemeDraft.initial(BuiltInThemes.load("builtin-classic"));
+            StartupTheme.preview(ThemeStore.parse(draft.toString()));
+            MainFrame frame=new MainFrame(model,settings);
+            LiveThemeStudio studio=new LiveThemeStudio(frame,settings,dir,draft);
+            try {
+                frame.setVisible(true);
+                frame.gotoStage(StageSwitcher.SIGNAL);
+                studio.setVisible(true);
+                studio.addInstrument(null,"indicator","scene.power");
+                var entry=(ObjectNode)draft.withArray("instruments").get(0);
+                assertEquals("scene.power",entry.path("param").asText());
+                assertNotNull(find(studio,c -> "pickParameter".equals(c.getName())),"properties offer the picker");
+                assertNotNull(find(studio,c -> "instrumentSource".equals(c.getName())));
+                assertTrue(ParameterPicker.candidates("power").stream().anyMatch(p -> p.id().equals("scene.power")));
+                assertTrue(ParameterPicker.candidates("").size()>=15);
+            } finally { studio.dispose();frame.dispose(); }
+            return null;
+        });
+        try { SwingUtilities.invokeAndWait(task);task.get(); }
+        finally {
+            StartupTheme.preview(previous);
+            if(location==null) System.clearProperty("ave.studio.session"); else System.setProperty("ave.studio.session",location);
+        }
+    }
+
+    /** Run what the model queued for later (refreshes are coalesced on the event queue). */
+    private static void drain() {
+        for (int i=0;i<3;i++) {
+            var loop=Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+            SwingUtilities.invokeLater(loop::exit);
+            loop.enter();
+        }
+    }
+
+    private static MouseEventHelper mouse(Component target) { return new MouseEventHelper(target); }
+
+    private record MouseEventHelper(Component target) {
+        void send(int id,Point p) {
+            target.dispatchEvent(new java.awt.event.MouseEvent(target,id,System.currentTimeMillis(),
+                    id==java.awt.event.MouseEvent.MOUSE_RELEASED?0:java.awt.event.InputEvent.BUTTON1_DOWN_MASK,
+                    p.x,p.y,1,false,java.awt.event.MouseEvent.BUTTON1));
+        }
+    }
+
+    /** The whole gesture: take X from Setup, drop it on the Signal tab, pick a slider, then edit, sync and undo. */
+    @Test void parameterTakenFromSetupBecomesASliderOnAnotherTab(@TempDir Path dir) throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        var previous=StartupTheme.active();
+        var location=System.setProperty("ave.studio.session",dir.toString());
+        var task=new FutureTask<Void>(() -> {
+            var settings=new SettingsManager(new SettingsStore(dir.resolve("settings.json").toFile()));
+            var model=new AppModel(new WorkspaceStore(dir.resolve("project.json").toFile()));
+            var cabinet=new com.vjstb.ledscheme.model.CabinetType();
+            cabinet.setName("Synthetic");cabinet.setWidthMm(500);cabinet.setHeightMm(500);
+            cabinet.setResolutionWidth(128);cabinet.setResolutionHeight(128);
+            model.addCabinetType(cabinet);
+            model.selectProject(model.addProject("P"));
+            model.selectScene(model.addScene("S"));
+            var screen=model.addScreen("Main",cabinet.getId(),2,2,100,200);
+            model.selectScreen(screen);
+            var draft=ThemeDraft.initial(BuiltInThemes.load("builtin-classic"));
+            StartupTheme.preview(ThemeStore.parse(draft.toString()));
+            MainFrame frame=new MainFrame(model,settings);
+            LiveThemeStudio studio=new LiveThemeStudio(frame,settings,dir,draft);
+            try {
+                frame.setSize(1500,950);
+                frame.setVisible(true);
+                frame.gotoStage(StageSwitcher.SETUP);
+                studio.setVisible(true);
+                ((JButton)find(studio,c -> "refresh".equals(c.getName()))).doClick();
+                var take=(JToggleButton)find(studio,c -> "takeParameter".equals(c.getName()));
+                var canvas=find(studio,c -> "elementCanvas".equals(c.getName()));
+                assertNotNull(take);assertNotNull(canvas);
+                take.doClick();
+                assertTrue(take.isSelected());
+                var properties=(AbstractButton)find(frame,c -> c instanceof JButton b0 && com.vjstb.ledscheme.i18n.UiText.get("stageSetup","screen.properties").equals(b0.getText()) && c.isShowing());
+                assertNotNull(properties);
+                properties.doClick();
+                frame.validate();
+                studio.validate();
+                ((JButton)find(studio,c -> "refresh".equals(c.getName()))).doClick();
+                JComponent source=(JComponent)find(frame,c -> c instanceof JComponent j && "screen.x".equals(j.getClientProperty(ParameterSources.KEY)) && c.isShowing());
+                assertNotNull(source,"Setup tags the X field's row with its catalog id");
+                var tab=(JComponent)find(frame,c -> c instanceof JComponent j && "stage.signal".equals(j.getClientProperty(ThemeControls.ID)) && c.isShowing());
+                assertNotNull(tab);
+                var content=frame.getContentPane();
+                double zoom=Math.min((canvas.getWidth()-20.0)/content.getWidth(),(canvas.getHeight()-20.0)/content.getHeight());
+                int aw=(int)Math.round(content.getWidth()*zoom),ah=(int)Math.round(content.getHeight()*zoom);
+                int ax=(canvas.getWidth()-aw)/2,ay=(canvas.getHeight()-ah)/2;
+                java.util.function.Function<JComponent,Point> toCanvas=c -> {
+                    Point p=SwingUtilities.convertPoint(c,c.getWidth()/2,c.getHeight()/2,content);
+                    return new Point(ax+(int)Math.round(p.x*(double)aw/content.getWidth()),ay+(int)Math.round(p.y*(double)ah/content.getHeight()));
+                };
+                // The field's own caption is part of the tagged row: grab by the field.
+                var field=(JComponent)find(source,c -> c instanceof JTextField && c.isShowing());
+                var m=mouse(canvas);
+                m.send(java.awt.event.MouseEvent.MOUSE_PRESSED,toCanvas.apply(field));
+                m.send(java.awt.event.MouseEvent.MOUSE_DRAGGED,toCanvas.apply(tab));
+                m.send(java.awt.event.MouseEvent.MOUSE_RELEASED,toCanvas.apply(tab));
+                JPopupMenu views=studio.viewsMenu;
+                assertNotNull(views,"dropping on a tab offers the views that fit");
+                var names=new java.util.ArrayList<String>();
+                for (var item:views.getComponents()) names.add(item.getName());
+                assertEquals(List.of("view.indicator","view.number","view.slider"),names);
+                ((JMenuItem)find(views,c -> "view.slider".equals(c.getName()))).doClick();
+                var created=ThemeStore.parse(draft.toString()).instruments();
+                assertEquals(1,created.size());
+                assertEquals("screen.x",created.getFirst().param());
+                assertEquals("slider",created.getFirst().kind());
+                assertEquals("signal",created.getFirst().stage());
+                assertEquals(StageSwitcher.SIGNAL,frame.designerStage());
+                // The source field stays where it was.
+                frame.gotoStage(StageSwitcher.SETUP);
+                assertTrue(source.isShowing());
+                frame.gotoStage(StageSwitcher.SIGNAL);
+                var slider=(JSlider)find(frame,c -> c instanceof JSlider && c.isShowing() && SwingUtilities.getAncestorOfClass(BoundInstrument.class,c)!=null);
+                assertNotNull(slider);
+                assertEquals(100,slider.getValue());
+                int depth=model.undoDepth();
+                slider.setValue(400);
+                assertEquals(400d,screen.getPosXMm());
+                assertEquals(depth+1,model.undoDepth());
+                drain();
+                frame.gotoStage(StageSwitcher.SETUP);
+                drain();
+                assertEquals(UiKit.fmt(400),((JTextField)field).getText(),"both views show one coordinate");
+                model.undo();
+                drain();
+                assertEquals(100d,screen.getPosXMm());
+                assertEquals(UiKit.fmt(100),((JTextField)field).getText(),"undo reaches the source field");
+                frame.gotoStage(StageSwitcher.SIGNAL);
+                drain();
+                assertEquals(100,slider.getValue(),"undo reaches the instrument");
+            } finally { studio.dispose();frame.dispose(); }
+            return null;
+        });
+        try { SwingUtilities.invokeAndWait(task);task.get(); }
+        finally {
+            StartupTheme.preview(previous);
+            if(location==null) System.clearProperty("ave.studio.session"); else System.setProperty("ave.studio.session",location);
+        }
+    }
+
     private static Component find(Component c,java.util.function.Predicate<Component> matches){
         if(matches.test(c))return c;
         if(c instanceof Container p) for(Component child:p.getComponents()){

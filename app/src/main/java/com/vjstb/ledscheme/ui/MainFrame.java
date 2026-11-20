@@ -392,10 +392,10 @@ public class MainFrame extends JFrame {
         var wanted = theme == null ? List.<com.vjstb.ledscheme.theme.VisualTheme.Instrument>of()
                 : theme.instruments().stream().filter(x -> x.stage().equals(key)).toList();
         var previous = instruments.getOrDefault(stage,List.of());
-        if (previous.stream().map(x -> x.definition).toList().equals(wanted)) return;
+        if (previous.stream().map(x -> x.definition).toList().equals(wanted) && previous.stream().noneMatch(BoundInstrument::stale)) return;
         for (var widget : previous) stage.component().remove(widget);
         var next = new java.util.ArrayList<BoundInstrument>();
-        var values = new BoundInstrument.Values(model);
+        var values = new com.vjstb.ledscheme.theme.ParameterContext.Cache();
         for (var definition : wanted) {
             var widget = new BoundInstrument(definition,model,settings);
             widget.refresh(values);
@@ -409,7 +409,7 @@ public class MainFrame extends JFrame {
 
     private void refreshInstrumentValues() {
         if (instruments.isEmpty()) return;
-        var values = new BoundInstrument.Values(model);
+        var values = new com.vjstb.ledscheme.theme.ParameterContext.Cache();
         instruments.values().forEach(list -> list.forEach(widget -> widget.refresh(values)));
     }
 

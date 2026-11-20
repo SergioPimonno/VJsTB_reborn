@@ -5,3 +5,4 @@ com.vjstb.ledscheme.api.render.NetworkVisualApiExtension
 com.vjstb.ledscheme.api.render.Stage3dApiExtension
 com.vjstb.ledscheme.api.render.TzApiExtension
 com.vjstb.ledscheme.api.render.RiggingVisualApiExtension
+com.vjstb.ledscheme.ui.ThemeStudioApiExtension

@@ -740,9 +740,23 @@ POST /api/v1/ops/{name}      — вызов операции
 
 ## 4. Семантика правок (важно)
 
-Оформление рабочего места доступно отдельно от документа. `theme.validate` (read) и `theme.import` (write) принимают строку `params.json`, `theme.reset` (write) принимает пустые параметры. Импорт и сброс применяются при следующем запуске, без записи в историю сцены. См. [формат тем, пример файла и проверка через API](../themes/AGENT_GUIDE.md).
+Оформление рабочего места доступно отдельно от документа и не пишется в историю сцены. Агент без доступа к экрану собирает интерфейс по референсу или пожеланию так: `theme.catalog` (перечень допустимого) → `theme.get` (встроенная тема как основа) → `theme.draft.start` и `theme.draft.patch` (правки) → `theme.validate` / ответ `review` (проверка) → `theme.draft.apply` и `theme.preview` (посмотреть без перезапуска) → `theme.draft.save`. Полный разбор с примерами — в [руководстве по темам](../themes/AGENT_GUIDE.md#сборка-темы-через-api).
 
-`theme.list` (read) возвращает `entries` с полями `id`, `name` и `selectedId`. `theme.select` (write) принимает `{"id":"…"}` для выбора записи либо `{"id":null}` для оформления профиля. Сброс сохраняет библиотеку.
+| Операция | Право | Что делает |
+|---|---|---|
+| `theme.list` | read | `entries` (сохранённые), `builtins` (встроенные), `selectedId`. |
+| `theme.get` | read | `{id?}` → `theme` (JSON встроенной, сохранённой или выбранной темы), `builtin`, `name`. Без `id` и при стандартном оформлении `theme=null`, `standard=true`. |
+| `theme.catalog` | read | `{sections?}` → всё, на что тема может ссылаться: `limits`, `modules`, `stages`, `format`, `inspectors`, `commands`, `elements`, `parameters`. `commands` и `elements` берутся из открытого главного окна (`windowOpen`). |
+| `theme.validate` | read | `json` (строка) **или** `theme` (объект) → `name`, `version`, `review {ok, notes[], workflow, windowOpen}`; ошибка формата — 400. |
+| `theme.draft.start` / `get` | write / read | Черновик в памяти приложения: основа — `id` (`builtin-*`, id из `theme.list`, `new`), `json` или `theme`. |
+| `theme.draft.patch` | write | `ops[]` — `{op: set\|remove\|merge, path: JSON Pointer, value}`; атомарно, после правок тема проходит проверку формата. |
+| `theme.draft.undo` / `reset` | write | Отмена `steps` правок (до 50) и возврат к исходному. |
+| `theme.draft.apply` | write | Открывает черновик в отдельном окне предпросмотра без перезапуска (`stage`, `close`). |
+| `theme.draft.save` | write | Сохраняет в библиотеку (`overwrite`, `select` → `restartRequired`). |
+| `theme.preview` | read | PNG окна приложения с темой (`id`, `json`/`theme` либо черновик; `stage`): HTTP `ApiImage`, MCP — изображение. |
+| `theme.import`, `theme.select`, `theme.reset` | write | Установка, выбор и сброс темы на следующий запуск, `restartRequired: true`. `theme.select` принимает `{"id":"…"}` либо `{"id":null}` для оформления профиля; сброс сохраняет библиотеку. |
+
+Черновик не меняет установленную тему и существует, пока работает приложение. Тема читается при запуске, поэтому «применить» означает окно предпросмотра, а не перестройку основного окна. Операции `theme.catalog` (разделы `commands`, `elements`), `theme.draft.apply` и `theme.preview` требуют открытого главного окна: без него возвращается `409 window_unavailable`, а `theme.preview` одновременно выполняет один снимок (`409 busy`).
 
 - **Атомарность.** Операция с правом `write` — одна транзакция: при ошибке всё сделанное ею откатывается.
 - **Видимость и отмена.** Каждая правка — один шаг отмены в окне с подписью «API: <title>». Пользователь видит и

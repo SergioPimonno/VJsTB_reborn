@@ -65,11 +65,31 @@ public record VisualTheme(int version, String name, Map<String,String> colors, L
         public static boolean needsStructure(String mode) { return mode.equals("structure") || mode.equals("floor"); }
     }
 
-    public record Instrument(String id, String stage, String kind, String binding) {
+    /**
+     * A bound value on a stage. {@code binding} is the pre-catalog identifier of the 15 built-in values and stays
+     * readable forever; {@code param} is a stable {@link ThemeParameter} id and wins when both are present.
+     * {@code context} says which object the value follows: absent or {@code selection} - the shared current
+     * scene/screen, {@code screen:<id>} / {@code scene:<id>} - an object pinned by the author.
+     */
+    public record Instrument(String id, String stage, String kind, String binding, String param, String context) {
         public static final List<String> EDITABLE = List.of("screenX","screenY","snapStrength","snapDistance");
         public static final List<String> READABLE = List.of("patched","sceneScreens","sceneCabinets","scenePower","sceneWeight",
                 "screenCabinets","screenPower","screenWeight","phase1","phase2","phase3","screenX","screenY","snapStrength","snapDistance");
+        public static final List<String> KINDS = List.of("indicator","slider","number","toggle","list");
+        public static final String SELECTION = "selection";
+        public static final Map<String,String> LEGACY = Map.ofEntries(
+                Map.entry("patched","screen.patched"), Map.entry("sceneScreens","scene.screens"),
+                Map.entry("sceneCabinets","scene.cabinets"), Map.entry("scenePower","scene.power"),
+                Map.entry("sceneWeight","scene.weight"), Map.entry("screenCabinets","screen.cabinets"),
+                Map.entry("screenPower","screen.power"), Map.entry("screenWeight","screen.weight"),
+                Map.entry("phase1","screen.phase1"), Map.entry("phase2","screen.phase2"), Map.entry("phase3","screen.phase3"),
+                Map.entry("screenX","screen.x"), Map.entry("screenY","screen.y"),
+                Map.entry("snapStrength","profile.snap.strength"), Map.entry("snapDistance","profile.snap.distance"));
+        public Instrument(String id, String stage, String kind, String binding) { this(id,stage,kind,binding,null,null); }
         public static List<String> choices(String kind) { return "indicator".equals(kind) ? READABLE : EDITABLE; }
+        /** Catalog id of the shown value, whether the theme stores a parameter or an old binding. */
+        public String parameter() { return param != null ? param : LEGACY.get(binding); }
+        public String objectContext() { return context == null ? SELECTION : context; }
     }
 
     public record FloatPosition(int x, int y) {}

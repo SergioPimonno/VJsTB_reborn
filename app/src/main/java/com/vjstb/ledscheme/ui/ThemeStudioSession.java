@@ -48,31 +48,8 @@ public final class ThemeStudioSession {
     private static void launch(MainFrame owner, SettingsManager settings,String source,boolean copy,ObjectNode draft,
                                boolean previewOnly, Consumer<String> saved,Runnable finished,Consumer<IOException> error,
                                Consumer<java.awt.image.BufferedImage> thumbnail) throws IOException {
-        Path dir = Files.createTempDirectory("ave-theme-studio-");
+        Path dir = prepare(owner, settings, draft, previewOnly, thumbnail != null, null);
         try {
-            var json = ThemeDraft.JSON;
-            var userStyles = previewOnly ? Map.of() : ThemeLibrary.styles();
-            if (!userStyles.isEmpty()) json.writeValue(dir.resolve("studio-styles.json").toFile(), userStyles.values());
-            var model = owner == null ? null : owner.studioModel();
-            // The stored workspace and library are separate on disk, including for a preview.
-            var snapshot = json.createObjectNode();
-            var projects = snapshot.putArray("projects");
-            if (model!=null && model.getCurrentProject()!=null) projects.add(json.<com.fasterxml.jackson.databind.JsonNode>valueToTree(model.getCurrentProject()));
-            json.writeValue(dir.resolve("workspace.json").toFile(),snapshot);
-            if (model!=null) json.writeValue(dir.resolve("library.json").toFile(),model.getWorkspace().getLibrary());
-            var profile = new AppSettings();
-            profile.setInterfaceLanguage(settings.getSettings().getInterfaceLanguage());
-            profile.setProfiles(List.of(settings.activeProfile()));
-            profile.setActiveProfileId(settings.activeProfile().getId());
-            json.writeValue(dir.resolve("settings.json").toFile(),profile);
-            Properties flags = new Properties();
-            for (var module : Modules.optional()) flags.setProperty(module.id(), Boolean.toString(Modules.isEnabled(module.id())));
-            try (var out=Files.newOutputStream(dir.resolve("modules.properties"))) { flags.store(out,null); }
-            var context = json.createObjectNode().put("thumbnail",thumbnail != null).put("previewOnly",previewOnly).put("stage",owner==null ? StageSwitcher.SETUP : owner.designerStage());
-            if (model!=null && model.getCurrentScene()!=null) context.put("scene",model.getCurrentScene().getId());
-            if (model!=null && model.getCurrentScreen()!=null) context.put("screen",model.getCurrentScreen().getId());
-            json.writeValue(dir.resolve("context.json").toFile(),context);
-            json.writeValue(dir.resolve("draft.json").toFile(),draft);
             List<String> cmd = command(dir);
             new SwingWorker<String,Void>() {
                 @Override protected String doInBackground() throws Exception {
@@ -105,8 +82,71 @@ public final class ThemeStudioSession {
                     finally { cleanup(dir); finished.run(); }
                 }
             }.execute();
+        } catch (RuntimeException ex) { cleanup(dir); throw ex; }
+    }
+    /**
+     * Files of one disposable preview process: the draft, a copy of the current project and the profile. Shared by the
+     * library's own previews and the external API. {@code stage} (a native stage name) overrides the current stage.
+     */
+    static Path prepare(MainFrame owner, SettingsManager settings, ObjectNode draft, boolean previewOnly, boolean thumbnail,
+                        String stage) throws IOException {
+        Path dir = Files.createTempDirectory("ave-theme-studio-");
+        try {
+            var json = ThemeDraft.JSON;
+            var userStyles = previewOnly ? Map.of() : ThemeLibrary.styles();
+            if (!userStyles.isEmpty()) json.writeValue(dir.resolve("studio-styles.json").toFile(), userStyles.values());
+            var model = owner == null ? null : owner.studioModel();
+            // The stored workspace and library are separate on disk, including for a preview.
+            var snapshot = json.createObjectNode();
+            var projects = snapshot.putArray("projects");
+            if (model!=null && model.getCurrentProject()!=null) projects.add(json.<com.fasterxml.jackson.databind.JsonNode>valueToTree(model.getCurrentProject()));
+            json.writeValue(dir.resolve("workspace.json").toFile(),snapshot);
+            if (model!=null) json.writeValue(dir.resolve("library.json").toFile(),model.getWorkspace().getLibrary());
+            var profile = new AppSettings();
+            profile.setInterfaceLanguage(settings.getSettings().getInterfaceLanguage());
+            profile.setProfiles(List.of(settings.activeProfile()));
+            profile.setActiveProfileId(settings.activeProfile().getId());
+            json.writeValue(dir.resolve("settings.json").toFile(),profile);
+            Properties flags = new Properties();
+            for (var module : Modules.optional()) flags.setProperty(module.id(), Boolean.toString(Modules.isEnabled(module.id())));
+            try (var out=Files.newOutputStream(dir.resolve("modules.properties"))) { flags.store(out,null); }
+            var context = json.createObjectNode().put("thumbnail",thumbnail).put("previewOnly",previewOnly).put("stage",stage != null ? stage : owner==null ? StageSwitcher.SETUP : owner.designerStage());
+            if (model!=null && model.getCurrentScene()!=null) context.put("scene",model.getCurrentScene().getId());
+            if (model!=null && model.getCurrentScreen()!=null) context.put("screen",model.getCurrentScreen().getId());
+            json.writeValue(dir.resolve("context.json").toFile(),context);
+            json.writeValue(dir.resolve("draft.json").toFile(),draft);
+            return dir;
         } catch (IOException | RuntimeException ex) { cleanup(dir); throw ex; }
     }
+
+    /** Starts a preview window process; the files are removed when it ends and it never outlives the application. */
+    static Process open(Path dir) throws IOException {
+        Process p = new ProcessBuilder(command(dir)).redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.appendTo(dir.resolve("preview.log").toFile())).start();
+        Runtime.getRuntime().addShutdownHook(new Thread(p::destroy));
+        p.onExit().thenRun(() -> cleanup(dir));
+        return p;
+    }
+
+    /** Renders the draft in a separate process and returns its window picture. Blocks: call off the Swing thread. */
+    static java.awt.image.BufferedImage render(Path dir) throws IOException, InterruptedException {
+        try {
+            List<String> cmd = command(dir);
+            int exit;
+            do {
+                Process p = new ProcessBuilder(cmd).redirectErrorStream(true)
+                        .redirectOutput(ProcessBuilder.Redirect.appendTo(dir.resolve("preview.log").toFile())).start();
+                if (!p.waitFor(35,java.util.concurrent.TimeUnit.SECONDS)) {
+                    p.destroyForcibly().waitFor();
+                    throw new IOException("Theme thumbnail timed out");
+                }
+                exit = p.exitValue();
+            } while (exit == SWITCH_BASE);
+            if (exit != 0) throw new IOException(ThemeStudioTools.t("previewFailed",exit));
+            return javax.imageio.ImageIO.read(dir.resolve("thumbnail.png").toFile());
+        } finally { cleanup(dir); }
+    }
+
     static ObjectNode draft(String source, boolean copy, SettingsManager settings) throws IOException {
         boolean blank = BuiltInThemes.NEW.equals(source);
         ObjectNode draft = ThemeDraft.initial(source == null || blank ? null : ThemeLibrary.load(source));

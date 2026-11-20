@@ -60,6 +60,13 @@ public final class ThemeElementDesigner extends JPanel {
         boolean receive(String id, String caption, Point screen);
     }
     private PaletteDrop paletteDrop;
+    /** A catalog value was carried from a panel; {@code stageKey} is the tab it was dropped on, null for the current stage. */
+    interface ParameterDrop {
+        void receive(String parameterId, String stageKey, Point screen);
+    }
+    private ParameterDrop parameterDrop;
+    private final JToggleButton take = new JToggleButton(ThemeStudioTools.t("takeParameter"));
+    void setParameterDrop(ParameterDrop handler) { parameterDrop = handler; }
     private java.util.function.Consumer<ThemeElementCatalog.Item> inspect;
     private boolean refreshingLayers;
 
@@ -190,6 +197,10 @@ public final class ThemeElementDesigner extends JPanel {
             navigation.add(caption);
             navigation.add(stages);
         }
+        take.setName("takeParameter");
+        take.setToolTipText(ThemeStudioTools.t("takeParameterTip"));
+        take.addActionListener(e -> canvas.cancel());
+        navigation.add(take);
         navigation.add(button("refresh", this::refresh));
         header.add(navigation, BorderLayout.EAST);
         add(header, BorderLayout.NORTH);
@@ -858,6 +869,16 @@ public final class ThemeElementDesigner extends JPanel {
         private void begin(MouseEvent e) {
             if (!SwingUtilities.isLeftMouseButton(e) || scene == null) return;
             requestFocusInWindow();
+            if (take.isSelected()) {
+                String id = parameterAt(e.getPoint());
+                if (id != null) {
+                    carried = id;
+                    carriedAt = e.getPoint();
+                    carriedStage = null;
+                    repaint();
+                    return;
+                }
+            }
             Point p = e.getPoint();
             String hit = hit(p);
             Rectangle b = selectionBounds();
@@ -909,12 +930,53 @@ public final class ThemeElementDesigner extends JPanel {
 
         private void updateCursor(Point p) {
             int[] grip = handle(selectionBounds(), p);
+            if (take.isSelected() && scene != null && parameterAt(p) != null) {
+                setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                return;
+            }
             int type = grip == null ? (scene != null && hit(p) != null ? Cursor.MOVE_CURSOR : Cursor.DEFAULT_CURSOR)
                     : grip[0] == grip[1] ? Cursor.NW_RESIZE_CURSOR : Cursor.NE_RESIZE_CURSOR;
             setCursor(Cursor.getPredefinedCursor(type));
         }
 
+        // ---- carrying a catalog value from a panel to a stage tab ----
+        private String carried, carriedStage;
+        private Point carriedAt;
+
+        /** Catalog id tagged on the live component under the pointer (the field or its caption), or null. */
+        private String parameterAt(Point p) {
+            String hit = hit(p);
+            Layer layer = hit == null ? null : indexed.get(hit);
+            if (layer == null) return null;
+            Rectangle a = artboard();
+            Rectangle2D box = workingBounds(layer);
+            double wx = (p.x - a.x) * (double) width / a.width, wy = (p.y - a.y) * (double) height / a.height;
+            // The hit item may be the editable field itself, whose tagged row is its ancestor: walk all the way up.
+            Component root = layer.item.component();
+            Component deep = SwingUtilities.getDeepestComponentAt(root, (int) Math.round(wx - box.getX()),
+                    (int) Math.round(wy - box.getY()));
+            for (Component c = deep; c != null; c = c.getParent()) {
+                if (c instanceof JComponent jc && jc.getClientProperty(ParameterSources.KEY) instanceof String id) return id;
+            }
+            return null;
+        }
+
+        /** Stage key of the tab button under the pointer, or null. */
+        private String stageAt(Point p) {
+            String hit = hit(p);
+            for (Layer l = hit == null ? null : indexed.get(hit); l != null; l = l.parent)
+                if (l.item != null && l.item.component().getClientProperty(ThemeControls.ID) instanceof String id
+                        && id.startsWith("stage.")) return id.substring(6);
+            return null;
+        }
+
         private void drag(MouseEvent e) {
+            if (carried != null) {
+                carriedAt = e.getPoint();
+                carriedStage = stageAt(carriedAt);
+                repaint();
+                return;
+            }
             if (press == null) return;
             Point p = e.getPoint();
             Rectangle a = artboard();
@@ -974,6 +1036,12 @@ public final class ThemeElementDesigner extends JPanel {
         }
 
         private void finish(MouseEvent e) {
+            if (carried != null && SwingUtilities.isLeftMouseButton(e)) {
+                String id = carried, stage = stageAt(e.getPoint());
+                cancel();
+                if (parameterDrop != null) parameterDrop.receive(id, stage, e.getLocationOnScreen());
+                return;
+            }
             if (press == null || !SwingUtilities.isLeftMouseButton(e)) return;
             drag(e);
             String id = dragId, click = clickId;
@@ -989,6 +1057,8 @@ public final class ThemeElementDesigner extends JPanel {
         }
 
         private void cancel() {
+            carried = carriedStage = null;
+            carriedAt = null;
             press = null;
             start = pending = null;
             dragId = clickId = null;
@@ -1052,7 +1122,29 @@ public final class ThemeElementDesigner extends JPanel {
                         g.draw(grip);
                     }
                 }
+                paintCarried(g);
             } finally { g.dispose(); }
+        }
+
+        private void paintCarried(Graphics2D g) {
+            if (carried == null || carriedAt == null) return;
+            if (carriedStage != null) {
+                for (Layer l : indexed.values()) {
+                    if (!(l.item.component().getClientProperty(ThemeControls.ID) instanceof String id) || !id.equals("stage." + carriedStage)) continue;
+                    g.setColor(UIManager.getColor("Component.accentColor") != null
+                            ? UIManager.getColor("Component.accentColor") : UIManager.getColor("List.selectionBackground"));
+                    g.setStroke(new BasicStroke(3));
+                    g.draw(screen(workingBounds(l)));
+                }
+            }
+            var parameter = com.vjstb.ledscheme.theme.ParameterCatalog.find(carried);
+            String text = parameter == null ? carried : parameter.display("en".equals(UiText.locale().getLanguage()));
+            FontMetrics fm = g.getFontMetrics();
+            int w = fm.stringWidth(text) + 16, h = fm.getHeight() + 8, x = carriedAt.x + 12, y = carriedAt.y + 12;
+            g.setColor(UIManager.getColor("List.selectionBackground"));
+            g.fillRoundRect(x, y, w, h, 8, 8);
+            g.setColor(UIManager.getColor("List.selectionForeground"));
+            g.drawString(text, x + 8, y + 4 + fm.getAscent());
         }
 
         private void paintGrid(Graphics2D g, Rectangle a) {

@@ -118,6 +118,7 @@ public class App {
             com.vjstb.ledscheme.ui.ThemeStudioSession.show(frame, model, settings);
             return;
         }
+        com.vjstb.ledscheme.ui.ThemeStudioApiExtension.attach(frame, settings);
         frame.setVisible(true);
         // Отметка «окно показано» — если в логе есть заголовок запуска, но нет этой
         // строки, значит старт оборвался до появления окна.

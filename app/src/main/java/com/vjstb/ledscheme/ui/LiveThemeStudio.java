@@ -49,6 +49,7 @@ final class LiveThemeStudio extends JDialog {
         designer=new ThemeElementDesigner(draft,frame);
         palettes=new StudioPalettes(this,frame,draft,designer,this::track);
         designer.setPaletteDrop(palettes::receive);
+        designer.setParameterDrop(this::receiveParameter);
         designer.onInspect(this::inspect);
         designer.onAddLayer(this::addLayerMenu);
         designer.onLayoutChange(this::updateNotes);
@@ -270,6 +271,52 @@ final class LiveThemeStudio extends JDialog {
             }
             menu.add(group);
         }
+        var catalog = menu.add(t("addFromCatalog"));
+        catalog.setName("add.parameter");
+        catalog.addActionListener(e -> {
+            var chosen = ParameterPicker.choose(this, null);
+            if (chosen != null) addInstrument(null, chosen.kind(), chosen.parameter().id());
+        });
+    }
+
+    /** The view chooser last offered after a drop; kept so a test can drive it without a native popup window. */
+    JPopupMenu viewsMenu;
+
+    private static boolean english() { return "en".equals(com.vjstb.ledscheme.i18n.UiText.locale().getLanguage()); }
+
+    /** A value carried from a panel was dropped: offer the views that fit it, then place the instrument. */
+    private void receiveParameter(String id, String stageKey, Point screen) {
+        var parameter = com.vjstb.ledscheme.theme.ParameterCatalog.find(id);
+        if (parameter == null) return;
+        JPopupMenu menu = new JPopupMenu(parameter.display(english()));
+        menu.setName("parameterViews");
+        viewsMenu = menu;
+        for (String kind : parameter.views()) {
+            var item = menu.add(t("widget." + kind));
+            item.setName("view." + kind);
+            item.addActionListener(e -> addInstrument(stageKey, kind, id));
+        }
+        Point at = new Point(screen);
+        SwingUtilities.convertPointFromScreen(at, designer);
+        menu.show(designer, at.x, at.y);
+    }
+
+    /** One instrument = one undo step. {@code stageKey} null means the stage being designed. */
+    void addInstrument(String stageKey, String kind, String parameterId) {
+        if (draft.path("instruments").size() >= 64) {
+            JOptionPane.showMessageDialog(this, t("widget.limit"));
+            return;
+        }
+        var before = draft.deepCopy();
+        String role = StageNavigation.controlId(frame.designerStage());
+        String stage = stageKey != null ? stageKey : role == null ? "libraries" : role.substring(6);
+        String id = "w" + java.util.UUID.randomUUID().toString().substring(0, 18);
+        draft.withArray("instruments").addObject().put("id", id).put("stage", stage).put("kind", kind).put("param", parameterId);
+        String target = stageKey == null ? null : StageNavigation.nativeId(stageKey);
+        if (target != null && !target.equals(frame.designerStage())) frame.gotoStage(target);
+        refreshDraft();
+        designer.selectInspector(id);
+        track(before);
     }
 
     private void inspectInstrument(JPanel actions, BoundInstrument widget) {
@@ -277,20 +324,36 @@ final class LiveThemeStudio extends JDialog {
         for (int i=0; i<entries.size(); i++) {
             var entry = (ObjectNode)entries.get(i);
             if (!widget.definition.id().equals(entry.path("id").asText())) continue;
-            var keys = com.vjstb.ledscheme.theme.VisualTheme.Instrument.choices(widget.definition.kind());
-            var bindings = new JComboBox<>(keys.stream().map(k -> t("value."+k)).toArray(String[]::new));
-            bindings.setSelectedIndex(keys.indexOf(widget.definition.binding()));
-            bindings.addActionListener(e -> {
-                var before = draft.deepCopy();
-                entry.put("binding",keys.get(bindings.getSelectedIndex()));
-                refreshDraft();
-                designer.selectInspector(widget.definition.id());
-                track(before);
-            });
+            var definition = widget.definition;
+            var parameter = com.vjstb.ledscheme.theme.ParameterCatalog.find(definition.parameter());
+            var source = new JLabel(parameter == null ? t("value.unknown", definition.parameter()) : parameter.display(english()));
+            source.setName("instrumentSource");
             var label = new JLabel(t("widget.binding"));
-            label.setLabelFor(bindings);
+            label.setLabelFor(source);
             actions.add(label);
-            actions.add(bindings);
+            actions.add(source);
+            var pick = new JButton(t("pickParameter"));
+            pick.setName("pickParameter");
+            pick.addActionListener(e -> {
+                var chosen = ParameterPicker.choose(this, definition.kind());
+                if (chosen != null) changeInstrument(entry, chosen.parameter().id(), chosen.kind(), null);
+            });
+            actions.add(pick);
+            if (parameter != null) {
+                var kinds = parameter.views();
+                var views = new JComboBox<>(kinds.stream().map(k -> t("widget." + k)).toArray(String[]::new));
+                views.setName("instrumentView");
+                views.setSelectedIndex(Math.max(0, kinds.indexOf(definition.kind())));
+                views.addActionListener(e -> {
+                    String kind = kinds.get(views.getSelectedIndex());
+                    if (!kind.equals(definition.kind())) changeInstrument(entry, parameter.id(), kind, definition.context());
+                });
+                var viewLabel = new JLabel(t("parameterView"));
+                viewLabel.setLabelFor(views);
+                actions.add(viewLabel);
+                actions.add(views);
+                addContextChoice(actions, entry, definition, parameter);
+            }
             int index=i;
             actions.add(btn("deleteLayer", () -> {
                 var before=draft.deepCopy();
@@ -302,6 +365,59 @@ final class LiveThemeStudio extends JDialog {
             }));
             return;
         }
+    }
+
+    /** What the instrument follows: the shared selection, or the screen/scene it was pinned to. */
+    private void addContextChoice(JPanel actions, ObjectNode entry, com.vjstb.ledscheme.theme.VisualTheme.Instrument definition,
+                                  com.vjstb.ledscheme.theme.ThemeParameter parameter) {
+        var scope = parameter.scope();
+        var screenScope = com.vjstb.ledscheme.theme.ThemeParameter.Scope.SCREEN;
+        var sceneScope = com.vjstb.ledscheme.theme.ThemeParameter.Scope.SCENE;
+        if (scope != screenScope && scope != sceneScope) return;
+        var model = frame.studioModel();
+        var values = new java.util.ArrayList<String>();
+        var labels = new java.util.ArrayList<String>();
+        values.add(com.vjstb.ledscheme.theme.VisualTheme.Instrument.SELECTION);
+        labels.add(t("followSelection"));
+        var screen = model.getCurrentScreen();
+        var scene = model.getCurrentScene();
+        if (scope == screenScope && screen != null) {
+            values.add("screen:" + screen.getId());
+            labels.add(t("pinTo", screen.getName()));
+        } else if (scope == sceneScope && scene != null) {
+            values.add("scene:" + scene.getId());
+            labels.add(t("pinTo", scene.getName()));
+        }
+        String current = definition.objectContext();
+        if (!values.contains(current)) { values.add(current); labels.add(t("pinnedElsewhere")); }
+        var box = new JComboBox<>(labels.toArray(String[]::new));
+        box.setName("instrumentContext");
+        box.setSelectedIndex(values.indexOf(current));
+        box.addActionListener(e -> {
+            String next = values.get(box.getSelectedIndex());
+            if (!next.equals(current)) changeInstrument(entry, parameter.id(), definition.kind(), next);
+        });
+        var caption = new JLabel(t("followsCaption"));
+        caption.setLabelFor(box);
+        actions.add(caption);
+        actions.add(box);
+    }
+
+    /** Re-point an instrument at another value, view or object; an old binding is dropped so there is one source of truth. */
+    private void changeInstrument(ObjectNode entry, String parameterId, String kind, String context) {
+        var before = draft.deepCopy();
+        var parameter = com.vjstb.ledscheme.theme.ParameterCatalog.find(parameterId);
+        entry.remove("binding");
+        entry.put("param", parameterId);
+        entry.put("kind", parameter == null || parameter.views().contains(kind) ? kind : "indicator");
+        boolean scoped = parameter != null && (parameter.scope() == com.vjstb.ledscheme.theme.ThemeParameter.Scope.SCREEN
+                || parameter.scope() == com.vjstb.ledscheme.theme.ThemeParameter.Scope.SCENE);
+        if (context == null || context.equals(com.vjstb.ledscheme.theme.VisualTheme.Instrument.SELECTION) || !scoped) entry.remove("context");
+        else entry.put("context", context);
+        String id = entry.path("id").asText();
+        refreshDraft();
+        designer.selectInspector(id);
+        track(before);
     }
 
     private void addInspector(String mode) {

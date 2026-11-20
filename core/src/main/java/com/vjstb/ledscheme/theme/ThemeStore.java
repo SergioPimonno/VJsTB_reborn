@@ -15,7 +15,7 @@ public final class ThemeStore {
             .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private static final Set<String> COLORS = Set.of("background", "surface", "text", "accent");
-    private static final Set<String> ACTIONS = Set.of("settings", "guide", "about", "hotkeys", "vtiming", "planner");
+    public static final Set<String> ACTIONS = Set.of("settings", "guide", "about", "hotkeys", "vtiming", "planner");
     private ThemeStore() {}
 
     public static VisualTheme parse(String json) throws IOException {
@@ -81,13 +81,27 @@ public final class ThemeStore {
             require(list.isArray() && list.size() <= 64, "property", "instruments");
             var ids = new HashSet<String>();
             for (var item : list) {
-                fields(item, Set.of("id","kind","binding","stage"), "instruments");
+                require(item != null && item.isObject(), "property", "instruments");
+                var names = new HashSet<String>();
+                item.fieldNames().forEachRemaining(names::add);
+                require(names.containsAll(Set.of("id","kind","stage"))
+                        && Set.of("id","kind","stage","binding","param","context").containsAll(names), "property", "instruments");
                 String kind = item.path("kind").asText(""), id = item.path("id").asText("");
                 String stage = item.path("stage").asText("");
+                String binding = item.path("binding").asText(null), param = item.path("param").asText(null);
+                String context = item.path("context").asText(null);
+                boolean old = param == null;
                 require(id.matches("[a-z][a-z0-9_-]{0,31}") && ids.add(id)
                         && (BuiltInThemes.STAGES.contains(stage) || "libraries".equals(stage))
-                        && Set.of("indicator","slider","number").contains(kind)
-                        && VisualTheme.Instrument.choices(kind).contains(item.path("binding").asText("")), "property", "instruments");
+                        && VisualTheme.Instrument.KINDS.contains(kind)
+                        && (binding != null || param != null)
+                        // An old binding keeps its fixed, kind-specific list; with a parameter it is only an alias.
+                        && (binding == null || (VisualTheme.Instrument.choices(kind).contains(binding)
+                                && (param == null || param.equals(VisualTheme.Instrument.LEGACY.get(binding)))))
+                        && (param == null || param.matches("[a-z][a-z0-9_.-]{0,63}"))
+                        && (!old || !Set.of("toggle","list").contains(kind))
+                        && (context == null || context.equals(VisualTheme.Instrument.SELECTION)
+                                || context.matches("(screen|scene):[A-Za-z0-9_-]{1,64}")), "property", "instruments");
             }
         }
         if (root != null && root.has("inspectors")) {

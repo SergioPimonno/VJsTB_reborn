@@ -1663,8 +1663,8 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         prerigStats = stats;
         stats.add(statRow(UiText.get("stageSetup", "stats.screens"), prerigScreens));
         stats.add(statRow(UiText.get("stageSetup", "stats.cabinets"), prerigCabinets));
-        stats.add(statRow(UiText.get("stageSetup", "stats.power"), prerigPower));
-        stats.add(statRow(UiText.get("stageSetup", "stats.weight"), prerigWeight));
+        stats.add(com.vjstb.ledscheme.ui.ParameterSources.tag(statRow(UiText.get("stageSetup", "stats.power"), prerigPower), "scene.power"));
+        stats.add(com.vjstb.ledscheme.ui.ParameterSources.tag(statRow(UiText.get("stageSetup", "stats.weight"), prerigWeight), "scene.weight"));
         stats.add(UiKit.vgap());
 
         // v3.0: быстрый доступ к панелям уровней подвеса/конструктива — раньше это
@@ -3403,9 +3403,9 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         MathFields.enableExpressions(pRows);
 
         body.add(UiKit.vgap(10));
-        body.add(UiKit.formRow(UiText.get("stageSetup", "x"), pX));
+        body.add(com.vjstb.ledscheme.ui.ParameterSources.tag(UiKit.formRow(UiText.get("stageSetup", "x"), pX), "screen.x"));
         body.add(UiKit.vgap());
-        body.add(UiKit.formRow(UiText.get("stageSetup", "y"), pY));
+        body.add(com.vjstb.ledscheme.ui.ParameterSources.tag(UiKit.formRow(UiText.get("stageSetup", "y"), pY), "screen.y"));
 
         body.add(UiKit.vgap(10));
         body.add(UiKit.formRow(UiText.get("stageSetup", "mount"), pMountType));
