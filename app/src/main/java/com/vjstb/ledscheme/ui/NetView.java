@@ -194,6 +194,7 @@ final class NetView {
         };
         style(n, c);
         bindVisible(n, c, item);
+        bindActive(n, c, item);
         c.putClientProperty(NODE, n);
         shown.putIfAbsent(n, c);
         return c;
@@ -460,6 +461,61 @@ final class NetView {
             return String.format(Locale.ROOT, Math.abs(d) < 100 ? "%.2f" : "%.1f", d);
         }
         return String.valueOf(v);
+    }
+
+    /** While {@code activeWhen} holds, the node shows its {@code activeBg} and {@code activeBorder} (the selected screen, say). */
+    private void bindActive(NetNode n, JComponent c, Map<String, Object> item) {
+        String when = expr(n, "activeWhen");
+        if (when == null) return;
+        Color bg = n.style().get("activeBg") instanceof String t ? color(t) : null;
+        Color line = n.style().get("activeBorder") instanceof String t ? color(t) : null;
+        if (bg == null && line == null) return;
+        var baseBorder = c.getBorder();
+        var baseBg = c.getBackground();
+        boolean baseOpaque = c.isOpaque();
+        NetExpr e = NetExpr.parse(when);
+        Runnable apply = () -> {
+            boolean on = e.test(values(item));
+            if (bg != null) {
+                c.setOpaque(on || baseOpaque);
+                c.setBackground(on ? bg : baseBg);
+            }
+            if (line != null) {
+                int arc = n.style().get("radius") instanceof Number r ? r.intValue() : 0;
+                c.setBorder(on ? BorderFactory.createCompoundBorder(new RoundLine(line, arc, 2), baseBorder) : baseBorder);
+            }
+            c.repaint();
+        };
+        apply.run();
+        listen(e.paths(), apply);
+    }
+
+    /** A thin rounded line around a node: the card look of a theme. */
+    private static final class RoundLine extends javax.swing.border.AbstractBorder {
+        private final Color color;
+        private final int arc;
+        private final int width;
+
+        RoundLine(Color color, int arc, int width) {
+            this.color = color;
+            this.arc = arc;
+            this.width = width;
+        }
+
+        @Override
+        public void paintBorder(Component c, Graphics g, int x, int y, int w, int h) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.setStroke(new java.awt.BasicStroke(width));
+            g2.drawRoundRect(x + width / 2, y + width / 2, w - width, h - width, arc * 2, arc * 2);
+            g2.dispose();
+        }
+
+        @Override
+        public java.awt.Insets getBorderInsets(Component c) {
+            return new java.awt.Insets(width, width, width, width);
+        }
     }
 
     private void bindVisible(NetNode n, JComponent c, Map<String, Object> item) {
@@ -863,7 +919,15 @@ final class NetView {
             else if (c instanceof javax.swing.AbstractButton b && b.getText() != null) b.setText(b.getText().toUpperCase());
         }
         if (s.get("border") instanceof String t && color(t) != null) {
-            c.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(color(t)), c.getBorder()));
+            int arc = s.get("radius") instanceof Number r && !(c instanceof javax.swing.AbstractButton) ? r.intValue() : 0;
+            c.setBorder(BorderFactory.createCompoundBorder(arc > 0 ? new RoundLine(color(t), arc, 1)
+                    : BorderFactory.createLineBorder(color(t)), c.getBorder()));
+        }
+        if (Boolean.TRUE.equals(s.get("left")) && c instanceof javax.swing.AbstractButton b) {
+            b.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        }
+        if (Boolean.TRUE.equals(s.get("flat")) && c instanceof javax.swing.AbstractButton) {
+            c.putClientProperty("JButton.buttonType", "toolBarButton"); // no chrome until hovered
         }
         if (c instanceof javax.swing.AbstractButton) {
             // FlatLaf understands these on buttons only; other nodes ignore them
@@ -877,7 +941,12 @@ final class NetView {
                         case "selectedBg" -> "selectedBackground";
                         default -> "selectedForeground";
                     };
-                    css.append(key).append(": ").append(String.format("#%06X", color(t).getRGB() & 0xFFFFFF)).append(';');
+                    String hex = String.format("#%06X", color(t).getRGB() & 0xFFFFFF);
+                    css.append(key).append(": ").append(hex).append(';');
+                    // a borderless (flat) button reads its own set of properties
+                    if (Boolean.TRUE.equals(s.get("flat")) && (k.equals("selectedBg") || k.equals("selectedFg")))
+                        css.append("toolbar.").append(key).append(": ").append(hex).append(';');
+                    if (Boolean.TRUE.equals(s.get("flat")) && k.equals("hoverBg")) css.append("toolbar.hoverBackground: ").append(hex).append(';');
                 }
             }
             if (css.length() > 0) c.putClientProperty("FlatLaf.style", css.toString());

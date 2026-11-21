@@ -371,15 +371,38 @@ final class NetShell implements UiShell {
                 com.vjstb.ledscheme.i18n.UiText.get("splash", "bakingTheme", net.size()));
         for (StagePanel p : ctx.panels()) p.adaptForShell(UiShellKind.CLASSIC);
         runtime.set("ui.stage", themeStage(current));
+        runtime.set("ui.group", stageGroup(themeStage(current)));
         seedTexts(runtime);
         build();
         // model and settings are read where a network asks for them; after any change only the values that changed notify
-        if (ctx.model() != null) ctx.model().addListener(() -> SwingUtilities.invokeLater(runtime::refresh));
+        if (ctx.model() != null) {
+            ctx.model().addListener(() -> SwingUtilities.invokeLater(() -> {
+                runtime.set("ui.screen", selectedScreenId());
+                runtime.refresh();
+            }));
+            runtime.set("ui.screen", selectedScreenId());
+        }
         if (ctx.settings() != null) ctx.settings().addListener(() -> SwingUtilities.invokeLater(runtime::refresh));
         if (!has(net, "topbar")) ctx.hideTopBar();
         if (!has(net, "status")) ctx.southBar().setVisible(false);
         ctx.frame().add(root, BorderLayout.CENTER);
         showStage(StageSwitcher.SETUP);
+    }
+
+    /** The id of the selected screen ("" when none): a value a node can compare with an item to show it as chosen. */
+    private String selectedScreenId() {
+        var screen = ctx.model() == null ? null : ctx.model().getCurrentScreen();
+        return screen == null ? "" : screen.getId();
+    }
+
+    /** Which part of the application a stage belongs to: plan (setup, power, signal, masks), 3d, output, libraries. */
+    static String stageGroup(String stage) {
+        return switch (stage) {
+            case "scene3d" -> "3d";
+            case "output" -> "output";
+            case "libraries" -> "libraries";
+            default -> "plan";
+        };
     }
 
     private void build() {
@@ -407,6 +430,7 @@ final class NetShell implements UiShell {
         current = stage;
         ctx.activate(stage);
         runtime.set("ui.stage", themeStage(stage));
+        runtime.set("ui.group", stageGroup(themeStage(stage)));
     }
 
     @Override

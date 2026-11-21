@@ -108,6 +108,8 @@ final class NetDesignHost implements NetView.Host {
     /** Seeds the runtime values a network may read, the same names the running window provides. */
     static void seed(NetRuntime runtime, int width, int height, String stage) {
         runtime.set("ui.stage", stage);
+        runtime.set("ui.group", NetShell.stageGroup(stage));
+        runtime.set("ui.screen", "s1");
         runtime.set("ui.width", width);
         runtime.set("ui.height", height);
         NetShell.seedTexts(runtime);

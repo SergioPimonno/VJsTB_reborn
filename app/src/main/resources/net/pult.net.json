@@ -9,7 +9,7 @@
       "id": "header",
       "type": "row",
       "params": {
-        "gap": 8,
+        "gap": 4,
         "padding": 6,
         "align": "center"
       },
@@ -21,7 +21,8 @@
           },
           "style": {
             "bold": true,
-            "fontSize": 15
+            "fontSize": 15,
+            "font": "fira"
           }
         },
         {
@@ -46,6 +47,9 @@
               },
               "bind": {
                 "label": "item.title"
+              },
+              "style": {
+                "flat": true
               }
             }
           ]
@@ -58,6 +62,9 @@
             "icon": "search",
             "label": "Поиск  Ctrl+K",
             "tip": "Палитра команд"
+          },
+          "style": {
+            "flat": true
           }
         },
         {
@@ -67,6 +74,9 @@
             "command": "app:sync",
             "icon": "refresh-cw",
             "tip": "Синхронизация библиотеки"
+          },
+          "style": {
+            "flat": true
           }
         },
         {
@@ -76,6 +86,9 @@
             "command": "app:account",
             "icon": "user",
             "tip": "Аккаунт"
+          },
+          "style": {
+            "flat": true
           }
         },
         {
@@ -89,6 +102,9 @@
           "bind": {
             "label": "text.undo",
             "tip": "tip.undo"
+          },
+          "style": {
+            "flat": true
           }
         },
         {
@@ -100,6 +116,9 @@
           "bind": {
             "label": "text.guide",
             "tip": "tip.guide"
+          },
+          "style": {
+            "flat": true
           }
         },
         {
@@ -111,6 +130,9 @@
           "bind": {
             "label": "text.shortcuts",
             "tip": "tip.shortcuts"
+          },
+          "style": {
+            "flat": true
           }
         }
       ]
@@ -148,12 +170,16 @@
                       "type": "column",
                       "params": {
                         "gap": 5,
-                        "padding": 6,
-                        "fixed": 152
+                        "padding": 8,
+                        "fixed": 172,
+                        "activeWhen": "ui.screen==item.id"
                       },
+                      "bind": {},
                       "style": {
                         "bg": "$surface",
-                        "border": "$surface"
+                        "border": "$line",
+                        "radius": 6,
+                        "activeBorder": "$accent"
                       },
                       "children": [
                         {
@@ -167,7 +193,11 @@
                           },
                           "style": {
                             "bold": true,
-                            "font": "fira"
+                            "font": "fira",
+                            "flat": true,
+                            "upper": true,
+                            "tracking": 8,
+                            "left": true
                           }
                         },
                         {
@@ -176,7 +206,9 @@
                             "text": "{item.size} · {item.cabinets} каб."
                           },
                           "style": {
-                            "fontSize": 11
+                            "fontSize": 11,
+                            "fg": "$mute",
+                            "font": "fira"
                           }
                         },
                         {
@@ -220,7 +252,7 @@
                                   "params": {
                                     "param": "screen.powered",
                                     "of": "item.id",
-                                    "tone": "ok"
+                                    "tone": "warn"
                                   }
                                 },
                                 {
@@ -232,6 +264,13 @@
                                   },
                                   "bind": {
                                     "select": "item.id"
+                                  },
+                                  "style": {
+                                    "font": "fira",
+                                    "flat": true,
+                                    "upper": true,
+                                    "tracking": 6,
+                                    "fontSize": 11
                                   }
                                 },
                                 {
@@ -240,6 +279,10 @@
                                     "param": "screen.power.load",
                                     "of": "item.id",
                                     "text": "{value} %"
+                                  },
+                                  "style": {
+                                    "fg": "$mute",
+                                    "fontSize": 11
                                   }
                                 }
                               ]
@@ -274,7 +317,7 @@
                                   "params": {
                                     "param": "screen.chained",
                                     "of": "item.id",
-                                    "tone": "ok"
+                                    "tone": "warn"
                                   }
                                 },
                                 {
@@ -286,6 +329,13 @@
                                   },
                                   "bind": {
                                     "select": "item.id"
+                                  },
+                                  "style": {
+                                    "font": "fira",
+                                    "flat": true,
+                                    "upper": true,
+                                    "tracking": 6,
+                                    "fontSize": 11
                                   }
                                 },
                                 {
@@ -294,6 +344,10 @@
                                     "param": "screen.signal.load",
                                     "of": "item.id",
                                     "text": "{value} %"
+                                  },
+                                  "style": {
+                                    "fg": "$mute",
+                                    "fontSize": 11
                                   }
                                 }
                               ]
@@ -328,7 +382,7 @@
                                   "params": {
                                     "param": "screen.mask.ready",
                                     "of": "item.id",
-                                    "tone": "ok"
+                                    "tone": "warn"
                                   }
                                 },
                                 {
@@ -340,6 +394,13 @@
                                   },
                                   "bind": {
                                     "select": "item.id"
+                                  },
+                                  "style": {
+                                    "font": "fira",
+                                    "flat": true,
+                                    "upper": true,
+                                    "tracking": 6,
+                                    "fontSize": 11
                                   }
                                 },
                                 {
@@ -397,8 +458,7 @@
                         "selectedBg": "$accent",
                         "selectedFg": "#0B1604",
                         "font": "fira",
-                        "upper": true,
-                        "tracking": 5
+                        "flat": true
                       }
                     }
                   ]

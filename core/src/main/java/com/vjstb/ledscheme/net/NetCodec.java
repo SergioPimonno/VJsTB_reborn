@@ -44,7 +44,7 @@ public final class NetCodec {
 
     private static final Map<String, P> COMMON = Map.of(
             "grow", P.integer(0, 10), "fixed", P.integer(1, 4000), "visibleWhen", P.expr(),
-            "title", P.text());
+            "activeWhen", P.expr(), "title", P.text());
     private static final Map<String, Spec> TYPES = new LinkedHashMap<>();
     static {
         Map<String, P> linear = Map.of("gap", P.integer(0, 64), "padding", P.integer(0, 64),
@@ -95,7 +95,7 @@ public final class NetCodec {
     public static final Set<String> COLLECTIONS = Set.of("ui.stages", "scene.screens", "app.quick");
     public static final Set<String> SLOTS = Set.of("topbar", "status");
     public static final Set<String> STYLE_KEYS = Set.of("bg", "fg", "border", "radius", "fontSize", "bold",
-            "hoverBg", "pressedBg", "selectedBg", "selectedFg", "upper", "tracking", "font");
+            "hoverBg", "pressedBg", "selectedBg", "selectedFg", "upper", "tracking", "font", "flat", "left", "activeBg", "activeBorder");
 
     private NetCodec() {}
 
@@ -247,7 +247,7 @@ public final class NetCodec {
 
     private static void style(String key, JsonNode v, String path) throws IOException {
         boolean ok = switch (key) {
-            case "bg", "fg", "border", "hoverBg", "pressedBg", "selectedBg", "selectedFg" -> v.isTextual() && COLOR.matcher(v.textValue()).matches();
+            case "bg", "fg", "border", "activeBg", "activeBorder", "hoverBg", "pressedBg", "selectedBg", "selectedFg" -> v.isTextual() && COLOR.matcher(v.textValue()).matches();
             case "radius" -> v.isIntegralNumber() && v.intValue() >= 0 && v.intValue() <= 32;
             case "fontSize" -> v.isIntegralNumber() && v.intValue() >= 8 && v.intValue() <= 32;
             case "font" -> v.isTextual() && Set.of("default", "rubik", "fira").contains(v.textValue()); // bundled fonts
