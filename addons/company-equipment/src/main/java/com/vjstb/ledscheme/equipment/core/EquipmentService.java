@@ -357,7 +357,15 @@ public final class EquipmentService {
         // File row IDs may move/change between exports and are not 1C object IDs.
         // A candidate can be explicitly selected for this draft, never promoted
         // to a persistent catalogue mapping or an inferred one by matching text.
-        if (SnapshotData.isCatalogue(snapshot)) return;
+        if (SnapshotData.isCatalogue(snapshot)) {
+            // Only a unique, literal article/name match is taken for the draft; it is never stored as a map.
+            for (Map<String, Object> line : lines(draft)) {
+                if (line.get("itemId") != null) continue;
+                Map<String, Object> match = SnapshotData.exact(snapshot, line.get("text").toString());
+                if (match != null) line.putAll(map("itemId", match.get("itemId"), "characteristicId", null));
+            }
+            return;
+        }
         Map<String, Object> scopes = section(state, "mappings");
         String scope = SnapshotData.scope(snapshot);
         @SuppressWarnings("unchecked")

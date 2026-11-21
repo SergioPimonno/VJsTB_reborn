@@ -62,6 +62,9 @@ public final class EquipmentWorkbookReader {
             Header header = findHeader(workbook);
             Sheet sheet = header.sheet; sourceSheet = sheet.getSheetName();
             DataFormatter formatter = new DataFormatter(Locale.ROOT);
+            // 1C reports keep the group tree only as cell indentation: remember the ancestors of every row.
+            List<Integer> depths = new ArrayList<>(); List<String> names = new ArrayList<>();
+            int maxDepth = 0;
             for (int index = header.rowIndex + 1; index <= sheet.getLastRowNum(); index++) {
                 Row row = sheet.getRow(index);
                 if (row == null || empty(row)) continue;
@@ -78,8 +81,18 @@ public final class EquipmentWorkbookReader {
                 boolean supportedContent = data.entrySet().stream().anyMatch(entry -> !entry.getKey().equals("sourceRow")
                         && entry.getValue() != null && !text(entry.getValue()).isBlank());
                 if (!supportedContent) throw new IllegalArgumentException(tr("import.extraColumns", (index + 1)));
+                int depth = indent(row);
+                maxDepth = Math.max(maxDepth, depth);
+                while (!depths.isEmpty() && depths.get(depths.size() - 1) >= depth) {
+                    depths.remove(depths.size() - 1); names.remove(names.size() - 1);
+                }
+                List<String> ancestors = names.stream().filter(n -> !n.isBlank()).toList();
+                if (!ancestors.isEmpty()) data.put("path", new ArrayList<>(ancestors));
+                depths.add(depth); names.add(data.get("name") == null ? "" : data.get("name").toString().strip());
                 rows.add(data);
             }
+            // A flat file without indentation carries no tree; do not invent one.
+            if (maxDepth == 0) for (Map<String, Object> data : rows) data.remove("path");
         }
         if (rows.isEmpty()) throw new IllegalArgumentException(tr("import.empty"));
         if (Files.size(path) != size || Files.getLastModifiedTime(path).toMillis() != modified)
@@ -131,6 +144,11 @@ public final class EquipmentWorkbookReader {
             catch (NumberFormatException ignored) { /* report the exact source location below */ }
         }
         throw new IllegalArgumentException(tr("import.numericCell", row, column));
+    }
+    private static int indent(Row row) {
+        int depth = 0;
+        for (Cell cell : row) depth = Math.max(depth, cell.getCellStyle().getIndention());
+        return depth;
     }
     private static boolean empty(Row row) {
         for (Cell cell : row) {

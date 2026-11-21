@@ -117,17 +117,19 @@ final class Reconciler {
         return result;
     }
 
-    /** A flat report supports a request list, never a promise of project availability. */
+    /**
+     * A flat report has no warehouses and no project period, so its "free" column is only an
+     * orientation: coverage is computed from it and clearly marked as approximate. Nothing here
+     * blocks the engineer; shortages can be accepted like in a verified snapshot.
+     */
     private static Map<String, Object> checkCatalogue(Map<String, Object> draft, Map<String, Object> snapshot) {
         Map<String, Object> result = EquipmentService.publicDraft(draft, snapshot);
         List<Map<String, Object>> results = new ArrayList<>();
         List<Map<String, Object>> questions = new ArrayList<>();
-        List<String> lineIds = EquipmentService.lines(draft).stream().map(l -> l.get("lineId").toString()).toList();
-        questions.add(sourceQuestion(draft, "source_context", lineIds,
-                tr("check.missingContext")));
-        questions.add(sourceQuestion(draft, "warehouse", lineIds,
-                tr("check.missingWarehouses")));
-        long requestedTotal = 0;
+        Map<String, Integer> remaining = new HashMap<>();
+        List<?> accepted = (List<?>) draft.getOrDefault("_acceptedShortages", List.of());
+        long requestedTotal = 0, selectedTotal = 0, shortageTotal = 0;
+        int unknownLines = 0;
         for (Map<String, Object> line : EquipmentService.lines(draft)) {
             Map<String, Object> row = copy(line);
             Integer requested = (Integer) line.get("quantity");
@@ -137,7 +139,7 @@ final class Reconciler {
                     "warehouseId", null, "warehouseName", null, "status", "reference_only", "candidates", List.of(),
                     "identityKind", "file_row", "sourceRow", null, "sourceName", snapshot.get("source") instanceof Map<?, ?> source ? source.get("name") : null,
                     "sourceSheet", snapshot.get("source") instanceof Map<?, ?> source ? source.get("sheet") : null,
-                    "reportedQuantities", null, "reportFreeQuantity", null, "availabilityVerified", false));
+                    "reportedQuantities", null, "reportFreeQuantity", null, "availabilityVerified", false, "approximate", true));
             for (String field : SnapshotData.QUANTITIES) row.put(field, null);
             results.add(row);
             String lineId = line.get("lineId").toString();
@@ -150,28 +152,67 @@ final class Reconciler {
                         tr("check.chooseCatalogueRow", line.get("text")));
                 q.put("candidates", candidates);
                 questions.add(q);
+                unknownLines++;
             } else {
                 row.put("itemName", item.get("name"));
                 for (String field : List.of("code", "variantName", "sourceRow", "sourceName", "sourceSheet", "reportedQuantities", "issues", "duplicateCount", "duplicateGroupId"))
                     row.put(field, copy(item.get(field)));
-                row.put("reportFreeQuantity", object(item.get("reportedQuantities"), "reportedQuantities").get("free"));
-                questions.add(sourceQuestion(draft, "identity", List.of(lineId),
-                        tr("check.unverifiedRow", item.get("sourceRow"))));
-                questions.add(sourceQuestion(draft, "unit", List.of(lineId),
-                        tr("check.unknownUnit")));
+                Object free = object(item.get("reportedQuantities"), "reportedQuantities").get("free");
+                row.put("reportFreeQuantity", free);
+                if (item.get("groupPath") instanceof List<?> path && !path.isEmpty()) {
+                    row.put("groupPath", copy(path));
+                    // Not a verified warehouse: the report group (owner / section) the row sits in.
+                    row.put("warehouseName", path.stream().limit(2).map(Object::toString).collect(java.util.stream.Collectors.joining(" / ")));
+                }
+                if (requested != null) {
+                    if (!(free instanceof Number number)) {
+                        row.put("status", "unknown_stock");
+                        unknownLines++;
+                    } else {
+                        // A negative or fractional report value never turns into extra stock.
+                        int available = (int) Math.max(0, Math.min(Integer.MAX_VALUE, Math.floor(number.doubleValue())));
+                        String key = item.get("itemId").toString();
+                        int balance = remaining.getOrDefault(key, available);
+                        int selected = Math.min(requested, balance);
+                        remaining.put(key, balance - selected);
+                        int shortage = requested - selected;
+                        row.put("availableQuantity", available);
+                        row.put("selectedQuantity", selected);
+                        row.put("shortageQuantity", shortage);
+                        selectedTotal += selected;
+                        shortageTotal += shortage;
+                        if (shortage == 0) row.put("status", "approx_ready");
+                        else {
+                            boolean acknowledged = accepted.contains(lineId);
+                            row.put("status", acknowledged ? "approx_shortage_accepted" : "approx_shortage");
+                            if (!acknowledged) {
+                                Map<String, Object> q = question(draft, "shortage", List.of(lineId),
+                                        tr("check.shortage", shortage, line.get("text")));
+                                q.put("requested", requested);
+                                q.put("selectedQuantity", selected);
+                                q.put("shortageQuantity", shortage);
+                                q.put("warehouses", List.of());
+                                questions.add(q);
+                            }
+                        }
+                    }
+                }
             }
             if (requested == null) {
                 if (item != null) row.put("status", "needs_quantity");
                 questions.add(question(draft, "quantity", List.of(lineId), tr("check.requestedQuantity", line.get("text"))));
+                unknownLines++;
             }
         }
         if (results.isEmpty()) questions.add(question(draft, "quantity", List.of(), tr("check.emptyLines")));
         result.put("lines", results);
         result.put("questions", questions);
-        result.put("complete", false);
+        result.put("complete", questions.isEmpty());
+        result.put("approximate", true);
         result.put("availabilityVerified", false);
         result.put("reservationPerformed", false);
-        result.put("totals", map("requested", requestedTotal, "selectedQuantity", null, "shortageQuantity", null, "unknownLines", results.size()));
+        result.put("totals", map("requested", requestedTotal, "selectedQuantity", selectedTotal,
+                "shortageQuantity", shortageTotal, "unknownLines", unknownLines));
         result.put("warnings", List.of(
                 tr("check.referenceOnly"),
                 tr("check.reportedQuantities"),

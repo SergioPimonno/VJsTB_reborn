@@ -56,3 +56,16 @@ VERSIONING.md
 NOVALCT_EXPORT.md
 *_NOTES.md
 AVE_ToolBox-*.zip
+
+# Копии индекса и скиллов для Codex, его служебные worktree и конфиг (локально, как и CLAUDE.md)
+AGENTS.md
+.agents/
+.codex/
+
+# Рабочие журналы/видео проверок и выгрузки по конкретным проектам и компаниям (каталоги оборудования, ТЗ) — не в репозиторий
+.work-zoom-review/
+outputs/
+
+# Python
+__pycache__/
+*.pyc

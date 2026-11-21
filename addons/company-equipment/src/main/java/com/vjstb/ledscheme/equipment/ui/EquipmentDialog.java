@@ -404,6 +404,8 @@ public final class EquipmentDialog extends JDialog {
         if (candidates.isEmpty()) { message(tr("ui.noMatches")); return Map.of(); }
         Choice[] options = candidates.stream().map(item -> new Choice(item,
                 itemTitle(item) + (text(item, "code").isBlank() ? "" : " [" + text(item, "code") + "]")
+                        + (item.get("groupPath") instanceof List<?> path && !path.isEmpty()
+                                ? " ‹" + path.stream().skip(Math.max(0, path.size() - 2)).map(Object::toString).collect(java.util.stream.Collectors.joining(" / ")) + "›" : "")
                         + (item.get("sourceRow") == null ? "" : tr("ui.sourceBalance", text(item, "sourceSheet"),
                                 text(item, "sourceRow"), quantity(map(item.get("reportedQuantities")).get("free"))))))
                 .toArray(Choice[]::new);
@@ -412,6 +414,8 @@ public final class EquipmentDialog extends JDialog {
         Runnable refreshDetails = () -> {
             Map<String, Object> item = ((Choice) selected.getSelectedItem()).value;
             StringBuilder description = new StringBuilder();
+            if (item.get("groupPath") instanceof List<?> path && !path.isEmpty())
+                description.append(tr("ui.groupPath", path.stream().map(Object::toString).collect(java.util.stream.Collectors.joining(" / ")))).append('\n');
             if (item.get("sourceRow") != null) {
                 Map<String, Object> reported = map(item.get("reportedQuantities"));
                 description.append(tr("ui.catalogueDetails", text(item, "sourceName"), text(item, "sourceSheet"),

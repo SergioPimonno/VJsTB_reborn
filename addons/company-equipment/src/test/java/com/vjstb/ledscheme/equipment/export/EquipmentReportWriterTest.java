@@ -86,13 +86,13 @@ class EquipmentReportWriterTest {
             assertEquals(-2.5, demand.getRow(1).getCell(11).getNumericCellValue());
             assertEquals(-1, demand.getRow(1).getCell(8).getNumericCellValue());
             assertEquals("неизвестно", demand.getRow(2).getCell(11).getStringCellValue());
-            assertEquals("Не проверена", demand.getRow(1).getCell(12).getStringCellValue());
-            assertEquals("Каталог", demand.getRow(1).getCell(14).getStringCellValue());
-            assertEquals(8, demand.getRow(1).getCell(15).getNumericCellValue());
-            assertEquals(12, demand.getRow(2).getCell(15).getNumericCellValue());
-            assertTrue(demand.getRow(0).getCell(16).getStringCellValue().contains("не ID 1С"));
-            assertEquals("local-file-row-a", demand.getRow(1).getCell(16).getStringCellValue());
-            assertEquals("local-file-row-b", demand.getRow(2).getCell(16).getStringCellValue());
+            assertEquals("неизвестно", demand.getRow(1).getCell(12).getStringCellValue());
+            assertEquals("Каталог", demand.getRow(1).getCell(15).getStringCellValue());
+            assertEquals(8, demand.getRow(1).getCell(16).getNumericCellValue());
+            assertEquals(12, demand.getRow(2).getCell(16).getNumericCellValue());
+            assertTrue(demand.getRow(0).getCell(17).getStringCellValue().contains("не ID 1С"));
+            assertEquals("local-file-row-a", demand.getRow(1).getCell(17).getStringCellValue());
+            assertEquals("local-file-row-b", demand.getRow(2).getCell(17).getStringCellValue());
             assertEquals("Не определена", workbook.getSheet("Нехватка").getRow(1).getCell(0).getStringCellValue());
             var sources = workbook.getSheet("Связи позиций");
             assertEquals("неизвестно", sources.getRow(1).getCell(11).getStringCellValue());
@@ -103,6 +103,31 @@ class EquipmentReportWriterTest {
             assertEquals("2026-11-17T15:42:00Z", summary.getRow(10).getCell(1).getStringCellValue());
             assertEquals("Нет", workbook.getSheet("Требует уточнения").getRow(1).getCell(4).getStringCellValue());
             assertEquals("Импортировать подтверждённый снимок из 1С", workbook.getSheet("Требует уточнения").getRow(1).getCell(5).getStringCellValue());
+        }
+    }
+
+    @Test void approximateCatalogueExportListsShortageAndKeepsLongSourceListsWhole() throws Exception {
+        List<String> ids = new java.util.ArrayList<>();
+        for (int i = 0; i < 1000; i++) ids.add("00000000-0000-0000-0000-" + String.format("%012d", i));
+        Map<String, Object> line = catalogueLine("big", 5, "local-file-row-a", 8,
+                object("total", 3, "free", 3));
+        line.put("selectedQuantity", 3); line.put("shortageQuantity", 2); line.put("status", "approx_shortage");
+        line.put("sourceIds", ids);
+        Map<String, Object> checked = object("mode", "catalogue", "identityKind", "file_row", "profileId", "P",
+                "baseId", "b", "snapshotId", "s", "source", object("name", "f.xlsx", "sha256", "ab", "sheet", "S"),
+                "draftId", "d", "draftRevision", 1, "lines", List.of(line), "questions", List.of());
+        Path output = temporary.resolve("approx.xlsx");
+        EquipmentReportWriter.write(output, checked);
+        try (var workbook = WorkbookFactory.create(output.toFile(), null, true)) {
+            var demand = workbook.getSheet("Потребность");
+            assertEquals(3, demand.getRow(1).getCell(12).getNumericCellValue());
+            assertEquals(2, demand.getRow(1).getCell(13).getNumericCellValue());
+            var shortage = workbook.getSheet("Нехватка");
+            assertEquals(2, shortage.getRow(1).getCell(2).getNumericCellValue());
+            assertEquals(5, shortage.getRow(1).getCell(3).getNumericCellValue());
+            var moved = workbook.getSheet("Источники строк");
+            assertEquals(ids.size(), moved.getLastRowNum());
+            assertTrue(workbook.getSheet("Связи позиций").getRow(1).getCell(4).getStringCellValue().length() < 1000);
         }
     }
 

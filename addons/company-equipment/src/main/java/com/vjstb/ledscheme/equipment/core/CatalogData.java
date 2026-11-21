@@ -61,7 +61,8 @@ final class CatalogData {
                     || item.get("characteristicId") != null || item.get("unit") != null || item.get("active") != null
                     || !array(item.get("stocks"), "stocks").isEmpty())
                 fail("invalid_catalogue", tr("catalog.unverifiedRow"));
-            Map<String, Object> input = map("sourceRow", row, "article", item.get("code"), "name", item.get("name"));
+            Map<String, Object> input = map("sourceRow", row, "article", item.get("code"), "name", item.get("name"),
+                    "path", item.get("groupPath"));
             input.putAll(object(item.get("reportedQuantities"), "reportedQuantities"));
             inputRows.add(input);
         }
@@ -94,6 +95,7 @@ final class CatalogData {
             if (!rowNumbers.add(number)) fail("invalid_catalogue", tr("catalog.duplicateRow", number));
             String name = sourceText(row.get("name"), number, "catalog.nameField");
             String article = sourceText(row.get("article"), number, "catalog.articleField");
+            List<String> groupPath = groupPath(row.get("path"), number);
             Map<String, Object> quantities = new java.util.LinkedHashMap<>();
             for (String field : FIELDS) quantities.put(field, reportedNumber(row.get(field), number, field));
             String duplicateKey = duplicateKey(article, name);
@@ -110,7 +112,7 @@ final class CatalogData {
             items.add(map("itemId", rowId(source, number), "identityKind", "file_row", "characteristicId", null,
                     "code", article, "name", name, "variantName", null, "unit", null, "active", null,
                     "sourceRow", number, "sourceName", source.get("name"), "sourceSheet", source.get("sheet"),
-                    "reportedQuantities", quantities, "stocks", List.of(), "issues", issues));
+                    "groupPath", groupPath, "reportedQuantities", quantities, "stocks", List.of(), "issues", issues));
         }
         for (Map<String, Object> item : items) {
             String key = duplicateKey((String) item.get("code"), (String) item.get("name"));
@@ -123,6 +125,21 @@ final class CatalogData {
             } else item.put("duplicateGroupId", null);
         }
         return items;
+    }
+
+    /** Ancestor group names from the report tree (owner / section / ...); null when the file had no tree. */
+    private static List<String> groupPath(Object value, int row) {
+        if (value == null) return null;
+        List<Object> parts = array(value, "path");
+        if (parts.size() > 16) fail("invalid_catalogue", tr("validation.sourceText", tr("catalog.nameField", row)));
+        List<String> path = new ArrayList<>();
+        for (Object part : parts) {
+            String text = part instanceof String s ? s : "";
+            if (text.isBlank() || text.length() > 4000)
+                fail("invalid_catalogue", tr("validation.sourceText", tr("catalog.nameField", row)));
+            path.add(text.strip());
+        }
+        return path.isEmpty() ? null : path;
     }
 
     private static String duplicateKey(String article, String name) {

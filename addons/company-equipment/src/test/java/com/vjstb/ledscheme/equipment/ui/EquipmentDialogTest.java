@@ -69,14 +69,13 @@ class EquipmentDialogTest {
                 Map<String, Object> checked = dialog.checkForTest();
                 assertEquals(false, checked.get("complete")); assertEquals(false, checked.get("availabilityVerified"));
                 Map<String, Object> line = rows(checked.get("lines")).get(0);
-                assertEquals(3, integer(line.get("requested"))); assertNull(line.get("selectedQuantity")); assertNull(line.get("shortageQuantity"));
-                assertTrue(dialog.statusForTest().contains("доступность не проверена"));
+                assertEquals(3, integer(line.get("requested"))); assertEquals(true, checked.get("approximate"));
+                // The negative report balance (-2) is never turned into stock: nothing is picked, all 3 are short.
+                assertEquals(0, integer(line.get("selectedQuantity"))); assertEquals(3, integer(line.get("shortageQuantity")));
+                assertTrue(dialog.statusForTest().contains("ориентировочно"));
                 assertFalse(dialog.warehousesForTest().isEnabled());
                 List<Map<String, Object>> questions = rows(checked.get("questions"));
-                int missing = -1;
-                for (int i = 0; i < questions.size(); i++) if ("source_context".equals(questions.get(i).get("type"))) missing = i;
-                assertTrue(missing >= 0); dialog.questionsForTest().setSelectedIndex(missing);
-                assertFalse(findButton(dialog, "Ответить на выбранный вопрос").isEnabled());
+                assertTrue(questions.stream().anyMatch(q -> "shortage".equals(q.get("type")) && !Boolean.FALSE.equals(q.get("resolvable"))));
             });
             // Mimic an engineer-confirmed model choice through the shared API,
             // then edit that selected row in the real table. Clearing its old

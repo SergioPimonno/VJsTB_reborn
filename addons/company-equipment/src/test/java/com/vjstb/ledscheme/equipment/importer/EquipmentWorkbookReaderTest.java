@@ -47,6 +47,31 @@ class EquipmentWorkbookReaderTest {
         assertEquals(BigDecimal.ZERO, rows.get(3).get("total"));
     }
 
+    @Test void indentedRowsGetAncestorGroupsAndFlatFilesGetNoTree() throws Exception {
+        Path tree = temporary.resolve("tree.xlsx");
+        try (var workbook = new XSSFWorkbook()) {
+            Sheet sheet = table(workbook);
+            String[][] rows = {{"Оборудование", "0"}, {"1. Владелец", "0"}, {"Видео", "1"}, {"Панель", "2"}, {"Видео СКЛАД 2", "1"}, {"Панель", "2"}};
+            for (int i = 0; i < rows.length; i++) {
+                Row row = sheet.createRow(i + 1);
+                var cell = row.createCell(1); cell.setCellValue(rows[i][0]);
+                var style = workbook.createCellStyle(); style.setIndention(Short.parseShort(rows[i][1])); cell.setCellStyle(style);
+                row.createCell(7).setCellValue(i);
+            }
+            try (var out = Files.newOutputStream(tree)) { workbook.write(out); }
+        }
+        List<Map<String, Object>> parsed = rows(EquipmentWorkbookReader.read(tree, "t").get("rows"));
+        assertNull(parsed.get(1).get("path"), "a depth-0 row replaces its depth-0 sibling and has no ancestors");
+        assertEquals(List.of("1. Владелец", "Видео"), parsed.get(3).get("path"));
+        assertEquals(List.of("1. Владелец", "Видео СКЛАД 2"), parsed.get(5).get("path"));
+        Path flat = temporary.resolve("flat.xlsx");
+        try (var workbook = new XSSFWorkbook()) {
+            Row row = table(workbook).createRow(1); row.createCell(1).setCellValue("Модель"); row.createCell(7).setCellValue(1);
+            try (var out = Files.newOutputStream(flat)) { workbook.write(out); }
+        }
+        assertNull(rows(EquipmentWorkbookReader.read(flat, "t").get("rows")).get(0).get("path"));
+    }
+
     @Test void rejectsFormulaInsteadOfEvaluatingCachedOrExternalValues() throws Exception {
         Path file = temporary.resolve("formula.xlsx");
         try (var workbook = new XSSFWorkbook()) {

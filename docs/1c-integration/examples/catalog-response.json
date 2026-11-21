@@ -1,0 +1,48 @@
+{
+  "apiVersion": "1.0",
+  "baseId": "8c7e3620-9f65-4b85-b4c7-13977550c211",
+  "baseName": "AVE_TB — демонстрационная тестовая база",
+  "snapshotAt": "2026-11-17T12:00:00Z",
+  "demoData": true,
+  "warehouses": [
+    {
+      "warehouseId": "d79504e5-46f3-40e0-9037-c460bd53a668",
+      "name": "Учебный склад",
+      "active": true
+    }
+  ],
+  "items": [
+    {
+      "itemId": "11111111-1111-4111-8111-111111111111",
+      "characteristicId": null,
+      "name": "NovaStar MCTRL4K",
+      "variantName": null,
+      "unit": "pcs",
+      "active": true
+    },
+    {
+      "itemId": "22222222-2222-4222-8222-222222222222",
+      "characteristicId": null,
+      "name": "Кабель EtherCON — EtherCON",
+      "variantName": "20 м",
+      "unit": "pcs",
+      "active": true
+    },
+    {
+      "itemId": "33333333-3333-4333-8333-333333333333",
+      "characteristicId": null,
+      "name": "Панель 75 дюймов — учебная модель",
+      "variantName": null,
+      "unit": "pcs",
+      "active": true
+    },
+    {
+      "itemId": "44444444-4444-4444-8444-444444444444",
+      "characteristicId": null,
+      "name": "Кабель EtherCON — EtherCON",
+      "variantName": "10 м",
+      "unit": "pcs",
+      "active": true
+    }
+  ]
+}

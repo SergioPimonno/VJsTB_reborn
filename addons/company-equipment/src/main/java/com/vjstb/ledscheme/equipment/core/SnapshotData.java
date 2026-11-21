@@ -162,9 +162,12 @@ final class SnapshotData {
 
     static Map<String, Object> exact(Map<String, Object> snapshot, String text) {
         String wanted = normalized(text);
-        List<Map<String, Object>> matches = items(snapshot).stream().filter(i -> Boolean.TRUE.equals(i.get("active")))
-                .filter(i -> normalized(i.get("name").toString()).equals(wanted)
-                        || normalized(i.get("name") + " " + value(i.get("variantName"))).equals(wanted)
+        boolean catalogue = isCatalogue(snapshot);
+        // Report rows have no activity flag; the match still has to be unique, so duplicate labels stay a question.
+        List<Map<String, Object>> matches = items(snapshot).stream()
+                .filter(i -> catalogue || Boolean.TRUE.equals(i.get("active")))
+                .filter(i -> i.get("name") != null && (normalized(i.get("name").toString()).equals(wanted)
+                        || normalized(i.get("name") + " " + value(i.get("variantName"))).equals(wanted))
                         || i.get("code") != null && normalized(i.get("code").toString()).equals(wanted)).toList();
         return matches.size() == 1 ? matches.get(0) : null;
     }

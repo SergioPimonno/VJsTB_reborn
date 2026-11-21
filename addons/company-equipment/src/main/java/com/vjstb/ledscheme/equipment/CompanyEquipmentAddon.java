@@ -196,6 +196,8 @@ public final class CompanyEquipmentAddon implements AveAddon {
         Map<String, Object> row = schema(List.of("sourceRow", "article", "name", "total", "repair", "onHand", "inUse", "reserved", "free"),
                 "sourceRow", object("type", "integer", "minimum", 1, "maximum", 1_048_576),
                 "article", nullableString(), "name", nullableString(),
+                "path", object("type", List.of("array", "null"), "maxItems", 16, "items", object("type", "string"),
+                        "description", tr("api.field.groupPath")),
                 "total", reportedNumber(), "repair", reportedNumber(), "onHand", reportedNumber(),
                 "inUse", reportedNumber(), "reserved", reportedNumber(), "free", reportedNumber());
         return schema(List.of("mutationId", "profileId", "source", "rows"), "mutationId", string(),

@@ -63,36 +63,91 @@ class CatalogueImportTest {
         assertEquals(2, EquipmentService.maps(question.get("candidates")).size());
     }
 
-    @Test void explicitRowChoiceWorksWithoutInventingActivityOrAvailability() {
+    @Test void exactNameIsAutoSelectedAndCoverageIsApproximateFromReportedFreeBalance() {
         var service = service();
         var metadata = service.call("equipment.catalog.import", input(List.of(row(2, "A", "Synthetic device", 100))));
-        var draft = create(service, metadata, line(null, null));
-        var choice = search(service, metadata, "Synthetic device").get(0);
-        draft = resolve(service, draft, question(check(service, draft), "choose_item"), map("itemId", choice.get("itemId"), "quantity", 4));
+        var draft = create(service, metadata, line(null, 4));
+        assertNotNull(lines(draft).get(0).get("itemId"), "a unique literal name match is taken for the draft");
         var check = check(service, draft);
         var row = lines(check).get(0);
-        assertFalse((Boolean) check.get("complete"));
+        assertTrue((Boolean) check.get("complete"));
+        assertEquals(true, check.get("approximate"));
         assertFalse((Boolean) check.get("availabilityVerified"));
         assertFalse((Boolean) check.get("reservationPerformed"));
-        assertEquals("reference_only", row.get("status"));
+        assertEquals("approx_ready", row.get("status"));
         assertEquals(4, row.get("requested"));
         assertEquals(100, row.get("reportFreeQuantity"));
-        for (String key : List.of("selectedQuantity", "shortageQuantity", "availableQuantity", "stockQuantity", "warehouseId")) assertNull(row.get(key), key);
-        assertNull(object(check.get("totals"), "totals").get("selectedQuantity"));
-        for (String type : List.of("source_context", "warehouse", "identity", "unit")) {
-            var q = question(check, type);
-            assertEquals(false, q.get("resolvable"));
-            assertEquals("import_verified_snapshot", q.get("requiredAction"));
-        }
+        assertEquals(100, row.get("availableQuantity"));
+        assertEquals(4, row.get("selectedQuantity"));
+        assertEquals(0, row.get("shortageQuantity"));
+        assertNull(row.get("warehouseId"));
+        assertEquals(4L, ((Number) object(check.get("totals"), "totals").get("selectedQuantity")).longValue());
+        assertTrue(EquipmentService.maps(check.get("questions")).isEmpty(), "no blocking source questions remain");
     }
 
-    @Test void cannotAcknowledgeMissingSourceContextAsVerifiedAvailability() {
+    @Test void reportGroupPathSurvivesRestartAndShowsAsPlaceInCheck() {
+        var service = service();
+        var withPath = row(2, "A", "Synthetic device", 5);
+        withPath.put("path", List.of("1. Owner", "Video SKLAD 2", "Panels"));
+        var metadata = service.call("equipment.catalog.import", input(List.of(withPath, row(3, "B", "Flat device", 1))));
+        var draft = create(service, metadata, line(null, 2));
+        var restarted = new EquipmentService(directory);
+        var row = lines(check(restarted, draft)).get(0);
+        assertEquals(List.of("1. Owner", "Video SKLAD 2", "Panels"), row.get("groupPath"));
+        assertEquals("1. Owner / Video SKLAD 2", row.get("warehouseName"));
+        assertNull(row.get("warehouseId"), "a report group is not a verified warehouse");
+        var flat = create(restarted, metadata, lineText("Flat device", null, 1));
+        assertNull(lines(check(restarted, flat)).get(0).get("groupPath"));
+        var bad = row(4, "C", "Bad", 1);
+        bad.put("path", List.of(" "));
+        assertCode("invalid_catalogue", () -> service.call("equipment.catalog.import", input(List.of(bad))));
+    }
+
+    @Test void articleMatchAndExplicitChoiceBothWork() {
+        var service = service();
+        var metadata = service.call("equipment.catalog.import", input(List.of(row(2, "ART-1", "Long catalogue name", 5))));
+        var byArticle = create(service, metadata, lineText("ART-1", null, 1));
+        assertNotNull(lines(byArticle).get(0).get("itemId"));
+        var manual = create(service, metadata, lineText("Something unrelated", null, null));
+        assertNull(lines(manual).get(0).get("itemId"));
+        var choice = search(service, metadata, "Long catalogue").get(0);
+        manual = resolve(service, manual, question(check(service, manual), "choose_item"), map("itemId", choice.get("itemId"), "quantity", 7));
+        var row = lines(check(service, manual)).get(0);
+        assertEquals(5, row.get("selectedQuantity"));
+        assertEquals(2, row.get("shortageQuantity"));
+    }
+
+    @Test void sharedBalanceNegativeAndUnknownFreeStayHonest() {
+        var service = service();
+        var rows = new java.util.ArrayList<>(List.of(row(2, "A", "Pool", 5), row(3, "B", "Negative", -3)));
+        var unknown = row(4, "C", "Unknown", 0);
+        unknown.put("free", null);
+        rows.add(unknown);
+        var metadata = service.call("equipment.catalog.import", input(rows));
+        var draft = service.call("equipment.draft.create", mutation(map("snapshotId", metadata.get("snapshotId"), "lines", List.of(
+                map("lineId", "p1", "text", "Pool", "quantity", 3, "unit", "pcs"),
+                map("lineId", "p2", "text", "Pool", "quantity", 4, "unit", "pcs"),
+                map("lineId", "n", "text", "Negative", "quantity", 2, "unit", "pcs"),
+                map("lineId", "u", "text", "Unknown", "quantity", 2, "unit", "pcs")))));
+        var out = lines(check(service, draft));
+        assertEquals(3, out.get(0).get("selectedQuantity"));
+        assertEquals(2, out.get(1).get("selectedQuantity"), "one pool of 5 is shared, not counted twice");
+        assertEquals(2, out.get(1).get("shortageQuantity"));
+        assertEquals(0, out.get(2).get("selectedQuantity"));
+        assertEquals(-3, out.get(2).get("reportFreeQuantity"), "the raw negative value stays visible");
+        assertEquals("unknown_stock", out.get(3).get("status"));
+        assertNull(out.get(3).get("selectedQuantity"));
+    }
+
+    @Test void shortageCanBeAcceptedWithoutVerifiedSource() {
         var service = service();
         var metadata = service.call("equipment.catalog.import", input(List.of(row(2, "A", "Synthetic device", 3))));
-        var draft = create(service, metadata, line(search(service, metadata, "").get(0).get("itemId"), 2));
-        var q = question(check(service, draft), "source_context");
-        assertCode("source_data_required", () -> resolve(service, draft, q, map("acceptShortage", true)));
-        assertEquals(draft.get("draftRevision"), service.call("equipment.draft.get", map("draftId", draft.get("draftId"))).get("draftRevision"));
+        var draft = create(service, metadata, line(null, 5));
+        var q = question(check(service, draft), "shortage");
+        draft = resolve(service, draft, q, map("acceptShortage", true));
+        var check = check(service, draft);
+        assertEquals("approx_shortage_accepted", lines(check).get(0).get("status"));
+        assertTrue((Boolean) check.get("complete"));
     }
 
     @Test void repeatedSourceRowAndNonnumericCellsRejectImportWithoutPartialState() {
@@ -124,7 +179,7 @@ class CatalogueImportTest {
         var itemId = search(service, metadata, "").get(0).get("itemId");
         var create = mutation(map("snapshotId", metadata.get("snapshotId"), "lines", List.of(line(itemId, 2)), "rememberMapping", true, "confirmedByEngineer", true));
         assertCode("unverified_identity", () -> service.call("equipment.draft.create", create));
-        var draft = create(service, metadata, line(null, 2));
+        var draft = create(service, metadata, lineText("Something unrelated", null, 2));
         var q = question(check(service, draft), "choose_item");
         assertCode("unverified_identity", () -> resolve(service, draft, q, map("itemId", itemId, "rememberMapping", true)));
         assertNull(lines(service.call("equipment.draft.get", map("draftId", draft.get("draftId")))).get(0).get("itemId"));
@@ -182,6 +237,9 @@ class CatalogueImportTest {
     }
     private static Map<String, Object> line(Object item, Integer quantity) {
         return map("lineId", "one", "text", "Synthetic device", "quantity", quantity, "unit", "pcs", "itemId", item, "sourceKey", "synthetic:key", "sourceIds", List.of("synthetic:source"));
+    }
+    private static Map<String, Object> lineText(String text, Object item, Integer quantity) {
+        return map("lineId", "one", "text", text, "quantity", quantity, "unit", "pcs", "itemId", item, "sourceKey", "synthetic:key", "sourceIds", List.of("synthetic:source"));
     }
     private static Map<String, Object> create(EquipmentService service, Map<String, Object> metadata, Map<String, Object> line) {
         return service.call("equipment.draft.create", mutation(map("snapshotId", metadata.get("snapshotId"), "lines", List.of(line))));

@@ -52,6 +52,9 @@ public final class EquipmentValues {
             case "needs_warehouse" -> tr("status.needsWarehouse");
             case "unknown_stock" -> tr("status.unknownStock");
             case "reference_only" -> tr("status.referenceOnly");
+            case "approx_ready" -> tr("status.approxReady");
+            case "approx_shortage" -> tr("status.approxShortage");
+            case "approx_shortage_accepted" -> tr("status.approxAccepted");
             default -> text(status);
         };
     }

@@ -60,12 +60,14 @@ SNAP="$PREV/$STAMP-$HEAD_SHA"
 if [ -f "$JAR" ]; then
   mkdir -p "$SNAP"
   cp "$JAR" "$SNAP/led-scheme-test.jar"
+  # Optional packages are versioned with the host snapshot for a usable rollback.
+  if [ -d "$TESTBUILD/addons" ]; then cp -R "$TESTBUILD/addons" "$SNAP/addons"; fi
   git diff HEAD > "$SNAP/uncommitted.patch" || true
   git ls-files --others --exclude-standard > "$SNAP/untracked.txt" || true
   # новые (untracked) исходники копируем целиком — в diff HEAD их нет
   while IFS= read -r f; do
     case "$f" in
-      src/*|app/src/*|core/src/*|tools/*|*.md|*.html) mkdir -p "$SNAP/untracked/$(dirname "$f")"; cp "$f" "$SNAP/untracked/$f" ;;
+      src/*|app/src/*|core/src/*|tools/*|addons/*|*.md|*.html) mkdir -p "$SNAP/untracked/$(dirname "$f")"; cp "$f" "$SNAP/untracked/$f" ;;
     esac
   done < "$SNAP/untracked.txt"
   printf '%s | HEAD %s | предыдущий билд ПЕРЕД правкой: %s\n' "$STAMP" "$HEAD_SHA" "$DESC" >> "$PREV/INDEX.md"

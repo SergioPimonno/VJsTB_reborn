@@ -103,10 +103,11 @@ public final class EquipmentReportWriter {
                 tr("report.warehouseId"), tr("report.sources"), tr("report.total"), tr("report.repair"), tr("report.unavailable"), tr("report.busy"), tr("report.allocated"));
 
         Map<String, Group> groups = new LinkedHashMap<>();
+        List<String[]> overflow = new ArrayList<>();
         for (Map<String, Object> line : rows(checked.get("lines"))) {
             add(sources, line.get("lineId"), line.get("text"), line.get("requested"), line.get("selectedQuantity"),
                     line.get("shortageQuantity"), line.get("availableQuantity"), statusTitle(line.get("status")),
-                    line.get("itemId"), line.get("characteristicId"), line.get("warehouseId"), join(line.get("sourceIds")),
+                    line.get("itemId"), line.get("characteristicId"), line.get("warehouseId"), idsCell(overflow, line),
                     line.get("stockQuantity"), line.get("repairQuantity"), line.get("unavailableQuantity"),
                     line.get("busyQuantity"), line.get("projectAllocatedQuantity"));
             if (line.get("selectedQuantity") instanceof Number && line.get("shortageQuantity") instanceof Number) {
@@ -126,6 +127,7 @@ public final class EquipmentReportWriter {
         for (Map<String, Object> question : rows(checked.get("questions"))) {
             add(questions, question.get("message"), question.get("type"), join(question.get("lineIds")), question.get("questionId"));
         }
+        overflowSheet(workbook, heading, overflow);
         formatSheets(workbook);
     }
 
@@ -158,25 +160,40 @@ public final class EquipmentReportWriter {
         Sheet demand = sheet(workbook, heading, tr("report.demand"), tr("report.demandLineId"), tr("report.originalDemand"),
                 tr("report.requested"), tr("report.demandUnit"), tr("report.article"), tr("report.sourceItem"), tr("report.sourceTotal"),
                 tr("report.sourceRepair"), tr("report.sourceOnHand"), tr("report.sourceInUse"), tr("report.sourceReserved"),
-                tr("report.sourceFree"), tr("report.projectAvailability"), tr("report.sourceFile"), tr("report.sourceSheet"),
-                tr("report.sourceRow"), tr("report.localRowId"), tr("report.demandStatus"));
-        Sheet shortage = sheet(workbook, heading, tr("status.shortage"), tr("report.result"), tr("report.reason"));
-        add(shortage, tr("report.undetermined"), tr("report.shortageNeedsData"));
+                tr("report.sourceFree"), tr("report.picked"), tr("status.shortage"), tr("report.sourceFile"), tr("report.sourceSheet"),
+                tr("report.sourceRow"), tr("report.localRowId"), tr("report.demandStatus"), tr("report.groupPath"));
+        Sheet shortage = sheet(workbook, heading, tr("status.shortage"), tr("report.itemCode"), tr("report.item"),
+                tr("report.shortBy"), tr("report.fullDemand"), tr("report.picked"), tr("report.lines"));
+        // The same report row can be requested by several lines: its free balance is one pool.
+        Map<String, Group> shortages = new LinkedHashMap<>();
+        boolean anyNumbers = false;
+        for (Map<String, Object> line : rows(checked.get("lines"))) {
+            if (!(line.get("selectedQuantity") instanceof Number) || !(line.get("shortageQuantity") instanceof Number)) continue;
+            anyNumbers = true;
+            shortages.computeIfAbsent(text(line, "itemId"), ignored -> new Group(line)).add(line);
+        }
+        for (Group group : shortages.values()) {
+            if (group.shortage > 0) add(shortage, group.example.get("code"), group.example.get("itemName"), group.shortage,
+                    group.requested, group.selected, String.join("; ", group.lineIds));
+        }
+        if (!anyNumbers) add(shortage, tr("report.undetermined"), tr("report.shortageNeedsData"));
         Sheet questions = sheet(workbook, heading, tr("report.questions"), tr("report.question"), tr("report.reason"), tr("report.lines"),
                 tr("report.questionId"), tr("report.resolvable"), tr("report.requiredAction"));
         Sheet sources = sheet(workbook, heading, tr("report.itemLinks"), tr("report.demandLineId"), tr("report.originalDemand"),
                 tr("report.requested"), tr("report.sourceKey"), tr("report.sources"), tr("report.localRowId"),
                 tr("report.sourceFile"), tr("report.sourceSheet"), tr("report.sourceRow"), tr("report.verifiedIdentity"), tr("report.sourceUnit"),
                 tr("report.warehousePicked"), tr("status.shortage"), tr("report.projectAvailability"));
+        List<String[]> overflow = new ArrayList<>();
         for (Map<String, Object> line : rows(checked.get("lines"))) {
             Map<String, Object> reported = map(line.get("reportedQuantities"));
             add(demand, line.get("lineId"), line.get("text"), line.get("requested"), line.get("unit"),
                     line.get("code"), line.get("itemName"), reported.get("total"), reported.get("repair"),
                     reported.get("onHand"), reported.get("inUse"), reported.get("reserved"), reported.get("free"),
-                    tr("report.unchecked"), line.get("sourceName"), line.get("sourceSheet"), line.get("sourceRow"),
-                    line.get("itemId"), statusTitle(line.get("status")));
+                    line.get("selectedQuantity"), line.get("shortageQuantity"), line.get("sourceName"), line.get("sourceSheet"), line.get("sourceRow"),
+                    line.get("itemId"), statusTitle(line.get("status")),
+                    line.get("groupPath") instanceof List<?> path ? join(path.stream().map(Object::toString).collect(java.util.stream.Collectors.joining(" / "))) : null);
             add(sources, line.get("lineId"), line.get("text"), line.get("requested"), line.get("sourceKey"),
-                    join(line.get("sourceIds")), line.get("itemId"), line.get("sourceName"), line.get("sourceSheet"),
+                    idsCell(overflow, line), line.get("itemId"), line.get("sourceName"), line.get("sourceSheet"),
                     line.get("sourceRow"), tr("report.unconfirmed"), null, null, null, tr("report.unchecked"));
         }
         for (Map<String, Object> question : rows(checked.get("questions"))) {
@@ -185,6 +202,24 @@ public final class EquipmentReportWriter {
                     "import_verified_snapshot".equals(question.get("requiredAction"))
                             ? tr("report.importVerified") : question.get("requiredAction"));
         }
+        overflowSheet(workbook, heading, overflow);
+    }
+
+    /** Excel cells hold 32767 characters; a long list of source UUIDs moves to its own sheet instead of being cut. */
+    private static final int CELL_LIMIT = 30_000;
+
+    private static String idsCell(List<String[]> overflow, Map<String, Object> line) {
+        String joined = join(line.get("sourceIds"));
+        if (joined.length() <= CELL_LIMIT) return joined;
+        List<?> ids = (List<?>) line.get("sourceIds");
+        for (Object id : ids) overflow.add(new String[] {text(line, "lineId"), text(id)});
+        return tr("report.sourcesMoved", ids.size());
+    }
+
+    private static void overflowSheet(Workbook workbook, CellStyle heading, List<String[]> overflow) {
+        if (overflow.isEmpty()) return;
+        Sheet sheet = sheet(workbook, heading, tr("report.sourceIdsSheet"), tr("report.lineId"), tr("report.sourceId"));
+        for (String[] pair : overflow) add(sheet, pair[0], pair[1]);
     }
 
     private static void formatSheets(Workbook workbook) {
