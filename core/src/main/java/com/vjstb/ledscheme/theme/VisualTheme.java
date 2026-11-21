@@ -8,11 +8,19 @@ public record VisualTheme(int version, String name, Map<String,String> colors, L
                           Navigation navigation, Map<String,Control> controls, String shell,
                           Map<String,PanelOption> panelOptions, Workspace workspace, String corners,
                           Map<String,ElementPlacement> elements, String backdrop, List<String> cabinetMenu, List<String> stages, String workflow,
-                          List<InspectorLayer> inspectors, String density, List<Instrument> instruments) {
+                          List<InspectorLayer> inspectors, String density, List<Instrument> instruments,
+                          com.vjstb.ledscheme.net.NetNode net) {
+    public VisualTheme(int version, String name, Map<String,String> colors, List<ThemeWindow> windows,
+                       Navigation navigation, Map<String,Control> controls, String shell, Map<String,PanelOption> panelOptions,
+                       Workspace workspace, String corners, Map<String,ElementPlacement> elements,
+                       String backdrop, List<String> cabinetMenu, List<String> stages, String workflow,
+                       List<InspectorLayer> inspectors, String density, List<Instrument> instruments) {
+        this(version,name,colors,windows,navigation,controls,shell,panelOptions,workspace,corners,elements,backdrop,cabinetMenu,stages,workflow,inspectors,density,instruments,null);
+    }
     public VisualTheme(int version, String name, Map<String,String> colors, List<ThemeWindow> windows,
                        Navigation navigation, Map<String,Control> controls, String shell, Map<String,PanelOption> panelOptions,
                        Workspace workspace, String corners, Map<String,ElementPlacement> elements) {
-        this(version,name,colors,windows,navigation,controls,shell,panelOptions,workspace,corners,elements,null,null,null,null,null,null,null);
+        this(version,name,colors,windows,navigation,controls,shell,panelOptions,workspace,corners,elements,null,null,null,null,null,null,null,null);
     }
     public VisualTheme(int version, String name, Map<String,String> colors, List<ThemeWindow> windows,
                        Navigation navigation, Map<String,Control> controls, String shell,

@@ -238,6 +238,12 @@ public class MainMenuBar extends JMenuBar {
         JMenuItem themeLibrary = new JMenuItem(UiText.get("themeLibrary","browser"));
         themeLibrary.addActionListener(e -> new ThemeBrowser(owner,settings,id -> {}).setVisible(true));
         menu.add(themeLibrary);
+        if (com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.THEME_DESIGNER)) {
+            JMenuItem browserDesigner = new JMenuItem(UiText.get("netStudio", "menu"));
+            browserDesigner.setToolTipText(UiText.get("netStudio", "menu.tip"));
+            browserDesigner.addActionListener(e -> BrowserDesigner.open(owner));
+            menu.add(browserDesigner);
+        }
 
         if (theme != null && !theme.windows().isEmpty()) {
             menu.add(ThemeWindowDialog.createMenu(owner, theme.windows()));

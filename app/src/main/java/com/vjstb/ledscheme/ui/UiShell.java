@@ -20,6 +20,12 @@ public interface UiShell {
         /** Верхняя полоса окна (справа уже стоят «Отменить», «Руководство»). */
         JPanel topBar();
 
+        /** Собственное действие окна по имени ({@code shortcuts}); {@code null}, если такого нет. Нужно оболочке из сети, чтобы кнопки верхней полосы были её узлами. */
+        default Runnable action(String name) { return null; }
+
+        /** Контекстное меню окна по имени ({@code undo.history}) в точке {@code (x, y)} компонента. */
+        default void popup(String name, java.awt.Component invoker, int x, int y) { }
+
         /** Нижняя полоса окна (строка состояния уже внизу). */
         JPanel southBar();
 

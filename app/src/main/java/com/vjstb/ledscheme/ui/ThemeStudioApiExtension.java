@@ -123,6 +123,58 @@ public final class ThemeStudioApiExtension implements ApiExtension {
                         .bool("select", "Выбрать для следующего запуска, по умолчанию false", false).build()).ownUndo()
                 .handler((ctx, p) -> ThemeStudioApi.save(p.path("overwrite").asBoolean(false), p.path("select").asBoolean(false))));
 
+        r.register(ApiOperation.op("theme.net.start", ApiScope.WRITE).title("Начать правку сети интерфейса")
+                .description("Начинает редактор сети (узлы row/column/button/slot…) на текущем черновике: из сети черновика, из "
+                        + "шаблона classic (классическое окно из узлов) или пустой blank. Если черновика нет, начинает пустой. "
+                        + "Ответ: root (дерево узлов), selection (путь выбранного узла от корня), problem (первая проблема или "
+                        + "null), canUndo, canRedo, dirty, draftFollows. Состав типов и свойств — theme.catalog, раздел net.")
+                .params(ApiJson.object().enumString("template", "classic | blank; без него — сеть из черновика (или classic)", false,
+                        "classic", "blank").build()).ownUndo()
+                .handler((ctx, p) -> ThemeStudioNet.start(ApiJson.optText(p, "template"))));
+
+        r.register(ApiOperation.op("theme.net.get", ApiScope.READ).title("Сеть интерфейса")
+                .description("Текущее состояние редактора сети: root, selection, problem, canUndo, canRedo, dirty, draftFollows. "
+                        + "409 no_net, если сеть не начата.")
+                .params(ApiJson.noParams()).handler((ctx, p) -> ThemeStudioNet.get()));
+
+        r.register(ApiOperation.op("theme.net.edit", ApiScope.WRITE).title("Правка сети интерфейса")
+                .description("Одна правка сети, ответ как у theme.net.get. action: select {path}; add {type, parent?} — в выбранный "
+                        + "контейнер или рядом; remove/duplicate/move {delta}/wrap {type} — над выбранным узлом (или path); "
+                        + "set {kind: param|bind|style|id, name, value} — value=null снимает свойство; undo; redo; load {node}. "
+                        + "path — индексы детей от корня, [] — корень. Правка свободна: если сеть стала некорректной, она "
+                        + "сохраняется, problem говорит почему, а черновик темы остаётся на последней корректной сети "
+                        + "(draftFollows=false).")
+.params(netEditSchema()).ownUndo()
+                .handler((ctx, p) -> ThemeStudioNet.edit(p)));
+
+        r.register(ApiOperation.op("theme.net.verify", ApiScope.READ).title("Проверка работоспособности сети")
+                .description("Проверяет, что интерфейс из сети делает всё, что делал прежний. part=check (по умолчанию, быстро): "
+                        + "coverage — каждая функция прежнего окна (этапы, команды): в теме / только в меню окна / недоступна; "
+                        + "functionScenarios — именованные сценарии работы, достижимы ли их функции; issues — проблемы "
+                        + "структуры, данных и контраста цветов. part=run (секунды): ещё scenarios — нажатия по настоящей "
+                        + "сети на временном проекте (этапы, команды, запись значений с отменой, полосы экранов, выбор "
+                        + "экрана, сравнение с «Классическим») и perf — замеры построения и обновления с порогами. Проект и "
+                        + "настройки пользователя не затрагиваются.")
+                .params(ApiJson.object().enumString("part", "check | run", false, "check", "run").build())
+                // clicks through the network on the Swing thread itself and takes seconds: run off the API thread
+                .handler((ctx, p) -> {
+                    String part = ApiJson.optText(p, "part");
+                    return (ApiWork) () -> ThemeStudioNet.verify(part);
+                }));
+
+        r.register(ApiOperation.op("theme.net.preview", ApiScope.READ).title("Макет сети интерфейса")
+                .description("Рисует сеть приложением (тем же построителем, что строит окно) с образцами данных и заглушками "
+                        + "вместо панелей. Ответ: mimeType, width, height, data (PNG base64) и boxes — положение каждого узла в "
+                        + "картинке: path, x, y, w, h, type, id. По боксам страница выбирает узел кликом и обводит выбранный.")
+                .params(ApiJson.object().integer("width", "Ширина, 320..3000, по умолчанию 1192", false)
+                        .integer("height", "Высота, 240..3000, по умолчанию 760", false)
+                        .string("stage", "Этап в макете (значение ui.stage): setup | power | signal | masks | scene3d | output | libraries; по умолчанию setup", false).build())
+                .handler((ctx, p) -> {
+                    int w = p.path("width").asInt(1192), h = p.path("height").asInt(760);
+                    if (w < 320 || w > 3000 || h < 240 || h > 3000) throw ApiException.badRequest("width 320..3000, height 240..3000");
+                    return ThemeStudioNet.preview(w, h, ApiJson.optText(p, "stage"));
+                }));
+
         r.register(ApiOperation.op("theme.preview", ApiScope.READ).title("Снимок окна с темой")
                 .description("PNG главного окна приложения (около 1192×760), отрисованного с темой в отдельном процессе, "
                         + "включая плавающие палитры: для сравнения с эталоном. Тема — из черновика (по умолчанию), либо "
@@ -140,6 +192,18 @@ public final class ThemeStudioApiExtension implements ApiExtension {
                     var task = ThemeStudioApi.preview(ApiJson.optText(p, "id"), text, ApiJson.optText(p, "stage"));
                     return (ApiWork) () -> encode(task.call());
                 }));
+    }
+
+    private static ObjectNode netEditSchema() {
+        ObjectNode schema = ApiJson.object().string("action", "select | add | remove | duplicate | move | wrap | set | undo | redo | load", true)
+                .array("path", "Путь узла от корня", false, ApiJson.MAPPER.createObjectNode().put("type", "integer"))
+                .array("parent", "Путь контейнера для add", false, ApiJson.MAPPER.createObjectNode().put("type", "integer"))
+                .string("type", "Тип узла для add/wrap", false).integer("delta", "Сдвиг для move", false)
+                .string("kind", "param | bind | style | id для set", false).string("name", "Имя свойства для set", false)
+                .object("node", "Сеть целиком для load", false, themeSchema()).build();
+        schema.with("properties").putObject("value").put("description",
+                "Значение для set: строка, число или true/false; null или отсутствие снимает свойство");
+        return schema;
     }
 
     private static ObjectNode themeSchema() {

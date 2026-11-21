@@ -752,6 +752,11 @@ POST /api/v1/ops/{name}      — вызов операции
 | `theme.draft.patch` | write | `ops[]` — `{op: set\|remove\|merge, path: JSON Pointer, value}`; атомарно, после правок тема проходит проверку формата. |
 | `theme.draft.undo` / `reset` | write | Отмена `steps` правок (до 50) и возврат к исходному. |
 | `theme.draft.apply` | write | Открывает черновик в отдельном окне предпросмотра без перезапуска (`stage`, `close`). |
+| `theme.net.start` | write | Начинает правку сети интерфейса (`template`: `classic` \| `blank`; без него — сеть черновика). Ответ: `root`, `selection`, `problem`, `canUndo`, `canRedo`, `dirty`, `draftFollows`. |
+| `theme.net.get` | read | Состояние редактора сети; `409 no_net`, если не начата. |
+| `theme.net.edit` | write | Одна правка сети: `select`, `add {type}`, `remove`, `duplicate`, `move {delta}`, `wrap {type}`, `set {kind: param\|bind\|style\|id, name, value}`, `undo`, `redo`, `load {node}`. Некорректная сеть сохраняется, `problem` называет причину, черновик остаётся на последней корректной. |
+| `theme.net.preview` | read | PNG макета сети с образцами данных и рамки каждого узла (`path`, `x`, `y`, `w`, `h`, `type`, `id`); `width`, `height`, `stage`. |
+| `theme.net.verify` | read | Проверка работоспособности: `part=check` — покрытие функций прежнего окна, проблемы структуры и контраста; `part=run` — ещё нажатия по сети на временном проекте и замеры. Данные пользователя не затрагиваются. |
 | `theme.draft.save` | write | Сохраняет в библиотеку (`overwrite`, `select` → `restartRequired`). |
 | `theme.preview` | read | PNG окна приложения с темой (`id`, `json`/`theme` либо черновик; `stage`): HTTP `ApiImage`, MCP — изображение. |
 | `theme.import`, `theme.select`, `theme.reset` | write | Установка, выбор и сброс темы на следующий запуск, `restartRequired: true`. `theme.select` принимает `{"id":"…"}` либо `{"id":null}` для оформления профиля; сброс сохраняет библиотеку. |

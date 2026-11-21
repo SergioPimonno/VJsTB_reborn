@@ -44,6 +44,7 @@ public final class HttpApiServer {
     private final ApiSettings settings;
     private final Supplier<ObjectNode> capabilities;
     private final McpHandler mcp;
+    private final DesignerSessions designer = new DesignerSessions();
     private HttpServer server;
     private ExecutorService executor;
 
@@ -65,6 +66,7 @@ public final class HttpApiServer {
         }
         HttpServer s = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 32);
         s.createContext("/api/v1/", this::handle);
+        s.createContext("/designer", this::handleDesigner);
         executor = Executors.newFixedThreadPool(4, r -> {
             Thread t = new Thread(r, "external-api-http");
             t.setDaemon(true);
@@ -91,6 +93,98 @@ public final class HttpApiServer {
     /** Фактический порт (после {@code start(0)}); не запущен — {@code -1}. */
     public synchronized int port() {
         return server == null ? -1 : server.getAddress().getPort();
+    }
+
+    /** Session of the browser designer; the application opens it and puts its secret in the page address. */
+    public DesignerSessions designer() {
+        return designer;
+    }
+
+    // ---- browser designer ----
+
+    private static final java.util.Map<String, String> TYPES = java.util.Map.of(".html", "text/html; charset=utf-8",
+            ".svg", "image/svg+xml", ".json", "application/json; charset=utf-8", ".js", "text/javascript; charset=utf-8",
+            ".css", "text/css; charset=utf-8");
+
+    /**
+     * The designer page and its calls. The page and icons are public files with no data in them; calls need the session
+     * secret in {@code X-Designer-Token}, must come from the page itself (the {@code Origin} is this server), and are
+     * limited to {@link DesignerSessions#ALLOWED}. Everything else of the API keeps refusing browsers.
+     */
+    private void handleDesigner(HttpExchange ex) throws IOException {
+        try {
+            String path = ex.getRequestURI().getPath();
+            String method = ex.getRequestMethod().toUpperCase(Locale.ROOT);
+            try {
+                checkLocalHost(ex);
+                if (method.equals("GET") && (path.equals("/designer") || path.equals("/designer/"))) {
+                    sendResource(ex, "/designer/index.html", ".html");
+                } else if (method.equals("GET") && path.startsWith("/designer/icons/")) {
+                    String name = path.substring("/designer/icons/".length());
+                    if (!name.matches("[a-z0-9][a-z0-9-]{0,60}\\.(svg|json)")) throw new ApiException(404, "not_found", "Нет такого файла");
+                    sendResource(ex, "/icons/lucide/" + name, name.substring(name.lastIndexOf('.')));
+                } else if (method.equals("POST") && path.startsWith("/designer/api/")) {
+                    checkSamePage(ex);
+                    if (!designer.accept(ex.getRequestHeaders().getFirst("X-Designer-Token"))) {
+                        throw new ApiException(401, "unauthorized", "Сеанс конструктора закончился: откройте его из меню приложения заново");
+                    }
+                    String name = path.substring("/designer/api/".length());
+                    if (!DesignerSessions.ALLOWED.contains(name)) {
+                        throw new ApiException(403, "not_allowed", "Конструктору эта операция недоступна: " + name);
+                    }
+                    JsonNode body = readBody(ex);
+                    ApiRuntime.Result r = runtime.invoke(DesignerSessions.CALLER, name, body.get("params"), null);
+                    ObjectNode n = ApiJson.MAPPER.createObjectNode();
+                    n.put("ok", true);
+                    n.set("result", ApiJson.MAPPER.valueToTree(r.result()));
+                    n.put("revision", r.revision());
+                    send(ex, 200, n);
+                } else {
+                    throw new ApiException(404, "not_found", method + " " + path + " — нет такого пути");
+                }
+            } catch (ApiException e) {
+                sendError(ex, e.status(), e.code(), e.getMessage(), e.details());
+            } catch (RuntimeException e) {
+                sendError(ex, 500, "internal_error", e.toString());
+            }
+        } finally {
+            ex.close();
+        }
+    }
+
+    private static void checkLocalHost(HttpExchange ex) {
+        String host = ex.getRequestHeaders().getFirst("Host");
+        if (host == null || !isLocalHost(host)) {
+            throw new ApiException(403, "bad_host", "Принимаются только запросы на 127.0.0.1/localhost");
+        }
+    }
+
+    /** A call must come from the designer page served by this very server, not from some other site. */
+    private static void checkSamePage(HttpExchange ex) {
+        String origin = ex.getRequestHeaders().getFirst("Origin");
+        String host = ex.getRequestHeaders().getFirst("Host");
+        if (origin == null || host == null || !origin.equalsIgnoreCase("http://" + host.trim())) {
+            throw new ApiException(403, "browser_origin", "Вызовы принимаются только со страницы конструктора");
+        }
+    }
+
+    private void sendResource(HttpExchange ex, String resource, String extension) throws IOException {
+        byte[] bytes;
+        try (InputStream in = HttpApiServer.class.getResourceAsStream(resource)) {
+            if (in == null) throw new ApiException(404, "not_found", "Нет такого файла");
+            bytes = in.readAllBytes();
+        }
+        ex.getResponseHeaders().set("Content-Type", TYPES.getOrDefault(extension, "application/octet-stream"));
+        ex.getResponseHeaders().set("Cache-Control", "no-store");
+        ex.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+        // the page talks only to this server and runs no foreign code
+        ex.getResponseHeaders().set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                + "script-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'");
+        ex.getResponseHeaders().set("Referrer-Policy", "no-referrer");
+        ex.sendResponseHeaders(200, bytes.length);
+        try (OutputStream out = ex.getResponseBody()) {
+            out.write(bytes);
+        }
     }
 
     // ---- обработка ----

@@ -161,6 +161,15 @@ public final class ExternalApi {
         }
     }
 
+    /**
+     * Opens a new browser-designer session and returns the page address with its secret in the fragment, or {@code null}
+     * when the API is not running. The previous session ends.
+     */
+    public String openDesigner() {
+        if (!server.isRunning()) return null;
+        return "http://127.0.0.1:" + port() + "/designer/#t=" + server.designer().open();
+    }
+
     public String baseUrl() {
         return "http://127.0.0.1:" + port() + "/api/v1/";
     }

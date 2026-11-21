@@ -2,7 +2,9 @@ package com.vjstb.ledscheme;
 
 import com.formdev.flatlaf.FlatLaf;
 import com.vjstb.ledscheme.i18n.UiText;
+import com.vjstb.ledscheme.startup.StartupProgress;
 import com.vjstb.ledscheme.ui.ShellTheme;
+import com.vjstb.ledscheme.ui.StartupSplash;
 import com.vjstb.ledscheme.ui.StartupTheme;
 import com.vjstb.ledscheme.ui.UiShellKind;
 import com.vjstb.ledscheme.service.AppModel;
@@ -44,14 +46,25 @@ public class App {
         startupLog.installUncaughtHandler();
         startupLog.writeEnvironment();
         SwingUtilities.invokeLater(() -> {
+            StartupSplash splash = null;
             try {
                 SettingsManager settings = new SettingsManager(new SettingsStore());
                 UiText.initialize(settings.getSettings().getInterfaceLanguage());
                 java.util.Locale.setDefault(java.util.Locale.Category.DISPLAY, UiText.locale());
                 javax.swing.JComponent.setDefaultLocale(UiText.locale());
                 UIManager.getDefaults().setDefaultLocale(UiText.locale());
-                startUi(startupLog, settings);
+                if (!studio) {
+                    StartupProgress.start(new java.io.File(AppPaths.dataDir(), "startup-calibration.json").toPath());
+                    StartupProgress.enter("settings", UiText.get("splash", "readingSettings"));
+                    try {
+                        splash = new StartupSplash();
+                    } catch (RuntimeException unavailable) {
+                        startupLog.writeThrowable("Не удалось показать заставку", unavailable);
+                    }
+                }
+                startUi(startupLog, splash, settings);
             } catch (Throwable ex) {
+                if (splash != null) splash.close();
                 // Throwable, а не RuntimeException: сбой загрузки нативной
                 // библиотеки/класса (UnsatisfiedLinkError, NoClassDefFoundError) — это
                 // Error, а именно такие ошибки типичны для «не запускается на другой
@@ -68,11 +81,12 @@ public class App {
         });
     }
 
-    private static void startUi(StartupLog startupLog, SettingsManager settings) {
+    private static void startUi(StartupLog startupLog, StartupSplash splash, SettingsManager settings) {
         // Настройки читаются ДО выбора L&F — стиль оформления (Тёмная/Светлая/
         // Darcula/IntelliJ, см. ui.LafStyle) и шрифт персистентны по профилю,
         // больше не жёстко FlatDarkLaf при каждом запуске.
         UserProfile activeProfile = settings.activeProfile();
+        StartupProgress.enter("theme", UiText.get("splash", "applyingTheme"));
         LafStyle style = LafStyle.byId(activeProfile.getLafStyle());
         if (activeProfile.getFontFamily() != null) {
             FlatLaf.setPreferredFontFamily(activeProfile.getFontFamily());
@@ -103,6 +117,12 @@ public class App {
             // не критично — останется системная тема
         }
         Palette.applyTheme(style.isDark());
+        var startupTheme = StartupTheme.active();
+        if (startupTheme == null || startupTheme.net() == null) {
+            var progress = StartupProgress.current();
+            if (progress != null) progress.skip("bake");
+        }
+        StartupProgress.enter("workspace", UiText.get("application", "startup.projects"));
         WorkspaceStore store = new WorkspaceStore();
         AppModel model = new AppModel(store);
         Palette.applyProfile(settings.activeProfile());
@@ -113,13 +133,18 @@ public class App {
             Palette.applyImportedColors(StartupTheme.active().colors());
         }
         com.vjstb.ledscheme.ui.ThemeControls.install();
+        StartupProgress.enter("panels", UiText.get("application", "startup.modules"));
         MainFrame frame = new MainFrame(model, settings);
         if (System.getProperty("ave.studio.session") != null) {
             com.vjstb.ledscheme.ui.ThemeStudioSession.show(frame, model, settings);
             return;
         }
         com.vjstb.ledscheme.ui.ThemeStudioApiExtension.attach(frame, settings);
+        StartupProgress.enter("show", UiText.get("splash", "openingWindow"));
         frame.setVisible(true);
+        var progress = StartupProgress.current();
+        if (progress != null) progress.finish();
+        if (splash != null) splash.close();
         // Отметка «окно показано» — если в логе есть заголовок запуска, но нет этой
         // строки, значит старт оборвался до появления окна.
         startupLog.write("Главное окно показано");

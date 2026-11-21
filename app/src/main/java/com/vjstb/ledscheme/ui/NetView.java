@@ -1,0 +1,700 @@
+package com.vjstb.ledscheme.ui;
+
+import com.vjstb.ledscheme.i18n.UiText;
+import com.vjstb.ledscheme.net.NetExpr;
+import com.vjstb.ledscheme.net.NetNode;
+import com.vjstb.ledscheme.theme.ThemeParameter;
+import java.awt.CardLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JProgressBar;
+import javax.swing.JScrollPane;
+import javax.swing.JSeparator;
+import javax.swing.JSlider;
+import javax.swing.JSpinner;
+import javax.swing.JSplitPane;
+import javax.swing.JToggleButton;
+import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingUtilities;
+
+/**
+ * Turns an interface network ({@link NetNode}) into Swing components once ("baking"): every binding is wired to the
+ * {@link NetRuntime} paths it reads, so later changes update only those components. Values of the model are read and
+ * written through the parameter catalog by the {@link Host}.
+ */
+final class NetView {
+    interface Host {
+        /** Runs a command id of the application ({@code stage:power}, {@code undo}, …). */
+        void run(String command);
+
+        /** Component of a slot ({@code stage:setup}, {@code topbar}, {@code status}); never {@code null}. */
+        Component slot(String ref);
+
+        /** Items of a collection a {@code repeat} iterates over ({@code ui.stages}, {@code scene.screens}). */
+        List<Map<String, Object>> collection(String name);
+
+        /** Catalog value {@code id}, or {@code null} when it is unknown. */
+        default ThemeParameter parameter(String id) {
+            return null;
+        }
+
+        /** Reads a catalog value for {@code context} ({@code null}: the shared selection, or {@code screen:<id>}). */
+        default Object read(String param, String context) {
+            return null;
+        }
+
+        /** Writes a catalog value with the application's own command; {@code false} if it was refused. */
+        default boolean write(String param, String context, Object value) {
+            return false;
+        }
+
+        /** Makes the screen the current one, as a click on it in the tree does. */
+        default void select(String screenId) {
+        }
+
+        /** Opens a named context menu ({@code undo.history}, {@code quick.unpin}) at the position. */
+        default void popup(String name, Component invoker, int x, int y, Map<String, Object> item) {
+        }
+    }
+
+    private final NetRuntime runtime;
+    private final Host host;
+    private final Map<String, String> palette;
+    /** Which component shows which node (design mode: click to select, highlight the selection). */
+    private final java.util.IdentityHashMap<NetNode, Component> shown = new java.util.IdentityHashMap<>();
+    /** Number of components created; baking tests compare it with the node count. */
+    private int built;
+    /** Where the subscriptions of the node being built go, so a rebuilt repeat can drop them. */
+    private List<Runnable> scope;
+
+    NetView(NetRuntime runtime, Host host, Map<String, String> palette) {
+        this.runtime = runtime;
+        this.host = host;
+        this.palette = palette;
+    }
+
+    /** Client property of every built component: the {@link NetNode} it shows. */
+    static final String NODE = "ave.net.node";
+
+    /** The component built for the node (the first one when a repeat made several), or {@code null}. */
+    Component componentOf(NetNode node) {
+        return shown.get(node);
+    }
+
+    int built() {
+        return built;
+    }
+
+    JComponent root(NetNode node) {
+        Component c = build(node, Map.of());
+        if (c instanceof JComponent j) return j;
+        JPanel wrap = new JPanel(new java.awt.BorderLayout());
+        wrap.add(c);
+        return wrap;
+    }
+
+    private Function<String, Object> values(Map<String, Object> item) {
+        return path -> path.startsWith("item.") ? item.get(path.substring(5)) : runtime.get(path);
+    }
+
+    private void listen(List<String> paths, Runnable onChange) {
+        Runnable undo = runtime.subscribe(paths.stream().filter(p -> !p.startsWith("item.")).toList(), onChange);
+        if (scope != null) scope.add(undo);
+    }
+
+    private void pull(String key, java.util.function.Supplier<Object> reader) {
+        Runnable undo = runtime.pull(key, reader);
+        if (scope != null) scope.add(undo);
+    }
+
+    private Component build(NetNode n, Map<String, Object> item) {
+        built++;
+        JComponent c = switch (n.type()) {
+            case "row", "column" -> linear(n, n.type().equals("row"), item);
+            case "stack" -> stack(n, item);
+            case "split" -> split(n, item);
+            case "scroll" -> new JScrollPane(build(n.children().get(0), item));
+            case "tabs" -> tabs(n, item);
+            case "card" -> card(n, item);
+            case "repeat" -> repeat(n, item);
+            case "text" -> text(n, item);
+            case "button" -> button(n, item);
+            case "value" -> value(n, item);
+            case "field" -> field(n, item);
+            case "slider" -> slider(n, item);
+            case "toggle" -> toggle(n, item);
+            case "dropdown" -> dropdown(n, item);
+            case "bar" -> bar(n, item);
+            case "led" -> led(n, item);
+            case "divider" -> new JSeparator();
+            case "slot" -> slot(n);
+            default -> new JPanel();
+        };
+        style(n, c);
+        bindVisible(n, c, item);
+        c.putClientProperty(NODE, n);
+        shown.putIfAbsent(n, c);
+        return c;
+    }
+
+    private JComponent slot(NetNode n) {
+        Component c = host.slot(n.text("ref"));
+        if (c instanceof JComponent j) return j;
+        JPanel wrap = new JPanel(new java.awt.BorderLayout());
+        wrap.add(c);
+        return wrap;
+    }
+
+    // ---- layout ---------------------------------------------------------------------------------------------
+
+    private static void place(JPanel p, boolean row, String align, int gap, int index, NetNode hint, Component part) {
+        int grow = hint.integer("grow", 0), fixed = hint.integer("fixed", 0);
+        var c = new GridBagConstraints();
+        c.gridx = row ? index : 0;
+        c.gridy = row ? 0 : index;
+        c.insets = new Insets(row || index == 0 ? 0 : gap, row && index > 0 ? gap : 0, 0, 0);
+        if (row) { c.weightx = grow; c.weighty = 1; } else { c.weighty = grow; c.weightx = 1; }
+        boolean crossFill = align.equals("fill");
+        c.fill = grow > 0 ? GridBagConstraints.BOTH : crossFill
+                ? (row ? GridBagConstraints.VERTICAL : GridBagConstraints.HORIZONTAL) : GridBagConstraints.NONE;
+        c.anchor = switch (align) {
+            case "start" -> GridBagConstraints.NORTHWEST;
+            case "end" -> row ? GridBagConstraints.SOUTHWEST : GridBagConstraints.NORTHEAST;
+            default -> row ? GridBagConstraints.WEST : GridBagConstraints.NORTH;
+        };
+        if (fixed > 0) {
+            Dimension d = part.getPreferredSize();
+            part.setPreferredSize(row ? new Dimension(fixed, d.height) : new Dimension(d.width, fixed));
+        }
+        p.add(part, c);
+    }
+
+    private JComponent linear(NetNode n, boolean row, Map<String, Object> item) {
+        JPanel p = new JPanel(new GridBagLayout());
+        int gap = n.integer("gap", 0), pad = n.integer("padding", 0);
+        p.setBorder(BorderFactory.createEmptyBorder(pad, pad, pad, pad));
+        String align = n.text("align") == null ? "fill" : n.text("align");
+        int i = 0;
+        for (NetNode child : n.children()) place(p, row, align, gap, i++, child, build(child, item));
+        return p;
+    }
+
+    /** A list of the same template for every item of a collection; it is rebuilt when the collection changes. */
+    private JComponent repeat(NetNode n, Map<String, Object> item) {
+        String over = n.text("over");
+        boolean row = !"column".equals(n.text("axis"));
+        int gap = n.integer("gap", 0);
+        NetNode template = n.children().get(0);
+        JPanel p = new JPanel(new GridBagLayout());
+        List<Runnable> mine = new ArrayList<>();
+        List<Runnable> outer = scope;
+        Runnable fill = () -> {
+            mine.forEach(Runnable::run);
+            mine.clear();
+            p.removeAll();
+            List<Runnable> saved = scope;
+            scope = mine;
+            try {
+                int i = 0;
+                for (Map<String, Object> each : host.collection(over)) place(p, row, "fill", gap, i++, template, build(template, each));
+            } finally {
+                scope = saved;
+            }
+            p.revalidate();
+            p.repaint();
+        };
+        fill.run();
+        String key = "collection:" + over;
+        pull(key, () -> host.collection(over).stream().map(m -> m.get("id") + "|" + m.get("title")).toList());
+        listen(List.of(key), fill);
+        if (outer != null) outer.add(() -> mine.forEach(Runnable::run));
+        return p;
+    }
+
+    private JComponent stack(NetNode n, Map<String, Object> item) {
+        CardLayout layout = new CardLayout();
+        JPanel p = new JPanel(layout);
+        var keys = new ArrayList<String>();
+        for (int i = 0; i < n.children().size(); i++) {
+            NetNode child = n.children().get(i);
+            String key = child.id() != null ? child.id() : "#" + i;
+            keys.add(key);
+            p.add(build(child, item), key);
+        }
+        String show = expr(n, "show");
+        if (show != null) {
+            NetExpr expr = NetExpr.parse(show);
+            Runnable apply = () -> {
+                Object v = expr.eval(values(item));
+                if (v != null && keys.contains(String.valueOf(v))) layout.show(p, String.valueOf(v));
+            };
+            apply.run();
+            listen(expr.paths(), apply);
+        }
+        return p;
+    }
+
+    private JComponent split(NetNode n, Map<String, Object> item) {
+        boolean horizontal = !"vertical".equals(n.text("axis"));
+        JSplitPane s = new JSplitPane(horizontal ? JSplitPane.HORIZONTAL_SPLIT : JSplitPane.VERTICAL_SPLIT,
+                build(n.children().get(0), item), build(n.children().get(1), item));
+        double ratio = n.integer("ratio", 50) / 100.0;
+        s.setResizeWeight(ratio);
+        s.setContinuousLayout(true);
+        SwingUtilities.invokeLater(() -> s.setDividerLocation(ratio));
+        return s;
+    }
+
+    private JComponent tabs(NetNode n, Map<String, Object> item) {
+        int placement = switch (n.text("placement") == null ? "top" : n.text("placement")) {
+            case "left" -> javax.swing.JTabbedPane.LEFT;
+            case "bottom" -> javax.swing.JTabbedPane.BOTTOM;
+            case "right" -> javax.swing.JTabbedPane.RIGHT;
+            default -> javax.swing.JTabbedPane.TOP;
+        };
+        javax.swing.JTabbedPane tabs = new javax.swing.JTabbedPane(placement);
+        int i = 0;
+        for (NetNode child : n.children()) {
+            String title = child.text("title");
+            tabs.addTab(title == null ? "#" + (++i) : title, build(child, item));
+        }
+        return tabs;
+    }
+
+    private JComponent card(NetNode n, Map<String, Object> item) {
+        JPanel p = new JPanel(new java.awt.BorderLayout());
+        int pad = n.integer("padding", 6);
+        String heading = n.text("heading");
+        var inner = BorderFactory.createEmptyBorder(pad, pad, pad, pad);
+        p.setBorder(heading == null ? inner
+                : BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(heading), inner));
+        p.add(build(n.children().get(0), item));
+        return p;
+    }
+
+    // ---- text and buttons -----------------------------------------------------------------------------------
+
+    private JComponent text(NetNode n, Map<String, Object> item) {
+        JLabel label = new JLabel();
+        bindText(n, "text", item, label::setText);
+        return label;
+    }
+
+    private JComponent button(NetNode n, Map<String, Object> item) {
+        boolean toggle = Boolean.TRUE.equals(n.params().get("toggle"));
+        javax.swing.AbstractButton b = toggle ? new JToggleButton() : new JButton();
+        bindText(n, "label", item, b::setText);
+        bindText(n, "tip", item, b::setToolTipText);
+        b.setFocusPainted(false);
+        if (n.text("icon") != null) b.setIcon(ShellIcons.of(n.text("icon"), 16));
+        if (item.get("controlId") instanceof String id) b.putClientProperty(ThemeControls.ID, id);
+        Function<String, Object> values = values(item);
+        Runnable select = () -> { };
+        String selected = expr(n, "selected");
+        if (selected != null) {
+            NetExpr e = NetExpr.parse(selected);
+            select = () -> b.setSelected(e.test(values));
+            select.run();
+            listen(e.paths(), select);
+        }
+        String enabled = expr(n, "enabled");
+        if (enabled != null) {
+            NetExpr e = NetExpr.parse(enabled);
+            Runnable apply = () -> b.setEnabled(e.test(values));
+            apply.run();
+            listen(e.paths(), apply);
+        }
+        Runnable restore = select;
+        b.addActionListener(e -> {
+            String command = n.text("command");
+            String target = expr(n, "target"), run = expr(n, "run"), pick = expr(n, "select");
+            if (command == null && target != null) {
+                Object t = NetExpr.parse(target).eval(values);
+                if (t != null) command = "stage:" + t;
+            }
+            if (command == null && run != null) {
+                Object t = NetExpr.parse(run).eval(values);
+                if (t != null) command = String.valueOf(t);
+            }
+            if (pick != null) {
+                Object id = NetExpr.parse(pick).eval(values);
+                if (id != null) host.select(String.valueOf(id));
+            }
+            if (command != null) host.run(command);
+            restore.run(); // a toggle that is bound to state shows the state, not the click
+        });
+        if (n.text("menu") != null) {
+            b.addMouseListener(new MouseAdapter() {
+                @Override public void mousePressed(MouseEvent e) { popup(e); }
+                @Override public void mouseReleased(MouseEvent e) { popup(e); }
+
+                private void popup(MouseEvent e) {
+                    if (e.isPopupTrigger()) host.popup(n.text("menu"), b, e.getX(), e.getY(), item);
+                }
+            });
+        }
+        return b;
+    }
+
+    private static String expr(NetNode n, String key) {
+        return n.bind().get(key) != null ? n.bind().get(key) : n.text(key);
+    }
+
+    /** Sets a text parameter from a constant (with {@code {path}} placeholders) or from a binding. */
+    private void bindText(NetNode n, String key, Map<String, Object> item, Consumer<String> apply) {
+        Function<String, Object> values = values(item);
+        String bound = n.bind().get(key);
+        if (bound != null) {
+            NetExpr e = NetExpr.parse(bound);
+            Runnable run = () -> {
+                Object v = e.eval(values);
+                apply.accept(v == null ? "" : format(v));
+            };
+            run.run();
+            listen(e.paths(), run);
+            return;
+        }
+        String constant = n.text(key);
+        if (constant == null) return;
+        Runnable run = () -> apply.accept(NetExpr.interpolate(constant, p -> {
+            Object v = values.apply(p);
+            return v instanceof Number ? format(v) : v;
+        }));
+        run.run();
+        listen(NetExpr.placeholders(constant), run);
+    }
+
+    /** Whole numbers without decimals, others with one or two. */
+    static String format(Object v) {
+        if (v instanceof Number num) {
+            double d = num.doubleValue();
+            if (d == Math.rint(d) && Math.abs(d) < 1e12) return String.valueOf((long) d);
+            return String.format(Locale.ROOT, Math.abs(d) < 100 ? "%.2f" : "%.1f", d);
+        }
+        return String.valueOf(v);
+    }
+
+    private void bindVisible(NetNode n, JComponent c, Map<String, Object> item) {
+        String when = expr(n, "visibleWhen");
+        if (when == null) return;
+        NetExpr e = NetExpr.parse(when);
+        Runnable apply = () -> c.setVisible(e.test(values(item)));
+        apply.run();
+        listen(e.paths(), apply);
+    }
+
+    // ---- values of the model --------------------------------------------------------------------------------
+
+    /** Where a data node reads: the parameter and the object it follows ({@code of}), resolved against an item. */
+    private final class Source {
+        final String param;
+        final ThemeParameter parameter;
+        final String context;
+        final String key;
+
+        Source(NetNode n, Map<String, Object> item) {
+            param = n.text("param");
+            parameter = host.parameter(param);
+            String of = expr(n, "of");
+            String ctx = null;
+            if (of != null) {
+                Object id = NetExpr.parse(of).eval(values(item));
+                if (id != null) ctx = (parameter != null && parameter.scope() == ThemeParameter.Scope.SCENE ? "scene:" : "screen:") + id;
+            }
+            context = ctx;
+            key = "p." + param + "@" + (ctx == null ? "selection" : ctx);
+        }
+
+        Object value() {
+            return runtime.get(key);
+        }
+
+        boolean writable() {
+            return parameter != null && parameter.writable();
+        }
+
+        /** Calls {@code show} now and whenever the value changes. */
+        void watch(Runnable show) {
+            pull(key, () -> host.read(param, context));
+            listen(List.of(key), show);
+            show.run();
+        }
+
+        void write(Object v) {
+            host.write(param, context, v);
+        }
+
+        double min(double fallback) {
+            return parameter != null && parameter.min() != null ? parameter.min() : fallback;
+        }
+
+        double max(double fallback) {
+            return parameter != null && parameter.max() != null ? parameter.max() : fallback;
+        }
+    }
+
+    private static boolean english() {
+        return "en".equals(UiText.locale().getLanguage());
+    }
+
+    private JComponent value(NetNode n, Map<String, Object> item) {
+        JLabel label = new JLabel();
+        Source s = new Source(n, item);
+        String pattern = n.text("text") == null ? "{value}" : n.text("text");
+        s.watch(() -> {
+            Object v = s.value();
+            String shown = v == null ? "-" : v instanceof Boolean b ? (b ? "✓" : "–") : format(v);
+            if (v != null && s.parameter != null && s.parameter.type() == ThemeParameter.Type.ENUM
+                    && s.parameter.choice(String.valueOf(v)) != null) {
+                var c = s.parameter.choice(String.valueOf(v));
+                shown = english() ? c.label().en() : c.label().ru();
+            }
+            String unit = s.parameter == null || s.parameter.unit() == null ? "" : s.parameter.unit();
+            String name = s.parameter == null ? s.param : s.parameter.label(english());
+            label.setText(pattern.replace("{value}", shown).replace("{unit}", unit).replace("{name}", name).trim());
+        });
+        return label;
+    }
+
+    private JComponent field(NetNode n, Map<String, Object> item) {
+        Source s = new Source(n, item);
+        boolean whole = s.parameter != null && s.parameter.integer();
+        double step = s.parameter != null && s.parameter.step() != null ? s.parameter.step() : whole ? 1 : 0.1;
+        SpinnerNumberModel model = whole
+                ? new SpinnerNumberModel(0, (int) Math.round(s.min(Integer.MIN_VALUE)), (int) Math.round(s.max(Integer.MAX_VALUE)),
+                        (int) Math.max(1, step))
+                : new SpinnerNumberModel(0d, s.min(-1e9), s.max(1e9), step);
+        JSpinner spinner = new JSpinner(model);
+        boolean[] syncing = {false};
+        s.watch(() -> {
+            if (!(s.value() instanceof Number num)) {
+                spinner.setEnabled(false);
+                return;
+            }
+            spinner.setEnabled(s.writable());
+            syncing[0] = true;
+            try {
+                model.setValue(whole ? (Object) (int) Math.round(num.doubleValue()) : (Object) num.doubleValue());
+            } finally {
+                syncing[0] = false;
+            }
+        });
+        spinner.addChangeListener(e -> {
+            if (!syncing[0] && model.getNumber() != null) s.write(model.getNumber().doubleValue());
+        });
+        return spinner;
+    }
+
+    private JComponent slider(NetNode n, Map<String, Object> item) {
+        Source s = new Source(n, item);
+        double min = s.min(0), max = s.max(100);
+        JSlider slider = new JSlider(0, 1000, 0);
+        boolean[] syncing = {false};
+        s.watch(() -> {
+            if (!(s.value() instanceof Number num)) {
+                slider.setEnabled(false);
+                return;
+            }
+            slider.setEnabled(s.writable());
+            if (slider.getValueIsAdjusting()) return; // do not fight the user's hand
+            syncing[0] = true;
+            try {
+                slider.setValue((int) Math.round((num.doubleValue() - min) / (max - min) * 1000));
+            } finally {
+                syncing[0] = false;
+            }
+        });
+        // one gesture is one undo step: write when the hand lets go, not on every pixel
+        slider.addChangeListener(e -> {
+            if (syncing[0] || slider.getValueIsAdjusting()) return;
+            s.write(min + slider.getValue() / 1000.0 * (max - min));
+        });
+        return slider;
+    }
+
+    private JComponent toggle(NetNode n, Map<String, Object> item) {
+        Source s = new Source(n, item);
+        JCheckBox box = new JCheckBox(n.text("label") == null ? "" : n.text("label"));
+        boolean[] syncing = {false};
+        s.watch(() -> {
+            box.setEnabled(s.value() instanceof Boolean && s.writable());
+            if (s.value() instanceof Boolean on) {
+                syncing[0] = true;
+                try {
+                    box.setSelected(on);
+                } finally {
+                    syncing[0] = false;
+                }
+            }
+        });
+        box.addActionListener(e -> {
+            if (!syncing[0]) s.write(box.isSelected());
+        });
+        return box;
+    }
+
+    private JComponent dropdown(NetNode n, Map<String, Object> item) {
+        Source s = new Source(n, item);
+        var choices = s.parameter == null ? List.<ThemeParameter.Choice>of() : s.parameter.choices();
+        JComboBox<String> box = new JComboBox<>(choices.stream().map(c -> english() ? c.label().en() : c.label().ru())
+                .toArray(String[]::new));
+        boolean[] syncing = {false};
+        s.watch(() -> {
+            box.setEnabled(s.writable() && s.value() != null);
+            for (int i = 0; i < choices.size(); i++) {
+                if (choices.get(i).id().equals(String.valueOf(s.value()))) {
+                    syncing[0] = true;
+                    try {
+                        box.setSelectedIndex(i);
+                    } finally {
+                        syncing[0] = false;
+                    }
+                }
+            }
+        });
+        box.addActionListener(e -> {
+            if (!syncing[0] && box.getSelectedIndex() >= 0) s.write(choices.get(box.getSelectedIndex()).id());
+        });
+        return box;
+    }
+
+    private JComponent bar(NetNode n, Map<String, Object> item) {
+        Source s = new Source(n, item);
+        double min = n.params().get("min") instanceof Number m ? m.doubleValue() : s.min(0);
+        double max = n.params().get("max") instanceof Number m ? m.doubleValue() : s.max(100);
+        JProgressBar bar = new JProgressBar(0, 1000);
+        bar.setBorderPainted(false);
+        bar.setPreferredSize(new Dimension(60, 6));
+        s.watch(() -> {
+            if (s.value() instanceof Number num && max > min) {
+                bar.setValue((int) Math.round(Math.clamp((num.doubleValue() - min) / (max - min), 0, 1) * 1000));
+            } else {
+                bar.setValue(0);
+            }
+        });
+        return bar;
+    }
+
+    private JComponent led(NetNode n, Map<String, Object> item) {
+        String tone = n.text("tone") == null ? "ok" : n.text("tone");
+        Color on = switch (tone) {
+            case "warn" -> new Color(0xE5A33D);
+            case "bad" -> new Color(0xEF6B6B);
+            case "accent" -> color("$accent") == null ? new Color(0x58A6FF) : color("$accent");
+            default -> new Color(0x4CC38A);
+        };
+        boolean[] lit = {false};
+        JComponent lamp = new JComponent() {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int d = Math.min(getWidth(), getHeight()) - 2;
+                int x = (getWidth() - d) / 2, y = (getHeight() - d) / 2;
+                if (lit[0]) {
+                    g2.setColor(new Color(on.getRed(), on.getGreen(), on.getBlue(), 70));
+                    g2.fillOval(x - 2, y - 2, d + 4, d + 4);
+                }
+                g2.setColor(lit[0] ? on : new Color(0x80808080, true));
+                g2.fillOval(x, y, d, d);
+                g2.dispose();
+            }
+        };
+        lamp.setPreferredSize(new Dimension(12, 12));
+        lamp.setOpaque(false);
+        NetExpr e = NetExpr.parse(expr(n, "on"));
+        Function<String, Object> values = values(item);
+        Runnable apply = () -> {
+            boolean now = e.test(values);
+            if (now != lit[0]) {
+                lit[0] = now;
+                lamp.repaint();
+            }
+        };
+        apply.run();
+        listen(e.paths(), apply);
+        lamp.putClientProperty("ave.net.lit", (java.util.function.BooleanSupplier) () -> lit[0]);
+        return lamp;
+    }
+
+    // ---- style ----------------------------------------------------------------------------------------------
+
+    private Color color(String token) {
+        String hex = token.startsWith("$") ? palette.get(token.substring(1)) : token;
+        return hex == null ? null : Color.decode(hex);
+    }
+
+    private void style(NetNode n, JComponent c) {
+        Map<String, Object> s = n.style();
+        if (s.isEmpty()) return;
+        if (s.get("bg") instanceof String t && color(t) != null) {
+            c.setOpaque(true);
+            c.setBackground(color(t));
+        }
+        if (s.get("fg") instanceof String t && color(t) != null) c.setForeground(color(t));
+        if (s.get("fontSize") instanceof Number || s.get("bold") instanceof Boolean) {
+            var f = c.getFont();
+            float size = s.get("fontSize") instanceof Number num ? num.floatValue() : f.getSize2D();
+            boolean bold = Boolean.TRUE.equals(s.get("bold"));
+            c.setFont(f.deriveFont(bold ? java.awt.Font.BOLD : f.getStyle(), size));
+        }
+        if (s.get("border") instanceof String t && color(t) != null) {
+            c.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(color(t)), c.getBorder()));
+        }
+        if (c instanceof javax.swing.AbstractButton) {
+            // FlatLaf understands these on buttons only; other nodes ignore them
+            var css = new StringBuilder();
+            if (s.get("radius") instanceof Number r) css.append("arc: ").append(r.intValue() * 2).append(';');
+            for (var k : List.of("hoverBg", "pressedBg", "selectedBg", "selectedFg")) {
+                if (s.get(k) instanceof String t && color(t) != null) {
+                    String key = switch (k) {
+                        case "hoverBg" -> "hoverBackground";
+                        case "pressedBg" -> "pressedBackground";
+                        case "selectedBg" -> "selectedBackground";
+                        default -> "selectedForeground";
+                    };
+                    css.append(key).append(": ").append(String.format("#%06X", color(t).getRGB() & 0xFFFFFF)).append(';');
+                }
+            }
+            if (css.length() > 0) c.putClientProperty("FlatLaf.style", css.toString());
+        }
+    }
+
+    /** Test helper: collects every component below {@code c}. */
+    static List<Component> flatten(Component c) {
+        var out = new ArrayList<Component>();
+        out.add(c);
+        if (c instanceof java.awt.Container k) for (Component child : k.getComponents()) out.addAll(flatten(child));
+        return out;
+    }
+
+    static Map<String, Object> item(String id, String title) {
+        var m = new HashMap<String, Object>();
+        m.put("id", id);
+        m.put("title", title);
+        m.put("controlId", "stage." + id);
+        return m;
+    }
+}

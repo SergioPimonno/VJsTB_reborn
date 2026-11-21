@@ -37,7 +37,7 @@ public final class ThemeStore {
         }
         if (root != null && root.has("shell")) {
             required.add("shell");
-            require(Set.of("classic","guide","workspaces").contains(root.path("shell").asText("")), "shell");
+            require(Set.of("classic","guide","workspaces","net").contains(root.path("shell").asText("")), "shell");
         }
         if (root != null && root.has("panelOptions")) {
             required.add("panelOptions");
@@ -104,6 +104,10 @@ public final class ThemeStore {
                                 || context.matches("(screen|scene):[A-Za-z0-9_-]{1,64}")), "property", "instruments");
             }
         }
+        if (root != null && root.has("net")) {
+            required.add("net");
+            com.vjstb.ledscheme.net.NetCodec.parse(root.get("net"));
+        }
         if (root != null && root.has("inspectors")) {
             required.add("inspectors");
             var layers = root.get("inspectors");
@@ -162,6 +166,11 @@ public final class ThemeStore {
             }
         }
         return JSON.treeToValue(root, VisualTheme.class);
+    }
+
+    /** A command a button may run: a palette action or any catalog command id. */
+    public static boolean validCommand(String id) {
+        return id != null && (ACTIONS.contains(id) || commandId(id));
     }
 
     private static boolean commandId(String id) {

@@ -1,0 +1,177 @@
+{
+  "type": "column",
+  "id": "window",
+  "children": [
+    {
+      "type": "row",
+      "id": "header",
+      "children": [
+        {
+          "type": "row",
+          "id": "stages",
+          "params": {
+            "grow": 1
+          },
+          "children": [
+            {
+              "type": "repeat",
+              "params": {
+                "over": "ui.stages",
+                "grow": 1,
+                "axis": "row"
+              },
+              "children": [
+                {
+                  "type": "button",
+                  "params": {
+                    "toggle": true,
+                    "grow": 1
+                  },
+                  "bind": {
+                    "label": "item.title",
+                    "target": "item.id",
+                    "selected": "ui.stage==item.id"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "row",
+          "id": "tools",
+          "params": {
+            "gap": 8,
+            "padding": 4,
+            "align": "center"
+          },
+          "children": [
+            {
+              "type": "repeat",
+              "id": "quick",
+              "params": {
+                "over": "app.quick",
+                "axis": "row",
+                "gap": 4
+              },
+              "children": [
+                {
+                  "type": "button",
+                  "params": {
+                    "run": "item.id",
+                    "menu": "quick.unpin"
+                  },
+                  "bind": {
+                    "label": "item.title"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "button",
+              "id": "undo",
+              "params": {
+                "command": "app:undo",
+                "menu": "undo.history"
+              },
+              "bind": {
+                "label": "text.undo",
+                "tip": "tip.undo"
+              }
+            },
+            {
+              "type": "button",
+              "id": "guide",
+              "params": {
+                "command": "app:guide"
+              },
+              "bind": {
+                "label": "text.guide",
+                "tip": "tip.guide"
+              }
+            },
+            {
+              "type": "button",
+              "id": "shortcuts",
+              "params": {
+                "command": "app:shortcuts"
+              },
+              "bind": {
+                "label": "text.shortcuts",
+                "tip": "tip.shortcuts"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "stack",
+      "id": "content",
+      "params": {
+        "grow": 1
+      },
+      "bind": {
+        "show": "ui.stage"
+      },
+      "children": [
+        {
+          "type": "slot",
+          "id": "setup",
+          "params": {
+            "ref": "stage:setup"
+          }
+        },
+        {
+          "type": "slot",
+          "id": "power",
+          "params": {
+            "ref": "stage:power"
+          }
+        },
+        {
+          "type": "slot",
+          "id": "signal",
+          "params": {
+            "ref": "stage:signal"
+          }
+        },
+        {
+          "type": "slot",
+          "id": "masks",
+          "params": {
+            "ref": "stage:masks"
+          }
+        },
+        {
+          "type": "slot",
+          "id": "scene3d",
+          "params": {
+            "ref": "stage:scene3d"
+          }
+        },
+        {
+          "type": "slot",
+          "id": "output",
+          "params": {
+            "ref": "stage:output"
+          }
+        },
+        {
+          "type": "slot",
+          "id": "libraries",
+          "params": {
+            "ref": "stage:libraries"
+          }
+        }
+      ]
+    },
+    {
+      "type": "slot",
+      "id": "statusbar",
+      "params": {
+        "ref": "status"
+      }
+    }
+  ]
+}

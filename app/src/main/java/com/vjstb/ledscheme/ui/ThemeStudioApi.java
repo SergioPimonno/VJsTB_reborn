@@ -43,12 +43,19 @@ final class ThemeStudioApi {
     static void attach(MainFrame main, SettingsManager profile) {
         frame = main;
         settings = profile;
+        // a new attachment starts without the previous session's draft (the window and the tests both rely on this)
+        ThemeStudioNet.reset();
+        draft = null;
+        initial = null;
+        source = null;
+        revision = 0;
+        undo.clear();
     }
 
     // ---- catalog ---------------------------------------------------------------------------------------------
 
     static final List<String> SECTIONS = List.of("limits", "modules", "stages", "format", "inspectors", "commands",
-            "elements", "parameters");
+            "elements", "parameters", "net");
 
     static ObjectNode catalog(Collection<String> wanted) {
         for (String section : wanted) if (!SECTIONS.contains(section))
@@ -71,6 +78,7 @@ final class ThemeStudioApi {
         if (all.contains("commands")) commands(out);
         if (all.contains("elements")) elements(out);
         if (all.contains("parameters")) parameters(out.putArray("parameters"));
+        if (all.contains("net")) out.set("net", com.vjstb.ledscheme.net.NetCodec.describe());
         return out;
     }
 
@@ -230,6 +238,7 @@ final class ThemeStudioApi {
     // ---- draft -----------------------------------------------------------------------------------------------
 
     static ObjectNode startDraft(String id, String themeText) {
+        ThemeStudioNet.reset();
         try {
             ObjectNode next;
             String origin;
@@ -332,6 +341,21 @@ final class ThemeStudioApi {
     }
 
     static ObjectNode get() { return summary(true); }
+
+    /** The draft, or {@code null} when none is started; the network session reads the palette from it. */
+    static ObjectNode currentDraft() { return draft; }
+
+    /** The network designer keeps the draft in step with a valid network; the draft's own undo is not used for it. */
+    static void adoptNet(JsonNode net) {
+        requireDraft();
+        ObjectNode next = draft.deepCopy();
+        next.set("net", net.deepCopy());
+        next.put("shell", "net");
+        if (!next.equals(draft)) {
+            draft = next;
+            revision++;
+        }
+    }
 
     static void applyOp(ObjectNode root, JsonNode op) {
         String kind = op.path("op").asText();

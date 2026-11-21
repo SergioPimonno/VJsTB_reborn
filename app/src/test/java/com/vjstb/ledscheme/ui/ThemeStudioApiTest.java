@@ -271,4 +271,100 @@ class ThemeStudioApiTest {
             });
         }
     }
+
+    @Test void anAgentCanBuildAnInterfaceNetworkNodeByNode() throws Exception {
+        // the catalog tells the agent what exists, so it does not need to read code
+        JsonNode catalog = call(reader, "theme.catalog", params().set("sections", ApiJson.MAPPER.readTree("[\"net\"]")));
+        assertTrue(catalog.path("net").path("types").has("repeat"));
+        assertTrue(catalog.path("net").path("slots").toString().contains("stage:power"));
+
+        call(writer, "theme.draft.start", params().put("id", "builtin-classic"));
+        JsonNode theme = call(writer, "theme.draft.get", params()).path("theme");
+        assertTrue(theme.path("net").isMissingNode());
+        JsonNode net = ApiJson.MAPPER.readTree("{\"type\":\"column\",\"children\":[{\"type\":\"text\","
+                + "\"params\":{\"text\":\"Hello {ui.stage}\"}}]}");
+        JsonNode edited = call(writer, "theme.draft.patch", patch(op("set", "/shell", "net"), op("set", "/net", net)));
+        assertEquals("net", call(reader, "theme.draft.get", params()).at("/theme/shell").asText());
+        assertEquals("column", call(reader, "theme.draft.get", params()).at("/theme/net/type").asText());
+        assertTrue(edited.path("review").path("ok").asBoolean());
+
+        // an extra node goes in with the same pointer patch as everything else
+        call(writer, "theme.draft.patch", patch(op("set", "/net/children/-", ApiJson.MAPPER.readTree(
+                "{\"type\":\"button\",\"params\":{\"label\":\"Go\",\"command\":\"stage:signal\"}}"))));
+        assertEquals(2, call(reader, "theme.draft.get", params()).at("/theme/net/children").size());
+        assertNotNull(ThemeStore.parse(call(reader, "theme.draft.get", params()).path("theme").toString()).net());
+
+        // a wrong node is refused as a whole and the draft stays as it was
+        var refused = assertThrows(ApiException.class, () -> call(writer, "theme.draft.patch", patch(
+                op("set", "/net/children/-", ApiJson.MAPPER.readTree("{\"type\":\"iframe\"}")))));
+        assertEquals(400, refused.status());
+        assertEquals(2, call(reader, "theme.draft.get", params()).at("/theme/net/children").size());
+    }
+
+    private JsonNode net(String action, ObjectNode extra) {
+        ObjectNode p = params().put("action", action);
+        if (extra != null) p.setAll(extra);
+        return call(writer, "theme.net.edit", p);
+    }
+
+    @Test void theBrowserDesignerEditsANetworkThroughTheApi() throws Exception {
+        assertEquals("no_net", assertThrows(ApiException.class, () -> call(reader, "theme.net.get", params())).code());
+        JsonNode started = call(writer, "theme.net.start", params().put("template", "blank"));
+        assertEquals("column", started.at("/root/type").asText());
+        assertTrue(started.path("problem").isNull());
+        assertTrue(started.path("draftFollows").asBoolean());
+        // the draft theme now carries the network and runs it
+        JsonNode draft = call(reader, "theme.draft.get", params()).path("theme");
+        assertEquals("net", draft.path("shell").asText());
+        assertEquals("column", draft.at("/net/type").asText());
+
+        JsonNode added = net("add", params().put("type", "row"));
+        assertEquals("[0]", added.path("selection").toString());
+        added = net("add", params().put("type", "button"));
+        assertEquals("[0,0]", added.path("selection").toString());
+        JsonNode edited = net("set", params().put("kind", "param").put("name", "label").put("value", "Go"));
+        assertEquals("Go", edited.at("/root/children/0/children/0/params/label").asText());
+        assertEquals("Go", call(reader, "theme.draft.get", params()).at("/theme/net/children/0/children/0/params/label").asText());
+
+        // free editing: a bad command is kept, reported, and the draft stays on the last valid network
+        JsonNode broken = net("set", params().put("kind", "param").put("name", "command").put("value", "rm -rf"));
+        assertFalse(broken.path("problem").isNull());
+        assertFalse(broken.path("draftFollows").asBoolean());
+        assertTrue(call(reader, "theme.draft.get", params()).at("/theme/net/children/0/children/0/params").path("command").isMissingNode());
+        JsonNode fixed = net("set", params().put("kind", "param").put("name", "command").put("value", "stage:signal"));
+        assertTrue(fixed.path("problem").isNull());
+        assertEquals("stage:signal", call(reader, "theme.draft.get", params()).at("/theme/net/children/0/children/0/params/command").asText());
+
+        // undo and redo walk the editor's own history
+        assertTrue(net("undo", null).path("canRedo").asBoolean());
+        assertEquals("[0,0]", net("select", params().set("path", ApiJson.MAPPER.readTree("[0,0]"))).path("selection").toString());
+        net("remove", null);
+        assertEquals(0, call(reader, "theme.net.get", params()).at("/root/children/0/children").size());
+        assertEquals("not-an-action", assertThrows(ApiException.class, () -> net("not-an-action", null)).getMessage().isEmpty() ? "" : "not-an-action");
+    }
+
+    @Test void theNetworkPreviewReturnsAPictureAndWhereEveryNodeIs() throws Exception {
+        call(writer, "theme.net.start", params().put("template", "classic"));
+        JsonNode shot = call(reader, "theme.net.preview", params().put("width", 1000).put("height", 600));
+        assertEquals("image/png", shot.path("mimeType").asText());
+        byte[] png = java.util.Base64.getDecoder().decode(shot.path("data").asText());
+        var image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+        assertEquals(1000, image.getWidth());
+        assertEquals(600, image.getHeight());
+        JsonNode boxes = shot.path("boxes");
+        assertTrue(boxes.size() > 10, "every built node has a box");
+        JsonNode root = boxes.get(0);
+        assertEquals("[]", root.path("path").toString());
+        assertEquals(1000, root.path("w").asInt());
+        // the stage bar sits above the content, and the status slot below it
+        int barY = -1, contentY = -1, statusY = -1;
+        for (JsonNode b : boxes) {
+            if ("stages".equals(b.path("id").asText())) barY = b.path("y").asInt();
+            if ("content".equals(b.path("id").asText())) contentY = b.path("y").asInt();
+            if ("statusbar".equals(b.path("id").asText())) statusY = b.path("y").asInt();
+        }
+        assertTrue(barY >= 0 && contentY > barY && statusY > contentY, "bar " + barY + " content " + contentY + " status " + statusY);
+        assertEquals("bad_request", assertThrows(ApiException.class,
+                () -> call(reader, "theme.net.preview", params().put("width", 10))).code());
+    }
 }

@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Конструктор интерфейса AVE_ToolBox</title>
+<style>
+/* Layout concept: three columns (structure | mock-up of the real window | properties), a thin top bar, a status line.
+   Palette: the application's own cool dark neutrals with its blue accent; light theme mirrors it. */
+:root{--bg:#f2f4f7;--panel:#fff;--raise:#eef1f5;--line:#d5dae2;--fg:#1c2330;--mute:#5d6878;--acc:#2f6fdc;--accfg:#fff;--soft:#dde8fb;--ok:#17794d;--bad:#bf2a2a;--shot:#0d1117;--shotpanel:#21262d;--shotfg:#e6edf3;--shotline:#30363d;--shotacc:#58a6ff;
+--ui:"Inter",system-ui,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1117;--panel:#161b22;--raise:#1d232c;--line:#2d343e;--fg:#e6edf3;--mute:#8b95a5;--acc:#58a6ff;--accfg:#06142b;--soft:#16294a;--ok:#4cc38a;--bad:#ef6b6b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1117;--panel:#161b22;--raise:#1d232c;--line:#2d343e;--fg:#e6edf3;--mute:#8b95a5;--acc:#58a6ff;--accfg:#06142b;--soft:#16294a;--ok:#4cc38a;--bad:#ef6b6b;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.4 var(--ui);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px}
+button,input,select{font:inherit;color:inherit}
+.app{display:flex;flex-direction:column;gap:8px;height:100%;min-height:640px}
+.note{color:var(--mute);margin:0;max-width:100ch}
+.conn{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--mute)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
+.bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.bar .sp{flex:1}
+.btn{border:1px solid var(--line);background:var(--raise);border-radius:6px;padding:5px 11px;cursor:pointer}
+.btn:hover{border-color:var(--acc)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--accfg)}
+.btn[disabled]{opacity:.45;cursor:default}
+.btn:focus-visible,.row:focus-visible,.menu button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.menuwrap{position:relative}
+.menu{position:absolute;z-index:20;top:calc(100% + 4px);left:0;min-width:230px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px #0005;padding:6px;display:flex;flex-direction:column}
+.menu h4{margin:6px 8px 2px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);font-weight:600}
+.menu button{border:0;background:transparent;text-align:left;padding:5px 8px;border-radius:5px;cursor:pointer}
+.menu button:hover{background:var(--soft)}
+.cols{display:grid;grid-template-columns:260px minmax(0,1fr) 290px;gap:8px;flex:1;min-height:0}
+.col{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:0;display:flex;flex-direction:column}
+.col>h3{margin:0;padding:8px 10px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.scroll{overflow:auto;min-height:0;flex:1;padding:6px}
+.row{display:flex;gap:6px;align-items:center;padding:3px 6px;border-radius:5px;cursor:pointer;white-space:nowrap}
+.row:hover{background:var(--raise)}
+.row.on{background:var(--soft);color:var(--acc)}
+.chip{font:11px var(--mono);color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.tools{display:flex;gap:4px;padding:6px;border-top:1px solid var(--line)}
+.tools .btn{padding:3px 8px;font-size:12px}
+.stage{background:repeating-conic-gradient(var(--raise) 0 25%,var(--bg) 0 50%) 0 0/16px 16px;padding:14px;overflow:auto;flex:1;min-height:0;position:relative}
+.shotwrap{position:relative;width:100%;max-width:880px;margin:0 auto}
+.shotbadge{position:absolute;right:8px;top:-2px;transform:translateY(-100%);font:11px var(--mono);color:var(--mute)}
+.shot{background:var(--shot);color:var(--shotfg);border:1px solid var(--shotline);border-radius:6px;overflow:hidden;aspect-ratio:1192/760;min-height:420px;display:flex;flex-direction:column;font:12px var(--ui)}
+.n{position:relative;display:flex;min-width:0}
+.n.sel{outline:2px solid var(--shotacc);outline-offset:-1px;z-index:2}
+.n:not(.sel):hover{outline:1px dashed #58a6ff99;outline-offset:-1px}
+.n.col-d{flex-direction:column}
+.n.tag::after{content:attr(data-tag);position:absolute;left:0;top:0;transform:translateY(-100%);background:var(--shotacc);color:#06142b;font:10px var(--mono);padding:0 4px;border-radius:3px 3px 0 0;white-space:nowrap}
+.pb{background:var(--shotpanel);border:1px solid var(--shotline);border-radius:4px;padding:5px 12px;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.pb.act{background:#3b4452}
+.slotbox{flex:1;border:1px dashed #4a5566;border-radius:3px;display:flex;align-items:center;justify-content:center;color:#8b95a5;background:repeating-linear-gradient(135deg,#0d1117 0 8px,#12171f 8px 16px);min-height:24px;padding:2px 8px}
+.props{padding:8px 10px;overflow:auto;flex:1;min-height:0}
+.props h4{margin:12px 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);font-weight:600;display:flex;justify-content:space-between}
+.props h4 button{border:0;background:transparent;color:var(--acc);cursor:pointer;font-size:11px}
+.f{display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px;align-items:center;margin-bottom:6px}
+.f label{color:var(--mute)}
+.f input[type=text],.f select,.f input[type=number]{width:100%;background:var(--raise);border:1px solid var(--line);border-radius:5px;padding:4px 6px}
+.f input:focus-visible,.f select:focus-visible{outline:2px solid var(--acc);outline-offset:0}
+.sw{display:flex;gap:6px;align-items:center}
+.sw i{width:20px;height:20px;border-radius:4px;border:1px solid var(--line);display:inline-block}
+.pick{display:flex;gap:8px;align-items:center;width:100%;background:var(--raise);border:1px solid var(--line);border-radius:5px;padding:3px 6px;cursor:pointer;text-align:left}
+.pop{position:absolute;z-index:30;right:10px;width:268px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px #0005;padding:8px}
+.pop input{width:100%;background:var(--raise);border:1px solid var(--line);border-radius:5px;padding:4px 6px;margin-bottom:6px}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;max-height:230px;overflow:auto}
+.grid button{border:0;background:transparent;border-radius:5px;padding:6px;cursor:pointer;display:flex;justify-content:center}
+.grid button:hover,.grid button.on{background:var(--soft);color:var(--acc)}
+.ico{width:16px;height:16px;flex:none}
+.ib{width:26px;flex:none;border:1px solid var(--line);background:var(--raise);border-radius:5px;cursor:pointer;color:var(--acc);font-weight:700}
+.ib:hover{border-color:var(--acc)}
+.help{width:320px;max-height:420px;overflow:auto}
+.help h5{margin:8px 0 3px;font-size:12px}
+.help p{margin:0 0 6px;color:var(--mute)}
+.help code,.chipbtn{font:12px var(--mono);background:var(--raise);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+.chipbtn{cursor:pointer;color:var(--fg);margin:0 4px 4px 0;display:inline-block}
+.chipbtn:hover{border-color:var(--acc);color:var(--acc)}
+.help .ex{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;margin-bottom:6px}
+.help.wide{width:372px;max-height:560px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.help .sect{overflow:auto;max-height:170px;padding:0 2px}
+.vars{border:1px solid var(--line);border-radius:8px;background:var(--raise);display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden}
+.vars>header{padding:7px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+.vars>header b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.07em}
+.vars>header small{color:var(--mute)}
+.vars input{margin:6px 8px 0;width:calc(100% - 16px);background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:4px 6px}
+.vars .list{overflow:auto;padding:4px 8px 8px;min-height:0}
+.vars h6{margin:8px 0 3px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.vr{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;width:100%;border:0;background:transparent;border-radius:5px;padding:3px 4px;text-align:left;cursor:pointer}
+.vr:hover,.vr:focus-visible{background:var(--soft);outline:none}
+.vr code{font:12px var(--mono);color:var(--fg)}
+.vr span{color:var(--mute);font-size:12px}
+.vr.off{opacity:.5;cursor:default}.vr.off:hover{background:transparent}
+.hint{color:var(--mute);font-size:12px;margin:2px 0 8px}
+.status{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 10px;color:var(--mute)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+.vf{background:var(--panel);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;max-height:300px;min-height:0}
+.vf header{display:flex;gap:6px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tab{border:0;background:transparent;border-radius:6px;padding:4px 10px;cursor:pointer;color:var(--mute)}
+.tab.on{background:var(--soft);color:var(--acc)}
+.tab .b{font:11px var(--mono);margin-left:4px}
+.vf .body{overflow:auto;padding:6px 10px;min-height:0}
+.it{display:grid;grid-template-columns:22px minmax(0,1.3fr) minmax(0,2fr) auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.it:last-child{border-bottom:0}
+.st{font-weight:700}.st.g{color:var(--ok)}.st.r{color:var(--bad)}.st.a{color:#d49a2a}.st.w{color:var(--mute)}
+.it small{color:var(--mute)}
+.sum{display:flex;gap:14px;flex-wrap:wrap;color:var(--mute);padding:2px 0 6px}
+.sum b{color:var(--fg)}
+@keyframes sp{to{transform:rotate(360deg)}}.spin{display:inline-block;animation:sp 1s linear infinite}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+.stagebar{display:flex;gap:4px;align-items:center;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid var(--line)}
+.stagebar>span{color:var(--mute);margin-right:4px}
+.stagebar button{border:1px solid var(--line);background:var(--raise);border-radius:6px;padding:3px 10px;cursor:pointer}
+.stagebar button.on{background:var(--acc);border-color:var(--acc);color:var(--accfg)}
+.stagebar button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.how div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--mute)}
+.how b{display:block;color:var(--fg);margin-bottom:2px}
+@media (max-width:980px){.cols{grid-template-columns:1fr;}.how{grid-template-columns:1fr 1fr}.stage{min-height:360px}}
+
+.ov{position:absolute;inset:0;cursor:pointer}
+.bx{position:absolute;pointer-events:none;box-sizing:border-box}
+.bx.sel{outline:2px solid var(--acc);outline-offset:-1px;background:#58a6ff14}
+.bx.sel::after{content:attr(data-tag);position:absolute;left:-1px;top:-1px;transform:translateY(-100%);background:var(--acc);color:var(--accfg);font:10px var(--mono);padding:0 4px;border-radius:3px 3px 0 0;white-space:nowrap}
+.bx.hov{outline:1px dashed var(--acc);outline-offset:-1px}
+#shot{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:var(--shot);user-select:none}
+.shotwrap{position:relative;max-width:900px}
+.gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:100;padding:24px}
+.gate>div{max-width:520px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px 24px}
+.gate h2{margin:0 0 8px;font-size:18px}.gate p{margin:0;color:var(--mute)}
+.ico{width:16px;height:16px;flex:none}
+.ico.m{display:inline-block;background:currentColor;-webkit-mask:var(--u) center/contain no-repeat;mask:var(--u) center/contain no-repeat}
+.tour{position:fixed;inset:0;z-index:200}
+.tour-hole{position:fixed;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.62);border:2px solid var(--acc);pointer-events:none}
+.tour-card{position:fixed;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;box-shadow:0 12px 36px #0007}
+.tour-card h3{margin:2px 0 6px;font-size:15px}.tour-card p{margin:0 0 12px;color:var(--mute);line-height:1.45}.tour-card small{color:var(--mute);font:11px var(--mono)}
+.tour-btns{display:flex;gap:6px;align-items:center}
+.pop.wide-icons{width:340px}
+.wide-icons .grid{grid-template-columns:repeat(8,1fr);max-height:300px}
+:root{--sw-background:#0d1117;--sw-surface:#21262d;--sw-text:#e6edf3;--sw-accent:#58a6ff}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="conn"><span class="dot" id="dot"></span><b style="color:var(--fg)">Конструктор интерфейса</b><span id="conn">подключение…</span>
+    <span style="flex:1"></span><button class="btn" id="theme">Тема страницы</button></div>
+
+  <div class="bar" role="toolbar" aria-label="Действия">
+    <div class="menuwrap"><button class="btn pri" id="add" aria-haspopup="true">+ Добавить</button><div class="menu" id="addmenu" hidden></div></div>
+    <button class="btn" id="undo">Отменить</button><button class="btn" id="redo">Повторить</button>
+    <span class="sp"></span>
+    <button class="btn" id="tour" title="Показать, где что находится">Тур по конструктору</button>
+    <button class="btn" id="mode" title="Простой режим скрывает редкие поля">Простой режим</button>
+    <button class="btn" id="check">Проверить</button>
+    <button class="btn pri" id="save">Сохранить в библиотеку</button>
+  </div>
+
+  <div class="cols">
+    <section class="col" aria-label="Структура"><h3>Структура <span class="chip" id="count"></span></h3>
+      <div class="scroll" id="outline" role="tree"></div>
+      <div class="tools"><button class="btn" id="dup">Дублировать</button><button class="btn" id="up">Выше</button><button class="btn" id="down">Ниже</button><button class="btn" id="del">Удалить</button></div>
+    </section>
+
+    <section class="col" aria-label="Макет"><h3>Макет окна <span class="chip" id="shotinfo">рисует приложение</span></h3>
+      <div class="stagebar" id="stagebar" role="tablist" aria-label="Этап, над которым идёт работа"></div>
+      <div class="stage"><div class="shotwrap" id="shotwrap"><img id="shot" alt="Макет окна, нарисованный приложением" draggable="false"><div id="ov" class="ov"></div></div></div>
+    </section>
+
+    <section class="col" aria-label="Свойства"><h3>Свойства <span class="chip" id="ptype"></span></h3><div class="props" id="props"></div></section>
+  </div>
+
+  <section class="vf" id="verify" hidden aria-label="Проверка работоспособности">
+    <header>
+      <b>Проверка работоспособности</b>
+      <button class="tab on" data-t="cover">Покрытие функций<span class="b" id="b-cover"></span></button>
+      <button class="tab" data-t="run">Сценарии<span class="b" id="b-run"></span></button>
+      <button class="tab" data-t="static">Структура<span class="b" id="b-static"></span></button>
+      <button class="tab" data-t="perf">Скорость</button>
+      <span style="flex:1"></span>
+      <button class="btn pri" id="runall">Прогнать в приложении</button>
+      <button class="btn" id="vclose">Закрыть</button>
+    </header>
+    <div class="body" id="vbody"></div>
+  </section>
+
+  <div class="status" id="status"></div>
+</div>
+
+<div class="gate" id="gate" hidden><div><h2 id="gt">Конструктор не подключён</h2><p id="gm"></p></div></div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const TYPES_RU={row:'Строка',column:'Колонка',stack:'Стопка',split:'Делитель',tabs:'Вкладки',card:'Карточка',repeat:'Повторитель',text:'Текст',button:'Кнопка',spacer:'Пустое место',divider:'Разделитель',slot:'Панель приложения',value:'Значение',field:'Поле',slider:'Ползунок',toggle:'Переключатель',dropdown:'Список',bar:'Шкала',led:'Лампа'};
+const GROUPS=[['Раскладка',['row','column','stack','split','tabs','card','scroll','repeat']],['Элементы',['text','button','divider','spacer']],['Данные модели',['value','field','slider','toggle','dropdown','bar','led']],['Панели приложения',['slot']]];
+TYPES_RU.scroll='Прокрутка';
+const PARAM_RU={label:'Подпись',text:'Текст',tip:'Подсказка',command:'Команда',target:'Этап (выражение)',run:'Команда (выражение)',select:'Выбрать экран (выражение)',icon:'Значок',menu:'Меню по ПКМ',toggle:'Кнопка-переключатель',selected:'Нажата, когда',enabled:'Доступна, когда',param:'Значение модели',of:'Для объекта',over:'Список',axis:'Направление',gap:'Промежуток',padding:'Отступ',align:'Выравнивание',show:'Показать панель',ratio:'Доля слева, %',heading:'Заголовок',ref:'Какая панель',placement:'Положение вкладок',on:'Горит, когда',tone:'Цвет',min:'Минимум',max:'Максимум',grow:'Растягивать',fixed:'Размер, px',visibleWhen:'Виден, когда',title:'Заголовок вкладки'};
+const COMMON=new Set(['grow','fixed','visibleWhen','title']);
+const STAGE_IDS=['setup','power','signal','masks','scene3d','output','libraries'];
+const STAGE_RU=['Сетап','Питание','Сигнал','Генерация масок','3D-сцена','Вывод','Библиотеки'];
+const CMDS=['stage:setup','stage:power','stage:signal','stage:masks','stage:scene3d','stage:output','stage:libraries','app:undo','app:guide','app:shortcuts','app:settings','app:modules','app:planner','app:vehicle','app:vtiming','app:sync','app:cloud','settings','guide','about','hotkeys','vtiming','planner'];
+const BIND_TEXT=new Set(['label','text','tip','heading']),BIND_EXPR=new Set(['visibleWhen','show','on','selected','enabled','of']);
+const STYLE_FIELDS=[['bg','Фон'],['fg','Цвет текста'],['border','Рамка']];
+const BUTTON_STYLE=[['hoverBg','Фон при наведении'],['selectedBg','Фон выбранной'],['selectedFg','Текст выбранной']];
+
+let TOKEN=null,S=null,CAT=null,P=null,sel=[],stageIdx=0,simple=true,busy=0,pop=null,ICONS=null,SVG={};
+
+// ---- transport ---------------------------------------------------------------------------------------------
+async function api(op,params={}){
+  const r=await fetch('/designer/api/'+op,{method:'POST',headers:{'Content-Type':'application/json','X-Designer-Token':TOKEN||''},body:JSON.stringify({params})});
+  const j=await r.json().catch(()=>({ok:false,error:{message:'Ответ приложения не разобран'}}));
+  if(!j.ok){const e=new Error(j.error&&j.error.message||String(r.status));e.status=r.status;e.code=j.error&&j.error.code;throw e}
+  return j.result}
+function gate(title,msg){$('#gt').textContent=title;$('#gm').textContent=msg;$('#gate').hidden=false}
+function fail(e){
+  if(e.status===401||e.status===403&&e.code==='browser_origin'){gate('Сеанс закончился','Откройте конструктор из меню приложения заново: Персонализация → Конструктор интерфейса в браузере.');return}
+  if(e instanceof TypeError){$('#dot').style.background='var(--bad)';$('#conn').textContent='нет связи с приложением';status(`<span class="bad">✗ Нет связи с приложением</span>`);return}
+  status(`<span class="bad">✗ ${esc(e.message)}</span>`)}
+function status(html){const st=$('#status');st.innerHTML=html}
+
+// ---- state -------------------------------------------------------------------------------------------------
+const get=(p,r=S&&S.root)=>p.reduce((n,i)=>n&&n.children&&n.children[i],r);
+const label=n=>n.id||(n.params&&(n.params.label||n.params.text||n.params.ref||n.params.param||n.params.over))||(n.bind&&Object.values(n.bind)[0])||'';
+async function edit(action,extra={}){
+  if(busy)return;busy++;
+  try{S=await api('theme.net.edit',{action,...extra});sel=S.selection;draw();await shot();if(action!=='select')RUN=null;scheduleCheck()}catch(e){fail(e)}finally{busy--}}
+let shotTimer=0,shotSeq=0;
+async function shot(){
+  const my=++shotSeq;
+  try{const r=await api('theme.net.preview',{width:1192,height:760,stage:STAGE_IDS[stageIdx]});if(my!==shotSeq)return;P=r;
+    $('#shot').src='data:image/png;base64,'+r.data;$('#shotinfo').textContent=`${r.width}×${r.height} · рисует приложение · ${r.boxes.length} узлов`;drawOverlay()}catch(e){fail(e)}}
+
+// ---- drawing -----------------------------------------------------------------------------------------------
+function draw(){drawOutline();drawStageBar();drawProps();drawStatus();drawOverlay()}
+function drawOutline(){
+  const rows=[];(function walk(n,p,d){rows.push([n,p,d]);(n.children||[]).forEach((c,i)=>walk(c,[...p,i],d+1))})(S.root,[],0);
+  $('#count').textContent=rows.length+' узлов';const O=$('#outline');O.innerHTML='';
+  rows.forEach(([n,p,d])=>{const r=document.createElement('div');r.className='row'+(p.join()===sel.join()?' on':'');r.tabIndex=0;r.setAttribute('role','treeitem');r.style.paddingLeft=(6+d*14)+'px';
+    r.innerHTML=`<span class="chip">${esc(n.type)}</span><span>${esc(TYPES_RU[n.type]||n.type)}${label(n)?' · '+esc(label(n)):''}</span>`;
+    r.onclick=()=>edit('select',{path:p});r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();edit('select',{path:p})}};O.append(r)})}
+function stackPath(n=S.root,p=[]){if(n.type==='stack'&&n.bind&&n.bind.show==='ui.stage')return p;const ch=n.children||[];for(let i=0;i<ch.length;i++){const r=stackPath(ch[i],[...p,i]);if(r)return r}return null}
+function drawStageBar(){
+  const bar=$('#stagebar');bar.innerHTML='<span>Этап:</span>';
+  STAGE_RU.forEach((nm,i)=>{const b=document.createElement('button');b.textContent=nm;b.setAttribute('role','tab');b.setAttribute('aria-selected',i===stageIdx);b.className=i===stageIdx?'on':'';
+    b.onclick=()=>{stageIdx=i;const sp=stackPath();if(sp){const k=get(sp).children.findIndex(c=>c.id===STAGE_IDS[i]);edit('select',{path:k>=0?[...sp,k]:sp})}else shot()};bar.append(b)});
+  const sp=stackPath();const has=sp&&get(sp).children.some(c=>c.id===STAGE_IDS[stageIdx]);
+  if(!has)bar.insertAdjacentHTML('beforeend','<small style="color:var(--bad);margin-left:6px">в теме нет панели этого этапа</small>')}
+function drawStatus(){
+  $('#undo').disabled=!S.canUndo;$('#redo').disabled=!S.canRedo;
+  status(S.problem?`<span class="bad">✗ ${esc(S.problem)}</span>`:`<span class="ok">✓ Сеть корректна${S.dirty?' · есть несохранённые изменения':''}</span>`);
+  $('#status').insertAdjacentHTML('beforeend','<span style="flex:1"></span><span>Панели приложения показаны рамками, данные — примерами</span>')}
+
+// ---- picture and clicks ------------------------------------------------------------------------------------
+function scale(){const im=$('#shot');return P?im.clientWidth/P.width:1}
+function hit(x,y){let best=null;if(!P)return null;for(const b of P.boxes){if(x>=b.x&&y>=b.y&&x<b.x+b.w&&y<b.y+b.h&&(!best||b.path.length>=best.path.length))best=b}return best}
+function drawOverlay(){
+  const ov=$('#ov');ov.innerHTML='';if(!P)return;const k=scale();
+  const mk=(b,cls,tag)=>{const d=document.createElement('div');d.className='bx '+cls;d.style.cssText=`left:${b.x*k}px;top:${b.y*k}px;width:${b.w*k}px;height:${b.h*k}px`;if(tag)d.dataset.tag=tag;ov.append(d);return d};
+  const cur=P.boxes.find(b=>b.path.join()===sel.join());if(cur)mk(cur,'sel',(TYPES_RU[cur.type]||cur.type));}
+$('#ov').onmousemove=e=>{if(!P)return;const r=e.currentTarget.getBoundingClientRect(),k=scale(),b=hit((e.clientX-r.left)/k,(e.clientY-r.top)/k);
+  document.querySelectorAll('.bx.hov').forEach(x=>x.remove());if(b&&b.path.join()!==sel.join()){const d=document.createElement('div');d.className='bx hov';d.style.cssText=`left:${b.x*k}px;top:${b.y*k}px;width:${b.w*k}px;height:${b.h*k}px`;e.currentTarget.append(d)}};
+$('#ov').onmouseleave=()=>document.querySelectorAll('.bx.hov').forEach(x=>x.remove());
+$('#ov').onclick=e=>{if(!P)return;const r=e.currentTarget.getBoundingClientRect(),k=scale(),b=hit((e.clientX-r.left)/k,(e.clientY-r.top)/k);if(b)edit('select',{path:b.path})};
+window.addEventListener('resize',drawOverlay);
+
+// ---- properties --------------------------------------------------------------------------------------------
+function shownValue(n,k){return n.bind&&n.bind[k]!=null?'='+n.bind[k]:(n.params&&n.params[k]!=null?n.params[k]:'')}
+function setProp(k,def,raw){ // raw is what the user typed; "=expr" binds, text sets, empty clears
+  const n=get(sel);let x=raw;
+  if(typeof x==='string'&&x.startsWith('=')&&x.length>1&&(BIND_TEXT.has(k)||BIND_EXPR.has(k))&&def.kind!=='expr'){return edit('set',{path:sel,kind:'bind',name:k,value:x.slice(1)})}
+  if(x===''||x==null)return edit('set',{path:sel,kind:'param',name:k,value:null});
+  if(def.kind==='int')x=Number(x);if(def.kind==='bool')x=(x==='true');
+  edit('set',{path:sel,kind:'param',name:k,value:x})}
+function field(k,def,n){
+  const w=document.createElement('div');w.className='f';const id='f-'+k,cur=shownValue(n,k);
+  w.innerHTML=`<label for="${id}">${esc(PARAM_RU[k]||k)}</label>`;let inp;
+  const enumOpts=k==='ref'?CAT.slots:k==='over'?CAT.collections:def.kind==='enum'?def.values:null;
+  if(enumOpts||def.kind==='bool'){inp=document.createElement('select');const opts=def.kind==='bool'?[['true','да'],['false','нет']]:enumOpts.map(o=>[o,o||'нет']);
+    inp.innerHTML='<option value="">— не задано —</option>'+opts.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');inp.value=String(cur);inp.id=id;inp.onchange=()=>setProp(k,def,inp.value);w.append(inp);return w}
+  if(k==='icon'){return iconField(k,n,w)}
+  inp=document.createElement('input');inp.id=id;inp.type=def.kind==='int'?'number':'text';if(def.kind==='int'){if(def.min!=null)inp.min=def.min;if(def.max!=null)inp.max=def.max}
+  inp.value=cur;
+  if(def.kind==='command'){inp.setAttribute('list','cmds');inp.placeholder='команда'}
+  if(BIND_TEXT.has(k))inp.placeholder='текст или =данные';else if(BIND_EXPR.has(k))inp.placeholder='условие, например ui.width>=1200';
+  inp.onchange=()=>setProp(k,def,inp.value);
+  const mode=BIND_TEXT.has(k)?'text':BIND_EXPR.has(k)||def.kind==='expr'?'expr':def.kind==='param'?'param':null;
+  if(mode){const row=document.createElement('div');row.style.cssText='display:flex;gap:4px;min-width:0';const hb=document.createElement('button');hb.className='ib';
+    hb.textContent=mode==='text'?'=':mode==='expr'?'ƒ':'Σ';hb.title=mode==='text'?'Взять значение из данных. Что это?':mode==='expr'?'Условие. Что это?':'Выбрать значение модели';hb.setAttribute('aria-label',hb.title);
+    hb.onclick=e=>{e.stopPropagation();showData(hb,inp,mode,k,def)};row.append(inp,hb);w.append(row);return w}
+  w.append(inp);return w}
+function colorField(k,l,n){
+  const w=document.createElement('div');w.className='f';const c=n.style&&n.style[k]||'';
+  const tokens=[['','нет'],['$background','фон темы'],['$surface','поверхность темы'],['$text','текст темы'],['$accent','акцент темы']];
+  const custom=c&&!tokens.some(t=>t[0]===c);
+  w.innerHTML=`<label>${l}</label><div class="sw"><i style="background:${c.startsWith('$')?`var(--sw-${c.slice(1)},transparent)`:c||'transparent'}"></i><select id="s-${k}">${tokens.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}<option value="#custom">свой цвет…</option>${custom?`<option value="${esc(c)}">${esc(c)}</option>`:''}</select></div>`;
+  const s=w.querySelector('select');s.value=c;
+  s.onchange=()=>{if(s.value==='#custom'){const i=document.createElement('input');i.type='color';i.value='#3b4452';i.oninput=()=>{};i.onchange=()=>edit('set',{path:sel,kind:'style',name:k,value:i.value.toUpperCase()});i.click();return}
+    edit('set',{path:sel,kind:'style',name:k,value:s.value||null})};return w}
+function numStyle(k,l,min,max,n){const w=document.createElement('div');w.className='f';w.innerHTML=`<label for="s-${k}">${l}</label><input id="s-${k}" type="number" min="${min}" max="${max}" value="${n.style&&n.style[k]!=null?n.style[k]:''}">`;
+  w.querySelector('input').onchange=e=>edit('set',{path:sel,kind:'style',name:k,value:e.target.value===''?null:Number(e.target.value)});return w}
+function drawProps(){
+  const Pn=$('#props');Pn.innerHTML='';const n=get(sel)||S.root;$('#ptype').textContent=n.type;
+  const spec=CAT&&CAT.types[n.type]||{params:{}};
+  const own=Object.entries(spec.params).filter(([k])=>!COMMON.has(k)),common=Object.entries(spec.params).filter(([k])=>COMMON.has(k));
+  Pn.insertAdjacentHTML('beforeend','<h4>Основное</h4>');
+  if(!own.length)Pn.insertAdjacentHTML('beforeend','<p class="hint">У этого узла нет собственных свойств.</p>');
+  own.forEach(([k,d])=>Pn.append(field(k,d,n)));
+  if(simple&&['button','text'].includes(n.type))Pn.insertAdjacentHTML('beforeend','<p class="hint">Кнопка «=» рядом с полем берёт значение из данных. Нажмите её, чтобы увидеть пример.</p>');
+  Pn.insertAdjacentHTML('beforeend','<h4>Вид</h4>');
+  STYLE_FIELDS.forEach(([k,l])=>Pn.append(colorField(k,l,n)));
+  Pn.append(numStyle('radius','Скругление',0,32,n));
+  if(n.type==='button')BUTTON_STYLE.forEach(([k,l])=>Pn.append(colorField(k,l,n)));
+  if(!simple){
+    Pn.insertAdjacentHTML('beforeend','<h4>Ещё</h4>');
+    const idw=document.createElement('div');idw.className='f';idw.innerHTML=`<label for="f-id">Имя узла</label><input id="f-id" type="text" value="${esc(n.id||'')}">`;
+    idw.querySelector('input').onchange=e=>edit('set',{path:sel,kind:'id',value:e.target.value||null});Pn.append(idw);
+    common.forEach(([k,d])=>Pn.append(field(k,d,n)));numStyle&&Pn.append(numStyle('fontSize','Размер шрифта',8,32,n))}
+  if(!document.getElementById('cmds')){const dl=document.createElement('datalist');dl.id='cmds';dl.innerHTML=CMDS.map(c=>`<option value="${c}">`).join('');document.body.append(dl)}}
+
+// ---- icons -------------------------------------------------------------------------------------------------
+// The whole Lucide set (about 1500 icons) is served by the application; an icon is drawn as a mask so it takes the text colour
+let TAGS=null;
+async function iconNames(){if(!ICONS){const r=await fetch('/designer/icons/index.json');ICONS=await r.json()}return ICONS}
+async function iconTags(){if(!TAGS){try{TAGS=await (await fetch('/designer/icons/tags.json')).json()}catch(e){TAGS={}}}return TAGS}
+const iconEl=(name,size)=>`<span class="ico m" style="--u:url(/designer/icons/${encodeURIComponent(name)}.svg);${size?`width:${size}px;height:${size}px`:''}" aria-hidden="true"></span>`;
+function closePop(){if(pop){pop.remove();pop=null}}
+function iconField(k,n,w){
+  const cur=n.params&&n.params.icon||'';const b=document.createElement('button');b.className='pick';b.id='f-icon';
+  b.innerHTML=(cur?iconEl(cur):'<span class="ico"></span>')+'<span>'+esc(cur||'нет')+'</span>';
+  b.onclick=async e=>{e.stopPropagation();if(pop){closePop();return}
+    pop=document.createElement('div');pop.className='pop wide-icons';pop.onclick=ev=>ev.stopPropagation();
+    pop.innerHTML='<input type="text" id="icon-q" placeholder="Найти значок: название или тег" aria-label="Поиск значка"><div class="grid" id="icon-grid"></div><div class="hint" id="icon-n" style="margin:6px 2px 0"></div>';
+    pop.style.top=(b.getBoundingClientRect().bottom+window.scrollY+4)+'px';document.body.append(pop);
+    const names=await iconNames(),tags=await iconTags();
+    const fill=q=>{const g=pop.querySelector('#icon-grid');g.innerHTML='';q=q.trim().toLowerCase();
+      const hit=names.filter(x=>!q||x.includes(q)||(tags[x]||[]).some(t=>t.toLowerCase().includes(q)));
+      ['',...hit.slice(0,119)].forEach(x=>{const c=document.createElement('button');c.title=x||'без значка';c.className=x===cur?'on':'';c.innerHTML=x?iconEl(x,18):'<span style="font-size:11px">нет</span>';
+        c.onclick=()=>{closePop();edit('set',{path:sel,kind:'param',name:'icon',value:x||null})};g.append(c)});
+      pop.querySelector('#icon-n').textContent=hit.length>119?`Показано 119 из ${hit.length}: уточните поиск`:`Найдено: ${hit.length} из ${names.length}`};
+    fill('');pop.querySelector('input').oninput=ev=>fill(ev.target.value);pop.querySelector('input').focus()};
+  w.append(b);return w}
+
+// ---- data help ---------------------------------------------------------------------------------------------
+const ITEM_FIELDS={'ui.stages':[['item.title','название этапа'],['item.id','идентификатор этапа: setup, power…']],
+ 'scene.screens':[['item.title','название экрана'],['item.id','идентификатор экрана'],['item.cols','кабинетов в ряду'],['item.rows','рядов кабинетов'],['item.size','размер, например 8×4']],
+ 'app.quick':[['item.title','название команды'],['item.id','идентификатор команды']]};
+const OVER_NAME={'ui.stages':'этапам','scene.screens':'экранам сцены','app.quick':'закреплённым командам'};
+const WINDOW_VARS=[['ui.stage','текущий этап: setup, power, signal…'],['ui.width','ширина окна, px'],['ui.height','высота окна, px']];
+const TEXT_VARS=[['text.undo','«↶ Отменить» на языке интерфейса'],['tip.undo','подсказка кнопки отмены'],['text.guide','«📖 Руководство»'],['tip.guide','подсказка руководства'],['text.shortcuts','⌨']];
+const PARAMS=[['screen.power','мощность экрана, Вт'],['screen.weight','масса экрана, кг'],['screen.cabinets','кабинетов в экране'],['screen.patched','подключено к портам, %'],['screen.x','положение X, мм (можно менять)'],['screen.y','положение Y, мм (можно менять)'],['screen.phase1','мощность фазы L1'],['screen.phase2','мощность фазы L2'],['screen.phase3','мощность фазы L3'],['scene.screens','экранов в сцене'],['scene.cabinets','кабинетов в сцене'],['scene.power','мощность сцены, Вт'],['scene.weight','масса сцены, кг'],['profile.snap.strength','сила прилипания, %'],['profile.snap.distance','порог прилипания, px'],['profile.snap.center','прилипание к центру'],['profile.schema.arrow','стрелка связи']];
+function dataContext(){let n=S.root,over=null,chain=[TYPES_RU[S.root.type]||S.root.type];
+  for(const i of sel){const next=n.children&&n.children[i];if(!next)break;if(n.type==='repeat')over=n.params&&n.params.over;n=next;chain.push(TYPES_RU[n.type]||n.type)}
+  return{over,node:n,chain}}
+function showData(btn,inp,mode,key,def){
+  if(pop){closePop();return}
+  const cx=dataContext();pop=document.createElement('div');pop.className='pop help wide';pop.onclick=e=>e.stopPropagation();
+  const put=x=>{closePop();inp.value=mode==='text'?'='+x:x;inp.dispatchEvent(new Event('change'))};
+  const intro=mode==='text'
+   ?`<h5>Что значит «=»</h5><p>Обычный текст остаётся как есть. Если начать с <code>=</code>, значение берётся из данных и меняется само.</p><div class="ex"><code>Отменить</code><span>всегда такая подпись</span><code>=item.title</code><span>название элемента списка</span><code>Экран {item.title}</code><span>текст со вставкой данных</span></div>`
+   :mode==='expr'
+   ?`<h5>Условие</h5><p>Короткое выражение без программирования: данные, <code>== != &gt; &lt; &gt;= &lt;=</code> и <code>!</code>.</p><div class="ex"><code>ui.width&gt;=1200</code><span>виден в широком окне</span><code>ui.stage=='power'</code><span>только на этапе «Питание»</span></div>`
+   :`<h5>Значение модели</h5><p>Название параметра приложения. Читается и пишется теми же командами, что и в панелях; расчётные значения только читаются.</p>`;
+  const groups=[];
+  if(mode==='param')groups.push(['Параметры модели',PARAMS,true]);
+  else{groups.push([cx.over?`Элемент списка · повтор по ${OVER_NAME[cx.over]||cx.over}`:'Элемент списка',cx.over&&ITEM_FIELDS[cx.over]?ITEM_FIELDS[cx.over]:[['item.title','название'],['item.id','идентификатор']],!!cx.over,cx.over?'':'доступно только внутри повторителя']);
+    groups.push(['Окно',WINDOW_VARS,true]);if(mode==='text')groups.push(['Тексты окна · на языке интерфейса',TEXT_VARS,true])}
+  pop.innerHTML=`<div class="sect">${intro}</div><div class="vars"><header><b>Доступные данные</b><small>для узла «${esc(cx.chain[cx.chain.length-1])}»${cx.chain.length>1?' · '+esc(cx.chain.slice(-3,-1).join(' › ')):''}</small></header><input type="text" id="vq" placeholder="Найти данные" aria-label="Поиск данных"><div class="list" id="vl"></div></div>`;
+  pop.style.top=(btn.getBoundingClientRect().bottom+window.scrollY+4)+'px';document.body.append(pop);
+  const fill=q=>{const L=pop.querySelector('#vl');L.innerHTML='';q=q.trim().toLowerCase();
+    groups.forEach(([g,items,on,why])=>{const rows=items.filter(([k,d])=>!q||k.includes(q)||d.toLowerCase().includes(q));if(!rows.length)return;
+      L.insertAdjacentHTML('beforeend',`<h6>${g}${why?` · ${why}`:''}</h6>`);
+      rows.forEach(([k,d])=>{const b=document.createElement('button');b.className='vr'+(on?'':' off');b.innerHTML=`<code>${k}</code><span>${d}</span>`;if(on)b.onclick=()=>put(k);else b.disabled=true;L.append(b)})});
+    if(!L.children.length)L.innerHTML='<p style="color:var(--mute);padding:8px 2px">Ничего не найдено</p>'};
+  fill('');pop.querySelector('#vq').oninput=e=>fill(e.target.value);pop.querySelector('#vq').focus()}
+document.addEventListener('click',()=>{closePop();$('#addmenu').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePop();
+  const typing=/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);if(typing)return;
+  if(e.key==='Delete')edit('remove');if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();edit('undo')}if((e.ctrlKey||e.metaKey)&&(e.key==='y'||e.key==='Z')){e.preventDefault();edit('redo')}});
+
+// ---- toolbar -----------------------------------------------------------------------------------------------
+function buildAddMenu(){const am=$('#addmenu');am.innerHTML='';
+  GROUPS.forEach(([g,ts])=>{const avail=ts.filter(t=>CAT.types[t]);if(!avail.length)return;am.insertAdjacentHTML('beforeend',`<h4>${g}</h4>`);
+    avail.forEach(t=>{const b=document.createElement('button');b.textContent=TYPES_RU[t]||t;b.onclick=()=>{am.hidden=true;edit('add',{type:t})};am.append(b)})})}
+$('#add').onclick=e=>{e.stopPropagation();$('#addmenu').hidden=!$('#addmenu').hidden};
+$('#undo').onclick=()=>edit('undo');$('#redo').onclick=()=>edit('redo');
+$('#del').onclick=()=>edit('remove');$('#dup').onclick=()=>edit('duplicate');$('#up').onclick=()=>edit('move',{delta:-1});$('#down').onclick=()=>edit('move',{delta:1});
+$('#mode').onclick=()=>{simple=!simple;$('#mode').textContent=simple?'Простой режим':'Полный режим';drawProps()};
+// ---- verification ------------------------------------------------------------------------------------------
+let V=null,RUN=null,running=false,vtab='cover',vTimer=0;
+function vstate(st){return st==='theme'||st==='ok'?['g','✓']:st==='menu'||st==='diff'?['a','≈']:st==='skip'?['w','·']:['r','✗']}
+async function loadCheck(){try{V=await api('theme.net.verify',{part:'check'});drawVerify()}catch(e){fail(e)}}
+function scheduleCheck(){if($('#verify').hidden)return;clearTimeout(vTimer);vTimer=setTimeout(loadCheck,250)}
+function drawVerify(tab){
+  if(tab)vtab=tab;document.querySelectorAll('#verify .tab').forEach(x=>x.classList.toggle('on',x.dataset.t===vtab));
+  const B=$('#vbody');if(!V){B.innerHTML='<p class="hint">Проверяю…</p>';return}
+  const c=V.coverage.counts,issues=V.issues||[],sc=(RUN&&RUN.scenarios)||[],fs=V.functionScenarios||[];
+  const badSc=[...fs,...sc].filter(x=>x.status==='fail').length,errIssues=issues.filter(x=>x.severity==='error').length;
+  $('#b-cover').textContent=c.missing?`${c.missing} ✗`:'✓';$('#b-run').textContent=badSc?`${badSc} ✗`:RUN?'✓':'';$('#b-static').textContent=issues.length?`${issues.length} ✗`:'✓';
+  let h='';
+  if(vtab==='cover'){
+    h+=`<div class="sum"><span>В теме: <b>${c.theme}</b> из ${c.theme+c.menu+c.missing}</span><span>Только через меню окна: <b>${c.menu}</b></span><span>Недоступно: <b style="color:${c.missing?'var(--bad)':'inherit'}">${c.missing}</b></span></div>`;
+    V.coverage.items.forEach(f=>{const[k,sym]=vstate(f.state);
+      h+=`<div class="it"><span class="st ${k}">${sym}</span><span>${esc(f.name)}</span><small>${f.state==='theme'?'размещена в теме':esc(f.why)}</small>${f.state==='missing'&&f.kind==='stage'?`<button class="btn" data-addslot="${esc(f.ref)}">Добавить панель</button>`:f.state==='menu'&&f.kind==='command'?`<button class="btn" data-addbtn="${esc(f.ref)}" data-name="${esc(f.name)}">Добавить кнопку</button>`:'<span></span>'}</div>`})}
+  if(vtab==='run'){
+    h+=`<div class="sum"><span>Прогон выполняется в самом приложении на временном проекте, ваши данные не затрагиваются.</span><span>Панели этапов заменены заглушками: проверяется связность темы, а не расчёты внутри панелей.</span></div>`;
+    if(running)h+='<div class="it"><span class="st w"><span class="spin">◌</span></span><span>Выполняется…</span><small>обычно несколько секунд</small><span></span></div>';
+    [...fs.map(x=>({...x,group:x.group})),...sc].forEach(x=>{const[k,sym]=vstate(x.status);
+      h+=`<div class="it"><span class="st ${k}">${sym}</span><span>${esc(x.name)}<br><small>${esc(x.group||'')}</small></span><small>${esc(x.detail||(x.status==='ok'?'выполнен':''))}</small><span class="chip">${x.ms!=null?x.ms+' мс':''}</span></div>`});
+    if(!RUN&&!running)h+='<p class="hint" style="margin-top:6px">Нажмите «Прогнать в приложении»: страница нажмёт кнопки этапов и команд, запишет значения в поля и проверит отмену.</p>'}
+  if(vtab==='static'){
+    h+=issues.length?issues.map(x=>`<div class="it"><span class="st ${x.severity==='error'?'r':'a'}">${x.severity==='error'?'✗':'!'}</span><span>${esc(x.text)}</span><small>${x.path&&x.path.length?'узел '+esc(JSON.stringify(x.path)):''}</small>${x.path&&x.path.length?`<button class="btn" data-goto='${JSON.stringify(x.path)}'>Показать</button>`:'<span></span>'}</div>`).join(''):'<div class="it"><span class="st g">✓</span><span>Структура в порядке</span><small>имена уникальны, у каждой кнопки есть действие, данные известны, контраст достаточный</small><span></span></div>'}
+  if(vtab==='perf'){
+    if(!RUN||!RUN.perf)h+='<p class="hint">Замеры делаются при прогоне: нажмите «Прогнать в приложении».</p>';
+    else RUN.perf.forEach(r=>{h+=`<div class="it"><span class="st ${r.ok?'g':'r'}">${r.ok?'✓':'✗'}</span><span>${esc(r.name)}</span><small>${esc(r.limit)}</small><span class="chip">${esc(r.value)}</span></div>`})}
+  B.innerHTML=h;
+  B.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>edit('select',{path:JSON.parse(b.dataset.goto)}));
+  B.querySelectorAll('[data-addslot]').forEach(b=>b.onclick=()=>addSlot(b.dataset.addslot));
+  B.querySelectorAll('[data-addbtn]').forEach(b=>b.onclick=()=>addButton(b.dataset.addbtn,b.dataset.name))}
+async function addSlot(stage){
+  const sp=stackPath();if(!sp){status('<span class="bad">✗ В теме нет стопки панелей этапов (stack с показом по ui.stage)</span>');return}
+  try{await api('theme.net.edit',{action:'select',path:sp});await api('theme.net.edit',{action:'add',type:'slot'});
+    await api('theme.net.edit',{action:'set',kind:'param',name:'ref',value:'stage:'+stage});S=await api('theme.net.edit',{action:'set',kind:'id',value:stage});sel=S.selection;draw();await shot();scheduleCheck()}catch(e){fail(e)}}
+async function addButton(cmd,name){
+  try{await api('theme.net.edit',{action:'select',path:[]});await api('theme.net.edit',{action:'add',type:'button'});
+    await api('theme.net.edit',{action:'set',kind:'param',name:'label',value:name});S=await api('theme.net.edit',{action:'set',kind:'param',name:'command',value:cmd});sel=S.selection;draw();await shot();scheduleCheck()}catch(e){fail(e)}}
+$('#check').onclick=()=>{$('#verify').hidden=false;V=null;RUN=null;drawVerify();loadCheck()};
+document.querySelectorAll('#verify .tab').forEach(b=>b.onclick=()=>drawVerify(b.dataset.t));
+$('#vclose').onclick=()=>{$('#verify').hidden=true};
+$('#runall').onclick=async()=>{if(running)return;running=true;RUN=null;drawVerify('run');
+  try{const r=await api('theme.net.verify',{part:'run'});V=r;RUN=r}catch(e){fail(e)}finally{running=false;drawVerify('run')}};
+$('#save').onclick=async()=>{
+  if(S.problem){status(`<span class="bad">✗ Не сохранено: ${esc(S.problem)}</span>`);return}
+  try{const r=await api('theme.draft.save',{});status(`<span class="ok">✓ Тема «${esc(r.name)}» сохранена в библиотеку. Выбрать её для запуска можно в приложении: Персонализация → Библиотека тем.</span>`)}catch(e){fail(e)}};
+$('#theme').onclick=()=>{const r=document.documentElement,d=r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches);r.dataset.theme=d?'light':'dark'};
+
+// ---- tour --------------------------------------------------------------------------------------------------
+const STEPS=[
+ ['#outline','Структура','Здесь все элементы окна: строки, кнопки, панели этапов. Нажмите на любой, чтобы выбрать его. Внизу: дублировать, сдвинуть выше или ниже, удалить.'],
+ ['#shotwrap','Макет','Так окно выглядит в приложении, картинку рисует само приложение. Нажмите на любое место макета, и выберется узел под курсором. Серые рамки с подписью — панели приложения.'],
+ ['#stagebar','Этап','Выберите этап, над которым работаете. Макет покажет его панель, а в структуре выберется узел этого этапа.'],
+ ['#add','Добавить','Новый узел появится внутри выбранной строки, колонки или карточки, а если выбрана кнопка — рядом с ней. Элементы разложены по группам: раскладка, элементы, данные модели, панели приложения.'],
+ ['#props','Свойства','«Основное» — что показывает узел, «Вид» — цвета и скругление. Кнопка «=» рядом с полем берёт значение из данных, «ƒ» задаёт условие, «Σ» выбирает значение модели. В полном режиме есть имя узла и размеры.'],
+ ['#check','Проверка работоспособности','Показывает, какие функции прежнего окна остались в теме, где она сломана и сколько стоит. «Прогнать в приложении» нажмёт кнопки этапов и команд на временном проекте. Недостающее можно добавить в один клик.'],
+ ['#save','Сохранение','Тема попадает в библиотеку приложения. Выбрать её для запуска можно там: Персонализация → Библиотека тем. Отмена и повтор работают на всё: Ctrl+Z и Ctrl+Y.']];
+let tourStep=-1,tourEl=null;
+function endTour(){if(tourEl){tourEl.remove();tourEl=null}tourStep=-1;try{localStorage.setItem('designer-tour','done')}catch(e){}}
+function showTour(i){
+  if(i<0||i>=STEPS.length){endTour();return}
+  tourStep=i;if(tourEl)tourEl.remove();
+  const [sel,title,text]=STEPS[i],target=document.querySelector(sel);
+  tourEl=document.createElement('div');tourEl.className='tour';tourEl.setAttribute('role','dialog');tourEl.setAttribute('aria-label','Тур по конструктору');
+  const r=target?target.getBoundingClientRect():{left:0,top:0,width:0,height:0};
+  const hole=document.createElement('div');hole.className='tour-hole';hole.style.cssText=`left:${r.left-6}px;top:${r.top-6}px;width:${r.width+12}px;height:${r.height+12}px`;
+  const card=document.createElement('div');card.className='tour-card';
+  card.innerHTML=`<small>Шаг ${i+1} из ${STEPS.length}</small><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="tour-btns"><button class="btn" id="t-skip">Пропустить</button><span style="flex:1"></span>${i?'<button class="btn" id="t-back">Назад</button>':''}<button class="btn pri" id="t-next">${i===STEPS.length-1?'Готово':'Далее'}</button></div>`;
+  tourEl.append(hole,card);document.body.append(tourEl);
+  // the card goes beside the highlighted area, inside the window
+  const cw=340,ch=card.offsetHeight||190;let x=r.left+r.width+16,y=r.top;
+  if(x+cw>innerWidth-12)x=Math.max(12,r.left-cw-16);if(x<12||x+cw>innerWidth-12){x=Math.max(12,Math.min(innerWidth-cw-12,r.left));y=r.top+r.height+16}
+  y=Math.max(12,Math.min(innerHeight-ch-12,y));card.style.cssText=`left:${x}px;top:${y}px;width:${cw}px`;
+  $('#t-next').onclick=()=>showTour(i+1);$('#t-skip').onclick=endTour;if($('#t-back'))$('#t-back').onclick=()=>showTour(i-1);$('#t-next').focus()}
+$('#tour').onclick=()=>showTour(0);
+document.addEventListener('keydown',e=>{if(tourEl&&e.key==='Escape')endTour();if(tourEl&&e.key==='ArrowRight')showTour(tourStep+1);if(tourEl&&e.key==='ArrowLeft'&&tourStep>0)showTour(tourStep-1)});
+window.addEventListener('resize',()=>{if(tourEl)showTour(tourStep)});
+
+// ---- start -------------------------------------------------------------------------------------------------
+async function boot(){
+  const m=/[#&]t=([A-Za-z0-9_-]+)/.exec(location.hash);
+  if(m){try{sessionStorage.setItem('designer-token',m[1])}catch(e){}TOKEN=m[1];history.replaceState(null,'',location.pathname)}
+  else{try{TOKEN=sessionStorage.getItem('designer-token')}catch(e){}}
+  if(!TOKEN){gate('Конструктор не подключён','Откройте его из меню приложения: Персонализация → Конструктор интерфейса в браузере. Для этого включите внешний API в настройках.');return}
+  try{
+    S=await api('theme.net.start',{});sel=S.selection;
+    CAT=(await api('theme.catalog',{sections:['net']})).net;
+    $('#dot').style.background='var(--ok)';$('#conn').textContent='подключён к приложению · макет рисует приложение';
+    buildAddMenu();draw();await shot();
+    let seen=null;try{seen=localStorage.getItem('designer-tour')}catch(e){}
+    if(!seen)showTour(0)
+  }catch(e){fail(e)}}
+boot();
+</script>
+
+</body>
+</html>

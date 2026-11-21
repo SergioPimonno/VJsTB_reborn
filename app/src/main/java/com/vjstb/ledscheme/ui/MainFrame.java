@@ -78,10 +78,15 @@ public class MainFrame extends JFrame {
         // колесо мыши в активном числовом поле меняет значение (все поля приложения)
         SpinnerWheel.installGlobally();
 
+        com.vjstb.ledscheme.startup.StartupProgress.note(panelNote(StageSwitcher.SETUP));
         setupStage = new SetupStagePanel(model, settings);
+        com.vjstb.ledscheme.startup.StartupProgress.note(panelNote(StageSwitcher.POWER));
         powerStage = new PowerStagePanel(model, settings);
+        com.vjstb.ledscheme.startup.StartupProgress.note(panelNote(StageSwitcher.SIGNAL));
         signalStage = new SignalStagePanel(model, settings);
+        com.vjstb.ledscheme.startup.StartupProgress.note(panelNote(StageSwitcher.VISUALIZATION));
         visualizationStage = new VisualizationStagePanel(model, settings);
+        com.vjstb.ledscheme.startup.StartupProgress.note(panelNote(StageSwitcher.SCENE_3D));
         scene3dStage = new com.vjstb.ledscheme.ui.stage.Scene3DStagePanel(model, settings,
                 screen -> {
                     com.vjstb.ledscheme.model.ProjectionSurface surface = com.vjstb.ledscheme.service.ProjectionSurfaces
@@ -177,7 +182,9 @@ public class MainFrame extends JFrame {
         add(south, BorderLayout.SOUTH);
 
         var theme = StartupTheme.active();
-        uiShell = UiShells.create(shell, SetupVariant.onlySetup(), navigation, theme == null ? null : theme.workspace());
+        uiShell = theme != null && theme.net() != null && !SetupVariant.onlySetup()
+                ? new NetShell(theme.net(), theme.colors())
+                : UiShells.create(shell, SetupVariant.onlySetup(), navigation, theme == null ? null : theme.workspace());
         uiShell.install(new UiShell.Context() {
             @Override
             public java.awt.Container frame() {
@@ -187,6 +194,16 @@ public class MainFrame extends JFrame {
             @Override
             public JPanel topBar() {
                 return top;
+            }
+
+            @Override
+            public Runnable action(String name) {
+                return name.equals("shortcuts") ? MainFrame.this::showShortcuts : null;
+            }
+
+            @Override
+            public void popup(String name, java.awt.Component invoker, int x, int y) {
+                if (name.equals("undo.history")) showUndoMenu(invoker, x, y);
             }
 
             @Override
@@ -272,6 +289,10 @@ public class MainFrame extends JFrame {
             SwingUtilities.invokeLater(() -> theme.windows().stream().filter(w -> w.floating() != null).forEach(w -> ThemeWindowDialog.open(this,w)));
     }
 
+    private static String panelNote(String stage) {
+        return UiText.get("splash", "panel", StageSwitcher.displayName(stage));
+    }
+
     /** Строка меню с кнопками справа; пересоздаётся при смене набора модулей. */
     private MainMenuBar buildMenuBar() {
         MainMenuBar menuBar = new MainMenuBar(this, model, settings, this::showShortcuts);
@@ -295,9 +316,10 @@ public class MainFrame extends JFrame {
      *  самое свежее). Выбор пункта N отменяет все действия вплоть до него
      *  включительно ({@link AppModel#undo(int)}). */
     private void maybeShowUndoMenu(MouseEvent e) {
-        if (!e.isPopupTrigger()) {
-            return;
-        }
+        if (e.isPopupTrigger()) showUndoMenu(e.getComponent(), e.getX(), e.getY());
+    }
+
+    private void showUndoMenu(java.awt.Component invoker, int x, int y) {
         List<String> labels = model.undoLabels();
         JPopupMenu menu = new JPopupMenu();
         if (labels.isEmpty()) {
@@ -313,7 +335,7 @@ public class MainFrame extends JFrame {
                 menu.add(item);
             }
         }
-        menu.show(e.getComponent(), e.getX(), e.getY());
+        menu.show(invoker, x, y);
     }
 
     private void switchStage(String stage) {
