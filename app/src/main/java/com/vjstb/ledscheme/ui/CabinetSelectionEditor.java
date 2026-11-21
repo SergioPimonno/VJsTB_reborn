@@ -136,6 +136,8 @@ public final class CabinetSelectionEditor {
 
     public void setMode(Mode m) {
         if (m == mode) {
+            // «Художник» уже выбран, а панель закрыли крестиком: повторный выбор режима возвращает её
+            syncPalette();
             return;
         }
         mode = m;

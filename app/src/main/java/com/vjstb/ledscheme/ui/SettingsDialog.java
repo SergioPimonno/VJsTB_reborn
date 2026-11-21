@@ -566,164 +566,40 @@ public class SettingsDialog extends JDialog {
         @Override public String toString() { return name + suffix; }
     }
 
+    /** Appearance section: one button to the theme library (choose, import, copy, edit all happen there) and the theme the next start uses. */
     private final class ThemeLibraryPanel extends JPanel {
-        private final javax.swing.JComboBox<ThemeChoice> choices = new javax.swing.JComboBox<>();
-        private final JButton startup = new JButton(libraryText("select"));
-        private final JButton edit = new JButton(libraryText("edit"));
         private final JLabel status = new JLabel();
-        private String startupId;
 
         ThemeLibraryPanel() {
             setOpaque(false);
             setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-            choices.setName("themeLibrary");
-            choices.setPrototypeDisplayValue(new ThemeChoice(null, "WWWWWWWWWWWWWWWW", ""));
-            choices.setRenderer((list, item, index, selected, focus) -> {
-                var renderer = new DefaultListCellRenderer();
-                renderer.getListCellRendererComponent(list, item, index, selected, focus);
-                if (item == null || item.suffix().isEmpty()) return renderer;
-                // Reserve room for the ID even when Swing clips a long theme name.
-                var cell = new JPanel(new BorderLayout());
-                cell.setBackground(renderer.getBackground());
-                cell.setBorder(renderer.getBorder());
-                renderer.setBorder(null);
-                renderer.setText(item.name());
-                JLabel suffix = new JLabel(item.suffix());
-                suffix.setForeground(renderer.getForeground());
-                suffix.setFont(renderer.getFont());
-                cell.add(renderer, BorderLayout.CENTER);
-                cell.add(suffix, BorderLayout.LINE_END);
-                cell.getAccessibleContext().setAccessibleName(item.toString());
-                return cell;
-            });
-            choices.getAccessibleContext().setAccessibleName(libraryText("title"));
-            choices.addActionListener(e -> {
-                updateActions();
-                if (selected()!=null && BuiltInThemes.NEW.equals(selected().id())) openEditor(true);
-            });
-            startup.addActionListener(e -> {
-                ThemeChoice choice = selected();
-                if (choice == null) return;
-                try {
-                    ThemeLibrary.select(choice.id());
-                    reload(choice.id());
-                } catch (IOException ex) {
-                    error(ex);
-                }
-            });
-            JPanel selection = line();
-            selection.add(choices);
-            selection.add(startup);
             JButton library = new JButton(libraryText("browser"));
             library.setName("openThemeLibrary");
-            library.addActionListener(e -> new ThemeBrowser(SettingsDialog.this,settings,this::reload).setVisible(true));
-            selection.add(library,0);
-            add(selection);
-            JPanel actions = line();
-            JButton importButton = new JButton(UiText.get("settingsDialog", "theme.import"));
-            importButton.addActionListener(e -> {
-                String imported = importTheme(SettingsDialog.this);
-                if (imported != null) reload(imported);
+            library.addActionListener(e -> {
+                new ThemeBrowser(SettingsDialog.this, settings, id -> reload()).setVisible(true);
+                reload();
             });
-            actions.add(importButton);
-            if (Modules.isEnabled(Modules.THEME_DESIGNER)) {
-                JButton copy = new JButton(libraryText("copy"));
-                copy.addActionListener(e -> openEditor(true));
-                edit.addActionListener(e -> openEditor(false));
-                actions.add(copy);
-                actions.add(edit);
-            }
-            add(actions);
+            JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+            row.setOpaque(false);
+            row.setAlignmentX(Component.LEFT_ALIGNMENT);
+            row.add(library);
+            add(row);
             status.setAlignmentX(Component.LEFT_ALIGNMENT);
             add(status);
-            reload(null);
+            reload();
         }
 
-        private JPanel line() {
-            JPanel line = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
-            line.setOpaque(false);
-            line.setAlignmentX(Component.LEFT_ALIGNMENT);
-            return line;
-        }
-
-        private ThemeChoice selected() {
-            return (ThemeChoice) choices.getSelectedItem();
-        }
-
-        private void updateActions() {
-            ThemeChoice choice = selected();
-            edit.setEnabled(choice != null && choice.id() != null && !BuiltInThemes.contains(choice.id()) && !BuiltInThemes.NEW.equals(choice.id()));
-            startup.setEnabled(choice != null && !BuiltInThemes.NEW.equals(choice.id()) && !java.util.Objects.equals(startupId, choice.id()));
-        }
-
-        private void reload(String focusId) {
+        private void reload() {
             try {
-                var snapshot = ThemeLibrary.snapshot();
-                startupId = snapshot.selectedId();
-                if (startupId==null) startupId = "builtin-"+UiShellKind.byId(settings.activeProfile().getUiShell()).id();
-                String focus = focusId == null ? startupId : focusId;
-                var model = new javax.swing.DefaultComboBoxModel<ThemeChoice>();
-                String startupName = "";
-                var used = new java.util.HashSet<String>();
-                var duplicates = new java.util.HashSet<String>();
-                for(String id : BuiltInThemes.IDS) {
-                    var choice = new ThemeChoice(id,BuiltInThemes.load(id).name(),"");
-                    model.addElement(choice);
-                    used.add(choice.name());
-                    if (id.equals(focus)) model.setSelectedItem(choice);
-                    if (id.equals(startupId)) startupName=choice.name();
-                }
-                for (var entry : snapshot.entries()) {
-                    if (!used.add(entry.name())) duplicates.add(entry.name());
-                }
-                for (var entry : snapshot.entries()) {
-                    String suffix = "";
-                    if (duplicates.contains(entry.name())) {
-                        String id = entry.id();
-                        suffix = " [" + id.substring(id.length() - 8) + "]";
-                        if (!used.add(entry.name() + suffix)) {
-                            suffix = " [" + id + "]";
-                            while (!used.add(entry.name() + suffix)) suffix += "*";
-                        }
-                    }
-                    var item = new ThemeChoice(entry.id(), entry.name(), suffix);
-                    model.addElement(item);
-                    if (entry.id().equals(focus)) model.setSelectedItem(item);
-                    if (entry.id().equals(startupId)) startupName = item.toString();
-                }
-                if (Modules.isEnabled(Modules.THEME_DESIGNER)) model.addElement(new ThemeChoice(BuiltInThemes.NEW,ThemeStudioTools.t("new"),""));
-                choices.setModel(model);
-                status.setText(libraryText("startup", startupName));
-                updateActions();
+                String startupId = ThemeLibrary.snapshot().selectedId();
+                if (startupId == null) startupId = "builtin-" + UiShellKind.byId(settings.activeProfile().getUiShell()).id();
+                String name = startupId;
+                if (BuiltInThemes.contains(startupId)) name = BuiltInThemes.load(startupId).name();
+                else for (var entry : ThemeLibrary.snapshot().entries()) if (entry.id().equals(startupId)) name = entry.name();
+                status.setText(libraryText("startup", name));
             } catch (IOException ex) {
                 status.setText(libraryText("error", ex.getLocalizedMessage()));
-                choices.removeAllItems();
-                updateActions();
             }
-        }
-
-        private void openEditor(boolean copy) {
-            if (selected() == null) return;
-            try {
-                Window ancestor = SettingsDialog.this.getOwner();
-                while (ancestor != null && !(ancestor instanceof MainFrame)) ancestor = ancestor.getOwner();
-                MainFrame main = ancestor instanceof MainFrame f ? f : null;
-                // the browser designer is the only editor; "copy" starts a new theme from the selected one
-                String id = selected().id();
-                if (copy) {
-                    var doc = ThemeStudioSession.draft(id, true, settings);
-                    BrowserDesigner.openOn(main, null, doc.toString());
-                } else {
-                    BrowserDesigner.openOn(main, id, null);
-                }
-            } catch (IOException ex) {
-                error(ex);
-            }
-        }
-
-        private void error(IOException ex) {
-            JOptionPane.showMessageDialog(this, libraryText("error", ex.getLocalizedMessage()),
-                    libraryText("title"), JOptionPane.ERROR_MESSAGE);
         }
     }
 

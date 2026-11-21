@@ -36,9 +36,9 @@ class ThemeEditorPanelTest {
                 SettingsDialog dialog = new SettingsDialog(null, manager);
                 try {
                     dialog.showSection(SettingsDialog.LOOK);
-                    JButton launch = components(dialog, JButton.class).stream()
-                            .filter(b -> UiText.get("themeLibrary", "edit").equals(b.getText())).findFirst().orElseThrow();
-                    assertTrue(launch.isEnabled());
+                    JButton library = components(dialog, JButton.class).stream()
+                            .filter(b -> "openThemeLibrary".equals(b.getName())).findFirst().orElseThrow();
+                    assertTrue(library.isEnabled());
                     var draft=ThemeStudioSession.draft(ThemeLibrary.selectedId(),false,manager);
                     assertEquals("Installed palette",ThemeStore.parse(draft.toString()).name());
                     assertEquals("guide",draft.path("shell").asText());
@@ -70,8 +70,9 @@ class ThemeEditorPanelTest {
                     var labels = components(dialog, JButton.class).stream().map(JButton::getText).toList();
                     assertFalse(labels.contains(UiText.get("themeLibrary", "copy")));
                     assertFalse(labels.contains(UiText.get("themeLibrary", "edit")));
-                    assertTrue(labels.contains(UiText.get("settingsDialog", "theme.import")));
-                    assertTrue(labels.contains(UiText.get("themeLibrary", "select")));
+                    assertFalse(labels.contains(UiText.get("settingsDialog", "theme.import")));
+                    assertFalse(labels.contains(UiText.get("themeLibrary", "select")));
+                    assertTrue(labels.contains(UiText.get("themeLibrary", "browser")));
                 } finally {
                     dialog.dispose();
                 }
@@ -83,69 +84,6 @@ class ThemeEditorPanelTest {
         }
     }
 
-    @Test void duplicateNamesIdentifyTheSelectedEntryIncludingDefault(@TempDir Path dir) throws Exception {
-        org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
-        String old = System.getProperty("ave.data");
-        System.setProperty("ave.data", dir.toString());
-        try {
-            String standard = UiText.get("themeDock", "builtin.classic");
-            var doc = ThemeDraft.initial(null).put("name", standard);
-            var first = ThemeLibrary.save(null, doc.toString());
-            var second = ThemeLibrary.save(null, doc.toString());
-            ThemeLibrary.save(null, doc.put("name", "Unique").toString());
-            ThemeLibrary.select(first.id());
-            var task = new FutureTask<Void>(() -> {
-                var dialog = new SettingsDialog(null, new SettingsManager(new SettingsStore(dir.resolve("settings.json").toFile())));
-                try {
-                    dialog.showSection(SettingsDialog.LOOK);
-                    var combo = components(dialog, JComboBox.class).stream()
-                            .filter(c -> "themeLibrary".equals(c.getName())).findFirst().orElseThrow();
-                    assertEquals(standard, combo.getItemAt(0).toString());
-                    String firstLabel = combo.getSelectedItem().toString();
-                    assertTrue(firstLabel.startsWith(standard + " ["));
-                    assertTrue(firstLabel.endsWith(first.id().substring(first.id().length() - 8) + "]"));
-                    var labels = new java.util.HashSet<String>();
-                    for (int i = 0; i < combo.getItemCount(); i++) {
-                        var item = combo.getItemAt(i);
-                        assertTrue(labels.add(item.toString()));
-                        if (!firstLabel.equals(item.toString()) && item.toString().startsWith(standard + " [")) {
-                            combo.setSelectedIndex(i);
-                        }
-                    }
-                    assertTrue(labels.contains("Unique"));
-                    String secondLabel = combo.getSelectedItem().toString();
-                    libraryButton(dialog, "select").doClick();
-                    assertEquals(second.id(), ThemeLibrary.selectedId());
-                    assertTrue(components(dialog, JLabel.class).stream().anyMatch(l ->
-                            UiText.get("themeLibrary", "startup", secondLabel).equals(l.getText())));
-                } finally { dialog.dispose(); }
-                return null;
-            });
-            SwingUtilities.invokeAndWait(task);
-            task.get();
-        } finally {
-            if (old == null) System.clearProperty("ave.data");
-            else System.setProperty("ave.data", old);
-        }
-    }
-
-    private static JButton libraryButton(Container parent, String key) {
-        return components(parent, JButton.class).stream()
-                .filter(b -> UiText.get("themeLibrary", key).equals(b.getText())).findFirst().orElseThrow();
-    }
-
-    private static final class LibraryDialog extends SettingsDialog {
-        String oldName, newName;
-        private final SettingsManager settings;
-        LibraryDialog(SettingsManager settings) {super(null,settings);this.settings=settings;}
-        @Override void launchStudio(MainFrame main,String id,boolean copy,java.util.function.Consumer<String> saved,
-                                    Runnable closed,java.util.function.Consumer<IOException> failed) throws IOException {
-            var draft=ThemeStudioSession.draft(id,copy,settings);
-            assertEquals(oldName,draft.path("name").asText());
-            saved.accept(ThemeLibrary.save(copy?null:id,draft.put("name",newName).toString()).id());
-            closed.run();
-        }
-    }
     private static <T extends Component> List<T> components(Container root, Class<T> type) {
         List<T> result = new ArrayList<>();
         for (Component child : root.getComponents()) {

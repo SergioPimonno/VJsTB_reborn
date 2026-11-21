@@ -105,6 +105,7 @@ public final class EquipmentDialog extends JDialog {
         JPanel draftActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 2));
         draftActions.add(button(tr("ui.openSelected"), this::openDraft));
         draftActions.add(button(tr("ui.newList"), this::newDraft));
+        draftActions.add(button(tr("ui.renameList"), this::renameDraft));
         draftRow.add(draftActions, BorderLayout.EAST);
         lists.add(draftRow); top.add(lists);
         JPanel warehouseRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 3));
@@ -128,6 +129,7 @@ public final class EquipmentDialog extends JDialog {
         listPanel.add(new JScrollPane(demand));
         JPanel edit = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         edit.add(button(tr("ui.addLine"), this::addLine));
+        edit.add(button(tr("ui.fromCatalogue"), this::addFromCatalogue));
         edit.add(button(tr("ui.fromDiagram"), this::takeFromScene));
         edit.add(javax.swing.Box.createHorizontalStrut(12));
         edit.add(new JLabel(tr("ui.forLine")));
@@ -194,7 +196,8 @@ public final class EquipmentDialog extends JDialog {
         drafts.removeAllItems();
         for (Map<String, Object> meta : rows(context.get("drafts"))) {
             String name = catalogue(meta) ? tr("ui.profileName", text(meta, "profileId")) : text(map(meta.get("project")), "name");
-            drafts.addItem(new Choice(meta, tr("ui.draftChoice", name, shortId(text(meta, "draftId")), text(meta, "draftRevision"))));
+            String own = text(meta, "name");
+            drafts.addItem(new Choice(meta, tr("ui.draftChoice", own.isBlank() ? name : own, shortId(text(meta, "draftId")), text(meta, "draftRevision"))));
         }
         select(snapshots, "snapshotId", wantedSnapshot); select(drafts, "draftId", wantedDraft);
         refreshing = false; showSnapshot();
@@ -262,13 +265,44 @@ public final class EquipmentDialog extends JDialog {
         String snapshotId = id(snapshots, "snapshotId");
         if (snapshotId.isBlank()) { message(tr("ui.selectSourceFirst")); return; }
         String warehouseId = draft.isEmpty() || snapshotId.equals(text(draft, "snapshotId")) ? id(warehouses, "warehouseId") : "";
+        String listName = listNamePreset != null ? listNamePreset : JOptionPane.showInputDialog(this, tr("ui.listNamePrompt"), "");
+        if (listName == null) return;
         run(tr("ui.creatingList"), () -> {
             AddonHost.ProjectContext project = host.currentProject();
             Map<String, Object> result = service.call("equipment.draft.create", object("snapshotId", snapshotId,
                     "aveProjectId", project == null ? null : project.projectId(), "primaryWarehouseId", emptyNull(warehouseId),
-                    "mutationId", UUID.randomUUID().toString()));
+                    "name", listName.isBlank() ? null : listName, "mutationId", UUID.randomUUID().toString()));
             return bundle(result);
         }, this::applyBundle);
+    }
+    /** The engineer's own name for the open list, saved with it. */
+    private void renameDraft() {
+        if (!needDraft()) return;
+        String current = text(draft, "name");
+        String name = (String) JOptionPane.showInputDialog(this, tr("ui.renamePrompt"), tr("ui.renameList"),
+                JOptionPane.QUESTION_MESSAGE, null, null, current);
+        if (name == null) return;
+        Map<String, Object> params = updateParams(); params.put("name", name.isBlank() ? null : name);
+        run(tr("ui.renamingList"), () -> bundle(service.call("equipment.draft.update", params)), this::applyBundle);
+    }
+    /** A line chosen by hand from the catalogue of the loaded source, without a diagram line to start from. */
+    private void addFromCatalogue() {
+        if (!needDraft()) return;
+        String query = JOptionPane.showInputDialog(this, tr("ui.itemQuery"), "");
+        if (query == null || query.isBlank()) return;
+        String snapshotId = text(draft, "snapshotId");
+        run(tr("ui.searchingCatalogue"), () -> service.call("equipment.search", object("snapshotId", snapshotId, "query", query, "limit", 100)), result -> {
+            Map<String, Object> chosen = pickItem(rows(result.get("items")), "");
+            if (chosen.isEmpty()) return;
+            Map<String, Object> line = object("lineId", UUID.randomUUID().toString(), "text", itemTitle(chosen), "quantity", 1,
+                    "unit", "pcs", "sourceIds", List.of());
+            line.put("itemId", chosen.get("itemId")); line.put("characteristicId", chosen.get("characteristicId"));
+            demandModel.values.add(line);
+            engineerSelections = true;
+            changed(); demandModel.fireTableDataChanged();
+            int last = demandModel.values.size() - 1; demand.setRowSelectionInterval(last, last);
+            saveAndCheck(tr("ui.savingMapping"));
+        });
     }
     private void changeSnapshot() {
         if (!needDraft()) return;
@@ -612,6 +646,9 @@ public final class EquipmentDialog extends JDialog {
     // regression without opening a native file chooser or touching user data.
     JComboBox<?> warehousesForTest() { return warehouses; }
     JTable demandForTest() { return demand; }
+    /** A name for the next new list, so a test does not wait for the prompt. */
+    private String listNamePreset;
+    void presetListNameForTest(String name) { listNamePreset = name; }
     JList<?> questionsForTest() { return questions; }
     Map<String, Object> draftForTest() { return copy(draft); }
     Map<String, Object> checkForTest() { return copy(checked); }

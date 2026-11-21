@@ -157,6 +157,7 @@ button,input,select{font:inherit;color:inherit}
     <button class="btn" id="tour" title="Показать, где что находится">Тур по конструктору</button>
     <button class="btn" id="mode" title="Простой режим скрывает редкие поля">Простой режим</button>
     <button class="btn" id="check">Проверить</button>
+    <input class="btn" id="thname" type="text" style="cursor:text;width:190px" placeholder="Название темы" aria-label="Название темы" maxlength="80">
     <button class="btn pri" id="save">Сохранить в библиотеку</button>
   </div>
 
@@ -200,7 +201,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const TYPES_RU={row:'Строка',column:'Колонка',stack:'Стопка',split:'Делитель',tabs:'Вкладки',card:'Карточка',repeat:'Повторитель',text:'Текст',button:'Кнопка',spacer:'Пустое место',divider:'Разделитель',slot:'Панель приложения',value:'Значение',field:'Поле',slider:'Ползунок',toggle:'Переключатель',dropdown:'Список',bar:'Шкала',led:'Лампа',screenThumb:'Миниатюра экрана',engine:'Движок приложения'};
 const GROUPS=[['Раскладка',['row','column','stack','split','tabs','card','scroll','repeat']],['Элементы',['text','button','divider','spacer']],['Данные модели',['value','field','slider','toggle','dropdown','bar','led','screenThumb']],['Панели приложения',['slot','engine']]];
 TYPES_RU.scroll='Прокрутка';
-const PARAM_RU={label:'Подпись',text:'Текст',tip:'Подсказка',command:'Команда',target:'Этап (выражение)',run:'Команда (выражение)',select:'Выбрать экран (выражение)',icon:'Значок',menu:'Меню по ПКМ',toggle:'Кнопка-переключатель',selected:'Нажата, когда',enabled:'Доступна, когда',param:'Значение модели',of:'Для объекта',over:'Список',axis:'Направление',gap:'Промежуток',padding:'Отступ',align:'Выравнивание',show:'Показать панель',ratio:'Доля слева, %',heading:'Заголовок',ref:'Какая панель',placement:'Положение вкладок',on:'Горит, когда',tone:'Цвет',min:'Минимум',max:'Максимум',grow:'Растягивать',fixed:'Размер, px',visibleWhen:'Виден, когда',title:'Заголовок вкладки'};
+const PARAM_RU={label:'Подпись',text:'Текст',tip:'Подсказка',command:'Команда',target:'Этап (выражение)',run:'Команда (выражение)',select:'Выбрать экран (выражение)',icon:'Значок',menu:'Меню по ПКМ',toggle:'Кнопка-переключатель',selected:'Нажата, когда',enabled:'Доступна, когда',param:'Значение модели',of:'Для объекта',over:'Список',axis:'Направление',gap:'Промежуток',padding:'Отступ',align:'Выравнивание',show:'Показать панель',ratio:'Доля слева, %',heading:'Заголовок',ref:'Какая панель',placement:'Положение вкладок',on:'Горит, когда',tone:'Цвет',min:'Минимум',max:'Максимум',grow:'Растяжение',fixed:'Размер, px',visibleWhen:'Виден, когда',title:'Заголовок вкладки'};
 const COMMON=new Set(['grow','fixed','visibleWhen','title']);
 const STAGE_IDS=['setup','power','signal','masks','scene3d','output','libraries'];
 const STAGE_RU=['Сетап','Питание','Сигнал','Генерация масок','3D-сцена','Вывод','Библиотеки'];
@@ -345,6 +346,8 @@ function drawProps(){
   Pn.insertAdjacentHTML('beforeend','<h4>Основное</h4>');
   if(!own.length)Pn.insertAdjacentHTML('beforeend','<p class="hint">У этого узла нет собственных свойств.</p>');
   own.forEach(([k,d])=>Pn.append(field(k,d,n)));
+  Pn.insertAdjacentHTML('beforeend','<h4>Размер</h4><p class="hint">Растяжение: во сколько раз узел берёт больше свободного места, чем соседи (0 — не растягивать). Размер в px задаёт точную ширину или высоту.</p>');
+  ['grow','fixed'].forEach(k=>{if(spec.params[k])Pn.append(field(k,spec.params[k],n))});
   if(simple&&['button','text'].includes(n.type))Pn.insertAdjacentHTML('beforeend','<p class="hint">Кнопка «=» рядом с полем берёт значение из данных. Нажмите её, чтобы увидеть пример.</p>');
   Pn.insertAdjacentHTML('beforeend','<h4>Вид</h4>');
   STYLE_FIELDS.forEach(([k,l])=>Pn.append(colorField(k,l,n)));
@@ -354,7 +357,7 @@ function drawProps(){
     Pn.insertAdjacentHTML('beforeend','<h4>Ещё</h4>');
     const idw=document.createElement('div');idw.className='f';idw.innerHTML=`<label for="f-id">Имя узла</label><input id="f-id" type="text" value="${esc(n.id||'')}">`;
     idw.querySelector('input').onchange=e=>edit('set',{path:sel,kind:'id',value:e.target.value||null});Pn.append(idw);
-    common.forEach(([k,d])=>Pn.append(field(k,d,n)));numStyle&&Pn.append(numStyle('fontSize','Размер шрифта',8,32,n));numStyle&&Pn.append(numStyle('tracking','Разрядка',0,30,n));Pn.append(fontStyle(n))}
+    common.filter(([k])=>k!=='grow'&&k!=='fixed').forEach(([k,d])=>Pn.append(field(k,d,n)));numStyle&&Pn.append(numStyle('fontSize','Размер шрифта',8,32,n));numStyle&&Pn.append(numStyle('tracking','Разрядка',0,30,n));Pn.append(fontStyle(n))}
   if(!document.getElementById('cmds')){const dl=document.createElement('datalist');dl.id='cmds';dl.innerHTML=CMDS.map(c=>`<option value="${c}">`).join('');document.body.append(dl)}}
 
 // ---- icons -------------------------------------------------------------------------------------------------
@@ -415,7 +418,7 @@ function showData(btn,inp,mode,key,def){
 document.addEventListener('click',()=>{closePop();$('#addmenu').hidden=true});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePop();
   const typing=/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);if(typing)return;
-  if(e.key==='Delete')edit('remove');if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();edit('undo')}if((e.ctrlKey||e.metaKey)&&(e.key==='y'||e.key==='Z')){e.preventDefault();edit('redo')}});
+  if(e.key==='Delete')edit('remove');const mod=e.ctrlKey||e.metaKey;if(mod&&e.code==='KeyZ'&&!e.shiftKey){e.preventDefault();edit('undo')}if(mod&&(e.code==='KeyY'||(e.code==='KeyZ'&&e.shiftKey))){e.preventDefault();edit('redo')}});
 
 // ---- toolbar -----------------------------------------------------------------------------------------------
 function buildAddMenu(){const am=$('#addmenu');am.innerHTML='';
@@ -474,7 +477,7 @@ $('#runall').onclick=async()=>{if(running)return;running=true;RUN=null;drawVerif
   try{const r=await api('theme.net.verify',{part:'run'});V=r;RUN=r}catch(e){fail(e)}finally{running=false;drawVerify('run')}};
 $('#save').onclick=async()=>{
   if(S.problem){status(`<span class="bad">✗ Не сохранено: ${esc(S.problem)}</span>`);return}
-  try{const r=await api('theme.draft.save',{});status(`<span class="ok">✓ Тема «${esc(r.name)}» сохранена в библиотеку. Выбрать её для запуска можно в приложении: Персонализация → Библиотека тем.</span>`)}catch(e){fail(e)}};
+  try{const nm=$('#thname').value.trim();if(nm)await api('theme.draft.patch',{ops:[{op:'set',path:'/name',value:nm}]});const r=await api('theme.draft.save',{overwrite:true});status(`<span class="ok">✓ Тема «${esc(r.name)}» сохранена в библиотеку. Выбрать её для запуска можно в приложении: Персонализация → Библиотека тем.</span>`)}catch(e){fail(e)}};
 $('#theme').onclick=()=>{const r=document.documentElement,d=r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches);r.dataset.theme=d?'light':'dark'};
 
 // ---- tour --------------------------------------------------------------------------------------------------
@@ -517,6 +520,7 @@ async function boot(){
     S=await api('theme.net.start',{});sel=S.selection;
     CAT=(await api('theme.catalog',{sections:['net']})).net;
     $('#dot').style.background='var(--ok)';$('#conn').textContent='подключён к приложению · макет рисует приложение';
+    try{const d=await api('theme.draft.get',{});$('#thname').value=d.name||''}catch(e){}
     buildAddMenu();draw();await shot();
     let seen=null;try{seen=localStorage.getItem('designer-tour')}catch(e){}
     if(!seen)showTour(0)

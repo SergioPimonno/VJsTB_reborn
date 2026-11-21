@@ -115,6 +115,10 @@ elif cp "$JAR" "$APPDIR/app/led-scheme.jar" 2>/dev/null; then
   if [ -f "$LAUNCHER_CFG" ]; then
     sed -i 's@^app.classpath=.*@app.classpath=$APPDIR\\led-scheme.jar@' "$LAUNCHER_CFG"
   fi
+  # Optional packages (company equipment) live next to the test builds; the launcher must point the host at them.
+  if [ -f "$LAUNCHER_CFG" ] && [ -d "$TESTBUILD/addons" ] && ! grep -q 'ave.addons.dir' "$LAUNCHER_CFG"; then
+    printf 'java-options=-Dave.addons.dir=%s\n' "$(cygpath -w "$TESTBUILD/addons")" >> "$LAUNCHER_CFG"
+  fi
   echo "[exe] $APPDIR/app/led-scheme.jar обновлён"
 else
   echo "[exe] приложение запущено — jar в exe не заменён (закрой его или запусти скрипт с --restart)"

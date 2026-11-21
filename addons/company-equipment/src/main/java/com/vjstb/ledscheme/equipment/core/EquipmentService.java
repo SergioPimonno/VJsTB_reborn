@@ -162,6 +162,7 @@ public final class EquipmentService {
         String time = Instant.now().toString();
         Map<String, Object> draft = map("draftId", id, "draftRevision", 1L, "snapshotId", snapshot.get("snapshotId"),
                 "aveProjectId", optionalString(params.get("aveProjectId"), "aveProjectId"),
+                "name", listName(params.get("name")),
                 "primaryWarehouseId", warehouse, "lines", normalizeLines(params.getOrDefault("lines", List.of())),
                 "createdAt", time, "updatedAt", time, "_acceptedShortages", new ArrayList<>());
         applyMappings(state, snapshot, draft);
@@ -213,9 +214,19 @@ public final class EquipmentService {
             requireConfirmation(params);
             rememberMappings(state, snapshot, draft, mappingLineIds(params, draft), Boolean.TRUE.equals(params.get("replaceMapping")));
         }
+        if (params.containsKey("name")) draft.put("name", listName(params.get("name")));
         draft.put("_acceptedShortages", new ArrayList<>());
         bump(draft);
         return publicDraft(draft, snapshot);
+    }
+
+    /** The engineer's own name for a list: trimmed, at most 120 characters, empty means none. */
+    private static String listName(Object value) {
+        String name = optionalString(value, "name");
+        if (name == null) return null;
+        name = name.strip();
+        if (name.length() > 120) name = name.substring(0, 120);
+        return name.isEmpty() ? null : name;
     }
 
     private Map<String, Object> resolve(Map<String, Object> state, Map<String, Object> params) {

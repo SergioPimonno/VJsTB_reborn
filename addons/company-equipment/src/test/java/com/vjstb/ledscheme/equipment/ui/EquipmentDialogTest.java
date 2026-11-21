@@ -57,7 +57,7 @@ class EquipmentDialogTest {
             onEdt(() -> dialog.importCatalogue(file, "Тестовый профиль"));
             await(dialog, () -> dialog.statusForTest().contains("Справочник принят"));
             onEdt(() -> { assertFalse(dialog.warehousesForTest().isEnabled()); assertEquals(1, dialog.warehousesForTest().getItemCount()); });
-            click(dialog, "Новый список"); await(dialog, () -> !dialog.draftForTest().isEmpty());
+            onEdt(() -> dialog.presetListNameForTest("")); click(dialog, "Новый список"); await(dialog, () -> !dialog.draftForTest().isEmpty());
             click(dialog, "Добавить строку");
             onEdt(() -> {
                 if (dialog.demandForTest().isEditing()) dialog.demandForTest().getCellEditor().cancelCellEditing();
@@ -122,7 +122,7 @@ class EquipmentDialogTest {
         try {
             await(dialog, () -> dialog.warehousesForTest().getItemCount() == 2);
             onEdt(() -> assertEquals(0, dialog.warehousesForTest().getSelectedIndex(), "The first warehouse must not be selected automatically"));
-            click(dialog, "Новый список");
+            onEdt(() -> dialog.presetListNameForTest("")); click(dialog, "Новый список");
             await(dialog, () -> !dialog.draftForTest().isEmpty());
             click(dialog, "Добавить строку");
             onEdt(() -> {
