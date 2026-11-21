@@ -79,7 +79,7 @@ public final class NetCodec {
                 "param", P.param(), "of", P.expr())));
         // a native engine of the application (a canvas that draws and edits the model) placed as an element with ports:
         // the options below are its inputs (what to show and how), the shared selection of the model is its output
-        TYPES.put("engine", new Spec(false, 0, Map.ofEntries(Map.entry("ref", P.of("scene")),
+        TYPES.put("engine", new Spec(false, 0, Map.ofEntries(Map.entry("ref", P.of("scene", "schema", "network")),
                 Map.entry("view", P.of("overview", "power", "signal")), Map.entry("compact", P.bool()),
                 Map.entry("rigging", P.bool()), Map.entry("surfaces", P.bool()), Map.entry("chains", P.bool()),
                 Map.entry("viewOnly", P.bool()), Map.entry("fit", P.bool()), Map.entry("screens", P.expr()))));

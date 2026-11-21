@@ -179,6 +179,31 @@ final class NetShell implements UiShell {
 
         @Override
         public Component engine(String ref, Map<String, Object> options) {
+            if (ref.equals("schema") && ctx.model() != null) {
+                // the block-scheme canvas of the current scheme sheet; "view" picks the mode (power or signal)
+                var mode = "power".equals(options.get("view")) ? com.vjstb.ledscheme.model.SchemaMode.POWER
+                        : com.vjstb.ledscheme.model.SchemaMode.SIGNAL;
+                var scheme = new SchemaCanvasPanel(ctx.model(), mode, ctx.settings());
+                var pane = new javax.swing.JScrollPane(scheme);
+                pane.getVerticalScrollBar().setUnitIncrement(24);
+                pane.getHorizontalScrollBar().setUnitIncrement(24);
+                pane.putClientProperty(ENGINE, scheme);
+                return pane;
+            }
+            if (ref.equals("network") && ctx.model() != null) {
+                // the network plan of the current scene (first network as the current one), kept in step with the model
+                var net = new NetworkCanvasPanel(ctx.model(), ctx.settings());
+                Runnable load = () -> {
+                    var scene = ctx.model().getCurrentScene();
+                    var plan = scene == null ? null : scene.getNetworkManagerPlan();
+                    net.setPlan(plan, plan == null || plan.getNetworks().isEmpty() ? null : plan.getNetworks().get(0));
+                };
+                load.run();
+                ctx.model().addListener(() -> SwingUtilities.invokeLater(() -> { if (!net.isEditingPlan()) load.run(); }));
+                var pane = new javax.swing.JScrollPane(net);
+                pane.putClientProperty(ENGINE, net);
+                return pane;
+            }
             if (!ref.equals("scene") || ctx.model() == null) return NetView.Host.super.engine(ref, options);
             var canvas = new SceneCanvasPanel(ctx.model(), ctx.settings());
             tune(canvas, options);

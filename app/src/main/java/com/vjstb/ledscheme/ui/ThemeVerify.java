@@ -140,7 +140,7 @@ final class ThemeVerify {
     }
 
     private static void slotDuplicates(NetNode n, Set<String> seen, ArrayNode issues, List<Integer> path) {
-        if (n.type().equals("engine") && !"scene".equals(n.text("ref"))) {
+        if (n.type().equals("engine") && !Set.of("scene", "schema", "network").contains(n.text("ref"))) {
             issue(issues, "warn", "Движок «" + n.text("ref") + "» пока недоступен: покажется заметка", path);
         }
         if (n.type().equals("slot") && "extra".equals(n.text("instance")) && n.text("ref") != null
