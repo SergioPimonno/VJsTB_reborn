@@ -1,0 +1,329 @@
+{
+  "id": "window",
+  "type": "column",
+  "style": {
+    "bg": "$background"
+  },
+  "children": [
+    {
+      "id": "header",
+      "type": "row",
+      "params": {
+        "gap": 8,
+        "padding": 6,
+        "align": "center"
+      },
+      "children": [
+        {
+          "type": "text",
+          "params": {
+            "text": "AVE_ToolBox"
+          },
+          "style": {
+            "bold": true,
+            "fontSize": 15
+          }
+        },
+        {
+          "type": "spacer",
+          "params": {
+            "grow": 1
+          }
+        },
+        {
+          "type": "repeat",
+          "params": {
+            "over": "app.quick",
+            "axis": "row",
+            "gap": 4
+          },
+          "children": [
+            {
+              "type": "button",
+              "params": {
+                "run": "item.id",
+                "menu": "quick.unpin"
+              },
+              "bind": {
+                "label": "item.title"
+              }
+            }
+          ]
+        },
+        {
+          "id": "undo",
+          "type": "button",
+          "params": {
+            "command": "app:undo",
+            "menu": "undo.history",
+            "icon": "undo"
+          },
+          "bind": {
+            "label": "text.undo",
+            "tip": "tip.undo"
+          }
+        },
+        {
+          "id": "guide",
+          "type": "button",
+          "params": {
+            "command": "app:guide"
+          },
+          "bind": {
+            "label": "text.guide",
+            "tip": "tip.guide"
+          }
+        },
+        {
+          "id": "shortcuts",
+          "type": "button",
+          "params": {
+            "command": "app:shortcuts"
+          },
+          "bind": {
+            "label": "text.shortcuts",
+            "tip": "tip.shortcuts"
+          }
+        }
+      ]
+    },
+    {
+      "id": "body",
+      "type": "row",
+      "params": {
+        "grow": 1,
+        "gap": 10,
+        "padding": 10
+      },
+      "children": [
+        {
+          "id": "screens",
+          "type": "column",
+          "params": {
+            "gap": 4,
+            "padding": 8,
+            "fixed": 170
+          },
+          "style": {
+            "bg": "$surface",
+            "border": "$surface"
+          },
+          "children": [
+            {
+              "type": "text",
+              "params": {
+                "text": "Экраны"
+              },
+              "style": {
+                "bold": true
+              }
+            },
+            {
+              "type": "scroll",
+              "params": {
+                "grow": 1
+              },
+              "children": [
+                {
+                  "type": "column",
+                  "params": {
+                    "gap": 2
+                  },
+                  "children": [
+                    {
+                      "type": "repeat",
+                      "params": {
+                        "over": "scene.screens",
+                        "axis": "column",
+                        "gap": 2
+                      },
+                      "children": [
+                        {
+                          "type": "row",
+                          "params": {
+                            "gap": 6,
+                            "padding": 4,
+                            "align": "center"
+                          },
+                          "children": [
+                            {
+                              "type": "button",
+                              "params": {
+                                "toggle": true,
+                                "grow": 1
+                              },
+                              "bind": {
+                                "label": "item.title",
+                                "select": "item.id"
+                              }
+                            },
+                            {
+                              "type": "led",
+                              "params": {
+                                "param": "screen.powered",
+                                "of": "item.id",
+                                "tone": "ok"
+                              }
+                            },
+                            {
+                              "type": "led",
+                              "params": {
+                                "param": "screen.chained",
+                                "of": "item.id",
+                                "tone": "ok"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "right",
+          "type": "column",
+          "params": {
+            "grow": 1,
+            "gap": 10
+          },
+          "children": [
+            {
+              "id": "frontview",
+              "type": "engine",
+              "params": {
+                "ref": "scene",
+                "compact": true,
+                "fixed": 172
+              }
+            },
+            {
+              "id": "card",
+              "type": "column",
+              "params": {
+                "grow": 1,
+                "gap": 0,
+                "padding": 0
+              },
+              "style": {
+                "bg": "$surface",
+                "border": "$surface"
+              },
+              "children": [
+                {
+                  "id": "stagebar",
+                  "type": "row",
+                  "params": {
+                    "padding": 4,
+                    "gap": 2,
+                    "align": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "repeat",
+                      "params": {
+                        "over": "ui.stages",
+                        "axis": "row",
+                        "gap": 2,
+                        "grow": 1
+                      },
+                      "children": [
+                        {
+                          "type": "button",
+                          "params": {
+                            "toggle": true,
+                            "grow": 1
+                          },
+                          "bind": {
+                            "label": "item.title",
+                            "target": "item.id",
+                            "selected": "ui.stage==item.id"
+                          },
+                          "style": {
+                            "selectedBg": "$accent",
+                            "selectedFg": "#0B1604"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "stack",
+                  "id": "content",
+                  "params": {
+                    "grow": 1
+                  },
+                  "bind": {
+                    "show": "ui.stage"
+                  },
+                  "children": [
+                    {
+                      "type": "slot",
+                      "id": "setup",
+                      "params": {
+                        "ref": "stage:setup"
+                      }
+                    },
+                    {
+                      "type": "slot",
+                      "id": "power",
+                      "params": {
+                        "ref": "stage:power"
+                      }
+                    },
+                    {
+                      "type": "slot",
+                      "id": "signal",
+                      "params": {
+                        "ref": "stage:signal"
+                      }
+                    },
+                    {
+                      "type": "slot",
+                      "id": "masks",
+                      "params": {
+                        "ref": "stage:masks"
+                      }
+                    },
+                    {
+                      "type": "slot",
+                      "id": "scene3d",
+                      "params": {
+                        "ref": "stage:scene3d"
+                      }
+                    },
+                    {
+                      "type": "slot",
+                      "id": "output",
+                      "params": {
+                        "ref": "stage:output"
+                      }
+                    },
+                    {
+                      "type": "slot",
+                      "id": "libraries",
+                      "params": {
+                        "ref": "stage:libraries"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "statusbar",
+      "type": "slot",
+      "params": {
+        "ref": "status"
+      }
+    }
+  ]
+}
