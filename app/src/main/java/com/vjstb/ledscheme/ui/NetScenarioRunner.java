@@ -103,6 +103,8 @@ final class NetScenarioRunner {
                 String id = f.ref().substring(4);
                 out.add(new AppCommands.Command(id, id, "scenario", null, () -> issued.add(f.ref())));
             }
+            // commands of the window that are not functions of the check, but may stand on a top row
+            out.add(new AppCommands.Command("account", "account", "scenario", null, () -> issued.add("app:account")));
             return out;
         }
 
@@ -111,7 +113,7 @@ final class NetScenarioRunner {
             return name.equals("shortcuts") ? () -> issued.add("app:shortcuts") : null;
         }
 
-        @Override public void openPalette() { }
+        @Override public void openPalette() { issued.add("app:palette"); }
         @Override public void hideTopBar() { }
         @Override public void activate(String stage) { }
         @Override public void activatePanel(StagePanel panel) { }

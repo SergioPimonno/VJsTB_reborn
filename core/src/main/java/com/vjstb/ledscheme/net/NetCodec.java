@@ -22,7 +22,7 @@ public final class NetCodec {
     public static final int MAX_DEPTH = 12, MAX_NODES = 1000;
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Pattern ID = Pattern.compile("[a-z][a-z0-9_-]{0,31}");
-    private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}|\\$(background|surface|text|accent)");
+    private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}|\\$(background|surface|text|accent|raise|line|mute|soft|ok|warn|danger)");
     static final Set<String> FIELDS = Set.of("id", "type", "params", "bind", "style", "children");
 
     private enum K { INT, TEXT, ENUM, COMMAND, EXPR, BOOL, REF, PARAM, ICON }
@@ -76,10 +76,10 @@ public final class NetCodec {
                 "max", P.integer(-100000, 100000))));
         // a lamp lights from an expression, or from a catalog value (true, or a number above zero)
         TYPES.put("led", new Spec(false, 0, Map.of("on", P.expr(), "tone", P.of("ok", "warn", "bad", "accent"),
-                "param", P.param(), "of", P.expr())));
+                "param", P.param(), "of", P.expr(), "glow", P.bool())));
         // a native engine of the application (a canvas that draws and edits the model) placed as an element with ports:
         // the options below are its inputs (what to show and how), the shared selection of the model is its output
-        TYPES.put("engine", new Spec(false, 0, Map.ofEntries(Map.entry("ref", P.of("scene", "schema", "network")),
+        TYPES.put("engine", new Spec(false, 0, Map.ofEntries(Map.entry("ref", P.of("scene", "schema", "network", "viewer3d", "maskCanvas", "frontView")),
                 Map.entry("view", P.of("overview", "power", "signal")), Map.entry("compact", P.bool()),
                 Map.entry("rigging", P.bool()), Map.entry("surfaces", P.bool()), Map.entry("chains", P.bool()),
                 Map.entry("viewOnly", P.bool()), Map.entry("fit", P.bool()), Map.entry("screens", P.expr()))));
@@ -95,7 +95,7 @@ public final class NetCodec {
     public static final Set<String> COLLECTIONS = Set.of("ui.stages", "scene.screens", "app.quick");
     public static final Set<String> SLOTS = Set.of("topbar", "status");
     public static final Set<String> STYLE_KEYS = Set.of("bg", "fg", "border", "radius", "fontSize", "bold",
-            "hoverBg", "pressedBg", "selectedBg", "selectedFg");
+            "hoverBg", "pressedBg", "selectedBg", "selectedFg", "upper", "tracking");
 
     private NetCodec() {}
 
@@ -250,6 +250,7 @@ public final class NetCodec {
             case "bg", "fg", "border", "hoverBg", "pressedBg", "selectedBg", "selectedFg" -> v.isTextual() && COLOR.matcher(v.textValue()).matches();
             case "radius" -> v.isIntegralNumber() && v.intValue() >= 0 && v.intValue() <= 32;
             case "fontSize" -> v.isIntegralNumber() && v.intValue() >= 8 && v.intValue() <= 32;
+            case "tracking" -> v.isIntegralNumber() && v.intValue() >= 0 && v.intValue() <= 30; // letter spacing, 1/100 em
             default -> v.isBoolean();
         };
         if (!ok) throw fail(path + ".style." + key, "bad value");

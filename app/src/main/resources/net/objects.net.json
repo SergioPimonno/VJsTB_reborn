@@ -51,6 +51,34 @@
           ]
         },
         {
+          "id": "search",
+          "type": "button",
+          "params": {
+            "command": "app:palette",
+            "icon": "search",
+            "label": "Поиск  Ctrl+K",
+            "tip": "Палитра команд"
+          }
+        },
+        {
+          "id": "sync",
+          "type": "button",
+          "params": {
+            "command": "app:sync",
+            "icon": "refresh-cw",
+            "tip": "Синхронизация библиотеки"
+          }
+        },
+        {
+          "id": "account",
+          "type": "button",
+          "params": {
+            "command": "app:account",
+            "icon": "user",
+            "tip": "Аккаунт"
+          }
+        },
+        {
           "id": "undo",
           "type": "button",
           "params": {
@@ -195,8 +223,7 @@
               "id": "frontview",
               "type": "engine",
               "params": {
-                "ref": "scene",
-                "compact": true,
+                "ref": "frontView",
                 "fixed": 172
               }
             },

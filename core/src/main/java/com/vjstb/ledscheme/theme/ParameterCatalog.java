@@ -114,6 +114,15 @@ public final class ParameterCatalog {
                     Double p = NovaLctScrWriter.patchedPercent(c.screen(), c.scene(), c.model().getWorkspace());
                     return p == null ? null : (Object) (p >= 99.999);
                 }, null));
+        out.add(new ThemeParameter("screen.mask.ready", null, Scope.SCREEN, Type.BOOLEAN, "", l("Экран есть на холсте масок", "Screen is on a mask canvas"),
+                channels, null, null, null, false, false, List.of(), "value.noCabinets",
+                c -> {
+                    if (c.scene() == null) return null;
+                    for (var canvas : c.scene().getCanvases())
+                        for (var pl : canvas.getPlacements())
+                            if (c.screen().getId().equals(pl.getScreenId())) return true;
+                    return false;
+                }, null));
         out.add(number("screen.x", Scope.SCREEN, "мм", l("X", "X"), prerig, -10000d, 10000d, 1d, false, false, null,
                 c -> c.screen().getPosXMm(),
                 (c, v) -> c.model().updateScreenPosition(c.screen(), (Double) v, c.screen().getPosYMm())));

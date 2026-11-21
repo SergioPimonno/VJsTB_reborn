@@ -77,6 +77,10 @@ final class NetShell implements UiShell {
                 return;
             }
             String id = command.startsWith("app:") ? command.substring(4) : command;
+            if (id.equals("palette")) {
+                ctx.openPalette(); // the command palette (Ctrl+K) as a node of the top row
+                return;
+            }
             Runnable own = ctx.action(id);
             if (own != null) {
                 own.run();
@@ -204,6 +208,9 @@ final class NetShell implements UiShell {
                 pane.putClientProperty(ENGINE, net);
                 return pane;
             }
+            if (ref.equals("frontView") && ctx.model() != null) return new FrontViewPanel(ctx.model(), ctx.settings());
+            if (ref.equals("viewer3d") && ctx.model() != null) return viewer3d();
+            if (ref.equals("maskCanvas") && ctx.model() != null) return maskCanvas();
             if (!ref.equals("scene") || ctx.model() == null) return NetView.Host.super.engine(ref, options);
             var canvas = new SceneCanvasPanel(ctx.model(), ctx.settings());
             tune(canvas, options);
@@ -220,6 +227,44 @@ final class NetShell implements UiShell {
         public void engineOptions(Component engine, Map<String, Object> options) {
             Component c = engine instanceof javax.swing.JComponent j && j.getClientProperty(ENGINE) instanceof Component inner ? inner : engine;
             if (c instanceof SceneCanvasPanel canvas) tune(canvas, options);
+        }
+
+        /** The 3D view of the current scene's first layout; picking a screen selects it in the model. */
+        private Component viewer3d() {
+            var model = ctx.model();
+            java.util.function.Supplier<com.vjstb.ledscheme.model.StageVizLayout> layout = () -> {
+                var all = model.stageVizLayouts();
+                return all.isEmpty() ? null : all.get(0);
+            };
+            var view = new StageViz3DPanel(new StageViz3DPanel.Host() {
+                @Override public java.util.List<StageViz3DPanel.Item> items() {
+                    return StageVizSceneItems.build(model, model.getCurrentScene(), layout.get(), 0, 4096, 1024);
+                }
+                @Override public com.vjstb.ledscheme.model.StageVizLayout layout() { return layout.get(); }
+                @Override public void onSelected(String screenId) {
+                    var scene = model.getCurrentScene();
+                    if (scene == null || screenId == null) return;
+                    for (var s : scene.getScreens()) if (s.getId().equals(screenId)) model.selectScreen(s);
+                }
+                @Override public void onPlacementChanged(String screenId, boolean finished) {
+                    if (finished) model.stageVizLayoutEdited();
+                }
+                @Override public void beforePlacementEdit(String label) { model.stageVizBeforeEdit(label); }
+            });
+            model.addListener(() -> SwingUtilities.invokeLater(view::reload));
+            return view;
+        }
+
+        /** The mask canvas editor on the first content canvas of the current scene. */
+        private Component maskCanvas() {
+            var editor = new CanvasEditorPanel(ctx.model(), ctx.settings());
+            Runnable load = () -> {
+                var all = ctx.model().canvasesForCurrentScene();
+                editor.setCanvas(all.isEmpty() ? null : all.get(0));
+            };
+            load.run();
+            ctx.model().addListener(() -> SwingUtilities.invokeLater(load));
+            return editor;
         }
 
         private void tune(SceneCanvasPanel canvas, Map<String, Object> o) {

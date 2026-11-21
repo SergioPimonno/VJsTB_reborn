@@ -678,7 +678,7 @@ final class NetView {
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 int d = Math.min(getWidth(), getHeight()) - 2;
                 int x = (getWidth() - d) / 2, y = (getHeight() - d) / 2;
-                if (lit[0]) {
+                if (lit[0] && !Boolean.FALSE.equals(n.params().get("glow"))) {
                     g2.setColor(new Color(on.getRed(), on.getGreen(), on.getBlue(), 70));
                     g2.fillOval(x - 2, y - 2, d + 4, d + 4);
                 }
@@ -795,7 +795,34 @@ final class NetView {
 
     private Color color(String token) {
         String hex = token.startsWith("$") ? palette.get(token.substring(1)) : token;
+        if (hex == null && token.startsWith("$")) return derived(token.substring(1));
         return hex == null ? null : Color.decode(hex);
+    }
+
+    /** Tokens beyond the four base colours come from them, so a theme that sets only four colours still has a full set. */
+    private Color derived(String name) {
+        Color bg = base("background", 0x16171B), surface = base("surface", 0x202228), text = base("text", 0xE9EAEE), accent = base("accent", 0x58A6FF);
+        return switch (name) {
+            case "raise" -> mix(surface, text, 0.06);
+            case "line" -> mix(surface, text, 0.18);
+            case "mute" -> mix(bg, text, 0.55);
+            case "soft" -> mix(bg, accent, 0.18);
+            case "ok" -> new Color(0x4CC38A);
+            case "warn" -> new Color(0xE5A33D);
+            case "danger" -> new Color(0xEF6B6B);
+            default -> null;
+        };
+    }
+
+    private Color base(String key, int fallback) {
+        String hex = palette.get(key);
+        return hex == null ? new Color(fallback) : Color.decode(hex);
+    }
+
+    private static Color mix(Color a, Color b, double t) {
+        return new Color((int) Math.round(a.getRed() + (b.getRed() - a.getRed()) * t),
+                (int) Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
+                (int) Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * t));
     }
 
     private void style(NetNode n, JComponent c) {
@@ -811,6 +838,22 @@ final class NetView {
             float size = s.get("fontSize") instanceof Number num ? num.floatValue() : f.getSize2D();
             boolean bold = Boolean.TRUE.equals(s.get("bold"));
             c.setFont(f.deriveFont(bold ? java.awt.Font.BOLD : f.getStyle(), size));
+        }
+        if (s.get("tracking") instanceof Number tr) {
+            var attrs = new java.util.HashMap<java.awt.font.TextAttribute, Object>();
+            attrs.put(java.awt.font.TextAttribute.TRACKING, tr.doubleValue() / 100.0);
+            c.setFont(c.getFont().deriveFont(attrs));
+        }
+        if (Boolean.TRUE.equals(s.get("upper")) && (c instanceof javax.swing.JLabel || c instanceof javax.swing.AbstractButton)) {
+            // later text changes (bound labels) are upper-cased too
+            c.addPropertyChangeListener("text", e -> {
+                if (e.getNewValue() instanceof String t && !t.equals(t.toUpperCase())) {
+                    if (c instanceof javax.swing.JLabel l) l.setText(t.toUpperCase());
+                    else ((javax.swing.AbstractButton) c).setText(t.toUpperCase());
+                }
+            });
+            if (c instanceof javax.swing.JLabel l && l.getText() != null) l.setText(l.getText().toUpperCase());
+            else if (c instanceof javax.swing.AbstractButton b && b.getText() != null) b.setText(b.getText().toUpperCase());
         }
         if (s.get("border") instanceof String t && color(t) != null) {
             c.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(color(t)), c.getBorder()));

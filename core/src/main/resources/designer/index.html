@@ -202,7 +202,7 @@ const PARAM_RU={label:'Подпись',text:'Текст',tip:'Подсказка
 const COMMON=new Set(['grow','fixed','visibleWhen','title']);
 const STAGE_IDS=['setup','power','signal','masks','scene3d','output','libraries'];
 const STAGE_RU=['Сетап','Питание','Сигнал','Генерация масок','3D-сцена','Вывод','Библиотеки'];
-const CMDS=['stage:setup','stage:power','stage:signal','stage:masks','stage:scene3d','stage:output','stage:libraries','app:undo','app:guide','app:shortcuts','app:settings','app:modules','app:planner','app:vehicle','app:vtiming','app:sync','app:cloud','settings','guide','about','hotkeys','vtiming','planner'];
+const CMDS=['stage:setup','stage:power','stage:signal','stage:masks','stage:scene3d','stage:output','stage:libraries','app:undo','app:guide','app:shortcuts','app:settings','app:modules','app:planner','app:vehicle','app:vtiming','app:palette','app:account','app:sync','app:cloud','settings','guide','about','hotkeys','vtiming','planner'];
 const BIND_TEXT=new Set(['label','text','tip','heading']),BIND_EXPR=new Set(['visibleWhen','show','on','selected','enabled','of']);
 const STYLE_FIELDS=[['bg','Фон'],['fg','Цвет текста'],['border','Рамка']];
 const BUTTON_STYLE=[['hoverBg','Фон при наведении'],['selectedBg','Фон выбранной'],['selectedFg','Текст выбранной']];
@@ -318,7 +318,7 @@ function drawProps(){
     Pn.insertAdjacentHTML('beforeend','<h4>Ещё</h4>');
     const idw=document.createElement('div');idw.className='f';idw.innerHTML=`<label for="f-id">Имя узла</label><input id="f-id" type="text" value="${esc(n.id||'')}">`;
     idw.querySelector('input').onchange=e=>edit('set',{path:sel,kind:'id',value:e.target.value||null});Pn.append(idw);
-    common.forEach(([k,d])=>Pn.append(field(k,d,n)));numStyle&&Pn.append(numStyle('fontSize','Размер шрифта',8,32,n))}
+    common.forEach(([k,d])=>Pn.append(field(k,d,n)));numStyle&&Pn.append(numStyle('fontSize','Размер шрифта',8,32,n));numStyle&&Pn.append(numStyle('tracking','Разрядка',0,30,n))}
   if(!document.getElementById('cmds')){const dl=document.createElement('datalist');dl.id='cmds';dl.innerHTML=CMDS.map(c=>`<option value="${c}">`).join('');document.body.append(dl)}}
 
 // ---- icons -------------------------------------------------------------------------------------------------

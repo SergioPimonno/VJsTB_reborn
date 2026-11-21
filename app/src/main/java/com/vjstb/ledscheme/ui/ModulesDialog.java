@@ -36,21 +36,52 @@ public class ModulesDialog extends JDialog {
     private final JButton completeBtn = new JButton(UiText.get("optionalModules", "ffmpeg.complete"));
     private final JButton ourBuildBtn = new JButton(UiText.get("optionalModules", "ffmpeg.bundled"));
 
+    /** Which group a module stands in; anything not listed goes to "other". */
+    static final Map<String, String> GROUPS = Map.ofEntries(
+            Map.entry(Modules.SCENE_3D, "stages"), Map.entry(Modules.STRUCTURE, "stages"), Map.entry(Modules.RECEIVERS, "stages"),
+            Map.entry(Modules.PLANNER, "tools"), Map.entry(Modules.VEHICLE, "tools"),
+            Map.entry(Modules.CONTENT_PREVIEW, "content"), Map.entry(Modules.CONTENT_TZ, "content"),
+            Map.entry(Modules.THEME_DESIGNER, "look"), Map.entry(Modules.AGENT_VISUALIZER, "agents"), Map.entry(Modules.EXTERNAL_API, "agents"));
+    private static final java.util.List<String> GROUP_ORDER = java.util.List.of("stages", "tools", "content", "look", "agents", "other");
+
+    /** A group heading: bold caption with a thin line under it and room above. */
+    private static JPanel heading(String text) {
+        JPanel p = new JPanel(new BorderLayout());
+        p.setAlignmentX(LEFT_ALIGNMENT);
+        p.setBorder(BorderFactory.createEmptyBorder(12, 0, 4, 0));
+        JLabel l = new JLabel(text);
+        l.setFont(l.getFont().deriveFont(java.awt.Font.BOLD));
+        p.add(l, BorderLayout.NORTH);
+        p.add(new javax.swing.JSeparator(), BorderLayout.SOUTH);
+        p.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, p.getPreferredSize().height));
+        return p;
+    }
+
     public ModulesDialog(Window owner) {
         super(owner, UiText.get("optionalModules", "modules"), ModalityType.APPLICATION_MODAL);
         JPanel body = new JPanel();
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
         body.setBorder(BorderFactory.createEmptyBorder(12, 14, 8, 14));
-        body.add(new JLabel(UiText.get("optionalModules", "modules.base")));
-        body.add(javax.swing.Box.createVerticalStrut(8));
-        for (Modules.Info i : Modules.optional()) {
-            JCheckBox cb = new JCheckBox("<html><b>" + i.title() + "</b> — " + i.description() + "</html>",
-                    Modules.isEnabled(i.id()));
-            cb.setAlignmentX(LEFT_ALIGNMENT);
-            boxes.put(i.id(), cb);
-            body.add(cb);
+        JLabel base = new JLabel(UiText.get("optionalModules", "modules.base"));
+        base.setAlignmentX(LEFT_ALIGNMENT);
+        body.add(base);
+        // modules grouped by what they are for, each group under its own heading
+        Map<String, java.util.List<Modules.Info>> groups = new LinkedHashMap<>();
+        for (String g : GROUP_ORDER) groups.put(g, new java.util.ArrayList<>());
+        for (Modules.Info i : Modules.optional()) groups.get(GROUPS.getOrDefault(i.id(), "other")).add(i);
+        for (var entry : groups.entrySet()) {
+            if (entry.getValue().isEmpty()) continue;
+            body.add(heading(UiText.get("optionalModules", "group." + entry.getKey())));
+            for (Modules.Info i : entry.getValue()) {
+                JCheckBox cb = new JCheckBox("<html><b>" + i.title() + "</b> — " + i.description() + "</html>",
+                        Modules.isEnabled(i.id()));
+                cb.setAlignmentX(LEFT_ALIGNMENT);
+                cb.setBorder(BorderFactory.createEmptyBorder(2, 12, 2, 0));
+                boxes.put(i.id(), cb);
+                body.add(cb);
+            }
         }
-        body.add(javax.swing.Box.createVerticalStrut(10));
+        body.add(heading(UiText.get("optionalModules", "group.ffmpeg")));
         JPanel ff = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         ff.setAlignmentX(LEFT_ALIGNMENT);
         ff.add(ffmpegLabel);
