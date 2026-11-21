@@ -22,6 +22,10 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 class LiveWorkspaceDesignerTest {
     @Test void opensOnTheRealStageAndDiscoversIndividualButtonsInEveryShell(@TempDir Path dir) throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless());
+        String previousData = System.getProperty("ave.data");
+        System.setProperty("ave.data", dir.resolve("profile").toString());
+        StartupTheme.reload();
+        try {
         for (UiShellKind shell : UiShellKind.values()) {
             SwingUtilities.invokeAndWait(() -> {
                 var model = new AppModel(new WorkspaceStore(dir.resolve(shell.id() + "-project.json").toFile()));
@@ -56,6 +60,10 @@ class LiveWorkspaceDesignerTest {
                     frame.dispose();
                 }
             });
+        }
+        } finally {
+            if (previousData == null) System.clearProperty("ave.data"); else System.setProperty("ave.data", previousData);
+            StartupTheme.reload();
         }
     }
 

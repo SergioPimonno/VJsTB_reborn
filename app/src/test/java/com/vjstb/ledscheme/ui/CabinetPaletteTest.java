@@ -54,7 +54,8 @@ class CabinetPaletteTest {
                 editor.setMode(CabinetSelectionEditor.Mode.ARTIST); // the radio chosen again
                 assertTrue(paletteShowing(), "choosing the mode again brings the closed palette back");
             } finally {
-                for (Window w : Window.getWindows()) w.dispose();
+                for (Window w : Window.getWindows()) if (w instanceof javax.swing.JDialog d && d.getType() == Window.Type.UTILITY) d.dispose();
+                frame.dispose();
             }
         });
     }

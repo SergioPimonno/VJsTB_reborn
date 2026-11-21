@@ -44,7 +44,7 @@ public final class NetCodec {
 
     private static final Map<String, P> COMMON = Map.of(
             "grow", P.integer(0, 10), "fixed", P.integer(1, 4000), "visibleWhen", P.expr(),
-            "activeWhen", P.expr(), "title", P.text());
+            "activeWhen", P.expr(), "select", P.expr(), "title", P.text());
     private static final Map<String, Spec> TYPES = new LinkedHashMap<>();
     static {
         Map<String, P> linear = Map.of("gap", P.integer(0, 64), "padding", P.integer(0, 64),

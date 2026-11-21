@@ -477,7 +477,7 @@ $('#runall').onclick=async()=>{if(running)return;running=true;RUN=null;drawVerif
   try{const r=await api('theme.net.verify',{part:'run'});V=r;RUN=r}catch(e){fail(e)}finally{running=false;drawVerify('run')}};
 $('#save').onclick=async()=>{
   if(S.problem){status(`<span class="bad">✗ Не сохранено: ${esc(S.problem)}</span>`);return}
-  try{const nm=$('#thname').value.trim();if(nm)await api('theme.draft.patch',{ops:[{op:'set',path:'/name',value:nm}]});const r=await api('theme.draft.save',{overwrite:true});status(`<span class="ok">✓ Тема «${esc(r.name)}» сохранена в библиотеку. Выбрать её для запуска можно в приложении: Персонализация → Библиотека тем.</span>`)}catch(e){fail(e)}};
+  try{const nm=$('#thname').value.trim();if(nm)await api('theme.draft.patch',{ops:[{op:'set',path:'/name',value:nm}]});let r;try{r=await api('theme.draft.save',{overwrite:true})}catch(e){if(/library_changed|изменилась после/.test(String(e&&(e.code||e.message||e)))&&confirm('Тема в библиотеке изменилась после того, как вы её открыли (возможно, в другом окне конструктора). Заменить её вашей версией?'))r=await api('theme.draft.save',{overwrite:true,force:true});else throw e}status(`<span class="ok">✓ Тема «${esc(r.name)}» сохранена в библиотеку. Выбрать её для запуска можно в приложении: Персонализация → Библиотека тем.</span>`)}catch(e){fail(e)}};
 $('#theme').onclick=()=>{const r=document.documentElement,d=r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches);r.dataset.theme=d?'light':'dark'};
 
 // ---- tour --------------------------------------------------------------------------------------------------

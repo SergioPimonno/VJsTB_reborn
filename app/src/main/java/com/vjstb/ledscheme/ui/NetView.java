@@ -195,6 +195,7 @@ final class NetView {
         style(n, c);
         bindVisible(n, c, item);
         bindActive(n, c, item);
+        bindClickSelect(n, c, item);
         c.putClientProperty(NODE, n);
         shown.putIfAbsent(n, c);
         return c;
@@ -232,8 +233,15 @@ final class NetView {
             default -> row ? GridBagConstraints.WEST : GridBagConstraints.NORTH;
         };
         if (fixed > 0) {
+            // an exact size: preferred, smallest and largest agree, or the layout squeezes the cell when the window is narrow
             Dimension d = part.getPreferredSize();
-            part.setPreferredSize(row ? new Dimension(fixed, d.height) : new Dimension(d.width, fixed));
+            Dimension exact = row ? new Dimension(fixed, d.height) : new Dimension(d.width, fixed);
+            part.setPreferredSize(exact);
+            part.setMinimumSize(exact);
+        } else if (grow > 0) {
+            // a stretching cell gives way first: its content may not push the others out of the window
+            Dimension m = part.getMinimumSize();
+            part.setMinimumSize(row ? new Dimension(0, m.height) : new Dimension(m.width, 0));
         }
         p.add(part, c);
     }
@@ -463,6 +471,30 @@ final class NetView {
         return String.valueOf(v);
     }
 
+    /** {@code select} on a layout node: a click anywhere on it (outside its own buttons) selects that screen. */
+    private void bindClickSelect(NetNode n, JComponent c, Map<String, Object> item) {
+        if (n.type().equals("button")) return;
+        String pick = expr(n, "select");
+        if (pick == null) return;
+        Object id = NetExpr.parse(pick).eval(values(item));
+        if (id == null) return;
+        String screen = String.valueOf(id);
+        MouseAdapter click = new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) {
+                if (e.getButton() == MouseEvent.BUTTON1) host.select(screen);
+            }
+        };
+        c.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        addClick(c, click);
+    }
+
+    private static void addClick(Component c, MouseAdapter click) {
+        if (c instanceof javax.swing.AbstractButton || c instanceof javax.swing.text.JTextComponent
+                || c instanceof javax.swing.JSlider) return; // they keep their own clicks
+        c.addMouseListener(click);
+        if (c instanceof java.awt.Container box) for (Component child : box.getComponents()) addClick(child, click);
+    }
+
     /** While {@code activeWhen} holds, the node shows its {@code activeBg} and {@code activeBorder} (the selected screen, say). */
     private void bindActive(NetNode n, JComponent c, Map<String, Object> item) {
         String when = expr(n, "activeWhen");
@@ -482,7 +514,7 @@ final class NetView {
             }
             if (line != null) {
                 int arc = n.style().get("radius") instanceof Number r ? r.intValue() : 0;
-                c.setBorder(on ? BorderFactory.createCompoundBorder(new RoundLine(line, arc, 2), baseBorder) : baseBorder);
+                c.setBorder(on ? BorderFactory.createCompoundBorder(new RoundLine(line, arc, 2, true), baseBorder) : baseBorder);
             }
             c.repaint();
         };
@@ -495,11 +527,18 @@ final class NetView {
         private final Color color;
         private final int arc;
         private final int width;
+        private final boolean overlay;
 
         RoundLine(Color color, int arc, int width) {
+            this(color, arc, width, false);
+        }
+
+        /** {@code overlay}: painted over the edge without taking room, so a chosen node does not shift its content. */
+        RoundLine(Color color, int arc, int width, boolean overlay) {
             this.color = color;
             this.arc = arc;
             this.width = width;
+            this.overlay = overlay;
         }
 
         @Override
@@ -514,7 +553,7 @@ final class NetView {
 
         @Override
         public java.awt.Insets getBorderInsets(Component c) {
-            return new java.awt.Insets(width, width, width, width);
+            return overlay ? new java.awt.Insets(0, 0, 0, 0) : new java.awt.Insets(width, width, width, width);
         }
     }
 
@@ -806,26 +845,36 @@ final class NetView {
         Color base = color("$accent") == null ? new Color(0x58A6FF) : color("$accent");
         ScreenGrid[] grid = {id == null ? null : host.grid(String.valueOf(id))};
         JComponent thumb = new JComponent() {
-            private int cell() {
+            /** Cell size in pixels: as large as the 130x52 box allows (up to 14), however many cabinets the screen has. */
+            private double cell() {
                 ScreenGrid g = grid[0];
-                return g == null ? 3 : Math.max(3, Math.min(14, Math.min(130 / Math.max(1, g.cols()), 52 / Math.max(1, g.rows()))));
+                return g == null ? 3 : Math.min(14.0, Math.min(130.0 / Math.max(1, g.cols()), 52.0 / Math.max(1, g.rows())));
             }
 
             @Override public Dimension getPreferredSize() {
                 ScreenGrid g = grid[0];
-                int c = cell();
-                return g == null ? new Dimension(20, 10) : new Dimension(g.cols() * (c + 1) - 1, g.rows() * (c + 1) - 1);
+                double c = cell();
+                return g == null ? new Dimension(20, 10)
+                        : new Dimension((int) Math.ceil(g.cols() * c), (int) Math.ceil(g.rows() * c));
             }
+
+            @Override public Dimension getMinimumSize() { return getPreferredSize(); }
+
+            @Override public Dimension getMaximumSize() { return getPreferredSize(); }
 
             @Override protected void paintComponent(Graphics g0) {
                 ScreenGrid g = grid[0];
                 if (g == null) return;
                 Graphics2D g2 = (Graphics2D) g0.create();
-                int c = cell();
+                double c = cell();
+                double gap = c >= 5 ? 1 : 0; // a thin gap between cabinets while they are big enough to show one
                 g2.setColor(new Color(base.getRed(), base.getGreen(), base.getBlue(), 180));
                 for (int r = 0; r < g.rows(); r++) {
                     for (int col = 0; col < g.cols(); col++) {
-                        if (!g.hidden().contains(r * g.cols() + col)) g2.fillRect(col * (c + 1), r * (c + 1), c, c);
+                        if (g.hidden().contains(r * g.cols() + col)) continue;
+                        int x0 = (int) Math.round(col * c), y0 = (int) Math.round(r * c);
+                        int x1 = (int) Math.round((col + 1) * c - gap), y1 = (int) Math.round((r + 1) * c - gap);
+                        g2.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
                     }
                 }
                 g2.dispose();

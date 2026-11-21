@@ -120,8 +120,10 @@ public final class ThemeStudioApiExtension implements ApiExtension {
                         + "он начат (встроенные не перезаписываются — создаётся новая запись). select=true выбирает её для "
                         + "следующего запуска (restartRequired=true). Ответ: id, name, selected.")
                 .params(ApiJson.object().bool("overwrite", "Перезаписать исходную сохранённую тему, по умолчанию false", false)
-                        .bool("select", "Выбрать для следующего запуска, по умолчанию false", false).build()).ownUndo()
-                .handler((ctx, p) -> ThemeStudioApi.save(p.path("overwrite").asBoolean(false), p.path("select").asBoolean(false))));
+                        .bool("select", "Выбрать для следующего запуска, по умолчанию false", false)
+                        .bool("force", "Заменить сохранённую тему, даже если она изменилась после начала правки (без него — ответ 409 library_changed)", false).build()).ownUndo()
+                .handler((ctx, p) -> ThemeStudioApi.save(p.path("overwrite").asBoolean(false), p.path("select").asBoolean(false),
+                        p.path("force").asBoolean(false))));
 
         r.register(ApiOperation.op("theme.net.start", ApiScope.WRITE).title("Начать правку сети интерфейса")
                 .description("Начинает редактор сети (узлы row/column/button/slot…) на текущем черновике: из сети черновика, из "

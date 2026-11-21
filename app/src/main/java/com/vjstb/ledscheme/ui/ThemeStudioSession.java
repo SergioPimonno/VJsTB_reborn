@@ -57,7 +57,7 @@ public final class ThemeStudioSession {
                     do {
                         Process p = new ProcessBuilder(cmd).redirectErrorStream(true)
                                 .redirectOutput(ProcessBuilder.Redirect.appendTo(dir.resolve("preview.log").toFile())).start();
-                        if (thumbnail != null && !p.waitFor(35,java.util.concurrent.TimeUnit.SECONDS)) {
+                        if (thumbnail != null && !p.waitFor(90,java.util.concurrent.TimeUnit.SECONDS)) {
                             p.destroyForcibly().waitFor();
                             throw new IOException("Theme thumbnail timed out");
                         }

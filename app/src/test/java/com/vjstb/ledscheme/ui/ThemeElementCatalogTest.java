@@ -227,6 +227,10 @@ class ThemeElementCatalogTest {
 
     @Test void actualStageCanvasAndActionsAreAvailableAcrossInstalledShells(@TempDir Path dir) throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless());
+        String previousData = System.getProperty("ave.data");
+        System.setProperty("ave.data", dir.resolve("profile").toString());
+        StartupTheme.reload();
+        try {
         for (UiShellKind shell : UiShellKind.values()) {
             SwingUtilities.invokeAndWait(() -> {
                 var model = new AppModel(new WorkspaceStore(dir.resolve(shell.id() + "-project.json").toFile()));
@@ -252,6 +256,10 @@ class ThemeElementCatalogTest {
                     assertEquals(items.size(), items.stream().map(ThemeElementCatalog.Item::id).distinct().count());
                 } finally { frame.dispose(); }
             });
+        }
+        } finally {
+            if (previousData == null) System.clearProperty("ave.data"); else System.setProperty("ave.data", previousData);
+            StartupTheme.reload();
         }
     }
 }

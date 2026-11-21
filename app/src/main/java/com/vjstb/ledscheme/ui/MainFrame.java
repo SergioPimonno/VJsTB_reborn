@@ -376,7 +376,10 @@ public class MainFrame extends JFrame {
         for (var p:allStagePanels) {
             if (p.requiredModule()!=null && !com.vjstb.ledscheme.service.Modules.isEnabled(p.requiredModule())) continue;
             String control = StageNavigation.controlId(p.stageId());
-            if (theme==null || theme.stages()==null || control==null || theme.stages().contains(control.substring(6))) stagePanels.add(p);
+            // a theme made of nodes places its stages itself (tabs, buttons, slots): every enabled stage stays available to it,
+            // whatever list of stages an older draft carried (a new draft starts with Setup alone)
+            boolean netTheme = theme != null && "net".equals(theme.shell());
+            if (netTheme || theme==null || theme.stages()==null || control==null || theme.stages().contains(control.substring(6))) stagePanels.add(p);
         }
     }
     private void syncThemeContent() {

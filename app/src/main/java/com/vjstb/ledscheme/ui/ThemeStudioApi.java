@@ -32,6 +32,8 @@ final class ThemeStudioApi {
 
     private static ObjectNode draft, initial;
     private static String source;
+    /** The saved theme as it was when the draft started (or was last saved): a save refuses to replace a newer one by surprise. */
+    private static com.vjstb.ledscheme.theme.VisualTheme baseline;
     private static int revision;
     private static final Deque<ObjectNode> undo = new ArrayDeque<>();
     private static Process window;
@@ -261,6 +263,7 @@ final class ThemeStudioApi {
             draft = next;
             initial = next.deepCopy();
             source = origin;
+            baseline = loadBaseline(origin);
             revision = 0;
             undo.clear();
             return summary(true);
@@ -346,6 +349,18 @@ final class ThemeStudioApi {
     static ObjectNode currentDraft() { return draft; }
 
     /** A template brings its palette with it; one editing step of the draft's colours, kept out of the draft's undo. */
+    /** A template of nodes brings all its stages: the draft of a new theme starts with Setup alone. */
+    static void adoptAllStages() {
+        requireDraft();
+        ObjectNode next = draft.deepCopy();
+        var stages = next.putArray("stages");
+        for (String s : BuiltInThemes.STAGES) stages.add(s);
+        if (!next.equals(draft)) {
+            draft = next;
+            revision++;
+        }
+    }
+
     static void adoptColors(Map<String, String> colors) {
         requireDraft();
         ObjectNode next = draft.deepCopy();
@@ -534,12 +549,34 @@ final class ThemeStudioApi {
         }
     }
 
+    private static com.vjstb.ledscheme.theme.VisualTheme loadBaseline(String id) {
+        if (id == null || BuiltInThemes.contains(id) || BuiltInThemes.NEW.equals(id)) return null;
+        try {
+            return ThemeLibrary.load(id);
+        } catch (IOException | RuntimeException missing) {
+            return null;
+        }
+    }
+
     static ObjectNode save(boolean overwrite, boolean select) {
+        return save(overwrite, select, false);
+    }
+
+    /**
+     * {@code force} replaces the saved theme even if it changed after the draft started. Without it such a save is refused
+     * (409 {@code library_changed}), so a designer left open cannot silently wipe a newer version of the theme.
+     */
+    static ObjectNode save(boolean overwrite, boolean select, boolean force) {
         ObjectNode doc = requireDraft();
         try {
             boolean library = overwrite && source != null && !BuiltInThemes.contains(source) && !BuiltInThemes.NEW.equals(source);
+            if (library && !force && baseline != null && !baseline.equals(loadBaseline(source))) {
+                throw new ApiException(409, "library_changed",
+                        "Тема в библиотеке изменилась после того, как вы её открыли. Сохраните как новую или подтвердите замену.");
+            }
             var entry = ThemeLibrary.save(library ? source : null, doc.toString());
             source = entry.id();
+            baseline = loadBaseline(source);
             initial = doc.deepCopy();
             ObjectNode out = ThemeDraft.JSON.createObjectNode().put("id", entry.id()).put("name", entry.name());
             if (select) {

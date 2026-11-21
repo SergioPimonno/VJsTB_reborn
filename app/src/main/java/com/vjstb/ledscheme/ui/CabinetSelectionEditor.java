@@ -192,7 +192,9 @@ public final class CabinetSelectionEditor {
             if (!d.isVisible()) {
                 Point p = canvas.isShowing() ? canvas.getLocationOnScreen() : new Point(200, 200);
                 d.setLocation(p.x + 14, p.y + 14);
+                d.pack(); // size from the current icon size and interface scale, not from an earlier state
                 d.setVisible(true);
+                d.pack(); // the frame insets are known only once the window exists
             }
         } else if (palette != null) {
             palette.setVisible(false);
@@ -206,6 +208,9 @@ public final class CabinetSelectionEditor {
     private static final String PREF_TOOL_SIZE = "cabinetPaletteIconSize";
     private int toolSize = java.util.prefs.Preferences.userNodeForPackage(CabinetSelectionEditor.class)
             .getInt(PREF_TOOL_SIZE, 20);
+
+    /** The icon size in pixels at the current interface scale. */
+    private int iconPx = 20;
 
     private JDialog palette() {
         if (palette != null) {
@@ -226,6 +231,7 @@ public final class CabinetSelectionEditor {
         box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
         box.setBorder(javax.swing.BorderFactory.createEmptyBorder(3, 3, 3, 3));
         ButtonGroup group = new ButtonGroup();
+        iconPx = com.formdev.flatlaf.util.UIScale.scale(toolSize); // icons follow the interface scale
         box.add(toolButton(group, ToolIcon.Kind.SELECT, Tool.SELECT, UiText.get("cabinetControls", "tool.selectTip")));
         box.add(javax.swing.Box.createVerticalStrut(3));
         box.add(toolButton(group, ToolIcon.Kind.BRUSH, Tool.BRUSH,
@@ -260,10 +266,10 @@ public final class CabinetSelectionEditor {
     }
 
     private JToggleButton toolButton(ButtonGroup group, ToolIcon.Kind kind, Tool t, String tip) {
-        JToggleButton b = new JToggleButton(new ToolIcon(kind, toolSize), t == tool);
+        JToggleButton b = new JToggleButton(new ToolIcon(kind, iconPx), t == tool);
         b.setToolTipText(tip);
         b.setFocusable(false);
-        java.awt.Dimension d = new java.awt.Dimension(toolSize + 12, toolSize + 12);
+        java.awt.Dimension d = new java.awt.Dimension(iconPx + com.formdev.flatlaf.util.UIScale.scale(12), iconPx + com.formdev.flatlaf.util.UIScale.scale(12));
         b.setPreferredSize(d);
         b.setMinimumSize(d);
         b.setMaximumSize(d);

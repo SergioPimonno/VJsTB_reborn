@@ -26,6 +26,11 @@ public final class StartupTheme {
         return UiShellKind.byId(ACTIVE != null && ACTIVE.shell() != null ? ACTIVE.shell() : profileShell);
     }
 
+    /** Reads the installed theme again (tests point {@code ave.data} elsewhere and need the theme of that profile). */
+    static void reload() {
+        ACTIVE = readInstalled();
+    }
+
     static void preview(VisualTheme theme) {
         if (System.getProperty("ave.studio.session") == null) throw new IllegalStateException("Not a theme preview");
         ACTIVE = theme;

@@ -303,7 +303,8 @@
                             "gap": 6,
                             "padding": 4,
                             "align": "center",
-                            "activeWhen": "ui.screen==item.id"
+                            "activeWhen": "ui.screen==item.id",
+                            "select": "item.id"
                           },
                           "style": {
                             "radius": 8,

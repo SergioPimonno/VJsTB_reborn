@@ -172,7 +172,8 @@
                         "gap": 5,
                         "padding": 8,
                         "fixed": 172,
-                        "activeWhen": "ui.screen==item.id"
+                        "activeWhen": "ui.screen==item.id",
+                        "select": "item.id"
                       },
                       "bind": {},
                       "style": {

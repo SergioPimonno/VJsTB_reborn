@@ -55,6 +55,7 @@ final class ThemeStudioNet {
         } catch (IOException e) {
             throw ApiException.badRequest("Сеть темы некорректна: " + e.getMessage());
         }
+        if (template != null && !"blank".equals(template)) ThemeStudioApi.adoptAllStages();
         if ("objects".equals(template)) {
             ThemeStudioApi.adoptColors(Map.of("background", "#16171B", "surface", "#202228", "text", "#E9EAEE", "accent", "#FF6B9A"));
         }
