@@ -91,6 +91,29 @@ public final class ParameterCatalog {
             out.add(number("screen.phase" + i, Scope.SCREEN, "Вт", l("Мощность L" + i, "L" + i + " power"), phase, null, null, null,
                     false, false, null, c -> c.screenStats().phasePowerW()[phaseIndex], null));
         }
+        // readiness of the channels, the numbers of a console strip (read only)
+        Label channels = l("Экран → Каналы", "Screen → Channels");
+        out.add(number("screen.power.patched", Scope.SCREEN, "%", l("Подключено к питанию", "Patched to power"), channels, 0d, 100d,
+                null, false, true, "value.noCabinets", c -> ScreenChannels.powerPatchedPercent(c.screen(), c.scene()), null));
+        out.add(number("screen.power.load", Scope.SCREEN, "%", l("Загрузка цепей питания", "Power circuit load"), channels, 0d, 100d,
+                null, false, true, "value.noCircuits",
+                c -> ScreenChannels.powerLoadPercent(c.screen(), c.scene(), c.screenStats().totalPowerW()), null));
+        out.add(number("screen.signal.load", Scope.SCREEN, "%", l("Загрузка портов сигнала", "Signal port load"), channels, 0d, 100d,
+                null, false, true, "value.noPorts",
+                c -> ScreenChannels.signalLoadPercent(c.screen(), c.scene(),
+                        (double) c.screenStats().resolutionWidthPx() * c.screenStats().resolutionHeightPx()), null));
+        out.add(new ThemeParameter("screen.powered", null, Scope.SCREEN, Type.BOOLEAN, "", l("Питание подключено полностью", "Fully powered"),
+                channels, null, null, null, false, false, List.of(), "value.noCabinets",
+                c -> {
+                    Double p = ScreenChannels.powerPatchedPercent(c.screen(), c.scene());
+                    return p == null ? null : (Object) (p >= 99.999);
+                }, null));
+        out.add(new ThemeParameter("screen.chained", null, Scope.SCREEN, Type.BOOLEAN, "", l("Сигнал подключён полностью", "Fully patched"),
+                channels, null, null, null, false, false, List.of(), "value.noCabinets",
+                c -> {
+                    Double p = NovaLctScrWriter.patchedPercent(c.screen(), c.scene(), c.model().getWorkspace());
+                    return p == null ? null : (Object) (p >= 99.999);
+                }, null));
         out.add(number("screen.x", Scope.SCREEN, "мм", l("X", "X"), prerig, -10000d, 10000d, 1d, false, false, null,
                 c -> c.screen().getPosXMm(),
                 (c, v) -> c.model().updateScreenPosition(c.screen(), (Double) v, c.screen().getPosYMm())));

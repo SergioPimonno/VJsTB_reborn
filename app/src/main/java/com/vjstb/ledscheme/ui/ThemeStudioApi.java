@@ -345,6 +345,18 @@ final class ThemeStudioApi {
     /** The draft, or {@code null} when none is started; the network session reads the palette from it. */
     static ObjectNode currentDraft() { return draft; }
 
+    /** A template brings its palette with it; one editing step of the draft's colours, kept out of the draft's undo. */
+    static void adoptColors(Map<String, String> colors) {
+        requireDraft();
+        ObjectNode next = draft.deepCopy();
+        ObjectNode target = next.putObject("colors");
+        colors.forEach(target::put);
+        if (!next.equals(draft)) {
+            draft = next;
+            revision++;
+        }
+    }
+
     /** The network designer keeps the draft in step with a valid network; the draft's own undo is not used for it. */
     static void adoptNet(JsonNode net) {
         requireDraft();

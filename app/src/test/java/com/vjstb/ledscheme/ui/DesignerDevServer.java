@@ -23,6 +23,7 @@ public final class DesignerDevServer {
         long minutes = args.length > 2 ? Long.parseLong(args[2]) : 20;
         Path dir = Files.createTempDirectory("designer-dev-");
         System.setProperty("ave.data", dir.toString());
+        com.formdev.flatlaf.FlatDarkLaf.setup(); // the real look of the application, not the plain Swing one
         ThemeStudioApi.attach(null, null);
         var api = new ExternalApi(new AppModel(new WorkspaceStore(new File(dir.toFile(), "workspace.json"))),
                 new ApiSettings(new File(dir.toFile(), "api/config.json")), true);

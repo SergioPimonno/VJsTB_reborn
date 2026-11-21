@@ -290,7 +290,8 @@ final class NetScenarioRunner {
                 continue;
             }
             var ctx = ParameterContext.of(env.model, env.settings, null, new ParameterContext.Cache());
-            if (p.unavailable(ctx) == null && p.read().apply(ctx) == null) bad.add(p.id() + ": значение не читается");
+            // a value may honestly be absent (no circuit yet): the catalog names the reason, and that is not a fault
+            if (p.unavailable(ctx) == null && p.read().apply(ctx) == null && p.empty() == null) bad.add(p.id() + ": значение не читается");
         }
         if (n == 0) return skip("в теме нет элементов с данными модели");
         return bad.isEmpty() ? ok("элементов с данными: " + n) : fail(String.join("; ", bad));
@@ -349,18 +350,25 @@ final class NetScenarioRunner {
         return null;
     }
 
+    /** Strips in a repeat panel: its components without the stretching filler at the end. */
+    private static int items(JPanel repeat) {
+        int n = 0;
+        for (Component c : repeat.getComponents()) if (!(c instanceof javax.swing.Box.Filler)) n++;
+        return n;
+    }
+
     private static Result strips(NetShell shell, Env env) {
         JPanel strips = screenRepeat(shell);
         if (strips == null) return skip("в теме нет повторителя по экранам");
-        int start = strips.getComponentCount(), screens = env.model.getCurrentScene().getScreens().size();
+        int start = items(strips), screens = env.model.getCurrentScene().getScreens().size();
         if (start != screens) return fail("полос " + start + ", экранов " + screens);
         var cabinet = env.model.getCabinetTypes().get(0);
         var added = env.model.addScreen("Screen D", cabinet.getId(), 1, 1, 0, 0);
         flush(shell);
-        if (strips.getComponentCount() != screens + 1) return fail("после добавления экрана полос " + strips.getComponentCount());
+        if (items(strips) != screens + 1) return fail("после добавления экрана полос " + items(strips));
         env.model.deleteScreen(added);
         flush(shell);
-        if (strips.getComponentCount() != screens) return fail("после удаления экрана полос " + strips.getComponentCount());
+        if (items(strips) != screens) return fail("после удаления экрана полос " + items(strips));
         return ok("полос: " + screens + " → " + (screens + 1) + " → " + screens);
     }
 
@@ -370,18 +378,24 @@ final class NetScenarioRunner {
     }
 
     private static Result selection(NetShell shell, Env env) {
-        var picks = new ArrayList<AbstractButton>();
+        // buttons of one template (one per screen, in screen order) are grouped by the node that built them
+        var groups = new java.util.IdentityHashMap<NetNode, List<AbstractButton>>();
         for (AbstractButton b : buttons(shell.root())) {
             NetNode n = nodeOf(b);
-            if (n != null && (n.text("select") != null || n.bind().containsKey("select"))) picks.add(b);
+            if (n != null && (n.text("select") != null || n.bind().containsKey("select"))) groups.computeIfAbsent(n, k -> new ArrayList<>()).add(b);
         }
-        if (picks.size() < 2) return skip("в теме нет кнопок выбора экрана");
         var screens = env.model.getCurrentScene().getScreens();
-        for (int i = 0; i < Math.min(picks.size(), screens.size()); i++) {
-            picks.get(i).doClick();
-            if (env.model.getCurrentScreen() != screens.get(i)) return fail("кнопка " + (i + 1) + " выбрала другой экран");
+        int checked = 0;
+        for (var group : groups.values()) {
+            if (group.size() != screens.size()) continue;
+            for (int i = 0; i < group.size(); i++) {
+                group.get(i).doClick();
+                if (env.model.getCurrentScreen() != screens.get(i)) return fail("кнопка " + (i + 1) + " выбрала другой экран");
+            }
+            checked += group.size();
         }
-        return ok("кнопок выбора: " + picks.size());
+        if (checked == 0) return skip("в теме нет кнопок выбора экрана");
+        return ok("нажато кнопок выбора: " + checked);
     }
 
     // ---- comparison with the classic network ------------------------------------------------------------------

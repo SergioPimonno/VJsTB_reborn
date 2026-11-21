@@ -74,7 +74,11 @@ public final class NetCodec {
         TYPES.put("dropdown", new Spec(false, 0, source));
         TYPES.put("bar", new Spec(false, 0, Map.of("param", P.param(), "of", P.expr(), "min", P.integer(-100000, 100000),
                 "max", P.integer(-100000, 100000))));
-        TYPES.put("led", new Spec(false, 0, Map.of("on", P.expr(), "tone", P.of("ok", "warn", "bad", "accent"))));
+        // a lamp lights from an expression, or from a catalog value (true, or a number above zero)
+        TYPES.put("led", new Spec(false, 0, Map.of("on", P.expr(), "tone", P.of("ok", "warn", "bad", "accent"),
+                "param", P.param(), "of", P.expr())));
+        // miniature of a screen's cabinet grid (hidden cabinets left empty)
+        TYPES.put("screenThumb", new Spec(false, 0, Map.of("of", P.expr())));
         TYPES.put("spacer", new Spec(false, 0, Map.of()));
         TYPES.put("divider", new Spec(false, 0, Map.of()));
         TYPES.put("slot", new Spec(false, 0, Map.of("ref", P.ref())));
@@ -184,8 +188,10 @@ public final class NetCodec {
             throw fail(path, "repeat needs a known collection");
         if (Set.of("value", "field", "slider", "toggle", "dropdown", "bar").contains(type) && !n.path("params").has("param"))
             throw fail(path, type + " needs a param");
-        if (type.equals("led") && !n.path("params").has("on") && !n.path("bind").has("on"))
-            throw fail(path, "led needs an 'on' expression");
+        if (type.equals("led") && !n.path("params").has("on") && !n.path("bind").has("on") && !n.path("params").has("param"))
+            throw fail(path, "led needs an 'on' expression or a param");
+        if (type.equals("screenThumb") && !n.path("params").has("of") && !n.path("bind").has("of"))
+            throw fail(path, "screenThumb needs 'of' (the screen id)");
         if (type.equals("button") && java.util.stream.Stream.of("label", "command", "target", "run", "select", "icon")
                 .noneMatch(k -> n.path("params").has(k) || n.path("bind").has(k)))
             throw fail(path, "button needs a label or a command");

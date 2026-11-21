@@ -118,6 +118,7 @@ final class NetShell implements UiShell {
                             m.put("cols", screen.getCols());
                             m.put("rows", screen.getRows());
                             m.put("size", screen.getCols() + "\u00D7" + screen.getRows());
+                            m.put("cabinets", screen.getCabinets().stream().filter(c -> !c.isHidden()).count());
                             out.add(m);
                         }
                     }
@@ -165,6 +166,22 @@ final class NetShell implements UiShell {
             var p = parameter(param);
             var c = context(context);
             return p != null && c != null && p.set(c, value);
+        }
+
+        @Override
+        public NetView.ScreenGrid grid(String screenId) {
+            var scene = ctx.model() == null ? null : ctx.model().getCurrentScene();
+            if (scene == null) return null;
+            for (var screen : scene.getScreens()) {
+                if (!screen.getId().equals(screenId)) continue;
+                var hidden = new java.util.HashSet<Integer>();
+                for (var cabinet : screen.getCabinets()) {
+                    int r = cabinet.getRowIndex(), c = cabinet.getColIndex();
+                    if (cabinet.isHidden() && r >= 0 && c >= 0 && r < screen.getRows() && c < screen.getCols()) hidden.add(r * screen.getCols() + c);
+                }
+                return new NetView.ScreenGrid(screen.getRows(), screen.getCols(), hidden);
+            }
+            return null;
         }
 
         @Override

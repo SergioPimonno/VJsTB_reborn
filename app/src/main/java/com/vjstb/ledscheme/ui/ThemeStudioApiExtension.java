@@ -128,8 +128,8 @@ public final class ThemeStudioApiExtension implements ApiExtension {
                         + "шаблона classic (классическое окно из узлов) или пустой blank. Если черновика нет, начинает пустой. "
                         + "Ответ: root (дерево узлов), selection (путь выбранного узла от корня), problem (первая проблема или "
                         + "null), canUndo, canRedo, dirty, draftFollows. Состав типов и свойств — theme.catalog, раздел net.")
-                .params(ApiJson.object().enumString("template", "classic | blank; без него — сеть из черновика (или classic)", false,
-                        "classic", "blank").build()).ownUndo()
+                .params(ApiJson.object().enumString("template", "classic | pult | blank; без него — сеть из черновика (или classic). pult — консоль: полоса на каждый экран", false,
+                        "classic", "pult", "blank").build()).ownUndo()
                 .handler((ctx, p) -> ThemeStudioNet.start(ApiJson.optText(p, "template"))));
 
         r.register(ApiOperation.op("theme.net.get", ApiScope.READ).title("Сеть интерфейса")

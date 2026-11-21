@@ -75,10 +75,18 @@ final class NetView {
         default void select(String screenId) {
         }
 
+        /** Rows, columns and hidden cabinets of a screen, or {@code null} when there is no such screen. */
+        default ScreenGrid grid(String screenId) {
+            return null;
+        }
+
         /** Opens a named context menu ({@code undo.history}, {@code quick.unpin}) at the position. */
         default void popup(String name, Component invoker, int x, int y, Map<String, Object> item) {
         }
     }
+
+    /** Shape of a screen for the thumbnail: hidden cabinets by {@code row * cols + col}. */
+    record ScreenGrid(int rows, int cols, java.util.Set<Integer> hidden) {}
 
     private final NetRuntime runtime;
     private final Host host;
@@ -136,7 +144,12 @@ final class NetView {
             case "row", "column" -> linear(n, n.type().equals("row"), item);
             case "stack" -> stack(n, item);
             case "split" -> split(n, item);
-            case "scroll" -> new JScrollPane(build(n.children().get(0), item));
+            case "scroll" -> {
+                JScrollPane sp = new JScrollPane(build(n.children().get(0), item));
+                sp.setOpaque(false);
+                sp.getViewport().setOpaque(false);
+                yield sp;
+            }
             case "tabs" -> tabs(n, item);
             case "card" -> card(n, item);
             case "repeat" -> repeat(n, item);
@@ -149,9 +162,14 @@ final class NetView {
             case "dropdown" -> dropdown(n, item);
             case "bar" -> bar(n, item);
             case "led" -> led(n, item);
+            case "screenThumb" -> screenThumb(n, item);
             case "divider" -> new JSeparator();
             case "slot" -> slot(n);
-            default -> new JPanel();
+            default -> {
+                JPanel empty = new JPanel(); // spacer and anything without a look of its own: nothing to paint
+                empty.setOpaque(false);
+                yield empty;
+            }
         };
         style(n, c);
         bindVisible(n, c, item);
@@ -194,12 +212,28 @@ final class NetView {
 
     private JComponent linear(NetNode n, boolean row, Map<String, Object> item) {
         JPanel p = new JPanel(new GridBagLayout());
+        p.setOpaque(false); // layout groups show what is behind them; a node with a "bg" style paints its own
         int gap = n.integer("gap", 0), pad = n.integer("padding", 0);
         p.setBorder(BorderFactory.createEmptyBorder(pad, pad, pad, pad));
         String align = n.text("align") == null ? "fill" : n.text("align");
         int i = 0;
-        for (NetNode child : n.children()) place(p, row, align, gap, i++, child, build(child, item));
+        boolean stretches = false;
+        for (NetNode child : n.children()) {
+            if (child.integer("grow", 0) > 0) stretches = true;
+            place(p, row, align, gap, i++, child, build(child, item));
+        }
+        if (!stretches) filler(p, row, i); // without a stretching child the group sits at the start, not in the middle
         return p;
+    }
+
+    /** An empty stretching cell that takes the room left over, so the other cells keep to the start. */
+    private static void filler(JPanel p, boolean row, int index) {
+        var c = new GridBagConstraints();
+        c.gridx = row ? index : 0;
+        c.gridy = row ? 0 : index;
+        if (row) c.weightx = 1; else c.weighty = 1;
+        c.fill = row ? GridBagConstraints.HORIZONTAL : GridBagConstraints.VERTICAL;
+        p.add(javax.swing.Box.createRigidArea(new Dimension(0, 0)), c);
     }
 
     /** A list of the same template for every item of a collection; it is rebuilt when the collection changes. */
@@ -209,6 +243,7 @@ final class NetView {
         int gap = n.integer("gap", 0);
         NetNode template = n.children().get(0);
         JPanel p = new JPanel(new GridBagLayout());
+        p.setOpaque(false);
         List<Runnable> mine = new ArrayList<>();
         List<Runnable> outer = scope;
         Runnable fill = () -> {
@@ -219,7 +254,9 @@ final class NetView {
             scope = mine;
             try {
                 int i = 0;
+                boolean stretches = template.integer("grow", 0) > 0;
                 for (Map<String, Object> each : host.collection(over)) place(p, row, "fill", gap, i++, template, build(template, each));
+                if (!stretches) filler(p, row, i);
             } finally {
                 scope = saved;
             }
@@ -264,6 +301,7 @@ final class NetView {
         double ratio = n.integer("ratio", 50) / 100.0;
         s.setResizeWeight(ratio);
         s.setContinuousLayout(true);
+        s.setOpaque(false);
         SwingUtilities.invokeLater(() -> s.setDividerLocation(ratio));
         return s;
     }
@@ -624,19 +662,81 @@ final class NetView {
         };
         lamp.setPreferredSize(new Dimension(12, 12));
         lamp.setOpaque(false);
-        NetExpr e = NetExpr.parse(expr(n, "on"));
-        Function<String, Object> values = values(item);
-        Runnable apply = () -> {
-            boolean now = e.test(values);
-            if (now != lit[0]) {
-                lit[0] = now;
-                lamp.repaint();
-            }
-        };
-        apply.run();
-        listen(e.paths(), apply);
+        Runnable apply;
+        if (n.text("param") != null) {
+            Source s = new Source(n, item);
+            apply = () -> {
+                Object v = s.value();
+                boolean now = v instanceof Boolean b ? b : v instanceof Number num && num.doubleValue() > 0;
+                if (now != lit[0]) {
+                    lit[0] = now;
+                    lamp.repaint();
+                }
+            };
+            s.watch(apply);
+        } else {
+            NetExpr e = NetExpr.parse(expr(n, "on"));
+            Function<String, Object> values = values(item);
+            apply = () -> {
+                boolean now = e.test(values);
+                if (now != lit[0]) {
+                    lit[0] = now;
+                    lamp.repaint();
+                }
+            };
+            apply.run();
+            listen(e.paths(), apply);
+        }
         lamp.putClientProperty("ave.net.lit", (java.util.function.BooleanSupplier) () -> lit[0]);
         return lamp;
+    }
+
+    /** The cabinet grid of a screen drawn small: one square per cabinet, hidden ones left out. */
+    private JComponent screenThumb(NetNode n, Map<String, Object> item) {
+        String of = expr(n, "of");
+        Object id = of == null ? null : NetExpr.parse(of).eval(values(item));
+        Color base = color("$accent") == null ? new Color(0x58A6FF) : color("$accent");
+        ScreenGrid[] grid = {id == null ? null : host.grid(String.valueOf(id))};
+        JComponent thumb = new JComponent() {
+            private int cell() {
+                ScreenGrid g = grid[0];
+                return g == null ? 3 : Math.max(3, Math.min(14, Math.min(130 / Math.max(1, g.cols()), 52 / Math.max(1, g.rows()))));
+            }
+
+            @Override public Dimension getPreferredSize() {
+                ScreenGrid g = grid[0];
+                int c = cell();
+                return g == null ? new Dimension(20, 10) : new Dimension(g.cols() * (c + 1) - 1, g.rows() * (c + 1) - 1);
+            }
+
+            @Override protected void paintComponent(Graphics g0) {
+                ScreenGrid g = grid[0];
+                if (g == null) return;
+                Graphics2D g2 = (Graphics2D) g0.create();
+                int c = cell();
+                g2.setColor(new Color(base.getRed(), base.getGreen(), base.getBlue(), 180));
+                for (int r = 0; r < g.rows(); r++) {
+                    for (int col = 0; col < g.cols(); col++) {
+                        if (!g.hidden().contains(r * g.cols() + col)) g2.fillRect(col * (c + 1), r * (c + 1), c, c);
+                    }
+                }
+                g2.dispose();
+            }
+        };
+        thumb.setOpaque(false);
+        if (id != null) {
+            String key = "grid:" + id;
+            pull(key, () -> {
+                ScreenGrid g = host.grid(String.valueOf(id));
+                return g == null ? "-" : g.rows() + "x" + g.cols() + ":" + g.hidden().hashCode();
+            });
+            listen(List.of(key), () -> {
+                grid[0] = host.grid(String.valueOf(id));
+                thumb.revalidate();
+                thumb.repaint();
+            });
+        }
+        return thumb;
     }
 
     // ---- style ----------------------------------------------------------------------------------------------

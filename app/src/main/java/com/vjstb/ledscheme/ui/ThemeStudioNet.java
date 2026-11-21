@@ -45,13 +45,17 @@ final class ThemeStudioNet {
         try {
             NetNode root;
             if ("classic".equals(template)) root = template("/net/classic.net.json");
+            else if ("pult".equals(template)) root = template("/net/pult.net.json");
             else if ("blank".equals(template)) root = new NetNode("window", "column", Map.of(), null, null, List.of());
             else if (template == null && existing.isObject()) root = NetCodec.parse(existing);
             else if (template == null) root = template("/net/classic.net.json");
-            else throw ApiException.badRequest("template: classic | blank");
+            else throw ApiException.badRequest("template: classic | pult | blank");
             editor = new NetEditor(root);
         } catch (IOException e) {
             throw ApiException.badRequest("Сеть темы некорректна: " + e.getMessage());
+        }
+        if ("pult".equals(template)) {
+            ThemeStudioApi.adoptColors(Map.of("background", "#14161A", "surface", "#1C1F24", "text", "#D9DDE3", "accent", "#7ED957"));
         }
         sync();
         return summary();

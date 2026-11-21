@@ -149,6 +149,7 @@ button,input,select{font:inherit;color:inherit}
 
   <div class="bar" role="toolbar" aria-label="Действия">
     <div class="menuwrap"><button class="btn pri" id="add" aria-haspopup="true">+ Добавить</button><div class="menu" id="addmenu" hidden></div></div>
+    <select class="btn" id="tpl" title="Начать с шаблона" aria-label="Шаблон"><option value="">Шаблон…</option><option value="classic">Классический</option><option value="pult">Пульт: полоса на экран</option><option value="blank">Пустой</option></select>
     <button class="btn" id="undo">Отменить</button><button class="btn" id="redo">Повторить</button>
     <span class="sp"></span>
     <button class="btn" id="tour" title="Показать, где что находится">Тур по конструктору</button>
@@ -194,8 +195,8 @@ button,input,select{font:inherit;color:inherit}
 'use strict';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const TYPES_RU={row:'Строка',column:'Колонка',stack:'Стопка',split:'Делитель',tabs:'Вкладки',card:'Карточка',repeat:'Повторитель',text:'Текст',button:'Кнопка',spacer:'Пустое место',divider:'Разделитель',slot:'Панель приложения',value:'Значение',field:'Поле',slider:'Ползунок',toggle:'Переключатель',dropdown:'Список',bar:'Шкала',led:'Лампа'};
-const GROUPS=[['Раскладка',['row','column','stack','split','tabs','card','scroll','repeat']],['Элементы',['text','button','divider','spacer']],['Данные модели',['value','field','slider','toggle','dropdown','bar','led']],['Панели приложения',['slot']]];
+const TYPES_RU={row:'Строка',column:'Колонка',stack:'Стопка',split:'Делитель',tabs:'Вкладки',card:'Карточка',repeat:'Повторитель',text:'Текст',button:'Кнопка',spacer:'Пустое место',divider:'Разделитель',slot:'Панель приложения',value:'Значение',field:'Поле',slider:'Ползунок',toggle:'Переключатель',dropdown:'Список',bar:'Шкала',led:'Лампа',screenThumb:'Миниатюра экрана'};
+const GROUPS=[['Раскладка',['row','column','stack','split','tabs','card','scroll','repeat']],['Элементы',['text','button','divider','spacer']],['Данные модели',['value','field','slider','toggle','dropdown','bar','led','screenThumb']],['Панели приложения',['slot']]];
 TYPES_RU.scroll='Прокрутка';
 const PARAM_RU={label:'Подпись',text:'Текст',tip:'Подсказка',command:'Команда',target:'Этап (выражение)',run:'Команда (выражение)',select:'Выбрать экран (выражение)',icon:'Значок',menu:'Меню по ПКМ',toggle:'Кнопка-переключатель',selected:'Нажата, когда',enabled:'Доступна, когда',param:'Значение модели',of:'Для объекта',over:'Список',axis:'Направление',gap:'Промежуток',padding:'Отступ',align:'Выравнивание',show:'Показать панель',ratio:'Доля слева, %',heading:'Заголовок',ref:'Какая панель',placement:'Положение вкладок',on:'Горит, когда',tone:'Цвет',min:'Минимум',max:'Максимум',grow:'Растягивать',fixed:'Размер, px',visibleWhen:'Виден, когда',title:'Заголовок вкладки'};
 const COMMON=new Set(['grow','fixed','visibleWhen','title']);
@@ -385,6 +386,10 @@ function buildAddMenu(){const am=$('#addmenu');am.innerHTML='';
   GROUPS.forEach(([g,ts])=>{const avail=ts.filter(t=>CAT.types[t]);if(!avail.length)return;am.insertAdjacentHTML('beforeend',`<h4>${g}</h4>`);
     avail.forEach(t=>{const b=document.createElement('button');b.textContent=TYPES_RU[t]||t;b.onclick=()=>{am.hidden=true;edit('add',{type:t})};am.append(b)})})}
 $('#add').onclick=e=>{e.stopPropagation();$('#addmenu').hidden=!$('#addmenu').hidden};
+$('#tpl').onchange=async()=>{
+  const t=$('#tpl').value;$('#tpl').value='';if(!t)return;
+  if(S&&S.dirty&&!confirm('Заменить сеть шаблоном? Несохранённые изменения можно будет отменить кнопкой «Отменить».'))return;
+  try{S=await api('theme.net.start',{template:t});sel=S.selection;draw();await shot();scheduleCheck()}catch(e){fail(e)}};
 $('#undo').onclick=()=>edit('undo');$('#redo').onclick=()=>edit('redo');
 $('#del').onclick=()=>edit('remove');$('#dup').onclick=()=>edit('duplicate');$('#up').onclick=()=>edit('move',{delta:-1});$('#down').onclick=()=>edit('move',{delta:1});
 $('#mode').onclick=()=>{simple=!simple;$('#mode').textContent=simple?'Простой режим':'Полный режим';drawProps()};

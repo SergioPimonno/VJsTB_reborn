@@ -56,6 +56,7 @@ final class NetDesignHost implements NetView.Host {
                     m.put("cols", Integer.parseInt(s[2]));
                     m.put("rows", Integer.parseInt(s[3]));
                     m.put("size", s[2] + "×" + s[3]);
+                    m.put("cabinets", Integer.parseInt(s[2]) * Integer.parseInt(s[3]));
                     out.add(m);
                 }
             }
@@ -71,6 +72,13 @@ final class NetDesignHost implements NetView.Host {
             default -> { }
         }
         return out;
+    }
+
+    @Override
+    public NetView.ScreenGrid grid(String screenId) {
+        // a sample shape: 8x4 with a notch, so a strip looks like a strip
+        return new NetView.ScreenGrid(4, screenId.equals("s2") || screenId.equals("s3") ? 3 : 8,
+                screenId.equals("s1") ? java.util.Set.of(0, 1, 7) : java.util.Set.of());
     }
 
     @Override
