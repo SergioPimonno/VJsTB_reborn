@@ -137,6 +137,7 @@ public final class NetEdit {
             case "field", "slider", "dropdown", "bar" -> new NetNode(type, Map.of("param", "screen.x"), List.of());
             case "toggle" -> new NetNode(type, Map.of("param", "profile.snap.center", "label", "Toggle"), List.of());
             case "led" -> new NetNode(null, type, Map.of("on", "true"), Map.of(), Map.of(), List.of());
+            case "engine" -> new NetNode(type, Map.of("ref", "scene", "compact", true), List.of());
             case "screenThumb" -> new NetNode(type, Map.of("of", "item.id"), List.of());
             case "slot" -> new NetNode(type, Map.of("ref", "status"), List.of());
             default -> new NetNode(type, Map.of(), List.of());

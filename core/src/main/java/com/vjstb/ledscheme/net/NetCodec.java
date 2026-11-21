@@ -77,11 +77,19 @@ public final class NetCodec {
         // a lamp lights from an expression, or from a catalog value (true, or a number above zero)
         TYPES.put("led", new Spec(false, 0, Map.of("on", P.expr(), "tone", P.of("ok", "warn", "bad", "accent"),
                 "param", P.param(), "of", P.expr())));
+        // a native engine of the application (a canvas that draws and edits the model) placed as an element with ports:
+        // the options below are its inputs (what to show and how), the shared selection of the model is its output
+        TYPES.put("engine", new Spec(false, 0, Map.ofEntries(Map.entry("ref", P.of("scene")),
+                Map.entry("view", P.of("overview", "power", "signal")), Map.entry("compact", P.bool()),
+                Map.entry("rigging", P.bool()), Map.entry("surfaces", P.bool()), Map.entry("chains", P.bool()),
+                Map.entry("viewOnly", P.bool()), Map.entry("fit", P.bool()), Map.entry("screens", P.expr()))));
         // miniature of a screen's cabinet grid (hidden cabinets left empty)
         TYPES.put("screenThumb", new Spec(false, 0, Map.of("of", P.expr())));
         TYPES.put("spacer", new Spec(false, 0, Map.of()));
         TYPES.put("divider", new Spec(false, 0, Map.of()));
-        TYPES.put("slot", new Spec(false, 0, Map.of("ref", P.ref())));
+        // a panel of the application; "extra" is another instance of a stage that supports it (Power, Signal), and "pin"
+        // ties a panel to one screen (a screen id expression) instead of the selected one: the ports of a native engine
+        TYPES.put("slot", new Spec(false, 0, Map.of("ref", P.ref(), "instance", P.of("main", "extra"), "pin", P.expr())));
     }
     /** Collections a {@code repeat} may iterate over; the host provides them. */
     public static final Set<String> COLLECTIONS = Set.of("ui.stages", "scene.screens", "app.quick");
@@ -190,6 +198,8 @@ public final class NetCodec {
             throw fail(path, type + " needs a param");
         if (type.equals("led") && !n.path("params").has("on") && !n.path("bind").has("on") && !n.path("params").has("param"))
             throw fail(path, "led needs an 'on' expression or a param");
+        if (type.equals("engine") && !n.path("params").has("ref"))
+            throw fail(path, "engine needs a ref");
         if (type.equals("screenThumb") && !n.path("params").has("of") && !n.path("bind").has("of"))
             throw fail(path, "screenThumb needs 'of' (the screen id)");
         if (type.equals("button") && java.util.stream.Stream.of("label", "command", "target", "run", "select", "icon")

@@ -31,7 +31,7 @@ class NetShellTest {
         @Override public String stageId() { return stage; }
     }
 
-    static final class Fake implements UiShell.Context {
+    static class Fake implements UiShell.Context {
         final JPanel frame = new JPanel(new BorderLayout());
         final JPanel top = new JPanel(), south = new JPanel();
         final List<StagePanel> panels = new ArrayList<>();

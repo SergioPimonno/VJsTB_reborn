@@ -53,6 +53,26 @@ final class NetView {
         /** Component of a slot ({@code stage:setup}, {@code topbar}, {@code status}); never {@code null}. */
         Component slot(String ref);
 
+        /**
+         * A panel of the application with its ports: {@code extra} asks for another instance of the stage, and
+         * {@code pinnedScreen} (a screen id) ties it to one screen instead of the shared selection.
+         */
+        default Component slot(String ref, boolean extra, String pinnedScreen) {
+            return slot(ref);
+        }
+
+        /**
+         * A native engine with its input options ({@code view}, {@code compact}, {@code screens}…). The default is a note,
+         * so a host without the engines (the designer's picture) still draws something that says what stands there.
+         */
+        default Component engine(String ref, Map<String, Object> options) {
+            return new JLabel("engine: " + ref, JLabel.CENTER);
+        }
+
+        /** Applies changed inputs to an engine made by {@link #engine}. */
+        default void engineOptions(Component engine, Map<String, Object> options) {
+        }
+
         /** Items of a collection a {@code repeat} iterates over ({@code ui.stages}, {@code scene.screens}). */
         List<Map<String, Object>> collection(String name);
 
@@ -163,8 +183,9 @@ final class NetView {
             case "bar" -> bar(n, item);
             case "led" -> led(n, item);
             case "screenThumb" -> screenThumb(n, item);
+            case "engine" -> engine(n, item);
             case "divider" -> new JSeparator();
-            case "slot" -> slot(n);
+            case "slot" -> slot(n, item);
             default -> {
                 JPanel empty = new JPanel(); // spacer and anything without a look of its own: nothing to paint
                 empty.setOpaque(false);
@@ -178,8 +199,14 @@ final class NetView {
         return c;
     }
 
-    private JComponent slot(NetNode n) {
-        Component c = host.slot(n.text("ref"));
+    private JComponent slot(NetNode n, Map<String, Object> item) {
+        String pin = null;
+        String pinExpr = expr(n, "pin");
+        if (pinExpr != null) {
+            Object id = NetExpr.parse(pinExpr).eval(values(item));
+            if (id != null) pin = String.valueOf(id);
+        }
+        Component c = host.slot(n.text("ref"), "extra".equals(n.text("instance")), pin);
         if (c instanceof JComponent j) return j;
         JPanel wrap = new JPanel(new java.awt.BorderLayout());
         wrap.add(c);
@@ -689,6 +716,31 @@ final class NetView {
         }
         lamp.putClientProperty("ave.net.lit", (java.util.function.BooleanSupplier) () -> lit[0]);
         return lamp;
+    }
+
+    /** Options of an engine node: constants, with the screens expression evaluated now. */
+    private Map<String, Object> engineOptions(NetNode n, Map<String, Object> item) {
+        var o = new HashMap<String, Object>(n.params());
+        String screens = expr(n, "screens");
+        if (screens != null) {
+            Object v = NetExpr.parse(screens).eval(values(item));
+            if (v != null) o.put("screens", String.valueOf(v)); else o.remove("screens");
+        }
+        return o;
+    }
+
+    /** A native engine as an element: made by the host, re-tuned when the expression behind its screens input changes. */
+    private JComponent engine(NetNode n, Map<String, Object> item) {
+        Component c = host.engine(n.text("ref"), engineOptions(n, item));
+        String screens = expr(n, "screens");
+        if (screens != null) {
+            NetExpr e = NetExpr.parse(screens);
+            listen(e.paths(), () -> host.engineOptions(c, engineOptions(n, item)));
+        }
+        if (c instanceof JComponent j) return j;
+        JPanel wrap = new JPanel(new java.awt.BorderLayout());
+        wrap.add(c);
+        return wrap;
     }
 
     /** The cabinet grid of a screen drawn small: one square per cabinet, hidden ones left out. */

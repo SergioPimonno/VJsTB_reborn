@@ -35,7 +35,8 @@ final class ThemeVerify {
     }
 
     private static void walk(NetNode n, Set<String> slots, Set<String> commands, Set<String> collections, boolean[] stageSwitch) {
-        if (n.type().equals("slot") && n.text("ref") != null) slots.add(n.text("ref"));
+        // a second instance does not stand in for the stage panel itself
+        if (n.type().equals("slot") && n.text("ref") != null && !"extra".equals(n.text("instance"))) slots.add(n.text("ref"));
         if (n.type().equals("button") && n.text("command") != null) commands.add(n.text("command"));
         if (n.type().equals("repeat") && n.text("over") != null) {
             collections.add(n.text("over"));
@@ -139,7 +140,14 @@ final class ThemeVerify {
     }
 
     private static void slotDuplicates(NetNode n, Set<String> seen, ArrayNode issues, List<Integer> path) {
-        if (n.type().equals("slot") && n.text("ref") != null && !seen.add(n.text("ref"))) {
+        if (n.type().equals("engine") && !"scene".equals(n.text("ref"))) {
+            issue(issues, "warn", "Движок «" + n.text("ref") + "» пока недоступен: покажется заметка", path);
+        }
+        if (n.type().equals("slot") && "extra".equals(n.text("instance")) && n.text("ref") != null
+                && !Set.of("stage:power", "stage:signal").contains(n.text("ref"))) {
+            issue(issues, "warn", "Второй экземпляр есть только у этапов «Питание» и «Сигнал»: «" + n.text("ref") + "» покажет заметку", path);
+        }
+        if (n.type().equals("slot") && !"extra".equals(n.text("instance")) && n.text("ref") != null && !seen.add(n.text("ref"))) {
             issue(issues, "error", "Панель «" + n.text("ref") + "» размещена дважды: компонент приложения существует в одном экземпляре", path);
         }
         for (int i = 0; i < n.children().size(); i++) {

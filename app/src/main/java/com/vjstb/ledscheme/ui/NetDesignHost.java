@@ -82,6 +82,11 @@ final class NetDesignHost implements NetView.Host {
     }
 
     @Override
+    public Component engine(String ref, Map<String, Object> options) {
+        return new Placeholder("engine:" + ref + (options.get("view") instanceof String v ? ":" + v : ""));
+    }
+
+    @Override
     public ThemeParameter parameter(String id) {
         return ParameterCatalog.find(id);
     }
@@ -117,7 +122,8 @@ final class NetDesignHost implements NetView.Host {
             this.ref = ref;
             setOpaque(false);
             setPreferredSize(new java.awt.Dimension(80, 24));
-            String label = ref.startsWith("stage:") ? UiText.get("netStudio", "slotsStage",
+            String label = ref.startsWith("engine:") ? UiText.get("netStudio", "engineBox", ref.substring("engine:".length()))
+                    : ref.startsWith("stage:") ? UiText.get("netStudio", "slotsStage",
                     StageSwitcher.displayName(StageNavigation.nativeId(ref.substring(6)) == null
                             ? StageSwitcher.LIBRARIES : StageNavigation.nativeId(ref.substring(6))))
                     : ref.equals("status") ? UiText.get("netStudio", "slotsStatus") : UiText.get("netStudio", "slotsTop");

@@ -65,6 +65,9 @@ final class NetShell implements UiShell {
         return control == null ? "libraries" : control.substring("stage.".length());
     }
 
+    /** Client property that points from a scroll pane to the engine it holds. */
+    static final String ENGINE = "ave.net.engine";
+
     private final NetView.Host host = new NetView.Host() {
         @Override
         public void run(String command) {
@@ -87,6 +90,12 @@ final class NetShell implements UiShell {
             }
             javax.swing.JMenuItem item = ctx.availableThemeAction(id);
             if (item != null) item.doClick();
+        }
+
+        @Override
+        public Component slot(String ref, boolean extra, String pinnedScreen) {
+            if (!ref.startsWith("stage:")) return slot(ref);
+            return stageSlot(ref.substring("stage:".length()), extra, pinnedScreen);
         }
 
         @Override
@@ -169,6 +178,38 @@ final class NetShell implements UiShell {
         }
 
         @Override
+        public Component engine(String ref, Map<String, Object> options) {
+            if (!ref.equals("scene") || ctx.model() == null) return NetView.Host.super.engine(ref, options);
+            var canvas = new SceneCanvasPanel(ctx.model(), ctx.settings());
+            tune(canvas, options);
+            boolean fixedView = Boolean.TRUE.equals(options.get("viewOnly")) && Boolean.TRUE.equals(options.get("fit"));
+            if (fixedView) return canvas; // a view that always fits needs no scrollbars
+            var scroll = new javax.swing.JScrollPane(canvas);
+            scroll.getVerticalScrollBar().setUnitIncrement(16);
+            scroll.getHorizontalScrollBar().setUnitIncrement(16);
+            scroll.putClientProperty(ENGINE, canvas);
+            return scroll;
+        }
+
+        @Override
+        public void engineOptions(Component engine, Map<String, Object> options) {
+            Component c = engine instanceof javax.swing.JComponent j && j.getClientProperty(ENGINE) instanceof Component inner ? inner : engine;
+            if (c instanceof SceneCanvasPanel canvas) tune(canvas, options);
+        }
+
+        private void tune(SceneCanvasPanel canvas, Map<String, Object> o) {
+            String view = o.get("view") instanceof String v ? v : "overview";
+            boolean fit = Boolean.TRUE.equals(o.get("fit"));
+            canvas.setViewOnly(Boolean.TRUE.equals(o.get("viewOnly")));
+            canvas.setCompact(Boolean.TRUE.equals(o.get("compact")));
+            canvas.setShowRiggingPoints(Boolean.TRUE.equals(o.get("rigging")));
+            canvas.setShowSurfaces(Boolean.TRUE.equals(o.get("surfaces")));
+            canvas.setShowChains(Boolean.TRUE.equals(o.get("chains")));
+            canvas.setDetailMode(!view.equals("overview"), view.equals("power"), fit);
+            canvas.setScreenFilter(o.get("screens") instanceof String id ? java.util.Set.of(id) : null);
+        }
+
+        @Override
         public NetView.ScreenGrid grid(String screenId) {
             var scene = ctx.model() == null ? null : ctx.model().getCurrentScene();
             if (scene == null) return null;
@@ -210,12 +251,41 @@ final class NetShell implements UiShell {
     };
 
     private Component stageSlot(String themeId) {
+        return stageSlot(themeId, false, null);
+    }
+
+    /**
+     * The panel of a stage. {@code extra} makes another instance (the window's workspaces do the same for Power and
+     * Signal); {@code pinnedScreen} ties the panel to that screen so it follows it instead of the shared selection.
+     */
+    private Component stageSlot(String themeId, boolean extra, String pinnedScreen) {
         String nativeId = nativeStage(themeId);
-        for (StagePanel p : ctx.panels()) if (p.stageId().equals(nativeId)) return p.component();
-        // module of this stage is off: the slot stays and says why
+        StagePanel found = null;
+        if (extra) {
+            found = ctx.createExtra(nativeId);
+            if (found == null) return note(nativeId, "stage.noSecondPanel");
+        } else {
+            for (StagePanel p : ctx.panels()) if (p.stageId().equals(nativeId)) found = p;
+        }
+        if (found != null) {
+            if (pinnedScreen != null && found.supportsScreenPin()) {
+                found.setScreenOverride(() -> {
+                    var scene = ctx.model() == null ? null : ctx.model().getCurrentScene();
+                    if (scene == null) return null;
+                    for (var screen : scene.getScreens()) if (screen.getId().equals(pinnedScreen)) return screen;
+                    return null;
+                });
+            }
+            return found.component();
+        }
+        return note(nativeId, "stage.unavailable");
+    }
+
+    private Component note(String nativeId, String key) {
+        // module of this stage is off (or it has no second instance): the slot stays and says why
         JPanel empty = new JPanel(new BorderLayout());
         empty.add(new JLabel(StageSwitcher.displayName(nativeId) + " - " + com.vjstb.ledscheme.i18n.UiText.get(
-                "stageNavigation", "stage.unavailable"), JLabel.CENTER));
+                "stageNavigation", key), JLabel.CENTER));
         return empty;
     }
 
