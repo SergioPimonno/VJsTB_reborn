@@ -708,17 +708,13 @@ public class SettingsDialog extends JDialog {
                 Window ancestor = SettingsDialog.this.getOwner();
                 while (ancestor != null && !(ancestor instanceof MainFrame)) ancestor = ancestor.getOwner();
                 MainFrame main = ancestor instanceof MainFrame f ? f : null;
-                if (studioOpen) return;
-                studioOpen = true;
-                try {
-                    launchStudio(main, selected().id(), copy, this::reload,
-                            () -> {
-                                studioOpen = false;
-                                if (selected() != null && BuiltInThemes.NEW.equals(selected().id())) reload(null);
-                            }, this::error);
-                } catch (IOException | RuntimeException ex) {
-                    studioOpen = false;
-                    throw ex;
+                // the browser designer is the only editor; "copy" starts a new theme from the selected one
+                String id = selected().id();
+                if (copy) {
+                    var doc = ThemeStudioSession.draft(id, true, settings);
+                    BrowserDesigner.openOn(main, null, doc.toString());
+                } else {
+                    BrowserDesigner.openOn(main, id, null);
                 }
             } catch (IOException ex) {
                 error(ex);

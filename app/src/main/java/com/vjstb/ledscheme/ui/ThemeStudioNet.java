@@ -102,6 +102,10 @@ final class ThemeStudioNet {
                 if (p.has("path")) e.select(path(p.path("path")));
                 e.move(p.path("delta").asInt(0));
             }
+            case "moveTo" -> {
+                if (!e.moveTo(path(p.path("path")), path(p.path("parent")), p.path("index").asInt(0)))
+                    throw ApiException.badRequest("Сюда узел перенести нельзя");
+            }
             case "wrap" -> {
                 if (p.has("path")) e.select(path(p.path("path")));
                 e.wrap(p.path("type").asText("card"));
@@ -116,7 +120,7 @@ final class ThemeStudioNet {
                     throw ApiException.badRequest("node: " + ex.getMessage());
                 }
             }
-            default -> throw ApiException.badRequest("action: select | add | remove | duplicate | move | wrap | set | undo | redo | load");
+            default -> throw ApiException.badRequest("action: select | add | remove | duplicate | move | moveTo | wrap | set | undo | redo | load");
         }
         sync();
         return summary();

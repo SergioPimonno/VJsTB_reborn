@@ -195,10 +195,10 @@ public final class ThemeStudioApiExtension implements ApiExtension {
     }
 
     private static ObjectNode netEditSchema() {
-        ObjectNode schema = ApiJson.object().string("action", "select | add | remove | duplicate | move | wrap | set | undo | redo | load", true)
+        ObjectNode schema = ApiJson.object().string("action", "select | add | remove | duplicate | move | moveTo | wrap | set | undo | redo | load", true)
                 .array("path", "Путь узла от корня", false, ApiJson.MAPPER.createObjectNode().put("type", "integer"))
                 .array("parent", "Путь контейнера для add", false, ApiJson.MAPPER.createObjectNode().put("type", "integer"))
-                .string("type", "Тип узла для add/wrap", false).integer("delta", "Сдвиг для move", false)
+                .string("type", "Тип узла для add/wrap", false).integer("delta", "Сдвиг для move", false).integer("index", "Место в контейнере parent для moveTo", false)
                 .string("kind", "param | bind | style | id для set", false).string("name", "Имя свойства для set", false)
                 .object("node", "Сеть целиком для load", false, themeSchema()).build();
         schema.with("properties").putObject("value").put("description",

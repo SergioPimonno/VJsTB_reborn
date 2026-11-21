@@ -121,6 +121,8 @@ button,input,select{font:inherit;color:inherit}
 @media (max-width:980px){.cols{grid-template-columns:1fr;}.how{grid-template-columns:1fr 1fr}.stage{min-height:360px}}
 
 .ov{position:absolute;inset:0;cursor:pointer}
+.row.dz-before{box-shadow:0 -2px 0 var(--acc)}.row.dz-after{box-shadow:0 2px 0 var(--acc)}.row.dz-in{outline:2px dashed var(--acc);outline-offset:-2px}
+.bx.src{outline:2px dashed var(--acc);background:rgba(255,255,255,.08)}.bx.dz{outline:3px solid var(--acc)}.dropline{position:absolute;background:var(--acc);pointer-events:none;z-index:5}
 .bx{position:absolute;pointer-events:none;box-sizing:border-box}
 .bx.sel{outline:2px solid var(--acc);outline-offset:-1px;background:#58a6ff14}
 .bx.sel::after{content:attr(data-tag);position:absolute;left:-1px;top:-1px;transform:translateY(-100%);background:var(--acc);color:var(--accfg);font:10px var(--mono);padding:0 4px;border-radius:3px 3px 0 0;white-space:nowrap}
@@ -241,7 +243,22 @@ function drawOutline(){
   $('#count').textContent=rows.length+' узлов';const O=$('#outline');O.innerHTML='';
   rows.forEach(([n,p,d])=>{const r=document.createElement('div');r.className='row'+(p.join()===sel.join()?' on':'');r.tabIndex=0;r.setAttribute('role','treeitem');r.style.paddingLeft=(6+d*14)+'px';
     r.innerHTML=`<span class="chip">${esc(n.type)}</span><span>${esc(TYPES_RU[n.type]||n.type)}${label(n)?' · '+esc(label(n)):''}</span>`;
+    if(p.length){r.draggable=true;r.ondragstart=e=>{DRAG=p;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',p.join())}}
+    r.ondragover=e=>{if(!DRAG)return;const z=zoneOf(e.clientY-r.getBoundingClientRect().top,r.offsetHeight,p);if(!canDrop(p,z))return;e.preventDefault();clearDz();r.classList.add('dz-'+z)};
+    r.ondragleave=()=>r.classList.remove('dz-before','dz-after','dz-in');
+    r.ondrop=e=>{e.preventDefault();clearDz();const z=zoneOf(e.clientY-r.getBoundingClientRect().top,r.offsetHeight,p);doDrop(DRAG,p,z);DRAG=null};
+    r.ondragend=()=>{DRAG=null;clearDz()};
     r.onclick=()=>edit('select',{path:p});r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();edit('select',{path:p})}};O.append(r)})}
+let DRAG=null;
+function clearDz(){document.querySelectorAll('.dz-before,.dz-after,.dz-in').forEach(x=>x.classList.remove('dz-before','dz-after','dz-in'))}
+function isRoomy(path){const n=get(path),t=CAT&&CAT.types[n.type];return !!(t&&t.container&&t.children==='any')}
+// where a drop lands relative to a node: before / after it, or inside it when it is a container that takes any number of children
+function zoneOf(pos,size,path){const f=size?pos/size:.5;if(isRoomy(path)&&f>.28&&f<.72)return 'in';return f<.5?'before':'after'}
+function canDrop(target,zone){if(!DRAG)return false;if(target.length>=DRAG.length&&target.slice(0,DRAG.length).join()===DRAG.join())return false;if(zone==='in')return isRoomy(target);if(!target.length)return false;return isRoomy(target.slice(0,-1))}
+function doDrop(from,target,zone){if(!from||!canDrop(target,zone))return;
+  const parent=zone==='in'?target:target.slice(0,-1);const last=target[target.length-1];
+  const index=zone==='in'?(get(target).children||[]).length:(zone==='before'?last:last+1);
+  edit('moveTo',{path:from,parent,index})}
 function stackPath(n=S.root,p=[]){if(n.type==='stack'&&n.bind&&n.bind.show==='ui.stage')return p;const ch=n.children||[];for(let i=0;i<ch.length;i++){const r=stackPath(ch[i],[...p,i]);if(r)return r}return null}
 function drawStageBar(){
   const bar=$('#stagebar');bar.innerHTML='<span>Этап:</span>';
@@ -264,7 +281,22 @@ function drawOverlay(){
 $('#ov').onmousemove=e=>{if(!P)return;const r=e.currentTarget.getBoundingClientRect(),k=scale(),b=hit((e.clientX-r.left)/k,(e.clientY-r.top)/k);
   document.querySelectorAll('.bx.hov').forEach(x=>x.remove());if(b&&b.path.join()!==sel.join()){const d=document.createElement('div');d.className='bx hov';d.style.cssText=`left:${b.x*k}px;top:${b.y*k}px;width:${b.w*k}px;height:${b.h*k}px`;e.currentTarget.append(d)}};
 $('#ov').onmouseleave=()=>document.querySelectorAll('.bx.hov').forEach(x=>x.remove());
-$('#ov').onclick=e=>{if(!P)return;const r=e.currentTarget.getBoundingClientRect(),k=scale(),b=hit((e.clientX-r.left)/k,(e.clientY-r.top)/k);if(b)edit('select',{path:b.path})};
+// dragging a box in the picture: press on it, move, release over another box (before / after it, or inside a container)
+let PD=null,SUPPRESS=false;
+$('#ov').onmousedown=e=>{if(!P||e.button!==0)return;const r=e.currentTarget.getBoundingClientRect(),k=scale(),b=hit((e.clientX-r.left)/k,(e.clientY-r.top)/k);if(b&&b.path.length)PD={b,x:e.clientX,y:e.clientY,on:false}};
+window.addEventListener('mousemove',e=>{if(!PD)return;if(!PD.on&&Math.hypot(e.clientX-PD.x,e.clientY-PD.y)>6)PD.on=true;if(!PD.on)return;
+  const ov=$('#ov'),r=ov.getBoundingClientRect(),k=scale();ov.querySelectorAll('.bx.src,.bx.dz,.dropline').forEach(x=>x.remove());
+  const s=document.createElement('div');s.className='bx src';s.style.cssText=`left:${PD.b.x*k}px;top:${PD.b.y*k}px;width:${PD.b.w*k}px;height:${PD.b.h*k}px`;ov.append(s);
+  PD.plan=null;const t=hit((e.clientX-r.left)/k,(e.clientY-r.top)/k);if(!t||t.path.join()===PD.b.path.join())return;
+  DRAG=PD.b.path;const horiz=t.path.length>1&&get(t.path.slice(0,-1)).type==='row';
+  const f=horiz?((e.clientX-r.left)/k-t.x)/t.w:((e.clientY-r.top)/k-t.y)/t.h;const z=(isRoomy(t.path)&&f>.28&&f<.72)?'in':(f<.5?'before':'after');
+  if(!canDrop(t.path,z)){DRAG=null;return}PD.plan={target:t.path,zone:z};
+  if(z==='in'){const d=document.createElement('div');d.className='bx dz';d.style.cssText=`left:${t.x*k}px;top:${t.y*k}px;width:${t.w*k}px;height:${t.h*k}px`;ov.append(d)}
+  else{const d=document.createElement('div');d.className='dropline';const at=z==='before'?0:1;
+    d.style.cssText=horiz?`left:${(t.x+at*t.w)*k-1}px;top:${t.y*k}px;width:3px;height:${t.h*k}px`:`left:${t.x*k}px;top:${(t.y+at*t.h)*k-1}px;width:${t.w*k}px;height:3px`;ov.append(d)}});
+window.addEventListener('mouseup',()=>{if(!PD)return;const d=PD;PD=null;const ov=$('#ov');ov.querySelectorAll('.bx.src,.bx.dz,.dropline').forEach(x=>x.remove());
+  if(d.on){SUPPRESS=true;setTimeout(()=>{SUPPRESS=false},0);if(d.plan){DRAG=d.b.path;doDrop(d.b.path,d.plan.target,d.plan.zone);DRAG=null}}});
+$('#ov').onclick=e=>{if(!P||SUPPRESS)return;const r=e.currentTarget.getBoundingClientRect(),k=scale(),b=hit((e.clientX-r.left)/k,(e.clientY-r.top)/k);if(b)edit('select',{path:b.path})};
 window.addEventListener('resize',drawOverlay);
 
 // ---- properties --------------------------------------------------------------------------------------------

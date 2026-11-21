@@ -157,6 +157,40 @@ public final class NetEditor {
         apply(NetEdit.replace(root, parent, new NetNode(p.id(), p.type(), p.params(), p.bind(), p.style(), kids)), path);
     }
 
+    /**
+     * Moves the node at {@code from} into the container at {@code targetParent} at {@code index} (drag and drop). The node
+     * keeps its ids. A fixed-capacity parent it leaves gets a spacer in its place; a fixed-capacity or non-container
+     * target, or a target inside the moved node itself, is refused ({@code false}).
+     */
+    public boolean moveTo(List<Integer> from, List<Integer> targetParent, int index) {
+        if (from == null || from.isEmpty() || targetParent == null || NetEdit.get(root, from) == null) return false;
+        if (targetParent.size() >= from.size() && targetParent.subList(0, from.size()).equals(from)) return false;
+        NetNode target = NetEdit.get(root, targetParent);
+        if (target == null || !NetCodec.container(target.type()) || NetCodec.capacity(target.type()) >= 0) return false;
+        NetNode moved = NetEdit.get(root, from);
+        List<Integer> fromParent = from.subList(0, from.size() - 1);
+        int fromIndex = from.get(from.size() - 1);
+        boolean fixedSource = NetCodec.capacity(NetEdit.get(root, fromParent).type()) >= 0;
+        NetNode next = fixedSource ? NetEdit.replace(root, from, NetEdit.defaultNode("spacer")) : NetEdit.remove(root, from);
+        var parent = new ArrayList<>(targetParent);
+        int at = Math.max(0, index);
+        if (!fixedSource) {
+            // removing the node shifts what comes after it in its old parent
+            if (parent.equals(fromParent) && at > fromIndex) at--;
+            else if (parent.size() > fromParent.size() && parent.subList(0, fromParent.size()).equals(fromParent)
+                    && parent.get(fromParent.size()) > fromIndex) parent.set(fromParent.size(), parent.get(fromParent.size()) - 1);
+        }
+        NetNode into = NetEdit.get(next, parent);
+        if (into == null) return false;
+        at = Math.min(at, into.children().size());
+        var path = new ArrayList<>(parent);
+        path.add(at);
+        NetNode result = NetEdit.insert(next, parent, at, moved);
+        if (NetCodec.problem(result) != null) return false;
+        apply(result, path);
+        return true;
+    }
+
     /** Puts the selected node into a new container of the given type (a one-child fixed container is refused). */
     public void wrap(String containerType) {
         if (selection.isEmpty() || NetCodec.capacity(containerType) > 1 || !NetCodec.container(containerType)) return;

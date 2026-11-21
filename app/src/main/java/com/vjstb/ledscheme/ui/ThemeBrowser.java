@@ -177,9 +177,9 @@ final class ThemeBrowser extends JDialog {
             action("select",() -> {ThemeLibrary.select(item.id());reload(item.id());updated.accept(item.id());},!item.id().equals(startup));
             action("import",() -> {String imported = SettingsDialog.importTheme(this); if (imported != null) {reload(imported);updated.accept(imported);}},true);
             if (Modules.isEnabled(Modules.THEME_DESIGNER)) {
-                action("new",() -> launch(ThemeStudioSession.draft(BuiltInThemes.NEW,true,settings),null,true,false),!launching);
-                action("copy",() -> launch(ThemeStudioSession.draft(item.id(),true,settings),item.id(),true,false),!launching);
-                action("edit",() -> launch(doc,item.id(),false,false),!launching && !item.builtIn());
+                action("new",() -> BrowserDesigner.openOn(main,null,null),true);
+                action("copy",() -> BrowserDesigner.openOn(main,null,doc.toString()),true);
+                action("edit",() -> BrowserDesigner.openOn(main,item.id(),null),!item.builtIn());
             }
             action("extract",() -> {
                 String name=JOptionPane.showInputDialog(this,t("styleName"),item.name());

@@ -18,6 +18,20 @@ import javax.swing.JOptionPane;
 final class BrowserDesigner {
     private BrowserDesigner() {}
 
+    /**
+     * Opens the designer on a theme of the library: {@code id} edits that theme in place, {@code themeText} (a theme
+     * copied from {@code id}) starts a new one, and both null starts a blank theme. The browser designer is the only
+     * editor of themes; the library keeps only the preview.
+     */
+    static void openOn(JFrame owner, String id, String themeText) {
+        if (ExternalApi.gui() == null) { // no API, no designer: tell where to switch it on, and keep the current draft
+            open(owner);
+            return;
+        }
+        ThemeStudioApi.startDraft(id == null ? com.vjstb.ledscheme.theme.BuiltInThemes.NEW : id, themeText);
+        open(owner);
+    }
+
     static void open(JFrame owner) {
         ExternalApi api = ExternalApi.gui();
         String url = api == null ? null : api.openDesigner();

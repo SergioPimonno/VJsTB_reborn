@@ -83,57 +83,6 @@ class ThemeEditorPanelTest {
         }
     }
 
-    @Test void savingCopiesAndEditsKeepsStartupIndependent(@TempDir Path dir) throws Exception {
-        org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
-        String old = System.getProperty("ave.data");
-        System.setProperty("ave.data", dir.toString());
-        try {
-            var source = ThemeDraft.initial(null).put("name", "Original");
-            var entry = ThemeLibrary.save(null, source.toString());
-            ThemeLibrary.select(entry.id());
-            var task = new FutureTask<Void>(() -> {
-                var dialog = new LibraryDialog(new SettingsManager(new SettingsStore(dir.resolve("settings.json").toFile())));
-                try {
-                    dialog.showSection(SettingsDialog.LOOK);
-                    var choices = components(dialog, JComboBox.class).stream()
-                            .filter(c -> "themeLibrary".equals(c.getName())).findFirst().orElseThrow();
-                    var startup = libraryButton(dialog, "select");
-                    assertEquals("Original", choices.getSelectedItem().toString());
-                    assertFalse(startup.isEnabled());
-                    editAndSave(dialog, "copy", UiText.get("themeLibrary", "copyName", "Original"), "Second");
-                    assertEquals("Second", choices.getSelectedItem().toString());
-                    assertEquals(entry.id(), ThemeLibrary.selectedId());
-                    assertEquals("Original", ThemeLibrary.load(entry.id()).name());
-                    var second = ThemeLibrary.list().stream().filter(e -> e.name().equals("Second")).findFirst().orElseThrow();
-                    assertEquals(ThemeLibrary.load(entry.id()).colors(), ThemeLibrary.load(second.id()).colors());
-                    editAndSave(dialog, "edit", "Second", "Renamed");
-                    assertEquals(2, ThemeLibrary.list().size());
-                    assertEquals("Renamed", ThemeLibrary.load(second.id()).name());
-                    assertEquals(entry.id(), ThemeLibrary.selectedId());
-                    startup.doClick();
-                    assertEquals(second.id(), ThemeLibrary.selectedId());
-                    choices.setSelectedIndex(0);
-                    assertEquals(second.id(), ThemeLibrary.selectedId());
-                    assertFalse(libraryButton(dialog, "edit").isEnabled());
-                    assertTrue(libraryButton(dialog, "copy").isEnabled());
-                    startup.doClick();
-                    assertEquals("builtin-classic",ThemeLibrary.selectedId());
-                    assertEquals(2, ThemeLibrary.list().size());
-                    editAndSave(dialog, "copy", UiText.get("themeLibrary","copyName",UiText.get("themeDock","builtin.classic")), "From default");
-                    assertEquals("builtin-classic",ThemeLibrary.selectedId());
-                    assertEquals(3, ThemeLibrary.list().size());
-                    assertEquals("From default", choices.getSelectedItem().toString());
-                } finally { dialog.dispose(); }
-                return null;
-            });
-            SwingUtilities.invokeAndWait(task);
-            task.get();
-        } finally {
-            if (old == null) System.clearProperty("ave.data");
-            else System.setProperty("ave.data", old);
-        }
-    }
-
     @Test void duplicateNamesIdentifyTheSelectedEntryIncludingDefault(@TempDir Path dir) throws Exception {
         org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         String old = System.getProperty("ave.data");
@@ -197,12 +146,6 @@ class ThemeEditorPanelTest {
             closed.run();
         }
     }
-    private static void editAndSave(LibraryDialog dialog,String key,String oldName,String newName) {
-        dialog.oldName=oldName; dialog.newName=newName;
-        var button=libraryButton(dialog,key);
-        assertTrue(button.isEnabled());button.doClick();
-    }
-
     private static <T extends Component> List<T> components(Container root, Class<T> type) {
         List<T> result = new ArrayList<>();
         for (Component child : root.getComponents()) {
