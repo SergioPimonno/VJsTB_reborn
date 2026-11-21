@@ -166,8 +166,9 @@ public final class NetEditor {
         if (from == null || from.isEmpty() || targetParent == null || NetEdit.get(root, from) == null) return false;
         if (targetParent.size() >= from.size() && targetParent.subList(0, from.size()).equals(from)) return false;
         NetNode target = NetEdit.get(root, targetParent);
-        if (target == null || !NetCodec.container(target.type()) || NetCodec.capacity(target.type()) >= 0) return false;
+        if (target == null || !NetCodec.container(target.type())) return false;
         NetNode moved = NetEdit.get(root, from);
+        if (NetCodec.capacity(target.type()) >= 0) return moveIntoFixed(from, targetParent, target, moved, index);
         List<Integer> fromParent = from.subList(0, from.size() - 1);
         int fromIndex = from.get(from.size() - 1);
         boolean fixedSource = NetCodec.capacity(NetEdit.get(root, fromParent).type()) >= 0;
@@ -188,6 +189,37 @@ public final class NetEditor {
         NetNode result = NetEdit.insert(next, parent, at, moved);
         if (NetCodec.problem(result) != null) return false;
         apply(result, path);
+        return true;
+    }
+
+    /**
+     * A container with a fixed number of children (repeat, card, split…) is not given more: the moved node takes the place
+     * of a spacer child if there is one, otherwise it trades places with the child at {@code index} (clamped), which goes
+     * to where the moved node came from. Nothing is lost.
+     */
+    private boolean moveIntoFixed(List<Integer> from, List<Integer> targetParent, NetNode target, NetNode moved, int index) {
+        var kids = target.children();
+        if (kids.isEmpty()) return false;
+        int slot = Math.max(0, Math.min(index, kids.size() - 1));
+        for (int i = 0; i < kids.size(); i++) if (kids.get(i).type().equals("spacer")) { slot = i; break; }
+        var slotPath = new ArrayList<>(targetParent);
+        slotPath.add(slot);
+        if (slotPath.equals(from)) return false;
+        if (slotPath.size() >= from.size() && slotPath.subList(0, from.size()).equals(from)) return false;
+        NetNode old = NetEdit.get(root, slotPath);
+        // the moved node may not sit inside the child it would trade with
+        if (from.size() > slotPath.size() && from.subList(0, slotPath.size()).equals(slotPath)) return false;
+        NetNode next = NetEdit.replace(root, slotPath, moved);
+        List<Integer> fromParent = from.subList(0, from.size() - 1);
+        boolean fixedSource = NetCodec.capacity(NetEdit.get(root, fromParent).type()) >= 0;
+        if (old.type().equals("spacer") && !fixedSource) {
+            next = NetEdit.remove(next, from); // the spacer is gone, the old place closes up
+        } else {
+            next = NetEdit.replace(next, from, old.type().equals("spacer") ? NetEdit.defaultNode("spacer") : old);
+        }
+        if (NetCodec.problem(next) != null) return false;
+        var path = NetEdit.pathOf(next, moved);
+        apply(next, path == null ? List.of() : path);
         return true;
     }
 

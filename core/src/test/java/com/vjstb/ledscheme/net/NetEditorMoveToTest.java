@@ -61,10 +61,29 @@ class NetEditorMoveToTest {
     void refusedMoves() throws Exception {
         var e = editor();
         assertFalse(e.moveTo(List.of(0), List.of(0, 1), 0), "into itself");
-        assertFalse(e.moveTo(List.of(0, 0), List.of(2), 0), "into a fixed-capacity split");
         assertFalse(e.moveTo(List.of(0, 0), List.of(0, 1), 0), "into a button, which is not a container");
         assertFalse(e.moveTo(List.of(), List.of(0), 0), "the root cannot move");
         assertNull(NetCodec.problem(e.root()));
+    }
+
+    @Test
+    void intoAFixedContainerTradesPlaces() throws Exception {
+        var e = editor();
+        assertTrue(e.moveTo(List.of(0, 0), List.of(2), 0)); // button into the split: trades with its first child
+        assertEquals(List.of("b1", "t2"), ids(e.root().children().get(2)));
+        assertEquals("t1", e.root().children().get(0).children().get(0).id(), "the displaced child takes the old place");
+        assertNull(NetCodec.problem(e.root()));
+    }
+
+    @Test
+    void intoARepeaterTakesTheSpacerSlot() throws Exception {
+        var e = new NetEditor(NetCodec.parse(new ObjectMapper().readTree("""
+                {"type":"column","children":[
+                  {"type":"button","id":"b","params":{"label":"x"}},
+                  {"type":"repeat","id":"r","params":{"over":"ui.stages"},"children":[{"type":"spacer","id":"sp"}]}]}""")));
+        assertTrue(e.moveTo(List.of(0), List.of(1), 0));
+        assertEquals(List.of("r"), ids(e.root()));
+        assertEquals(List.of("b"), ids(e.root().children().get(0)));
     }
 
     @Test

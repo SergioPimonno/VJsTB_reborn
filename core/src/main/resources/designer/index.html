@@ -251,13 +251,14 @@ function drawOutline(){
     r.onclick=()=>edit('select',{path:p});r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();edit('select',{path:p})}};O.append(r)})}
 let DRAG=null;
 function clearDz(){document.querySelectorAll('.dz-before,.dz-after,.dz-in').forEach(x=>x.classList.remove('dz-before','dz-after','dz-in'))}
+function isBox(path){const n=get(path),t=CAT&&CAT.types[n.type];return !!(t&&t.container)}
 function isRoomy(path){const n=get(path),t=CAT&&CAT.types[n.type];return !!(t&&t.container&&t.children==='any')}
 // where a drop lands relative to a node: before / after it, or inside it when it is a container that takes any number of children
-function zoneOf(pos,size,path){const f=size?pos/size:.5;if(isRoomy(path)&&f>.28&&f<.72)return 'in';return f<.5?'before':'after'}
-function canDrop(target,zone){if(!DRAG)return false;if(target.length>=DRAG.length&&target.slice(0,DRAG.length).join()===DRAG.join())return false;if(zone==='in')return isRoomy(target);if(!target.length)return false;return isRoomy(target.slice(0,-1))}
+function zoneOf(pos,size,path){const f=size?pos/size:.5;if(isBox(path)&&f>.28&&f<.72)return 'in';return f<.5?'before':'after'}
+function canDrop(target,zone){if(!DRAG)return false;if(target.length>=DRAG.length&&target.slice(0,DRAG.length).join()===DRAG.join())return false;if(zone==='in')return isBox(target);if(!target.length)return false;return isRoomy(target.slice(0,-1))}
 function doDrop(from,target,zone){if(!from||!canDrop(target,zone))return;
   const parent=zone==='in'?target:target.slice(0,-1);const last=target[target.length-1];
-  const index=zone==='in'?(get(target).children||[]).length:(zone==='before'?last:last+1);
+  const index=zone==='in'?(isRoomy(target)?(get(target).children||[]).length:0):(zone==='before'?last:last+1);
   edit('moveTo',{path:from,parent,index})}
 function stackPath(n=S.root,p=[]){if(n.type==='stack'&&n.bind&&n.bind.show==='ui.stage')return p;const ch=n.children||[];for(let i=0;i<ch.length;i++){const r=stackPath(ch[i],[...p,i]);if(r)return r}return null}
 function drawStageBar(){
@@ -289,7 +290,7 @@ window.addEventListener('mousemove',e=>{if(!PD)return;if(!PD.on&&Math.hypot(e.cl
   const s=document.createElement('div');s.className='bx src';s.style.cssText=`left:${PD.b.x*k}px;top:${PD.b.y*k}px;width:${PD.b.w*k}px;height:${PD.b.h*k}px`;ov.append(s);
   PD.plan=null;const t=hit((e.clientX-r.left)/k,(e.clientY-r.top)/k);if(!t||t.path.join()===PD.b.path.join())return;
   DRAG=PD.b.path;const horiz=t.path.length>1&&get(t.path.slice(0,-1)).type==='row';
-  const f=horiz?((e.clientX-r.left)/k-t.x)/t.w:((e.clientY-r.top)/k-t.y)/t.h;const z=(isRoomy(t.path)&&f>.28&&f<.72)?'in':(f<.5?'before':'after');
+  const f=horiz?((e.clientX-r.left)/k-t.x)/t.w:((e.clientY-r.top)/k-t.y)/t.h;const z=(isBox(t.path)&&f>.28&&f<.72)?'in':(f<.5?'before':'after');
   if(!canDrop(t.path,z)){DRAG=null;return}PD.plan={target:t.path,zone:z};
   if(z==='in'){const d=document.createElement('div');d.className='bx dz';d.style.cssText=`left:${t.x*k}px;top:${t.y*k}px;width:${t.w*k}px;height:${t.h*k}px`;ov.append(d)}
   else{const d=document.createElement('div');d.className='dropline';const at=z==='before'?0:1;
