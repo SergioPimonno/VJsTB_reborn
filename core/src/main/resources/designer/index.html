@@ -302,6 +302,9 @@ function colorField(k,l,n){
     edit('set',{path:sel,kind:'style',name:k,value:s.value||null})};return w}
 function numStyle(k,l,min,max,n){const w=document.createElement('div');w.className='f';w.innerHTML=`<label for="s-${k}">${l}</label><input id="s-${k}" type="number" min="${min}" max="${max}" value="${n.style&&n.style[k]!=null?n.style[k]:''}">`;
   w.querySelector('input').onchange=e=>edit('set',{path:sel,kind:'style',name:k,value:e.target.value===''?null:Number(e.target.value)});return w}
+function fontStyle(n){const w=document.createElement('div');w.className='f';const cur=(n.style&&n.style.font)||'default';
+  w.innerHTML=`<label for="s-font">Шрифт</label><select id="s-font"><option value="default">Как в приложении</option><option value="rubik">Rubik</option><option value="fira">Fira Sans Condensed</option></select>`;
+  const sl=w.querySelector('select');sl.value=cur;sl.onchange=()=>edit('set',{path:sel,kind:'style',name:'font',value:sl.value==='default'?null:sl.value});return w}
 function drawProps(){
   const Pn=$('#props');Pn.innerHTML='';const n=get(sel)||S.root;$('#ptype').textContent=n.type;
   const spec=CAT&&CAT.types[n.type]||{params:{}};
@@ -318,7 +321,7 @@ function drawProps(){
     Pn.insertAdjacentHTML('beforeend','<h4>Ещё</h4>');
     const idw=document.createElement('div');idw.className='f';idw.innerHTML=`<label for="f-id">Имя узла</label><input id="f-id" type="text" value="${esc(n.id||'')}">`;
     idw.querySelector('input').onchange=e=>edit('set',{path:sel,kind:'id',value:e.target.value||null});Pn.append(idw);
-    common.forEach(([k,d])=>Pn.append(field(k,d,n)));numStyle&&Pn.append(numStyle('fontSize','Размер шрифта',8,32,n));numStyle&&Pn.append(numStyle('tracking','Разрядка',0,30,n))}
+    common.forEach(([k,d])=>Pn.append(field(k,d,n)));numStyle&&Pn.append(numStyle('fontSize','Размер шрифта',8,32,n));numStyle&&Pn.append(numStyle('tracking','Разрядка',0,30,n));Pn.append(fontStyle(n))}
   if(!document.getElementById('cmds')){const dl=document.createElement('datalist');dl.id='cmds';dl.innerHTML=CMDS.map(c=>`<option value="${c}">`).join('');document.body.append(dl)}}
 
 // ---- icons -------------------------------------------------------------------------------------------------

@@ -179,7 +179,7 @@ Invoke-RestMethod -Method Post -Uri "$endpoint/ops/theme.validate" -Headers $hea
 
 **Панель с портами.** У `slot` с `stage:` есть `instance` (`main` или `extra`: ещё один экземпляр этапа, пока поддерживают «Питание» и «Сигнал») и `pin` (выражение с id экрана: панель следует за этим экраном, а не за выбранным). Так из узлов собираются столы с двумя панелями рядом. Миниатюра экрана — `screenThumb` с `of`. Лампа может читать значение модели: `led` с `param` и `of`. Параметры каналов экрана: `screen.power.patched`, `screen.power.load`, `screen.signal.load`, `screen.powered`, `screen.chained`.
 
-**Стиль узла:** `bg`, `fg`, `border` (`#RRGGBB` или `$background|$surface|$text|$accent`, а также выводимые из них `$raise|$line|$mute|$soft|$ok|$warn|$danger`), `radius`, `fontSize`, `bold`, `upper` (заглавные буквы), `tracking` (разрядка, сотые доли em, 0–30), для кнопок `hoverBg`, `pressedBg`, `selectedBg`, `selectedFg`. Значок кнопки — любое имя из набора Lucide, который лежит в приложении.
+**Стиль узла:** `bg`, `fg`, `border` (`#RRGGBB` или `$background|$surface|$text|$accent`, а также выводимые из них `$raise|$line|$mute|$soft|$ok|$warn|$danger`), `radius`, `fontSize`, `bold`, `upper` (заглавные буквы), `tracking` (разрядка, сотые доли em, 0–30), `font` (`default`, `rubik`, `fira`; у Rubik жирное начертание синтезируется), для кнопок `hoverBg`, `pressedBg`, `selectedBg`, `selectedFg`. Значок кнопки — любое имя из набора Lucide, который лежит в приложении.
 
 **Пределы:** глубина 12, узлов 1000, только перечисленные типы и поля; кода, HTML, путей и внешних адресов нет. Команды кнопок — как у обычных палитр (`stage:*`, `app:*`, `menu:*`…).
 

@@ -143,7 +143,8 @@
                 "text": "Экраны"
               },
               "style": {
-                "bold": true
+                "bold": true,
+                "font": "rubik"
               }
             },
             {
@@ -271,7 +272,8 @@
                           },
                           "style": {
                             "selectedBg": "$accent",
-                            "selectedFg": "#0B1604"
+                            "selectedFg": "#0B1604",
+                            "font": "rubik"
                           }
                         }
                       ]

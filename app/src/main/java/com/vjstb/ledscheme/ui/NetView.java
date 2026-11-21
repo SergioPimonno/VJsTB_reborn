@@ -833,6 +833,13 @@ final class NetView {
             c.setBackground(color(t));
         }
         if (s.get("fg") instanceof String t && color(t) != null) c.setForeground(color(t));
+        if (s.get("font") instanceof String name && !name.equals("default")) {
+            // a bundled font keeps the size and weight the node already has
+            var base = c.getFont();
+            boolean bold = Boolean.TRUE.equals(s.get("bold")) || base.isBold();
+            var custom = NetFonts.get(name, bold);
+            if (custom != null) c.setFont(custom.deriveFont(base.getStyle() & ~java.awt.Font.BOLD | (bold && !NetFonts.hasBold(name) ? java.awt.Font.BOLD : 0), base.getSize2D()));
+        }
         if (s.get("fontSize") instanceof Number || s.get("bold") instanceof Boolean) {
             var f = c.getFont();
             float size = s.get("fontSize") instanceof Number num ? num.floatValue() : f.getSize2D();

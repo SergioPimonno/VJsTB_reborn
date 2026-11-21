@@ -95,7 +95,7 @@ public final class NetCodec {
     public static final Set<String> COLLECTIONS = Set.of("ui.stages", "scene.screens", "app.quick");
     public static final Set<String> SLOTS = Set.of("topbar", "status");
     public static final Set<String> STYLE_KEYS = Set.of("bg", "fg", "border", "radius", "fontSize", "bold",
-            "hoverBg", "pressedBg", "selectedBg", "selectedFg", "upper", "tracking");
+            "hoverBg", "pressedBg", "selectedBg", "selectedFg", "upper", "tracking", "font");
 
     private NetCodec() {}
 
@@ -250,6 +250,7 @@ public final class NetCodec {
             case "bg", "fg", "border", "hoverBg", "pressedBg", "selectedBg", "selectedFg" -> v.isTextual() && COLOR.matcher(v.textValue()).matches();
             case "radius" -> v.isIntegralNumber() && v.intValue() >= 0 && v.intValue() <= 32;
             case "fontSize" -> v.isIntegralNumber() && v.intValue() >= 8 && v.intValue() <= 32;
+            case "font" -> v.isTextual() && Set.of("default", "rubik", "fira").contains(v.textValue()); // bundled fonts
             case "tracking" -> v.isIntegralNumber() && v.intValue() >= 0 && v.intValue() <= 30; // letter spacing, 1/100 em
             default -> v.isBoolean();
         };
