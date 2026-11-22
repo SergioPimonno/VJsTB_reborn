@@ -349,6 +349,68 @@ class ScenarioShotsV3 {
                 shootContent("stage-3d", f);
             }
         });
+        jobs.add(new FrameJob("modular") {
+            void run() throws Exception {
+                onEdt(() -> {
+                    var mt = new com.vjstb.ledscheme.model.CabinetType();
+                    mt.setName("Модуль 250×250");
+                    mt.setWidthMm(250);
+                    mt.setHeightMm(250);
+                    mt.setResolutionWidth(96);
+                    mt.setResolutionHeight(96);
+                    mt.setPowerConsumptionW(40);
+                    mt.setWeightKg(1.2);
+                    mt.setReceiverCardSeparate(true);
+                    model.addCabinetType(mt);
+                    var card = new com.vjstb.ledscheme.model.ReceiverCardType();
+                    card.setName("Novastar A8s-N");
+                    card.setModuleOutputs(8);
+                    model.addReceiverCardType(card);
+                    var psu = new com.vjstb.ledscheme.model.PowerSupplyType();
+                    psu.setName("БП 200 Вт");
+                    psu.setOutputs(4);
+                    psu.setRatedPowerW(200.0);
+                    model.addPowerSupplyType(psu);
+                    var s = model.addScreen("Модульный экран", mt.getId(), 4, 8, 0, 20);
+                    model.selectScreen(s);
+                    var all = new com.vjstb.ledscheme.model.GridRect(0, 0, 3, 7);
+                    model.assignReceiverCardsAuto(all, card.getId(), 4, 2);
+                    model.assignPowerSuppliesAuto(all, psu.getId());
+                });
+                Thread.sleep(500);
+                click(f.getContentPane(), "Сигнал");
+                Thread.sleep(400);
+                if (Boolean.getBoolean("scenario.dump")) {
+                    onEdt(() -> {
+                        StringBuilder sb = new StringBuilder("DUMP modular-signal: ");
+                        collect(f.getContentPane(), sb);
+                        System.out.println(sb);
+                    });
+                }
+                click(f.getContentPane(), "Приёмные карты");
+                Thread.sleep(600);
+                onEdt(() -> {
+                    Container cp = f.getContentPane();
+                    buttonLike("cards", cp, "Приёмные карты");
+                    buttonLike("hookup", cp, "Расключение экрана");
+                    buttonLike("auto", cp, "Автоматически");
+                    buttonLike("manual", cp, "Вручную");
+                    buttonLike("remove", cp, "Снять карту");
+                });
+                shootContent("modular-cards", f);
+                click(f.getContentPane(), "Питание");
+                Thread.sleep(400);
+                click(f.getContentPane(), "Блоки питания");
+                Thread.sleep(600);
+                onEdt(() -> {
+                    Container cp = f.getContentPane();
+                    buttonLike("psu", cp, "Блоки питания");
+                    buttonLike("auto", cp, "Автоматически");
+                    buttonLike("manual", cp, "Вручную");
+                });
+                shootContent("modular-psu", f);
+            }
+        });
         return jobs;
     }
 
