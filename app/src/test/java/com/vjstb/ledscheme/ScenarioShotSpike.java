@@ -42,7 +42,7 @@ import org.junit.jupiter.api.Test;
  *  настоящий MainFrame с наполненным демо-воркспейсом, проходит по этапам и видам,
  *  рендерит каждый в PNG и вычисляет относительные (0..1) прямоугольники ключевых
  *  кнопок для хотспотов. Удаляется после сборки сценариев. */
-class ScenarioShotSpike {
+public class ScenarioShotSpike {
 
     /** Куда писать PNG + hotspots.json. По умолчанию — tools/interactive-scenarios/shots
      *  в репозитории (git-ignored), можно переопределить: -Dscenario.shots.dir=… */
@@ -155,7 +155,7 @@ class ScenarioShotSpike {
 
     // ---- демо-воркспейс ----
 
-    private void buildSampleWorkspace(AppModel model) {
+    public void buildSampleWorkspace(AppModel model) {
         CabinetType ct = new CabinetType();
         ct.setName("Absen PL2.5");
         ct.setWidthMm(500);

@@ -60,6 +60,11 @@ public class GuideDialog extends JDialog {
         });
 
         content.setContentType("text/html");
+        // space between paragraphs and a calm heading: the sections are long, and without them the text reads as one block
+        var styles = ((javax.swing.text.html.HTMLEditorKit) content.getEditorKit()).getStyleSheet();
+        styles.addRule("p { margin-top: 0; margin-bottom: 10px; }");
+        styles.addRule("h2 { margin-top: 0; margin-bottom: 12px; }");
+        styles.addRule("b { font-weight: bold; }");
         content.setEditable(false);
         content.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
 
@@ -109,12 +114,9 @@ public class GuideDialog extends JDialog {
 
     private void showSelectedTopic() {
         int idx = topicList.getSelectedIndex();
-        content.setText(idx >= 0 && idx < sections.size() ? wrap(sections.get(idx).getBodyHtml()) : "");
+        content.setText(idx >= 0 && idx < sections.size()
+                ? GuideFormatter.page(sections.get(idx).getTitle(), resolveGuideImages(sections.get(idx).getBodyHtml())) : "");
         content.setCaretPosition(0);
-    }
-
-    private static String wrap(String bodyHtml) {
-        return "<html><body>" + resolveGuideImages(bodyHtml) + "</body></html>";
     }
 
     /** Схема адресов картинок в тексте руководства: {@code src="guide:файл.png"} — файл из ресурсов приложения. */

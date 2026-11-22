@@ -48,3 +48,13 @@
   `ScenarioShotSpike.java` и прогнать шаг 1 заново.
 - Демо-воркспейс на скринах (проект/сцена/цепочки/сети/…) —
   `ScenarioShotSpike.buildSampleWorkspace`.
+
+## Набор версии 3.0 (серия C и исправленные уроки)
+
+Живой набор — 26 уроков v2.6 на сервере, обзорные экскурсы из `seed.json` в нём не используются. Для набора v3.0 — отдельный
+конвейер (подробно — скилл `interactive-scenarios`):
+
+1. `mvn -o -pl core,app -am test -Dtest=ScenarioShotsV3 -DargLine="-Dscenario.shots.v3=true"` — кадры и точные хотспоты в `shots/v3/`;
+2. `spec/v3.json` — текст: `fixes` (шаги живого набора), `replace`, `scenarios` (C1–C5);
+3. `python build_v3.py server-scenarios.json --out ...` — сборка поверх живого набора;
+4. `python audit.py ...` — аудит (форма, пункты меню по `menu-map.json`, устаревшие формулировки, покрытие по `coverage.json`).
