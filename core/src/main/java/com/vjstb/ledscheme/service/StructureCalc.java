@@ -434,7 +434,9 @@ public final class StructureCalc {
         // добавляются только предупреждения геометрии (коллизии оснований и т.п.).
         // Ручная расстановка (2026-10-22): положения башен задал инженер, расчётная раскладка по
         // форме экрана не имеет смысла — проверяются пересечения башен и вход в объём экрана.
-        java.util.List<String> curveWarnings = screen.isStructureManualLayout()
+        java.util.List<String> curveWarnings = screen.getScreenPath()!=null
+                ? java.util.List.of(com.vjstb.ledscheme.i18n.UiText.get("prerig","structure.unsupported"))
+                : screen.isStructureManualLayout()
                 ? StructureLayoutMath.analyzeManual(screen, type, workspace)
                 : StructureCurveMath.separateTowers(screen)
                         ? StructureCurveMath.analyze(StructureCurveMath.setupOf(screen, type, workspace)).warnings()

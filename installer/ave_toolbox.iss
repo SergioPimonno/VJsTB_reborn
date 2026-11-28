@@ -1,4 +1,4 @@
-﻿; Установщик AVE_ToolBox (Inno Setup 6.1+). План — docs/next-version/INSTALLER.md.
+; Установщик AVE_ToolBox (Inno Setup 6.1+). План — docs/next-version/INSTALLER.md.
 ; Сборка: installer\build-installer.ps1. Для отдельного тестового экземпляра задать TestInstallDir и AppImageDir.
 ;
 ; Решения пользователя 2026-11-13: установка на пользователя по умолчанию (без админа, %LOCALAPPDATA%\Programs), «для всех»
@@ -21,7 +21,31 @@
   #define FfmpegUrl2 "https://ledschemedesigner.ru:8443/components/ffmpeg-8.1-win64-lgpl-shared.zip"
 #endif
 
+#ifdef ManagerInstall
+  #define ProductName "AVM_Toolbox"
+  #define ProductAppId "{{BF7B115F-18B8-4776-A96F-520F64836245}"
+  #define ReviewAppId "{{A99C47A7-1DC2-407D-B279-F07F26E6360B}"
+  #define ProfileName "manager"
+  #define ProductIcon "..\packaging\icon-avm.ico"
+#else
+  #define ProductName "AVE_ToolBox"
+  #define ProductAppId "{{9F3C2B1A-6D4E-4B7A-8C21-5A0E7D3F4B19}"
+  #define ReviewAppId "{{B081DFEC-4BDA-4D4E-B950-446B81FBB428}"
+  #define ProfileName "engineer"
+  #define ProductIcon "..\packaging\icon-main.ico"
+#endif
+
 [Setup]
+#ifdef ReviewInstall
+AppId={#ReviewAppId}
+AppName={#ProductName} Review
+DefaultDirName={localappdata}\Programs\{#ProductName}_Review
+UsePreviousAppDir=no
+DisableDirPage=no
+DefaultGroupName={#ProductName} Review
+OutputBaseFilename={#ProductName}_{#AppVersion}_review_setup
+#define Launcher ProductName
+#else
 #ifdef TestInstallDir
 AppId={{89713A58-BC36-410F-9173-DD20878F7CDA}
 AppName=AVE_ToolBox test
@@ -32,13 +56,14 @@ DefaultGroupName=AVE_ToolBox test
 OutputBaseFilename=AVE_ToolBox_{#AppVersion}_test_setup
 #define Launcher "AVE_ToolBox_test"
 #else
-AppId={{9F3C2B1A-6D4E-4B7A-8C21-5A0E7D3F4B19}
-AppName=AVE_ToolBox
-DefaultDirName={autopf}\AVE_ToolBox
-DefaultGroupName=AVE_ToolBox
-OutputBaseFilename=AVE_ToolBox_{#AppVersion}_setup
-#define Launcher "AVE_ToolBox"
+AppId={#ProductAppId}
+AppName={#ProductName}
+DefaultDirName={autopf}\{#ProductName}
+DefaultGroupName={#ProductName}
+OutputBaseFilename={#ProductName}_{#AppVersion}_setup
+#define Launcher ProductName
 PrivilegesRequiredOverridesAllowed=dialog
+#endif
 #endif
 AppVersion={#AppVersion}
 AppPublisher=AVE
@@ -47,6 +72,7 @@ Compression=lzma2
 SolidCompression=yes
 PrivilegesRequired=lowest
 WizardStyle=modern
+SetupIconFile={#ProductIcon}
 DisableProgramGroupPage=yes
 UninstallDisplayIcon={app}\{#Launcher}.exe
 
@@ -55,40 +81,40 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-russian.AveFull=Полная установка
-english.AveFull=Full installation
+russian.AveFull=Стандартная установка
+english.AveFull=Standard installation
 russian.AveCompact=Только основной комплект
 english.AveCompact=Base components only
 russian.AveCustom=Выборочная установка
 english.AveCustom=Custom installation
-russian.AveBase=Основной комплект (Сетап, Питание, Сигнал, Генерация масок, Вывод, Библиотеки, импорт, облако)
-english.AveBase=Base components (Setup, Power, Signal, Mask generation, Output, libraries, import and cloud)
-russian.AveScene3d=3D-сцена — экраны, маски, камеры и экспорт превью
-english.AveScene3d=3D scene — screens, masks, cameras and preview export
-russian.AveStructure=Наземный конструктив (башни, изогнутые и напольные экраны)
-english.AveStructure=Ground support structures (towers, curved screens and floor screens)
+russian.AveBase=Экраны, библиотеки и документы
+english.AveBase=Screens, libraries and documents
+russian.AveScene3d=3D-сцена
+english.AveScene3d=3D scene
+russian.AveStructure=Калькуляторы конструктива и пола
+english.AveStructure=Ground support and floor calculators
 russian.AveReceivers=Приёмные карты и блоки питания модульных экранов
 english.AveReceivers=Receiving cards and power supplies for modular screens
 russian.AvePlanner=Планер пультовой
 english.AvePlanner=Control room planner
 russian.AveVehicle=Калькулятор транспорта
 english.AveVehicle=Transport calculator
-russian.AveContentPreview=Контент превью — таймлайн, слои и маппинги (для видео загружается ffmpeg)
-english.AveContentPreview=Content preview — timeline, layers and mappings (downloads ffmpeg for video)
-russian.AveContentTz=ТЗ на контент — шаблоны, экспорт Word и PDF
-english.AveContentTz=Content brief — templates and Word/PDF export
+russian.AveContentPreview=Предпросмотр контента
+english.AveContentPreview=Content preview
+russian.AveContentTz=ТЗ на контент
+english.AveContentTz=Content brief
 russian.AveThemeDesigner=Конструктор темы
 english.AveThemeDesigner=Theme designer
-russian.AveAgentVisualizer=Курсоры агентов (для работы нужен Внешний API)
-english.AveAgentVisualizer=Agent cursors (requires the External API)
-russian.AveExternalApi=Внешний API — ИИ-агенты, n8n, скрипты (локально, по токену)
-english.AveExternalApi=External API — AI agents, n8n and scripts (local access with a token)
+russian.AveAgentVisualizer=Курсоры агентов
+english.AveAgentVisualizer=Agent cursors
+russian.AveExternalApi=Внешний API
+english.AveExternalApi=External API
 russian.AveDesktopicon=Ярлык на рабочем столе
 english.AveDesktopicon=Create a desktop shortcut
 russian.AvePortable=Портативный режим: хранить настройки и проекты рядом с программой (папка data)
 english.AvePortable=Portable mode: store settings and projects alongside the application (data folder)
-russian.AveLaunch=Запустить AVE_ToolBox
-english.AveLaunch=Launch AVE_ToolBox
+russian.AveLaunch=Запустить {#ProductName}
+english.AveLaunch=Launch {#ProductName}
 russian.AveDownloadTitle=Скачивание компонентов
 english.AveDownloadTitle=Downloading components
 russian.AveDownloadBody=Загружается ffmpeg для модуля «Контент превью»…
@@ -98,44 +124,66 @@ english.AveDownloadError=Could not download ffmpeg. To play video in layers, ins
 russian.AveDownloadLog=Источник ffmpeg недоступен (%1): %2
 english.AveDownloadLog=Could not download ffmpeg from %1: %2
 
+russian.AveManager=Стандартная установка
+english.AveManager=Standard installation
+russian.AveWiring=Расключение питания и сигнала
+english.AveWiring=Power and signal wiring
+russian.AveMasks=Генерация масок
+english.AveMasks=Mask generation
+
 [Types]
+#ifdef ManagerInstall
+Name: "manager"; Description: "{cm:AveManager}"
+#else
 Name: "full"; Description: "{cm:AveFull}"
-Name: "compact"; Description: "{cm:AveCompact}"
+#endif
 Name: "custom"; Description: "{cm:AveCustom}"; Flags: iscustom
 
 [Components]
-Name: "base"; Description: "{cm:AveBase}"; Types: full compact custom; Flags: fixed
-Name: "scene3d"; Description: "{cm:AveScene3d}"; Types: full
-Name: "structure"; Description: "{cm:AveStructure}"; Types: full
-Name: "receivers"; Description: "{cm:AveReceivers}"; Types: full
+#ifdef ManagerInstall
+Name: "base"; Description: "{cm:AveBase}"; Types: manager custom; Flags: fixed
+Name: "structure"; Description: "{cm:AveStructure}"; Types: manager custom; Flags: fixed
+Name: "vehicle"; Description: "{cm:AveVehicle}"; Types: manager custom; Flags: fixed
+Name: "content_tz"; Description: "{cm:AveContentTz}"
+Name: "external_api"; Description: "{cm:AveExternalApi}"; Types: manager
+#else
+Name: "base"; Description: "{cm:AveBase}"; Types: full custom; Flags: fixed
+Name: "wiring"; Description: "{cm:AveWiring}"; Types: full custom; Flags: fixed
+Name: "masks"; Description: "{cm:AveMasks}"; Types: full custom; Flags: fixed
+Name: "scene3d"; Description: "{cm:AveScene3d}"; Types: full custom; Flags: fixed
+Name: "structure"; Description: "{cm:AveStructure}"; Types: full custom; Flags: fixed
+Name: "receivers"; Description: "{cm:AveReceivers}"; Types: full custom; Flags: fixed
+Name: "vehicle"; Description: "{cm:AveVehicle}"; Types: full custom; Flags: fixed
 Name: "planner"; Description: "{cm:AvePlanner}"; Types: full
-Name: "vehicle"; Description: "{cm:AveVehicle}"; Types: full
 Name: "content_preview"; Description: "{cm:AveContentPreview}"; Types: full
 Name: "content_tz"; Description: "{cm:AveContentTz}"; Types: full
 Name: "theme_designer"; Description: "{cm:AveThemeDesigner}"; Types: full
 Name: "agent_visualizer"; Description: "{cm:AveAgentVisualizer}"; Types: full
-
-Name: "external_api"; Description: "{cm:AveExternalApi}"; Types: full compact
+Name: "external_api"; Description: "{cm:AveExternalApi}"; Types: full
+#endif
 
 [Tasks]
-#ifndef TestInstallDir
-Name: "desktopicon"; Description: "{cm:AveDesktopicon}"; Flags: unchecked
+#if !Defined(TestInstallDir)
+Name: "desktopicon"; Description: "{cm:AveDesktopicon}"
+#ifndef ReviewInstall
 Name: "portable"; Description: "{cm:AvePortable}"; Flags: unchecked
+#endif
 #endif
 
 [Files]
-#ifdef TestInstallDir
 Source: "{#AppImageDir}\{#Launcher}.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#AppImageDir}\app\*"; DestDir: "{app}\app"; Flags: recursesubdirs ignoreversion
 Source: "{#AppImageDir}\runtime\*"; DestDir: "{app}\runtime"; Flags: recursesubdirs ignoreversion
-#else
-Source: "{#AppImageDir}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion; Components: base
-#endif
 
 [Icons]
-#ifndef TestInstallDir
-Name: "{group}\AVE_ToolBox"; Filename: "{app}\AVE_ToolBox.exe"
-Name: "{autodesktop}\AVE_ToolBox"; Filename: "{app}\AVE_ToolBox.exe"; Tasks: desktopicon
+#if !Defined(TestInstallDir)
+#ifdef ReviewInstall
+Name: "{group}\{#ProductName} Review"; Filename: "{app}\{#Launcher}.exe"
+Name: "{autodesktop}\{#ProductName} Review"; Filename: "{app}\{#Launcher}.exe"; Tasks: desktopicon
+#else
+Name: "{group}\{#ProductName}"; Filename: "{app}\{#Launcher}.exe"
+Name: "{autodesktop}\{#ProductName}"; Filename: "{app}\{#Launcher}.exe"; Tasks: desktopicon
+#endif
 #endif
 
 [Run]
@@ -151,6 +199,17 @@ Type: files; Name: "{app}\portable.flag"
 var
   DownloadPage: TDownloadWizardPage;
 
+#ifdef ReviewInstall
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if FileExists(ExpandConstant('{app}\AVE_ToolBox.exe')) or
+     FileExists(ExpandConstant('{app}\AVM_Toolbox.exe')) or
+     FileExists(ExpandConstant('{app}\app\{#Launcher}.cfg')) then
+    Result := 'Choose a new empty folder for this review installation.';
+end;
+#endif
+
 function ModuleLine(Id, Comp: String): String;
 begin
   if WizardIsComponentSelected(Comp) then
@@ -163,10 +222,11 @@ procedure WriteModulesFile;
 var
   S: String;
 begin
-  S := ModuleLine('scene3d', 'scene3d') + ModuleLine('structure', 'structure') + ModuleLine('receivers', 'receivers') +
+  S := ModuleLine('wiring', 'wiring') + ModuleLine('masks', 'masks') + ModuleLine('scene3d', 'scene3d') + ModuleLine('structure', 'structure') + ModuleLine('receivers', 'receivers') +
        ModuleLine('planner', 'planner') + ModuleLine('vehicle', 'vehicle') + ModuleLine('content_preview', 'content_preview') +
        ModuleLine('content_tz', 'content_tz') + ModuleLine('theme_designer', 'theme_designer') +
        ModuleLine('agent_visualizer', 'agent_visualizer') + ModuleLine('external_api', 'external_api');
+  S := S + 'profile={#ProfileName}' + #13#10;
   if ActiveLanguage = 'english' then
     S := S + 'installer.language=en' + #13#10
   else
@@ -181,6 +241,7 @@ end;
 
 procedure InitializeWizard;
 begin
+  WizardForm.TypesCombo.Visible := False;
   DownloadPage := CreateDownloadPage(CustomMessage('AveDownloadTitle'), CustomMessage('AveDownloadBody'), @OnDownloadProgress);
 end;
 
@@ -205,6 +266,17 @@ end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
+#ifdef ReviewInstall
+  { The destination constant is initialized only after directory selection. }
+  if CurPageID = wpReady then
+  begin
+    { PrepareToInstall rejects this target; do not download components first. }
+    if FileExists(ExpandConstant('{app}\AVE_ToolBox.exe')) or
+     FileExists(ExpandConstant('{app}\AVM_Toolbox.exe')) or
+       FileExists(ExpandConstant('{app}\app\{#Launcher}.cfg')) then
+      Exit;
+  end;
+#endif
   if (CurPageID = wpReady) and WizardIsComponentSelected('content_preview') then
   begin
     { список зеркал: первый недоступен или хеш не сошёлся — пробуем второй }
@@ -222,7 +294,7 @@ begin
   if CurStep = ssPostInstall then
   begin
     WriteModulesFile;
-#ifndef TestInstallDir
+#if !Defined(TestInstallDir) && !Defined(ReviewInstall)
     if WizardIsTaskSelected('portable') then
 #endif
       SaveStringToFile(ExpandConstant('{app}\portable.flag'), '', False);

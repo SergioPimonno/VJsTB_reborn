@@ -64,8 +64,8 @@ public class StructureLayoutPanel extends JPanel {
     private final AppModel model;
     private final Structure3DPanel view;
 
-    private final JToggleButton framesMode = new JToggleButton(libraryText("frames"), true);
-    private final JToggleButton layoutMode = new JToggleButton(libraryText("layout"));
+    private final JToggleButton framesMode = new JToggleButton(structureText("mode.frames"), true);
+    private final JToggleButton layoutMode = new JToggleButton(structureText("mode.layout"));
 
     private final JPanel screenSection = section(structureText("section.screen"));
     private final DefaultListModel<Screen> screenListModel = new DefaultListModel<>();
@@ -343,7 +343,7 @@ public class StructureLayoutPanel extends JPanel {
     }
 
     private JPanel buildModeRow() {
-        JPanel row = new JPanel(new GridLayout(1, 2, 4, 0));
+        JPanel row = new JPanel(new GridLayout(2, 1, 0, 4));
         javax.swing.ButtonGroup group = new javax.swing.ButtonGroup();
         group.add(framesMode);
         group.add(layoutMode);
@@ -738,44 +738,7 @@ public class StructureLayoutPanel extends JPanel {
     /** Окно «Присоединить экран к…»: опора, сторона, угол между лицевыми поверхностями (90° — угол,
      *  120° — излом на 60°, 180° — в линию) и сторона загиба. Результат — абсолютная поза экрана. */
     private void showAttachDialog() {
-        Screen mover = model.getCurrentScreen();
-        List<Screen> others = new ArrayList<>(view.viewScreens());
-        others.remove(mover);
-        if (mover == null || others.isEmpty()) {
-            JOptionPane.showMessageDialog(this, libraryText("thereIsNoOtherScreenInThis"),
-                    libraryText("joinScreen"), JOptionPane.INFORMATION_MESSAGE);
-            return;
-        }
-        JComboBox<Screen> ref = new JComboBox<>(others.toArray(new Screen[0]));
-        ref.setRenderer(new javax.swing.DefaultListCellRenderer() {
-            @Override
-            public Component getListCellRendererComponent(JList<?> list, Object value, int index,
-                    boolean isSelected, boolean cellHasFocus) {
-                return super.getListCellRendererComponent(list, value instanceof Screen s ? s.getName() : value,
-                        index, isSelected, cellHasFocus);
-            }
-        });
-        JComboBox<String> side = new JComboBox<>(new String[]{
-                structureText("attach.rightOf"), structureText("attach.leftOf")});
-        JSpinner angle = new JSpinner(new SpinnerNumberModel(90, 1, 180, 5));
-        JComboBox<String> dir = new JComboBox<>(new String[]{
-                structureText("attach.towardConcave"), structureText("attach.awayConvex")});
-        JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
-        form.add(new JLabel(libraryText("joinTo")));
-        form.add(ref);
-        form.add(new JLabel(structureText("attach.positionOf", mover.getName())));
-        form.add(side);
-        form.add(new JLabel(libraryText("angleBetweenScreens")));
-        form.add(angle);
-        form.add(new JLabel(libraryText("bend")));
-        form.add(dir);
-        int ok = JOptionPane.showConfirmDialog(SwingUtilities.getWindowAncestor(this), form,
-                structureText("attach.title", mover.getName()), JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE);
-        if (ok == JOptionPane.OK_OPTION && ref.getSelectedItem() instanceof Screen reference) {
-            applyAttach(mover, reference, side.getSelectedIndex() == 0, ((Number) angle.getValue()).doubleValue(),
-                    dir.getSelectedIndex() == 0);
-        }
+        Prerig3DPanel.showDialog(this,model);
     }
 
     /** Применяет стык экранов (вынесено из диалога — для тестов и повторного использования). */
@@ -822,9 +785,9 @@ public class StructureLayoutPanel extends JPanel {
             singleScreenName.setText(s != null ? s.getName() : " ");
             attachScreen.setEnabled(inGroup);
             arrangeInLine.setEnabled(inGroup);
-            poseX.setEnabled(inGroup);
-            poseZ.setEnabled(inGroup);
-            poseYaw.setEnabled(inGroup);
+            poseX.setEnabled(structure);
+            poseZ.setEnabled(structure);
+            poseYaw.setEnabled(structure);
             elevation.setEnabled(structure);
             if (s != null) {
                 poseX.setValue(s.getStructurePoseXMm());

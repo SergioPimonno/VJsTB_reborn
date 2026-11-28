@@ -206,15 +206,8 @@ public final class SchemaStyle {
         }
         Color[] connectorPalette = {Color.BLACK};
 
-        Map<InterfaceRole, Color> roleLines = new EnumMap<>(InterfaceRole.class);
-        roleLines.put(InterfaceRole.NETWORK, new Color(0xE0, 0x1B, 0x1B));
-        roleLines.put(InterfaceRole.SYNC, new Color(0x7A, 0x1F, 0xA3));
-        roleLines.put(InterfaceRole.LED_DATA, new Color(0x1F, 0x6F, 0xD1));
-        roleLines.put(InterfaceRole.VIDEO, Color.BLACK);
-        roleLines.put(InterfaceRole.AUDIO, Color.BLACK);
-        roleLines.put(InterfaceRole.CONTROL, Color.BLACK);
-        roleLines.put(InterfaceRole.OTHER, Color.BLACK);
-        roleLines.put(InterfaceRole.POWER, Color.BLACK);
+        // Printing changes the sheet, not the meaning of connection colours.
+        Map<InterfaceRole, Color> roleLines = defaultScreenRoleLineColors();
 
         return new Builder()
                 .preset(SchemaStylePreset.PRINT)

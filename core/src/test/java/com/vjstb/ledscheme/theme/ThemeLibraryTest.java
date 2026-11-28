@@ -52,27 +52,27 @@ class ThemeLibraryTest {
         var migrated = entries.getFirst();
         assertEquals("Night", migrated.name());
         assertEquals(migrated.id(), ThemeLibrary.selectedId());
-        assertEquals(ThemeStore.parse(THEME), ThemeStore.current());
+        assertEquals(ThemeCodec.parse(THEME), ThemeLibrary.current());
         assertFalse(Files.exists(old));
         var duplicate = ThemeLibrary.save(null, THEME);
         assertNotEquals(migrated.id(), duplicate.id());
         assertEquals(migrated.id(), ThemeLibrary.selectedId());
         var edited = ThemeLibrary.save(migrated.id(), THEME.replace("Night", "Stage"));
         assertEquals(migrated.id(), edited.id());
-        assertEquals("Stage", ThemeStore.current().name());
+        assertEquals("Stage", ThemeLibrary.current().name());
         assertEquals("Night", ThemeLibrary.load(duplicate.id()).name());
-        ThemeStore.reset();
+        ThemeLibrary.select(null);
         assertNull(ThemeLibrary.selectedId());
         assertEquals(List.of(edited, duplicate), ThemeLibrary.list());
         ThemeLibrary.select(duplicate.id());
-        assertEquals(ThemeLibrary.load(duplicate.id()), ThemeStore.current());
-        ThemeStore.install(THEME);
+        assertEquals(ThemeLibrary.load(duplicate.id()), ThemeLibrary.current());
+        ThemeLibrary.install(THEME);
         assertEquals(3, ThemeLibrary.list().size());
         assertNotEquals(duplicate.id(), ThemeLibrary.selectedId());
     }
 
     @Test void invalidOperationsLeaveTheSavedDocumentsAndSelectionIntact() throws Exception {
-        ThemeStore.install(THEME);
+        ThemeLibrary.install(THEME);
         var before = ThemeLibrary.snapshot();
         for (String id : List.of("", "../visual-theme.json", java.util.UUID.randomUUID().toString())) {
             assertThrows(IOException.class, () -> ThemeLibrary.select(id));
@@ -81,7 +81,7 @@ class ThemeLibraryTest {
         }
         assertThrows(IOException.class, () -> ThemeLibrary.save(before.selectedId(), "{}"));
         assertEquals(before, ThemeLibrary.snapshot());
-        assertEquals(ThemeStore.parse(THEME), ThemeStore.current());
+        assertEquals(ThemeCodec.parse(THEME), ThemeLibrary.current());
     }
 
     @Test void failedMigrationKeepsTheLegacyFileForRecovery() throws Exception {

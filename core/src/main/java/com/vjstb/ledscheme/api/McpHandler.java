@@ -91,7 +91,7 @@ public final class McpHandler {
         r.putObject("capabilities").putObject("tools").put("listChanged", false);
         ObjectNode info = r.putObject("serverInfo");
         info.put("name", "ave-toolbox");
-        info.put("title", "AVE_ToolBox");
+        info.put("title", com.vjstb.ledscheme.ProductIdentity.name());
         info.put("version", AppInfo.VERSION);
         r.put("instructions", INSTRUCTIONS);
         return r;

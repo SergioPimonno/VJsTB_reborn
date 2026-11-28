@@ -58,8 +58,17 @@ public class StageSwitcher extends JPanel {
     }
 
     private static List<String> defaultStages() {
-        boolean with3d = com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.SCENE_3D);
-        return List.of(PIPELINE).stream().filter(s -> with3d || !SCENE_3D.equals(s)).toList();
+        return List.of(PIPELINE).stream().filter(StageSwitcher::moduleEnabled).toList();
+    }
+
+    static boolean moduleEnabled(String stage) {
+        String module = switch (stage) {
+            case POWER, SIGNAL -> com.vjstb.ledscheme.service.Modules.WIRING;
+            case VISUALIZATION -> com.vjstb.ledscheme.service.Modules.MASKS;
+            case SCENE_3D -> com.vjstb.ledscheme.service.Modules.SCENE_3D;
+            default -> null;
+        };
+        return module == null || com.vjstb.ledscheme.service.Modules.isEnabled(module);
     }
 
     void rebuild(List<String> stages) {

@@ -94,7 +94,7 @@ class CatalogueImportTest {
         var restarted = new EquipmentService(directory);
         var row = lines(check(restarted, draft)).get(0);
         assertEquals(List.of("1. Owner", "Video SKLAD 2", "Panels"), row.get("groupPath"));
-        assertEquals("1. Owner / Video SKLAD 2", row.get("warehouseName"));
+        assertNull(row.get("warehouseName"), "Report hierarchy must not become an actual warehouse");
         assertNull(row.get("warehouseId"), "a report group is not a verified warehouse");
         var flat = create(restarted, metadata, lineText("Flat device", null, 1));
         assertNull(lines(check(restarted, flat)).get(0).get("groupPath"));

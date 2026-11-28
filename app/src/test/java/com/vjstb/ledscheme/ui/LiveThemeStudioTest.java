@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.theme.schema.ThemeContract;
+
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.settings.SettingsManager;
@@ -25,16 +27,16 @@ class LiveThemeStudioTest {
 
     @Test void setupIsRestoredForLegacyStageSelections() throws Exception {
         ObjectNode draft=ThemeDraft.initial(null);
-        assertNull(ThemeStore.parse(draft.toString()).stages());
+        assertNull(ThemeCodec.parse(draft.toString()).stages());
         var stages = draft.putArray("stages");
-        assertEquals(List.of("setup"), ThemeStore.parse(draft.toString()).stages());
+        assertEquals(List.of("setup"), ThemeCodec.parse(draft.toString()).stages());
         stages.add("signal");
-        assertEquals(List.of("setup","signal"), ThemeStore.parse(draft.toString()).stages());
+        assertEquals(List.of("setup","signal"), ThemeCodec.parse(draft.toString()).stages());
         stages.add("signal");
-        assertThrows(java.io.IOException.class, () -> ThemeStore.parse(draft.toString()));
+        assertThrows(java.io.IOException.class, () -> ThemeCodec.parse(draft.toString()));
         for(String id:BuiltInThemes.IDS) {
             var builtin=ThemeDraft.initial(BuiltInThemes.load(id));
-            assertEquals(BuiltInThemes.STAGES,ThemeStore.parse(builtin.toString()).stages());
+            assertEquals(ThemeContract.stages(),ThemeCodec.parse(builtin.toString()).stages());
         }
     }
 
@@ -47,7 +49,7 @@ class LiveThemeStudioTest {
             var task=new FutureTask<Void>(()->{
                 var settings=new SettingsManager(new SettingsStore(dir.resolve("settings.json").toFile()));
                 var draft=ThemeStudioSession.draft(BuiltInThemes.NEW,false,settings);
-                StartupTheme.preview(ThemeStore.parse(draft.toString()));
+                StartupTheme.preview(ThemeCodec.parse(draft.toString()));
                 var model=new AppModel(new WorkspaceStore(dir.resolve("workspace.json").toFile()));
                 MainFrame frame=new MainFrame(model,settings);
                 LiveThemeStudio studio=null;
@@ -58,7 +60,7 @@ class LiveThemeStudioTest {
                     JButton notes=(JButton)find(studio,c->"requiredStages".equals(c.getName()));
                     assertNotNull(notes);
                     assertEquals(ThemeStudioTools.t("reviewOk"), notes.getToolTipText());
-                    assertEquals(List.of("setup"), ThemeStore.parse(draft.toString()).stages());
+                    assertEquals(List.of("setup"), ThemeCodec.parse(draft.toString()).stages());
                     assertTrue(find(studio,c->c instanceof JButton b && ThemeStudioTools.t("applyClassic").equals(b.getText())).isShowing());
                     ((JButton)find(studio,c->c instanceof JButton b && ThemeStudioTools.t("appearance").equals(b.getText()))).doClick();
                     assertTrue(find(studio,c->c instanceof JLabel l && ThemeDraft.t("background").equals(l.getText())).isShowing());
@@ -98,7 +100,7 @@ class LiveThemeStudioTest {
                             assertTrue(scene.getScreens().isEmpty());
                         }
                     }
-                    assertEquals(List.of("setup"),ThemeStore.parse(draft.toString()).stages());
+                    assertEquals(List.of("setup"),ThemeCodec.parse(draft.toString()).stages());
                 } finally { if(studio!=null)studio.dispose();frame.dispose(); }
                 return null;
             });
@@ -122,7 +124,7 @@ class LiveThemeStudioTest {
         pos.putObject("anchor").put("panel","live/guide/"+suffix.replace('a','0'))
                 .put("x",1000).put("y",2500).put("w",5000).put("h",5000);
         draft.putArray("cabinetMenu").add("type").add("add");
-        var parsed=ThemeStore.parse(draft.toString());
+        var parsed=ThemeCodec.parse(draft.toString());
         assertEquals(new VisualTheme.FloatPosition(120,240),parsed.windows().getFirst().floating());
         assertEquals(new Rectangle(30,50,100,80),ThemeElementRuntime.anchored(new Rectangle(10,10,200,160),
                 parsed.elements().values().iterator().next().anchor()));
@@ -139,7 +141,7 @@ class LiveThemeStudioTest {
             model.selectProject(model.addProject("Test"));
             model.selectScene(model.addScene("Stage"));
             var settings = new SettingsManager(new SettingsStore(dir.resolve("settings.json").toFile()));
-            StartupTheme.preview(ThemeStore.parse(draft.toString()));
+            StartupTheme.preview(ThemeCodec.parse(draft.toString()));
             MainFrame frame = new MainFrame(model, settings);
             LiveThemeStudio studio = null;
             try {
@@ -163,7 +165,7 @@ class LiveThemeStudioTest {
                     MenuSelectionManager.defaultManager().clearSelectedPath();
                     choice.doClick();
                 }
-                assertEquals(4,ThemeStore.parse(draft.toString()).inspectors().size());
+                assertEquals(4,ThemeCodec.parse(draft.toString()).inspectors().size());
                 var bounds = new java.util.HashSet<Rectangle>();
                 for (var item : ThemeElementCatalog.scan(frame)) {
                     if (item.component().getClientProperty("ave.theme.inspectorLayer") != null) bounds.add(item.bounds());
@@ -181,7 +183,7 @@ class LiveThemeStudioTest {
                 MenuSelectionManager.defaultManager().clearSelectedPath();
                 var layers = draft.withArray("inspectors");
                 layers.addObject().put("id","duplicate").put("mode","rigging");
-                assertThrows(java.io.IOException.class,()->ThemeStore.parse(draft.toString()));
+                assertThrows(java.io.IOException.class,()->ThemeCodec.parse(draft.toString()));
             } finally {
                 if (studio != null) studio.dispose();
                 frame.dispose();
@@ -203,7 +205,7 @@ class LiveThemeStudioTest {
         assertEquals(List.of(ThemeStudioTools.t("hidden.setup.tree")),ThemeWorkflowReview.notes(draft,"wiring",hidden,true,true));
         assertEquals(1,ThemeWorkflowReview.notes(draft,"output",hidden,false,false).size());
         draft.put("workflow","content");
-        assertEquals("content",ThemeStore.parse(draft.toString()).workflow());
+        assertEquals("content",ThemeCodec.parse(draft.toString()).workflow());
     }
 
     @Test void radialStageCommandRoundTripsAndSwitchesTheLiveFrame(@TempDir Path dir) throws Exception {
@@ -214,7 +216,7 @@ class LiveThemeStudioTest {
             var draft=ThemeDraft.initial(BuiltInThemes.load("builtin-classic"));
             var model=new AppModel(new WorkspaceStore(dir.resolve("workspace.json").toFile()));
             var settings=new SettingsManager(new SettingsStore(dir.resolve("settings.json").toFile()));
-            StartupTheme.preview(ThemeStore.parse(draft.toString()));
+            StartupTheme.preview(ThemeCodec.parse(draft.toString()));
             var frame=new MainFrame(model,settings);
             try {
                 frame.setAutoRequestFocus(false);
@@ -235,7 +237,7 @@ class LiveThemeStudioTest {
                 win.putObject("title").put("ru","Операции").put("en","Operations");
                 var command = win.putArray("buttons").addObject().put("action","stage:signal").put("style","filled");
                 command.putObject("label").put("ru","Сигнал").put("en","Signal");
-                var parsed = ThemeStore.parse(draft.toString());
+                var parsed = ThemeCodec.parse(draft.toString());
                 var floating = new ThemeWindowDialog(frame,parsed.windows().getLast());
                 try {
                     floating.setVisible(true);
@@ -250,18 +252,18 @@ class LiveThemeStudioTest {
                 choice.setSelectedItem("stage:signal");
                 ((JButton)find(editor,c->c instanceof JButton b && b.getText().equals(ThemeStudioTools.t("addSector")))).doClick();
                 assertTrue(draft.path("cabinetMenu").toString().contains("stage:signal"));
-                StartupTheme.preview(ThemeStore.parse(draft.toString()));
+                StartupTheme.preview(ThemeCodec.parse(draft.toString()));
                 var sectors=new java.util.LinkedHashMap<String,RadialMenu.Item>();
                 ThemeRadialCommands.addConfigured(frame,sectors);
                 frame.gotoStage(StageSwitcher.SETUP);
                 sectors.get("stage:signal").action.run();
                 assertEquals(StageSwitcher.SIGNAL,frame.designerStage());
                 draft.putArray("stages").add("setup");
-                StartupTheme.preview(ThemeStore.parse(draft.toString()));
+                StartupTheme.preview(ThemeCodec.parse(draft.toString()));
                 frame.studioStagesChanged();sectors.clear();
                 ThemeRadialCommands.addConfigured(frame,sectors);
                 assertFalse(sectors.containsKey("stage:signal"));
-                assertThrows(java.io.IOException.class,()->ThemeStore.parse(draft.toString().replace("stage:signal","stage:unknown")));
+                assertThrows(java.io.IOException.class,()->ThemeCodec.parse(draft.toString().replace("stage:signal","stage:unknown")));
             } finally { frame.dispose(); StartupTheme.preview(old); }
             return null;
         });
@@ -277,7 +279,7 @@ class LiveThemeStudioTest {
             var settings=new SettingsManager(new SettingsStore(dir.resolve("settings.json").toFile()));
             var model=new AppModel(new WorkspaceStore(dir.resolve("project.json").toFile()));
             var draft=ThemeDraft.initial(BuiltInThemes.load("builtin-classic"));
-            StartupTheme.preview(ThemeStore.parse(draft.toString()));
+            StartupTheme.preview(ThemeCodec.parse(draft.toString()));
             MainFrame frame=new MainFrame(model,settings);
             LiveThemeStudio studio=new LiveThemeStudio(frame,settings,dir,draft);
             try {
@@ -297,8 +299,8 @@ class LiveThemeStudioTest {
                     entry.doClick();
                     assertEquals(StageSwitcher.SIGNAL,frame.designerStage());
                 }
-                var theme=ThemeStore.parse(draft.toString());
-                assertEquals(theme.instruments(),ThemeStore.parse(ThemeDraft.initial(theme).toString()).instruments());
+                var theme=ThemeCodec.parse(draft.toString());
+                assertEquals(theme.instruments(),ThemeCodec.parse(ThemeDraft.initial(theme).toString()).instruments());
                 assertTrue(theme.instruments().stream().allMatch(i -> i.stage().equals("signal")));
                 var slider=(JSlider)find(frame,c -> c instanceof JSlider && c.isShowing() && SwingUtilities.getAncestorOfClass(BoundInstrument.class,c)!=null);
                 var number=(JSpinner)find(frame,c -> c instanceof JSpinner && c.isShowing() && SwingUtilities.getAncestorOfClass(BoundInstrument.class,c)!=null);
@@ -311,7 +313,7 @@ class LiveThemeStudioTest {
                 frame.gotoStage(StageSwitcher.SETUP);
                 assertFalse(slider.isShowing());
                 ((ObjectNode)draft.withArray("instruments").get(2)).put("binding","sceneWeight");
-                assertThrows(java.io.IOException.class,()->ThemeStore.parse(draft.toString()));
+                assertThrows(java.io.IOException.class,()->ThemeCodec.parse(draft.toString()));
             } finally { studio.dispose();frame.dispose(); }
             return null;
         });
@@ -331,7 +333,7 @@ class LiveThemeStudioTest {
             var settings=new SettingsManager(new SettingsStore(dir.resolve("settings.json").toFile()));
             var model=new AppModel(new WorkspaceStore(dir.resolve("project.json").toFile()));
             var draft=ThemeDraft.initial(BuiltInThemes.load("builtin-classic"));
-            StartupTheme.preview(ThemeStore.parse(draft.toString()));
+            StartupTheme.preview(ThemeCodec.parse(draft.toString()));
             MainFrame frame=new MainFrame(model,settings);
             LiveThemeStudio studio=new LiveThemeStudio(frame,settings,dir,draft);
             try {
@@ -391,7 +393,7 @@ class LiveThemeStudioTest {
             var screen=model.addScreen("Main",cabinet.getId(),2,2,100,200);
             model.selectScreen(screen);
             var draft=ThemeDraft.initial(BuiltInThemes.load("builtin-classic"));
-            StartupTheme.preview(ThemeStore.parse(draft.toString()));
+            StartupTheme.preview(ThemeCodec.parse(draft.toString()));
             MainFrame frame=new MainFrame(model,settings);
             LiveThemeStudio studio=new LiveThemeStudio(frame,settings,dir,draft);
             try {
@@ -435,7 +437,7 @@ class LiveThemeStudioTest {
                 for (var item:views.getComponents()) names.add(item.getName());
                 assertEquals(List.of("view.indicator","view.number","view.slider"),names);
                 ((JMenuItem)find(views,c -> "view.slider".equals(c.getName()))).doClick();
-                var created=ThemeStore.parse(draft.toString()).instruments();
+                var created=ThemeCodec.parse(draft.toString()).instruments();
                 assertEquals(1,created.size());
                 assertEquals("screen.x",created.getFirst().param());
                 assertEquals("slider",created.getFirst().kind());

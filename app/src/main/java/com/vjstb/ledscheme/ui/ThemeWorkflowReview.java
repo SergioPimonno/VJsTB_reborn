@@ -1,7 +1,8 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.theme.schema.ThemeContract;
+
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.vjstb.ledscheme.theme.BuiltInThemes;
 import java.util.*;
 import java.util.List;
 
@@ -14,7 +15,7 @@ final class ThemeWorkflowReview {
     private ThemeWorkflowReview() {}
 
     static List<String> notes(ObjectNode draft, String workflow, Map<String,Boolean> panels, boolean scene3d, boolean content) {
-        var chosen = new LinkedHashSet<>(BuiltInThemes.STAGES);
+        var chosen = new LinkedHashSet<>(ThemeContract.stages());
         if (draft.has("stages")) {
             chosen.clear();
             draft.path("stages").forEach(n -> chosen.add(n.asText()));
@@ -24,7 +25,7 @@ final class ThemeWorkflowReview {
         var issues = new ArrayList<String>();
         for (String stage : chosen) {
             List<String> panelsToCheck = PANELS.getOrDefault(stage, List.of());
-            if (BuiltInThemes.SETUP.equals(stage) && !List.of("setup", "selected", "full").contains(workflow))
+            if (ThemeContract.SETUP.equals(stage) && !List.of("setup", "selected", "full").contains(workflow))
                 panelsToCheck = List.of("tree");
             for (String panel : panelsToCheck) {
                 String key=stage+"."+panel;
@@ -48,7 +49,7 @@ final class ThemeWorkflowReview {
         for (String command : destinations) {
             if (!command.startsWith("stage:")) continue;
             String stage = command.substring(6);
-            if (BuiltInThemes.STAGES.contains(stage) && !chosen.contains(stage))
+            if (ThemeContract.stages().contains(stage) && !chosen.contains(stage))
                 issues.add(ThemeStudioTools.t("missingCommandStage", StageSwitcher.displayName(StageNavigation.nativeId(stage))));
         }
         return issues;

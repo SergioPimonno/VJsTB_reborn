@@ -36,6 +36,21 @@ import org.junit.jupiter.api.io.TempDir;
  * the changed value.
  */
 class NetDataTest {
+    @Test
+    void instrumentsShareStatisticsUntilTheNextModelRefresh() throws Exception {
+        var shell = install(STRIPS);
+        var hostField = NetShell.class.getDeclaredField("host"); hostField.setAccessible(true);
+        Object host = hostField.get(shell);
+        var context = host.getClass().getDeclaredMethod("context", String.class); context.setAccessible(true);
+        var first = (com.vjstb.ledscheme.theme.ParameterContext) context.invoke(host, "screen:" + left.getId());
+        var second = (com.vjstb.ledscheme.theme.ParameterContext) context.invoke(host, "screen:" + left.getId());
+        var before = first.screenStats();
+        org.junit.jupiter.api.Assertions.assertSame(before, second.screenStats(), "one calculation per screen per refresh");
+        SwingUtilities.invokeAndWait(() -> model.updateScreenPosition(left, 1250, left.getPosYMm()));
+        flush();
+        var after = (com.vjstb.ledscheme.theme.ParameterContext) context.invoke(host, "screen:" + left.getId());
+        org.junit.jupiter.api.Assertions.assertNotSame(before, after.screenStats(), "a model change invalidates the cache");
+    }
     private AppModel model;
     private SettingsManager settings;
     private Screen left, right;
@@ -95,6 +110,28 @@ class NetDataTest {
 
     private void flush() throws Exception {
         SwingUtilities.invokeAndWait(() -> { });
+    }
+
+    @Test
+    void repeatUpdatesDimensionsWithoutRenameAndRebuildReleasesBindings() throws Exception {
+        var shell = install("""
+                {"type":"repeat","params":{"over":"scene.screens"},"children":[
+                  {"type":"text","bind":{"text":"item.size"}}]}
+                """);
+        int listeners = ctx.frame().getComponentListeners().length;
+        int subscriptions = shell.runtime().subscriptions();
+        int pulls = shell.runtime().pulledCount();
+        SwingUtilities.invokeAndWait(() -> {
+            left.setCols(7);
+            shell.runtime().refresh();
+        });
+        assertTrue(labels(shell.root()).contains("7×2"));
+        SwingUtilities.invokeAndWait(() -> {
+            for (int i=0; i<8; i++) shell.modulesChanged();
+        });
+        assertEquals(listeners, ctx.frame().getComponentListeners().length);
+        assertEquals(subscriptions, shell.runtime().subscriptions());
+        assertEquals(pulls, shell.runtime().pulledCount());
     }
 
     @Test

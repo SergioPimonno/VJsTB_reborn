@@ -84,9 +84,9 @@ class Structure3DControlsPanelTest {
         onEdt(() -> {
             Structure3DControlsPanel p = new Structure3DControlsPanel(model);
             assertEquals(ScreenCurveType.CONCAVE, p.shapeCombo().getSelectedItem());
-            assertEquals(15, p.radiusSlider().getValue(), "R = 10 м");
-            assertEquals(1, p.gapSlider().getValue(), "500 мм");
-            assertEquals(1, p.gapSlider().getMinimum(), "у изогнутого зазор не меньше 500");
+            assertEquals(7500, p.radiusSlider().getValue(), "R = 10 м");
+            assertEquals(500, p.gapSlider().getValue(), "500 мм");
+            assertEquals(500, p.gapSlider().getMinimum(), "у изогнутого зазор не меньше 500");
             assertEquals(0, p.towersSlider().getValue(), "авто");
             assertEquals(18, p.towersSlider().getMaximum(), "вдвое больше авто (9)");
             assertTrue(p.radiusSlider().isEnabled() && p.towersSlider().isEnabled());
@@ -102,13 +102,13 @@ class Structure3DControlsPanelTest {
         onEdt(() -> {
             Structure3DControlsPanel p = new Structure3DControlsPanel(model);
             model.addListener(p::syncFromModel); // как окно 3D-редактора
-            drag(p.radiusSlider(), 14, 12, 10, 9);
-            assertEquals(StructureSliderMath.tickToRadiusMm(9), screen.getStructureCurveRadiusMm());
+            drag(p.radiusSlider(), 7000, 6000, 5000, 4500);
+            assertEquals(StructureSliderMath.tickToRadiusMm(4500), screen.getStructureCurveRadiusMm());
             assertEquals(depth + 1, model.undoDepth(), "одна запись на жест");
-            assertEquals(9, p.radiusSlider().getValue());
+            assertEquals(4500, p.radiusSlider().getValue());
             model.undo();
             assertEquals(10_000, screen.getStructureCurveRadiusMm());
-            assertEquals(15, p.radiusSlider().getValue(), "после Ctrl+Z ползунок вернулся вслед за моделью");
+            assertEquals(7500, p.radiusSlider().getValue(), "после Ctrl+Z ползунок вернулся вслед за моделью");
         });
     }
 
@@ -141,7 +141,7 @@ class Structure3DControlsPanelTest {
             assertEquals(14, screen.getStructureTowerCount());
             assertEquals("Башен: 7", p.towersText());
             p.shapeCombo().setSelectedItem(ScreenCurveType.CONVEX);
-            drag(p.radiusSlider(), 1); // 3 м, выпуклый — основания пересекаются
+            drag(p.radiusSlider(), 500); // 3 м, выпуклый — основания пересекаются
             assertTrue(p.statusText().contains("пересекаются"), p.statusText());
 
             String prior = UiText.locale().getLanguage();
@@ -149,13 +149,119 @@ class Structure3DControlsPanelTest {
                 UiText.initialize("en");
                 Structure3DControlsPanel english = new Structure3DControlsPanel(model);
                 assertEquals("Towers: 7", english.towersText());
-                assertTrue(english.radiusText().contains("3.0 m"), english.radiusText());
+                assertTrue(english.radiusText().contains("3.000 m"), english.radiusText());
                 assertTrue(english.statusText().contains("Adjacent tower bases overlap"), english.statusText());
                 assertEquals(ScreenCurveType.CONVEX, english.shapeCombo().getSelectedItem());
             } finally {
                 UiText.initialize(prior);
             }
         });
+    }
+
+    /** Wheel input must be armed by a click, keep millimetre precision and use model undo. */
+    @Test
+    void wheelAfterClickChangesOnlyTheChosenParameterAndCanBeUndone(@TempDir Path dir) throws Exception {
+        setup(dir);
+        onEdt(() -> {
+            var panel = new Structure3DControlsPanel(model);
+            model.addListener(panel::syncFromModel);
+            JSlider radius = panel.radiusSlider(), gap = panel.gapSlider();
+            double initial = screen.getStructureCurveRadiusMm();
+            wheel(radius, -1, 0);
+            assertEquals(initial, screen.getStructureCurveRadiusMm(), "hover alone must not edit");
+            click(radius);
+            int undo = model.undoDepth();
+            wheel(radius, -1, java.awt.event.InputEvent.SHIFT_DOWN_MASK);
+            assertEquals(initial + 1, screen.getStructureCurveRadiusMm(), "wheel always uses the minimal step");
+            assertEquals(500, screen.getStructureTowerGapMm(), "another parameter stays unchanged");
+            assertEquals(undo + 1, model.undoDepth());
+            model.undo();
+            assertEquals(initial, screen.getStructureCurveRadiusMm());
+            click(gap);
+            wheel(radius, -1, 0);
+            assertEquals(initial, screen.getStructureCurveRadiusMm(), "previous slider is no longer armed");
+            wheel(gap, 1, 0);
+            assertEquals(500, screen.getStructureTowerGapMm(), "minimum clearance remains enforced");
+            wheel(gap, -1, 0);
+            assertEquals(501, screen.getStructureTowerGapMm());
+            gap.setEnabled(false);
+            wheel(gap, -1, 0);
+            assertEquals(501, screen.getStructureTowerGapMm(), "disabled slider ignores wheel");
+        });
+    }
+
+    @Test
+    void editableRadiusAndAngleStepsRespectAnglePriorityAndPreserveExactRadius(@TempDir Path dir) throws Exception {
+        setup(dir);
+        onEdt(() -> {
+            var panel = new Structure3DControlsPanel(model);
+            model.addListener(panel::syncFromModel);
+            var radiusSnap = (javax.swing.JCheckBox) named(panel, "structure3dRadiusSnap");
+            var angleSnap = (javax.swing.JCheckBox) named(panel, "structure3dAngleSnap");
+            var radiusStep = (JSpinner) named(panel, "structure3dRadiusStep");
+            var angleStep = (JSpinner) named(panel, "structure3dAngleStep");
+            assertFalse(radiusSnap.isSelected());
+            assertFalse(angleSnap.isSelected());
+            radiusStep.setValue(150.0);
+            angleStep.setValue(0.5);
+            int before = model.undoDepth();
+            radiusSnap.doClick();
+            assertEquals(before, model.undoDepth(), "choosing an increment does not edit the project");
+            drag(panel.radiusSlider(), StructureSliderMath.radiusToTick(10_037));
+            assertEquals(10_050, screen.getStructureCurveRadiusMm());
+            click(panel.radiusSlider());
+            wheel(panel.radiusSlider(), -1, 0);
+            assertEquals(10_200, screen.getStructureCurveRadiusMm(), "wheel uses the active radius step");
+            angleSnap.doClick();
+            drag(panel.radiusSlider(), StructureSliderMath.radiusToTick(10_037));
+            double expected = com.vjstb.ledscheme.service.StructureCurveMath.radiusFromCabinetAngle(500, 3);
+            assertEquals(expected, screen.getStructureCurveRadiusMm(), 1e-9,
+                    "angle wins; do not round the derived radius to millimetres or radius steps");
+            click(panel.radiusSlider());
+            int undo = model.undoDepth();
+            wheel(panel.radiusSlider(), -1, 0);
+            double next = com.vjstb.ledscheme.service.StructureCurveMath.radiusFromCabinetAngle(500, 2.5);
+            assertEquals(next, screen.getStructureCurveRadiusMm(), 1e-9);
+            assertEquals(undo + 1, model.undoDepth());
+            model.undo();
+            assertEquals(expected, screen.getStructureCurveRadiusMm(), 1e-9);
+            drag(panel.gapSlider(), 537);
+            assertEquals(expected, screen.getStructureCurveRadiusMm(), 1e-9,
+                    "editing another parameter must retain the exact angle-derived radius");
+            radiusSnap.doClick();
+            drag(panel.radiusSlider(), StructureSliderMath.radiusToTick(11_400));
+            assertEquals(next, screen.getStructureCurveRadiusMm(), 1e-9, "angle works independently");
+            angleSnap.doClick();
+            assertFalse(radiusStep.isEnabled());
+            assertFalse(angleStep.isEnabled());
+            drag(panel.radiusSlider(), StructureSliderMath.radiusToTick(10_037));
+            assertEquals(10_037, screen.getStructureCurveRadiusMm(), "both off restores free input");
+            click(panel.radiusSlider());
+            wheel(panel.radiusSlider(), -1, 0);
+            assertEquals(10_038, screen.getStructureCurveRadiusMm(), "both off restores the 1 mm wheel step");
+        });
+    }
+
+    private static java.awt.Component named(java.awt.Container parent, String name) {
+        for (var child : parent.getComponents()) {
+            if (name.equals(child.getName())) return child;
+            if (child instanceof java.awt.Container container) {
+                var match = named(container, name);
+                if (match != null) return match;
+            }
+        }
+        return null;
+    }
+
+    private static void click(JSlider slider) {
+        slider.dispatchEvent(new java.awt.event.MouseEvent(slider, java.awt.event.MouseEvent.MOUSE_CLICKED,
+                System.currentTimeMillis(), 0, 10, 10, 1, false, java.awt.event.MouseEvent.BUTTON1));
+    }
+
+    private static void wheel(JSlider slider, int rotation, int modifiers) {
+        slider.dispatchEvent(new java.awt.event.MouseWheelEvent(slider, java.awt.event.MouseEvent.MOUSE_WHEEL,
+                System.currentTimeMillis(), modifiers, 10, 10, 0, false,
+                java.awt.event.MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, rotation));
     }
 
     @SuppressWarnings("unchecked")
@@ -179,7 +285,7 @@ class Structure3DControlsPanelTest {
             ref[0] = new Structure3DControlsPanel(model);
             model.addListener(ref[0]::syncFromModel);
         });
-        onEdt(() -> drag(ref[0].gapSlider(), 2, 3));
+        onEdt(() -> drag(ref[0].gapSlider(), 1000, 1500));
         onEdt(() -> { });
         onEdt(() -> { });
         JSpinner gap = field(setupRef[0], "pStructureTowerGap");
@@ -194,8 +300,8 @@ class Structure3DControlsPanelTest {
                 screen.getStructureFrameTypeId(), null, null, 0, "", ScreenCurveType.CONCAVE, 20_000, false,
                 2500, 0));
         onEdt(() -> { });
-        assertEquals(35, ref[0].radiusSlider().getValue(), "20 м — ползунок вслед за моделью");
-        assertEquals(5, ref[0].gapSlider().getValue());
+        assertEquals(17500, ref[0].radiusSlider().getValue(), "20 м — ползунок вслед за моделью");
+        assertEquals(2500, ref[0].gapSlider().getValue());
         assertEquals(0, ref[0].towersSlider().getValue());
     }
 }

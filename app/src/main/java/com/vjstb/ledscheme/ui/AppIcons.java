@@ -16,7 +16,7 @@ final class AppIcons {
     static List<Image> loadAppIconImages() {
         List<Image> images = new ArrayList<>();
         for (int size : SIZES) {
-            java.net.URL url = AppIcons.class.getResource("/icons/app-" + size + ".png");
+            java.net.URL url = AppIcons.class.getResource((com.vjstb.ledscheme.ProductIdentity.isManager() ? "/icons/avm-" : "/icons/app-") + size + ".png");
             if (url != null) {
                 images.add(Toolkit.getDefaultToolkit().getImage(url));
             }

@@ -814,4 +814,6 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     @Override public boolean isOptimizedDrawingEnabled() {
         return !com.vjstb.ledscheme.ui.StageLayerLayout.hasLayers(this);
     }
+    @Override public String requiredModule() { return com.vjstb.ledscheme.service.Modules.WIRING; }
+
 }

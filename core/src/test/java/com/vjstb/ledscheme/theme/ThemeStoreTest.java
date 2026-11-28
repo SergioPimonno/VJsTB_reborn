@@ -17,7 +17,7 @@ class ThemeStoreTest {
         try {
             var json = new com.fasterxml.jackson.databind.ObjectMapper();
             var doc = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(Files.readString(sample));
-            assertTrue(ThemeStore.parse(doc.toString()).elements().isEmpty());
+            assertTrue(ThemeCodec.parse(doc.toString()).elements().isEmpty());
             var placements = doc.putObject("elements");
             var placement = placements.putObject("guide/toolbar.undo").put("x", 4075).put("y", 809)
                     .put("w", 900).put("h", 610).put("hidden", false);
@@ -31,7 +31,7 @@ class ThemeStoreTest {
                 assertThrows(IOException.class, () -> ThemeLibrary.save(saved.id(), doc.toString()));
             }
             placement.put("w", 900).put("hidden", "false");
-            assertThrows(IOException.class, () -> ThemeStore.parse(doc.toString()));
+            assertThrows(IOException.class, () -> ThemeCodec.parse(doc.toString()));
             assertEquals(expected, ThemeLibrary.load(saved.id()).elements().get("guide/toolbar.undo"));
         } finally {
             if (original == null) System.clearProperty("ave.data"); else System.setProperty("ave.data", original);
@@ -42,9 +42,9 @@ class ThemeStoreTest {
         String previous = System.getProperty("ave.data");
         System.setProperty("ave.data", directory.toString());
         try {
-            assertNull(ThemeStore.current());
+            assertNull(ThemeLibrary.current());
             String json = Files.readString(sample);
-            VisualTheme expected = ThemeStore.install(json);
+            VisualTheme expected = ThemeLibrary.install(json);
             assertEquals("operator", expected.windows().getFirst().id());
             for (var invalid : List.of(json.replace("\"version\": 1", "\"version\": 2"),
                     json.replace("\"version\": 1", "\"version\": 1, \"version\": 1"),
@@ -54,13 +54,13 @@ class ThemeStoreTest {
                     json.replace("\"position\": \"left\"", "\"position\": \"middle\""),
                     json.replace("\"power\"", "\"setup\""),
                     json.replace("\"columns\": 2", "\"columns\": 12"),
-                    json+"{}", " ".repeat(ThemeStore.MAX_BYTES+1))) {
-                assertThrows(IOException.class, () -> ThemeStore.install(invalid));
-                assertEquals(expected, ThemeStore.current());
+                    json+"{}", " ".repeat(ThemeCodec.MAX_BYTES+1))) {
+                assertThrows(IOException.class, () -> ThemeLibrary.install(invalid));
+                assertEquals(expected, ThemeLibrary.current());
             }
-            ThemeStore.reset();
-            assertNull(ThemeStore.current());
-            assertDoesNotThrow(ThemeStore::reset);
+            ThemeLibrary.select(null);
+            assertNull(ThemeLibrary.current());
+            assertDoesNotThrow(() -> ThemeLibrary.select(null));
         } finally {
             if (previous == null) System.clearProperty("ave.data");
             else System.setProperty("ave.data", previous);

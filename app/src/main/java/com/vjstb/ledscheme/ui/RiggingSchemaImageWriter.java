@@ -120,7 +120,7 @@ public final class RiggingSchemaImageWriter {
         boolean warnShort = truss.shorterThanScreenWarning();
         int titleY = MARGIN + 14;
         int warnY = warnShort ? titleY + 16 : titleY;
-        int gridY = warnY + 10 + TRUSS_H + TRUSS_GAP + TRIANGLE_H;
+        int gridY = warnY + (screen.getScreenPath()!=null?32:0) + 10 + TRUSS_H + TRUSS_GAP + TRIANGLE_H;
         int tableTitleY = gridY + gridH + MARGIN + 14;
         int tableTopY = tableTitleY + 10;
         int height = tableTopY + rowLabels.length * ROW_H + MARGIN;
@@ -148,12 +148,16 @@ public final class RiggingSchemaImageWriter {
             g2.drawString(DocumentText.get("rigging.shortTruss"), MARGIN, warnY);
         }
 
+        if(screen.getScreenPath()!=null){
+            g2.setColor(warning);g2.setFont(g2.getFont().deriveFont(Font.BOLD,12f));
+            g2.drawString(com.vjstb.ledscheme.i18n.UiText.get("prerig","rigging.exportWarning"),MARGIN,warnY+20);
+        }
         int gridX = MARGIN + extraLeftPx;
-        drawTruss(g2, truss, gridX, gridY - TRIANGLE_H - TRUSS_GAP - TRUSS_H, pxPerMm);
-        g2.setColor(print ? new Color(0x8a6500) : Color.YELLOW);
+        drawTruss(g2, truss, gridX, gridY - TRUSS_GAP - TRUSS_H, pxPerMm);
+
         for (RiggingCalc.PointLoad p : result.points()) {
             int px = gridX + (widthMm > 0 ? (int) Math.round(p.xMm() / widthMm * gridW) : gridW / 2);
-            drawDownwardTriangle(g2, px, gridY, TRIANGLE_H);
+            drawDownwardTriangle(g2, px, gridY - TRUSS_GAP - TRUSS_H, TRIANGLE_H);
         }
 
         for (CabinetInstance c : screen.getCabinets()) {
@@ -228,7 +232,10 @@ public final class RiggingSchemaImageWriter {
     private static void drawDownwardTriangle(Graphics2D g2, int centerX, int tipY, int size) {
         int[] xs = {centerX - size / 2, centerX + size / 2, centerX};
         int[] ys = {tipY - size, tipY - size, tipY};
+        g2.setColor(new Color(0xED861C));
         g2.fillPolygon(xs, ys, 3);
+        g2.setColor(new Color(0x6B3900));
+        g2.drawPolygon(xs, ys, 3);
     }
 
     /** Раскладывает {@code truss.pieces()} в ОТДЕЛЬНЫЕ сегменты (не один прямоугольник на

@@ -197,6 +197,12 @@ public class Screen {
      *  вводил пользователь), на расчёт не влияет: источник истины — {@link
      *  #structureCurveRadiusMm}. */
     private boolean structureCurveByAngle;
+    private ScreenPath screenPath;
+    private boolean prerigPlaced;
+    public boolean isPrerigPlaced() { return prerigPlaced; }
+    public void setPrerigPlaced(boolean value) { prerigPlaced = value; }
+    public ScreenPath getScreenPath() { return screenPath; }
+    public void setScreenPath(ScreenPath value) { screenPath = value; }
     /** Зазор между раздельными башнями, мм (запрос 2026-10-01, решение пользователя: у
      *  изогнутого экрана башни ВСЕГДА раздельные, с зазором от 0,5 м; у прямого 0 = прежняя
      *  «стена» с общими столбами, > 0 — тоже раздельные башни). 0 по умолчанию — старые
@@ -1066,6 +1072,8 @@ public class Screen {
         s.structureCurveType = structureCurveType;
         s.structureCurveRadiusMm = structureCurveRadiusMm;
         s.structureCurveByAngle = structureCurveByAngle;
+        s.screenPath = screenPath;
+        s.prerigPlaced = prerigPlaced;
         s.structureTowerGapMm = structureTowerGapMm;
         s.structureSeparateTowerCount = structureSeparateTowerCount;
         s.structureManualLayout = structureManualLayout;

@@ -44,7 +44,12 @@ public class SchemaPanel extends JPanel {
     private final SchemaCanvasPanel canvas;
     private final com.vjstb.ledscheme.settings.SettingsManager settings;
 
-    private final JComboBox<SchemaNodeType> typeCombo = new JComboBox<>(SchemaNodeType.values());
+    private enum ExtraCategory { SURFACES;
+        @Override public String toString() { return UiText.get("stageSetup", "schema.surfaces"); }
+    }
+    private static final ExtraCategory SURFACES = ExtraCategory.SURFACES;
+    private final JComboBox<Object> typeCombo = new JComboBox<>(SchemaNodeType.values());
+    private final JButton addAllScreens = new JButton(UiText.get("stageSetup", "schema.addAll"));
     /** Для не-SCREEN типов: сначала пресеты библиотеки этой категории, затем OTHER_SENTINEL. */
     private final JComboBox<Object> presetCombo = new JComboBox<>();
     private final JComboBox<Screen> screenCombo = new JComboBox<>();
@@ -231,7 +236,7 @@ public class SchemaPanel extends JPanel {
                 return this;
             }
         });
-        typeCombo.addActionListener(e -> { refreshPresetCombo(); updateAddFormEnablement(); });
+        typeCombo.addActionListener(e -> { refreshScreens(); refreshPresetCombo(); updateAddFormEnablement(); });
 
         JPanel addBody = UiKit.vbox();
         addBody.add(new JLabel(UiText.get("blockDiagram", "node.type")));
@@ -280,7 +285,16 @@ public class SchemaPanel extends JPanel {
         addBody.add(UiKit.vgap());
         JButton addBtn = new JButton(UiText.get("blockDiagram", "node.add"));
         addBtn.addActionListener(e -> addNode());
-        addBody.add(addBtn);
+        JPanel addButtons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+        addButtons.add(addBtn); addButtons.add(addAllScreens);
+        addAllScreens.addActionListener(e -> {
+            var visible = canvas.getVisibleRect();
+            var origin = canvas.toModel(new java.awt.Point(visible.x + 24, visible.y + 24));
+            var right = canvas.toModel(new java.awt.Point(visible.x + visible.width - 24, visible.y));
+            if (model.addAllScreenNodes(mode, origin.x, origin.y, Math.max(200, right.x-origin.x)) > 0)
+                canvas.fitToWindow();
+        });
+        addBody.add(addButtons);
         leftAlignChildren(addBody);
         addSection = UiKit.dynamicSection(UiText.get("blockDiagram", "node.section"), addBody);
         body.add(addSection);
@@ -394,7 +408,8 @@ public class SchemaPanel extends JPanel {
     }
 
     private void updateAddFormEnablement() {
-        boolean isScreen = typeCombo.getSelectedItem() == SchemaNodeType.SCREEN;
+        boolean isScreen = selectedType() == SchemaNodeType.SCREEN;
+        addAllScreens.setVisible(typeCombo.getSelectedItem() == SchemaNodeType.SCREEN);
         screenCombo.setEnabled(isScreen);
         presetCombo.setEnabled(!isScreen);
         boolean customText = isScreen || presetCombo.getSelectedItem() == null
@@ -417,12 +432,12 @@ public class SchemaPanel extends JPanel {
      *  библиотека предлагается первой, чтобы не вводить одно и то же оборудование
      *  (Barco E2, PixelHue Q8 и т.п.) повторно на каждой сцене. */
     private void refreshPresetCombo() {
-        SchemaNodeType type = (SchemaNodeType) typeCombo.getSelectedItem();
+        SchemaNodeType type = selectedType();
         Object prevSelection = presetCombo.getSelectedItem();
         DefaultComboBoxModel<Object> m = new DefaultComboBoxModel<>();
         if (type != null && type != SchemaNodeType.SCREEN) {
             for (EquipmentPreset p : model.presetsForCategory(mode, type)) {
-                m.addElement(p);
+                if (!(typeCombo.getSelectedItem() instanceof String category) || category.equals(p.getCustomCategoryLabel())) m.addElement(p);
             }
         }
         m.addElement(OTHER_SENTINEL);
@@ -439,7 +454,7 @@ public class SchemaPanel extends JPanel {
             JOptionPane.showMessageDialog(this, UiText.get("blockDiagram", "scene.choose"), UiText.get("blockDiagram", "scene.none"), JOptionPane.WARNING_MESSAGE);
             return;
         }
-        SchemaNodeType type = (SchemaNodeType) typeCombo.getSelectedItem();
+        SchemaNodeType type = selectedType();
 
         if (type == SchemaNodeType.SCREEN) {
             Screen sel = (Screen) screenCombo.getSelectedItem();
@@ -556,18 +571,48 @@ public class SchemaPanel extends JPanel {
                 dpiScale -> SchemeRenderer.renderPortLegendImage(scene.getName(), rows, dpiScale));
     }
 
+    private SchemaNodeType selectedType() {
+        return typeCombo.getSelectedItem() instanceof SchemaNodeType type ? type : SURFACES.equals(typeCombo.getSelectedItem()) ? SchemaNodeType.SCREEN : SchemaNodeType.CUSTOM;
+    }
+
+    private void refreshScreens() {
+        String selected = screenCombo.getSelectedItem() instanceof Screen screen ? screen.getId() : null;
+        var choices = new DefaultComboBoxModel<Screen>();
+        Scene scene = model.getCurrentScene();
+        if (scene != null) {
+            List<Screen> screens = SURFACES.equals(typeCombo.getSelectedItem())
+                    ? scene.getProjectionSurfaces().stream().map(surface -> model.screenOrSurfaceById(scene, surface.getId())).toList()
+                    : scene.getScreens();
+            for (Screen screen : screens) choices.addElement(screen);
+        }
+        screenCombo.setModel(choices);
+        for (int i=0;i<choices.getSize();i++) if (choices.getElementAt(i).getId().equals(selected)) screenCombo.setSelectedIndex(i);
+    }
+
     private void refresh() {
         // Смена текущей схемы режима сбрасывает выделение холста (см.
         // SchemaCanvasPanel#syncWithCurrentSheet) — до чтения выделения ниже.
         canvas.syncWithCurrentSheet();
         Scene scene = model.getCurrentScene();
-        DefaultComboBoxModel<Screen> screenModel = new DefaultComboBoxModel<>();
-        if (scene != null) {
-            for (Screen s : scene.getScreens()) {
-                screenModel.addElement(s);
-            }
+        boolean hasSurfaces = mode == SchemaMode.SIGNAL && scene != null && !scene.getProjectionSurfaces().isEmpty();
+        boolean listed = false;
+        for (int i=0;i<typeCombo.getItemCount();i++) if (SURFACES.equals(typeCombo.getItemAt(i))) listed=true;
+        if (hasSurfaces && !listed) typeCombo.addItem(SURFACES);
+        if (!hasSurfaces && listed) typeCombo.removeItem(SURFACES);
+        Object categorySelection = typeCombo.getSelectedItem();
+        var categories = model.getCustomEquipmentCategories();
+        for (int i=typeCombo.getItemCount()-1;i>=0;i--) {
+            Object item = typeCombo.getItemAt(i);
+            if (item instanceof String label && !SURFACES.equals(label) && !categories.contains(label)) typeCombo.removeItemAt(i);
         }
-        screenCombo.setModel(screenModel);
+        for (String category : categories) {
+            boolean found=false;
+            for (int i=0;i<typeCombo.getItemCount();i++) if (category.equals(typeCombo.getItemAt(i))) found=true;
+            if (!found) typeCombo.addItem(category);
+        }
+        for (int i = 0; i < typeCombo.getItemCount(); i++)
+            if (java.util.Objects.equals(categorySelection, typeCombo.getItemAt(i))) typeCombo.setSelectedIndex(i);
+        refreshScreens();
         refreshPresetCombo();
         updateAddFormEnablement();
         if (mode == SchemaMode.SIGNAL) {

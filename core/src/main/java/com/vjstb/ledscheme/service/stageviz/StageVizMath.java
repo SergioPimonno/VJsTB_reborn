@@ -169,6 +169,13 @@ public final class StageVizMath {
         return r;
     }
 
+    /** Triangular prism: three front vertices followed by their back counterparts. */
+    public static double[][] triBox(StageVizPlacement p, double wTot, double hTot, double x, double y,
+            double w, double h, double depthMm) {
+        double[][] b = rectBox(p, wTot, hTot, x, y, w, h, depthMm);
+        return new double[][]{b[3], b[1], b[0], b[7], b[5], b[4]};
+    }
+
     /** Только лицевые четыре угла кабинета (для выбора лучом): {@code rectBox(...)[0..3]}. */
     public static double[][] rectFront(StageVizPlacement p, double wTot, double hTot, double x, double y, double w,
             double h) {
@@ -186,9 +193,10 @@ public final class StageVizMath {
     public static double rayHitScreen(double[] ray, double[][] corners) {
         double[] o = {ray[0], ray[1], ray[2]};
         double[] d = {ray[3], ray[4], ray[5]};
-        double t = hitTriangle(o, d, corners[0], corners[1], corners[2]);
-        if (Double.isNaN(t)) {
-            t = hitTriangle(o, d, corners[0], corners[2], corners[3]);
+        double t = Double.NaN;
+        for (int i = 1; i + 1 < corners.length; i++) {
+            double hit = hitTriangle(o, d, corners[0], corners[i], corners[i + 1]);
+            if (!Double.isNaN(hit) && (Double.isNaN(t) || hit < t)) t = hit;
         }
         return t;
     }

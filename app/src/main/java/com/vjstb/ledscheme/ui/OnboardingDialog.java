@@ -46,6 +46,11 @@ public class OnboardingDialog extends JDialog {
      *  админ-консоль (ledscheme-admin), см. GuideDialog. Шаг «theme» с переключателями
      *  темы оформления остаётся функциональным/не редактируемым как текст. */
     static List<ContentSection> defaultSections() {
+        if (com.vjstb.ledscheme.ProductIdentity.isManager()) return List.of(
+                new ContentSection(com.vjstb.ledscheme.ProductIdentity.name() + " v" + AppInfo.VERSION,
+                        UiText.get("managerWorkplace", "welcome.body")),
+                new ContentSection(UiText.get("welcome", "workflow.title"), UiText.get("managerWorkplace", "workflow.body")),
+                new ContentSection(UiText.get("welcome", "personalization.title"), UiText.get("welcome", "personalization.body")));
         return List.of(
                 new ContentSection(UiText.get("welcome", "welcome.title", AppInfo.VERSION), UiText.get("welcome", "welcome.body")),
                 new ContentSection(UiText.get("welcome", "workflow.title"), UiText.get("welcome", "workflow.body")),
@@ -105,6 +110,7 @@ public class OnboardingDialog extends JDialog {
     }
 
     static List<ContentSection> sectionsFor(List<ContentSection> synced) {
+        if (com.vjstb.ledscheme.ProductIdentity.isManager()) return defaultSections();
         List<ContentSection> matching = HelpSections.inCurrentLanguage(synced);
         // The three editable cards correspond to fixed positions in the tour.
         return matching.size() == 3 ? matching : defaultSections();

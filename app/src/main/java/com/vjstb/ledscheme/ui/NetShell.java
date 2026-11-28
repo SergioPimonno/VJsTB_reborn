@@ -22,7 +22,40 @@ final class NetShell implements UiShell {
     private final NetRuntime runtime = new NetRuntime();
     private Context ctx;
     private JComponent root;
+    private NetView view;
+    private java.awt.event.ComponentListener windowSizeListener;
     private String current = StageSwitcher.SETUP;
+    private com.vjstb.ledscheme.theme.ParameterContext.Cache parameterCache =
+            new com.vjstb.ledscheme.theme.ParameterContext.Cache();
+    private static final String RELEASE = "ave.net.release";
+
+    private Component ownedComponent(java.util.function.Supplier<Component> construct) {
+        Component[] component = new Component[1];
+        List<Runnable> cleanup = new ArrayList<>();
+        Runnable build = () -> component[0] = construct.get();
+        Runnable settingsScope = () -> {
+            if (ctx.settings() != null) cleanup.add(ctx.settings().captureListeners(build)); else build.run();
+        };
+        if (ctx.model() != null) cleanup.add(ctx.model().captureListeners(settingsScope)); else settingsScope.run();
+        if (component[0] instanceof JComponent jc) jc.putClientProperty(RELEASE, (Runnable) () -> {
+            cleanup.forEach(Runnable::run);
+            disposeOwnedTree(component[0]);
+        });
+        return component[0];
+    }
+
+    private static void disposeOwnedTree(Component component) {
+        if (component instanceof StageViz3DPanel view) view.dispose();
+        if (component instanceof SceneCanvasPanel canvas) canvas.disposeSelectionEditor();
+        if (component instanceof java.awt.Container container)
+            for (Component child : container.getComponents()) disposeOwnedTree(child);
+    }
+
+    private void refreshParameters() {
+        parameterCache = new com.vjstb.ledscheme.theme.ParameterContext.Cache();
+        runtime.set("ui.screen", selectedScreenId());
+        runtime.refresh();
+    }
 
     NetShell(NetNode net, Map<String, String> palette) {
         this.net = net;
@@ -81,6 +114,7 @@ final class NetShell implements UiShell {
                 ctx.openPalette(); // the command palette (Ctrl+K) as a node of the top row
                 return;
             }
+            if (id.startsWith("artist.") && runVisibleCanvasAction(root, id)) return;
             Runnable own = ctx.action(id);
             if (own != null) {
                 own.run();
@@ -163,7 +197,7 @@ final class NetShell implements UiShell {
 
         private com.vjstb.ledscheme.theme.ParameterContext context(String context) {
             return ctx.model() == null ? null : com.vjstb.ledscheme.theme.ParameterContext.of(ctx.model(), ctx.settings(),
-                    context, new com.vjstb.ledscheme.theme.ParameterContext.Cache());
+                    context, parameterCache);
         }
 
         @Override
@@ -176,6 +210,7 @@ final class NetShell implements UiShell {
 
         @Override
         public boolean write(String param, String context, Object value) {
+            parameterCache = new com.vjstb.ledscheme.theme.ParameterContext.Cache();
             var p = parameter(param);
             var c = context(context);
             return p != null && c != null && p.set(c, value);
@@ -183,6 +218,20 @@ final class NetShell implements UiShell {
 
         @Override
         public Component engine(String ref, Map<String, Object> options) {
+            return ownedComponent(() -> createEngine(ref, options));
+        }
+
+        @Override public void release(Component component) {
+            if (component instanceof JComponent jc && jc.getClientProperty(RELEASE) instanceof Runnable release) {
+                jc.putClientProperty(RELEASE, null);
+                release.run();
+            }
+        }
+
+        private Component createEngine(String ref, Map<String, Object> options) {
+            if ((ref.equals("schema") || ref.equals("network")) && !com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.WIRING)) return new JPanel();
+            if (ref.equals("maskCanvas") && !com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.MASKS)) return new JPanel();
+            if (ref.equals("viewer3d") && !com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.SCENE_3D)) return new JPanel();
             if (ref.equals("schema") && ctx.model() != null) {
                 // the block-scheme canvas of the current scheme sheet; "view" picks the mode (power or signal)
                 var mode = "power".equals(options.get("view")) ? com.vjstb.ledscheme.model.SchemaMode.POWER
@@ -213,6 +262,10 @@ final class NetShell implements UiShell {
             if (ref.equals("maskCanvas") && ctx.model() != null) return maskCanvas();
             if (!ref.equals("scene") || ctx.model() == null) return NetView.Host.super.engine(ref, options);
             var canvas = new SceneCanvasPanel(ctx.model(), ctx.settings());
+            if (!Boolean.TRUE.equals(options.get("viewOnly"))) {
+                var editor = new CabinetSelectionEditor(ctx.model(), canvas);
+                canvas.setSelectionEditor(editor);
+            }
             tune(canvas, options);
             boolean fixedView = Boolean.TRUE.equals(options.get("viewOnly")) && Boolean.TRUE.equals(options.get("fit"));
             if (fixedView) return canvas; // a view that always fits needs no scrollbars
@@ -320,6 +373,20 @@ final class NetShell implements UiShell {
         }
     };
 
+    private static boolean runVisibleCanvasAction(Component component, String id) {
+        if (component == null || !component.isShowing()) return false;
+        if (component instanceof SceneCanvasPanel canvas) {
+            var action = canvas.getActionMap().get(id);
+            if (action != null && action.isEnabled()) {
+                action.actionPerformed(new java.awt.event.ActionEvent(canvas, 0, id));
+                return true;
+            }
+        }
+        if (component instanceof java.awt.Container container)
+            for (var child : container.getComponents()) if (runVisibleCanvasAction(child, id)) return true;
+        return false;
+    }
+
     private Component stageSlot(String themeId) {
         return stageSlot(themeId, false, null);
     }
@@ -332,8 +399,20 @@ final class NetShell implements UiShell {
         String nativeId = nativeStage(themeId);
         StagePanel found = null;
         if (extra) {
-            found = ctx.createExtra(nativeId);
+            final StagePanel[] created = new StagePanel[1];
+            Component owned = ownedComponent(() -> {
+                created[0] = ctx.createExtra(nativeId);
+                return created[0] == null ? note(nativeId, "stage.noSecondPanel") : created[0].component();
+            });
+            found = created[0];
             if (found == null) return note(nativeId, "stage.noSecondPanel");
+            JComponent ownedComponent = (JComponent) owned;
+            Runnable release = (Runnable) ownedComponent.getClientProperty(RELEASE);
+            StagePanel ownedPanel = found;
+            ownedComponent.putClientProperty(RELEASE, (Runnable) () -> {
+                release.run();
+                ctx.releaseExtra(ownedPanel);
+            });
         } else {
             for (StagePanel p : ctx.panels()) if (p.stageId().equals(nativeId)) found = p;
         }
@@ -377,12 +456,11 @@ final class NetShell implements UiShell {
         // model and settings are read where a network asks for them; after any change only the values that changed notify
         if (ctx.model() != null) {
             ctx.model().addListener(() -> SwingUtilities.invokeLater(() -> {
-                runtime.set("ui.screen", selectedScreenId());
-                runtime.refresh();
+                refreshParameters();
             }));
             runtime.set("ui.screen", selectedScreenId());
         }
-        if (ctx.settings() != null) ctx.settings().addListener(() -> SwingUtilities.invokeLater(runtime::refresh));
+        if (ctx.settings() != null) ctx.settings().addListener(() -> SwingUtilities.invokeLater(this::refreshParameters));
         if (!has(net, "topbar")) ctx.hideTopBar();
         if (!has(net, "status")) ctx.southBar().setVisible(false);
         ctx.frame().add(root, BorderLayout.CENTER);
@@ -406,17 +484,22 @@ final class NetShell implements UiShell {
     }
 
     private void build() {
-        root = new NetView(runtime, host, palette).root(net);
+        parameterCache = new com.vjstb.ledscheme.theme.ParameterContext.Cache();
+        if (view != null) view.dispose();
+        view = new NetView(runtime, host, palette);
+        root = view.root(net);
         // window size is a value like any other: a node can hide itself below a width ("visibleWhen": "ui.width>=1200")
         runtime.set("ui.width", ctx.frame().getWidth());
         runtime.set("ui.height", ctx.frame().getHeight());
-        ctx.frame().addComponentListener(new java.awt.event.ComponentAdapter() {
+        if (windowSizeListener != null) ctx.frame().removeComponentListener(windowSizeListener);
+        windowSizeListener = new java.awt.event.ComponentAdapter() {
             @Override
             public void componentResized(java.awt.event.ComponentEvent e) {
                 runtime.set("ui.width", ctx.frame().getWidth());
                 runtime.set("ui.height", ctx.frame().getHeight());
             }
-        });
+        };
+        ctx.frame().addComponentListener(windowSizeListener);
     }
 
     @Override
@@ -444,6 +527,8 @@ final class NetShell implements UiShell {
             parent.revalidate();
             parent.repaint();
         }
-        showStage(themeStage(current).equals("libraries") ? StageSwitcher.LIBRARIES : current);
+        boolean available = ctx.panels().stream().anyMatch(p -> p.stageId().equals(current)
+                && (p.requiredModule() == null || com.vjstb.ledscheme.service.Modules.isEnabled(p.requiredModule())));
+        showStage(available ? current : StageSwitcher.SETUP);
     }
 }

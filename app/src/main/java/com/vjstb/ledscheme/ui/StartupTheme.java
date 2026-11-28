@@ -1,7 +1,8 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.theme.ThemeLibrary;
+
 import com.formdev.flatlaf.FlatLaf;
-import com.vjstb.ledscheme.theme.ThemeStore;
 import com.vjstb.ledscheme.theme.VisualTheme;
 import java.io.IOException;
 import java.util.HashMap;
@@ -38,7 +39,7 @@ public final class StartupTheme {
 
     private static VisualTheme readInstalled() {
         try {
-            return ThemeStore.current();
+            return ThemeLibrary.current();
         } catch (IOException e) {
             Logger.getLogger(StartupTheme.class.getName()).log(Level.WARNING, "Could not load visual theme", e);
             return null;

@@ -94,11 +94,16 @@ class StructureLayoutPanelTest {
     }
 
     @Test
-    void singleScreenDisablesTheGroupFieldsButKeepsElevationAndShowsDepth(@TempDir Path dir) {
+    void singleScreenKeepsPoseEditorActiveAndShowsDepth(@TempDir Path dir) {
         Screen s = addScreen(dir, "E", 12);
         StructureLayoutPanel p = panelFor(new Structure3DPanel(model, false));
         assertFalse(p.groupMode());
-        assertFalse(p.poseXSpinner().isEnabled());
+        assertTrue(p.poseXSpinner().isEnabled());
+        p.poseXSpinner().setValue(750.0);
+        assertEquals(750, model.getCurrentScreen().getStructurePoseXMm(), 1e-9);
+        model.undo();
+        s = model.getCurrentScreen();
+        assertEquals(0, s.getStructurePoseXMm(), 1e-9);
         assertFalse(p.arrangeButton().isEnabled());
         assertTrue(p.elevationSpinner().isEnabled());
         assertTrue(p.screenInfoText().contains("глубина 65"), p.screenInfoText());

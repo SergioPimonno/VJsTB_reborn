@@ -90,3 +90,10 @@ java -jar app/target/led-scheme.jar
 ## Список изменений и лицензия
 
 История версий — в [CHANGELOG.md](CHANGELOG.md) и на странице релизов. Лицензия — [Apache 2.0](LICENSE).
+
+
+### AVM / AVE (28.11.2026)
+
+Двухэтапная установка: менеджер — AVM_Toolbox, инженер — AVE_ToolBox.
+Нативное рабочее место менеджера, обязательные модули, сборка и ограничения:
+[AVM_AVE_PRODUCTS.md](docs/next-version/AVM_AVE_PRODUCTS.md).

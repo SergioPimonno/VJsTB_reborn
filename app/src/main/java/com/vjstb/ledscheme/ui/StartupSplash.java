@@ -1,6 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
 import com.vjstb.ledscheme.AppInfo;
+import com.vjstb.ledscheme.ProductIdentity;
 import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.startup.StartupProgress;
 import java.awt.*;
@@ -9,11 +10,14 @@ import java.util.concurrent.locks.LockSupport;
 
 /** Active rendering keeps the wiring animated while Swing builds the main frame on the EDT. */
 public final class StartupSplash implements AutoCloseable {
-    private static final Color BACKGROUND = new Color(18, 25, 32);
-    private static final Color TILE = new Color(34, 53, 64);
-    private static final Color EDGE = new Color(71, 99, 110);
-    private static final Color SIGNAL = new Color(78, 211, 191);
-    private static final Color POWER = new Color(247, 183, 96);
+    private record Colors(Color background, Color tile, Color edge, Color primary, Color secondary, Color text, Color title) {}
+    private static final Colors ENGINEER = new Colors(new Color(18, 25, 32), new Color(34, 53, 64),
+            new Color(71, 99, 110), new Color(78, 211, 191), new Color(247, 183, 96),
+            new Color(179, 197, 204), Color.WHITE);
+    private static final Colors MANAGER = new Colors(new Color(16, 30, 35), new Color(32, 65, 62),
+            new Color(70, 126, 109), new Color(242, 182, 90), new Color(66, 214, 188),
+            new Color(184, 210, 198), new Color(242, 182, 90));
+    private static Colors colors() { return ProductIdentity.isManager() ? MANAGER : ENGINEER; }
     private final Window window = new Window((Window) null);
     private final Canvas canvas = new Canvas();
     private volatile String stage = UiText.get("splash", "readingSettings");
@@ -24,7 +28,9 @@ public final class StartupSplash implements AutoCloseable {
             window.setType(Window.Type.UTILITY);
             window.setFocusableWindowState(false);
             canvas.setPreferredSize(new Dimension(408, 208));
-            canvas.setBackground(BACKGROUND);
+            canvas.setBackground(colors().background());
+            window.setIconImages(AppIcons.loadAppIconImages());
+            window.setName(ProductIdentity.name());
             canvas.setIgnoreRepaint(true);
             window.add(canvas);
             window.pack();
@@ -65,14 +71,15 @@ public final class StartupSplash implements AutoCloseable {
     }
 
     private static void draw(Graphics2D g, double t, String stage, double fraction) {
+        Colors colors = colors();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setColor(BACKGROUND);
+        g.setColor(colors.background());
         g.fillRect(0, 0, 408, 208);
         g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 19));
-        g.setColor(Color.WHITE);
-        g.drawString("AVE_ToolBox", 22, 31);
+        g.setColor(colors.title());
+        g.drawString(ProductIdentity.name(), 22, 31);
         g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 13));
-        g.setColor(new Color(179, 197, 204));
+        g.setColor(colors.text());
         g.drawString(AppInfo.VERSION, 386 - g.getFontMetrics().stringWidth(AppInfo.VERSION), 30);
         g.drawString(stage, 22, 188);
         for (int row = 0; row < 3; row++) {
@@ -82,23 +89,23 @@ public final class StartupSplash implements AutoCloseable {
                 int x = 55 + col * 38;
                 int y = 52 + row * 35 + (int) (15 * Math.pow(1 - progress, 2));
                 g.setComposite(AlphaComposite.SrcOver.derive((float) progress));
-                g.setColor(TILE);
+                g.setColor(colors.tile());
                 g.fillRoundRect(x, y, 34, 31, 4, 4);
-                g.setColor(EDGE);
+                g.setColor(colors.edge());
                 g.drawRoundRect(x, y, 34, 31, 4, 4);
             }
         }
         g.setComposite(AlphaComposite.SrcOver);
         if (fraction >= 0) {
             // calibrated load indicator: the same palette as the tiles and wires, below the description
-            g.setColor(TILE);
+            g.setColor(colors.tile());
             g.fillRoundRect(22, 196, 364, 3, 3, 3);
-            g.setColor(SIGNAL);
+            g.setColor(colors.primary());
             g.fillRoundRect(22, 196, (int) Math.round(364 * Math.clamp(fraction, 0, 1)), 3, 3, 3);
         }
         g.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        wire(g, t - .75, SIGNAL, -4);
-        wire(g, t - 1.1, POWER, 4);
+        wire(g, t - .75, colors.primary(), -4);
+        wire(g, t - 1.1, colors.secondary(), 4);
     }
 
     private static void wire(Graphics2D g, double elapsed, Color color, int offset) {

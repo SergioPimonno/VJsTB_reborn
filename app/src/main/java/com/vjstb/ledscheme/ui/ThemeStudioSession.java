@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.theme.schema.ThemeContract;
+
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.service.*;
@@ -25,7 +27,7 @@ public final class ThemeStudioSession {
         System.setProperty(SESSION, dir.toString());
         System.setProperty("ave.data",dir.toString());
         System.setProperty("ave.app",dir.toString());
-        try { ThemeStore.install(Files.readString(dir.resolve("draft.json"))); }
+        try { ThemeLibrary.install(Files.readString(dir.resolve("draft.json"))); }
         catch (IOException ex) { throw new UncheckedIOException(ex); }
         return true;
     }
@@ -150,7 +152,7 @@ public final class ThemeStudioSession {
     static ObjectNode draft(String source, boolean copy, SettingsManager settings) throws IOException {
         boolean blank = BuiltInThemes.NEW.equals(source);
         ObjectNode draft = ThemeDraft.initial(source == null || blank ? null : ThemeLibrary.load(source));
-        if (blank) { draft.put("shell","classic"); draft.putArray("stages").add(BuiltInThemes.SETUP); }
+        if (blank) { draft.put("shell","classic"); draft.putArray("stages").add(ThemeContract.SETUP); }
         if (!draft.has("shell")) draft.put("shell",UiShellKind.byId(settings.activeProfile().getUiShell()).id());
         if (copy && source != null && !blank) {
             String name = UiText.get("themeLibrary","copyName",draft.path("name").asText());
@@ -219,7 +221,7 @@ public final class ThemeStudioSession {
                 timer.setRepeats(false);timer.start();return;
             }
             frame.setVisible(true);
-            ObjectNode draft = ThemeDraft.initial(ThemeStore.parse(Files.readString(dir.resolve("draft.json"))));
+            ObjectNode draft = ThemeDraft.initial(ThemeCodec.parse(Files.readString(dir.resolve("draft.json"))));
             if (context.path("previewOnly").asBoolean()) {
                 frame.setTitle(ThemeStudioTools.t("previewTheme",draft.path("name").asText()));
                 frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);

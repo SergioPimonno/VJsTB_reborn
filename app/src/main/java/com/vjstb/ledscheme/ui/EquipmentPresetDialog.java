@@ -85,6 +85,15 @@ public class EquipmentPresetDialog extends JDialog {
     private final JCheckBox loopPortCheck = new JCheckBox(libraryText("hasALoopThroughPortEG"));
     private boolean syncingBandwidth;
 
+    /** Keep the selected library subcategory when creating a preset in that section. */
+    public EquipmentPresetDialog withCustomCategory(Object category) {
+        if (category instanceof String label && !label.isBlank()) {
+            categoryField.setSelectedItem(SchemaNodeType.CUSTOM);
+            subcategoryField.setSelectedItem(label);
+        }
+        return this;
+    }
+
     public record Result(SchemaNodeType category, String name, String description, String customCategoryLabel,
                           String company, String vendor, int portCount, double portBandwidthMbps,
                           int inputPortCount, boolean loopPort, String seriesId, Integer maxInputCards,

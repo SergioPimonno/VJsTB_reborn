@@ -64,10 +64,14 @@ public class MainFrame extends JFrame {
     private CommandPalette palette;
 
     private String currentStage = StageSwitcher.SETUP;
+    private boolean closingAfterSave;
+    private final boolean managerWorkplace = com.vjstb.ledscheme.service.Modules.profile()
+            == com.vjstb.ledscheme.service.WorkstationProfile.MANAGER;
 
     public MainFrame(AppModel model, SettingsManager settings) {
-        super("AVE_ToolBox");
+        super(com.vjstb.ledscheme.ProductIdentity.name());
         this.model = model;
+        model.enableBackgroundSaving();
         this.settings = settings;
         // подгонка блоков под гнёзда учитывает режим свёртки групп из профиля (п. 1: блоки растягивались под «всё развёрнуто»)
         model.setGroupCollapseDefault(mode -> switch (settings.activeProfile().getGroupDisplay(mode)) {
@@ -101,7 +105,14 @@ public class MainFrame extends JFrame {
         outputStage = new OutputStagePanel(model, settings);
         librariesStage = new LibrariesStagePanel(model, settings);
 
-        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+        model.setSaveErrorHandler(error -> {
+            statusBar.setText(UiText.get("stageNavigation", "save.failed", error.getMessage()));
+            statusBar.setToolTipText(statusBar.getText());
+        });
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowClosing(java.awt.event.WindowEvent event) { closeAfterSaving(); }
+        });
         setSize(1360, 900);
         // Без явного минимума окно можно было схлопнуть настолько, что секции этапа
         // «Сетап» (прериг + форма экрана) перестают помещаться и обрезаются НИЖНИМ
@@ -182,9 +193,11 @@ public class MainFrame extends JFrame {
         add(south, BorderLayout.SOUTH);
 
         var theme = StartupTheme.active();
-        uiShell = theme != null && theme.net() != null && !SetupVariant.onlySetup()
+        uiShell = managerWorkplace ? new ManagerShell(setupStage::openManagerInspector)
+                : theme != null && theme.net() != null && !SetupVariant.onlySetup()
                 ? new NetShell(theme.net(), theme.colors())
                 : UiShells.create(shell, SetupVariant.onlySetup(), navigation, theme == null ? null : theme.workspace());
+        if (managerWorkplace) setupStage.setInspectorLayers(List.of());
         uiShell.install(new UiShell.Context() {
             @Override
             public java.awt.Container frame() {
@@ -258,6 +271,7 @@ public class MainFrame extends JFrame {
 
             @Override
             public StagePanel createExtra(String stage) {
+                if (!StageSwitcher.moduleEnabled(stage)) return null;
                 StagePanel p = null;
                 if (StageSwitcher.POWER.equals(stage)) {
                     p = new PowerStagePanel(model, settings);
@@ -269,6 +283,11 @@ public class MainFrame extends JFrame {
                     configureInstruments(p);
                 }
                 return p;
+            }
+
+            @Override public void releaseExtra(StagePanel panel) {
+                extraPanels.remove(panel);
+                if (currentPanel == panel) currentPanel = null;
             }
         });
 
@@ -284,9 +303,50 @@ public class MainFrame extends JFrame {
         settings.addListener(this::refreshInstrumentValues);
         refresh();
         syncThemeContent();
-        if (theme != null && !theme.elements().isEmpty()) ThemeElementRuntime.install(this, theme.elements());
-        if (theme != null && System.getProperty("ave.studio.session") == null)
+        if (!managerWorkplace && theme != null && !theme.elements().isEmpty()) ThemeElementRuntime.install(this, theme.elements());
+        if (!managerWorkplace && theme != null && System.getProperty("ave.studio.session") == null)
             SwingUtilities.invokeLater(() -> theme.windows().stream().filter(w -> w.floating() != null).forEach(w -> ThemeWindowDialog.open(this,w)));
+    }
+
+    /** Keep the window and its data alive if disk persistence fails; do not block the EDT on a slow disk. */
+    private void closeAfterSaving() {
+        if (closingAfterSave) return;
+        try {
+            model.preparePendingSave();
+        } catch (RuntimeException error) {
+            setEnabled(true);
+            getGlassPane().setVisible(false);
+            JOptionPane.showMessageDialog(this, UiText.get("stageNavigation", "save.failed", error.getMessage()),
+                    UiText.get("stageNavigation", "save.title"), JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        closingAfterSave = true;
+        getGlassPane().setVisible(true);
+        getGlassPane().setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        setEnabled(false);
+        new javax.swing.SwingWorker<Void, Void>() {
+            @Override protected Void doInBackground() { model.awaitPendingSave(); return null; }
+            @Override protected void done() {
+                try {
+                    get();
+                    if (model.hasPendingSave()) {
+                        closingAfterSave = false;
+                        closeAfterSaving();
+                        return;
+                    }
+                    dispose();
+                    System.exit(0);
+                } catch (Exception error) {
+                    closingAfterSave = false;
+                    setEnabled(true);
+                    getGlassPane().setVisible(false);
+                    Throwable cause = error.getCause() == null ? error : error.getCause();
+                    JOptionPane.showMessageDialog(MainFrame.this,
+                            UiText.get("stageNavigation", "save.failed", cause.getMessage()),
+                            UiText.get("stageNavigation", "save.title"), JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
     }
 
     private static String panelNote(String stage) {
@@ -379,7 +439,7 @@ public class MainFrame extends JFrame {
             // a theme made of nodes places its stages itself (tabs, buttons, slots): every enabled stage stays available to it,
             // whatever list of stages an older draft carried (a new draft starts with Setup alone)
             boolean netTheme = theme != null && "net".equals(theme.shell());
-            if (netTheme || theme==null || theme.stages()==null || control==null || theme.stages().contains(control.substring(6))) stagePanels.add(p);
+            if (managerWorkplace || netTheme || theme==null || theme.stages()==null || control==null || theme.stages().contains(control.substring(6))) stagePanels.add(p);
         }
     }
     private void syncThemeContent() {
@@ -395,7 +455,7 @@ public class MainFrame extends JFrame {
     }
     void studioStagesChanged() {
         var theme = StartupTheme.active();
-        setupStage.setInspectorLayers(theme == null ? List.of() : theme.inspectors());
+        setupStage.setInspectorLayers(managerWorkplace || theme == null ? List.of() : theme.inspectors());
         var previous = List.copyOf(stagePanels);
         filterThemeStages();
         syncInstruments();
@@ -411,6 +471,7 @@ public class MainFrame extends JFrame {
     }
 
     private void configureInstruments(StagePanel stage) {
+        if (managerWorkplace) return;
         var theme = StartupTheme.active();
         String role = StageNavigation.controlId(stage.stageId());
         String key = role == null ? "libraries" : role.substring(6);

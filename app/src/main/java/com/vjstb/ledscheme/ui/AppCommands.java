@@ -25,7 +25,7 @@ public final class AppCommands {
     /** Одна команда; {@code id} хранится в профиле (быстрая панель), поэтому не переименовывается. */
     public record Command(String id, String title, String group, String module, Runnable run) {
         boolean available() {
-            return module == null || Modules.isEnabled(module);
+            return (!id.equals("novalct") || Modules.supportsNovaLct()) && (module == null || Modules.isEnabled(module));
         }
     }
 

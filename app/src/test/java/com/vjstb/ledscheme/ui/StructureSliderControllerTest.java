@@ -29,6 +29,21 @@ import org.junit.jupiter.api.io.TempDir;
 class StructureSliderControllerTest {
 
     private AppModel model;
+
+    @Test
+    void manualSupportsSurviveFineCurveEditingAndUndo(@TempDir Path dir) {
+        Screen s = screen(dir, "Manual");
+        s.setStructureManualLayout(true);
+        String before = cells(s);
+        var controller = new StructureSliderController(model);
+        controller.apply(ScreenCurveType.CONVEX, 7341, 9999, 99, false);
+        assertEquals(7341, s.getStructureCurveRadiusMm());
+        assertTrue(s.isStructureManualLayout());
+        assertEquals(before, cells(s));
+        model.undo();
+        assertEquals(10000, s.getStructureCurveRadiusMm());
+        assertEquals(before, cells(s));
+    }
     private CabinetType type;
     private String frameId;
     private File file;
@@ -80,7 +95,7 @@ class StructureSliderControllerTest {
         String savedBefore = Files.readString(file.toPath());
         StructureSliderController c = new StructureSliderController(model);
 
-        for (int tick = 15; tick >= 5; tick--) { // тянем радиус от 10 м к 5 м
+        for (int tick = 7500; tick >= 2500; tick -= 500) { // тянем радиус от 10 м к 5 м
             assertTrue(c.apply(ScreenCurveType.CONCAVE, StructureSliderMath.tickToRadiusMm(tick), 500, 0, true));
             assertTrue(c.inGesture());
         }
@@ -161,16 +176,19 @@ class StructureSliderControllerTest {
     }
 
     @Test
-    void screenNotOnGroundStructureIsLeftUntouched(@TempDir Path dir) {
+    void suspendedScreenShapeCanChangeWithoutCreatingGroundSupports(@TempDir Path dir) {
         screen(dir, "A");
         Screen rigged = model.addScreen("Подвес", type.getId(), 2, 4, 0, 0, ScreenMountType.RIGGED);
         model.selectScreen(rigged);
         StructureSliderController c = new StructureSliderController(model);
         int depth = model.undoDepth();
-        assertFalse(c.applicable());
-        assertFalse(c.apply(ScreenCurveType.CONCAVE, 5_000, 500, 0, false));
-        assertEquals(depth, model.undoDepth());
-        assertEquals(ScreenCurveType.FLAT, rigged.getStructureCurveType());
+        assertTrue(c.applicable());
+        assertTrue(c.apply(ScreenCurveType.CONCAVE, 5_000, 500, 0, false));
+        assertEquals(depth + 1, model.undoDepth());
+        assertEquals(ScreenCurveType.CONCAVE, rigged.getStructureCurveType());
+        assertTrue(rigged.getStructureFrameCells().isEmpty());
+        model.undo();
+        assertEquals(ScreenCurveType.FLAT, model.getCurrentScreen().getStructureCurveType());
     }
 
     @Test

@@ -33,9 +33,19 @@ public final class ClientBackupSync {
         if (token == null || token.isBlank()) {
             return;
         }
+        // Sync can finish before the debounce timer: capture on the model's EDT and
+        // wait off it before uploading, otherwise the backup may contain yesterday's edits.
+        if (!javax.swing.SwingUtilities.isEventDispatchThread()) {
+            javax.swing.SwingUtilities.invokeLater(() -> runInBackground(model, settings));
+            return;
+        }
+        try { model.preparePendingSave(); }
+        catch (RuntimeException ignored) { return; }
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() {
+                try { model.awaitPendingSave(); }
+                catch (RuntimeException ignored) { return null; }
                 ClientBackupClient client = new ClientBackupClient(LibrarySyncClient.resolveBaseUrl(settings));
                 uploadIfPresent(client, token, "workspace", model.getStore().getWorkspaceFile());
                 uploadIfPresent(client, token, "library", model.getLibraryStore().getLibraryFile());

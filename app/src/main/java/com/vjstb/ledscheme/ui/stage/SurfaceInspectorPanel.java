@@ -116,7 +116,8 @@ public class SurfaceInspectorPanel extends JPanel {
      *  не важны — название вводит человек). */
     public static boolean isProjectorPreset(EquipmentPreset p) {
         return p != null && p.getCategory() == SchemaNodeType.CUSTOM && p.getCustomCategoryLabel() != null
-                && SurfaceProjector.LIBRARY_CATEGORY.equalsIgnoreCase(p.getCustomCategoryLabel().trim());
+                && (SurfaceProjector.LIBRARY_CATEGORY.equalsIgnoreCase(p.getCustomCategoryLabel().trim())
+                    || "PROJECTORS".equalsIgnoreCase(p.getCustomCategoryLabel().trim()));
     }
 
     public static List<EquipmentPreset> projectorPresets(List<EquipmentPreset> all) {

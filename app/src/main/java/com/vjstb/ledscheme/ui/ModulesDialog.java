@@ -2,6 +2,7 @@ package com.vjstb.ledscheme.ui;
 
 import com.vjstb.ledscheme.i18n.UiText;
 import com.vjstb.ledscheme.service.Modules;
+import com.vjstb.ledscheme.service.WorkstationProfile;
 import com.vjstb.ledscheme.service.content.FfmpegInstaller;
 import com.vjstb.ledscheme.service.content.FfmpegTool;
 import java.awt.BorderLayout;
@@ -28,6 +29,9 @@ import javax.swing.SwingUtilities;
  */
 public class ModulesDialog extends JDialog {
 
+    private final Map<String, JPanel> groupHeadings = new LinkedHashMap<>();
+    private WorkstationProfile selectedProfile = Modules.profile();
+    private final JLabel profileLabel = new JLabel();
     private final Map<String, JCheckBox> boxes = new LinkedHashMap<>();
     private final JLabel ffmpegLabel = new JLabel();
     private final JButton downloadBtn = new JButton(UiText.get("optionalModules", "ffmpeg.download"));
@@ -38,7 +42,7 @@ public class ModulesDialog extends JDialog {
 
     /** Which group a module stands in; anything not listed goes to "other". */
     static final Map<String, String> GROUPS = Map.ofEntries(
-            Map.entry(Modules.SCENE_3D, "stages"), Map.entry(Modules.STRUCTURE, "stages"), Map.entry(Modules.RECEIVERS, "stages"),
+            Map.entry(Modules.WIRING, "stages"), Map.entry(Modules.MASKS, "stages"), Map.entry(Modules.SCENE_3D, "stages"), Map.entry(Modules.STRUCTURE, "stages"), Map.entry(Modules.RECEIVERS, "stages"),
             Map.entry(Modules.PLANNER, "tools"), Map.entry(Modules.VEHICLE, "tools"),
             Map.entry(Modules.CONTENT_PREVIEW, "content"), Map.entry(Modules.CONTENT_TZ, "content"),
             Map.entry(Modules.THEME_DESIGNER, "look"), Map.entry(Modules.AGENT_VISUALIZER, "agents"), Map.entry(Modules.EXTERNAL_API, "agents"));
@@ -65,13 +69,29 @@ public class ModulesDialog extends JDialog {
         JLabel base = new JLabel(UiText.get("optionalModules", "modules.base"));
         base.setAlignmentX(LEFT_ALIGNMENT);
         body.add(base);
+        JPanel profiles = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        for (boolean manager : new boolean[]{false, true}) {
+            JButton preset = new JButton(UiText.get("optionalModules", manager ? "profile.manager" : "profile.engineer"));
+            preset.addActionListener(e -> {
+                selectedProfile = manager ? WorkstationProfile.MANAGER : WorkstationProfile.ENGINEER;
+                Modules.profileDefaults(manager).forEach((id, on) -> boxes.get(id).setSelected(on));
+                refreshProfile();
+            });
+            preset.setEnabled(!com.vjstb.ledscheme.ProductIdentity.isInstalledProduct());
+            profiles.add(preset);
+        }
+        profiles.setAlignmentX(LEFT_ALIGNMENT); profiles.setVisible(!com.vjstb.ledscheme.ProductIdentity.isInstalledProduct()); body.add(profiles);
+        profileLabel.setAlignmentX(LEFT_ALIGNMENT);
+        body.add(profileLabel);
         // modules grouped by what they are for, each group under its own heading
         Map<String, java.util.List<Modules.Info>> groups = new LinkedHashMap<>();
         for (String g : GROUP_ORDER) groups.put(g, new java.util.ArrayList<>());
         for (Modules.Info i : Modules.optional()) groups.get(GROUPS.getOrDefault(i.id(), "other")).add(i);
         for (var entry : groups.entrySet()) {
             if (entry.getValue().isEmpty()) continue;
-            body.add(heading(UiText.get("optionalModules", "group." + entry.getKey())));
+            JPanel groupHeading = heading(UiText.get("optionalModules", "group." + entry.getKey()));
+            groupHeadings.put(entry.getKey(), groupHeading);
+            body.add(groupHeading);
             for (Modules.Info i : entry.getValue()) {
                 JCheckBox cb = new JCheckBox("<html><b>" + i.title() + "</b> — " + i.description() + "</html>",
                         Modules.isEnabled(i.id()));
@@ -81,6 +101,7 @@ public class ModulesDialog extends JDialog {
                 body.add(cb);
             }
         }
+        refreshProfile();
         body.add(heading(UiText.get("optionalModules", "group.ffmpeg")));
         JPanel ff = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         ff.setAlignmentX(LEFT_ALIGNMENT);
@@ -124,10 +145,27 @@ public class ModulesDialog extends JDialog {
         buttons.add(save);
         buttons.add(cancel);
         setLayout(new BorderLayout());
-        add(body, BorderLayout.CENTER);
+        var scroll = new javax.swing.JScrollPane(body);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.setPreferredSize(new java.awt.Dimension(850, 580));
+        add(scroll, BorderLayout.CENTER);
         add(buttons, BorderLayout.SOUTH);
         pack();
         setLocationRelativeTo(owner);
+    }
+
+    private void refreshProfile() {
+        profileLabel.setText(UiText.get("optionalModules", "profile.selected",
+                UiText.get("optionalModules", "profile." + selectedProfile.id())));
+        boxes.forEach((id, cb) -> {
+            boolean required = selectedProfile.requires(id);
+            cb.setVisible(selectedProfile.offers(id));
+            cb.setEnabled(!required);
+            if (required) cb.setSelected(true);
+            cb.setToolTipText(required ? UiText.get("optionalModules", "profile.required") : null);
+        });
+        groupHeadings.forEach((group, heading) -> heading.setVisible(boxes.entrySet().stream()
+                .anyMatch(e -> group.equals(GROUPS.getOrDefault(e.getKey(), "other")) && e.getValue().isVisible())));
     }
 
     private void refreshFfmpegStatus() {
@@ -237,7 +275,7 @@ public class ModulesDialog extends JDialog {
         Map<String, Boolean> flags = new LinkedHashMap<>();
         boxes.forEach((id, cb) -> flags.put(id, cb.isSelected()));
         try {
-            Modules.save(flags, pathField.getText().trim());
+            Modules.saveProfile(selectedProfile, flags, pathField.getText().trim());
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(this, UiText.get("optionalModules", "save.failed", ex.getMessage()), UiText.get("optionalModules", "error"),
                     JOptionPane.ERROR_MESSAGE);

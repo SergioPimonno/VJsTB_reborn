@@ -225,7 +225,11 @@ public final class RiggingCalc {
 
     /** Итог расчёта по экрану целиком. */
     public record Result(double totalCabinetWeightKg, double totalWeightWithHardwareKg,
-                          double requiredWllPerPointKg, List<PointLoad> points) {
+                          double requiredWllPerPointKg, List<PointLoad> points, List<String> warnings) {
+        public Result(double cabinets,double hardware,double wll,List<PointLoad> points) {
+            this(cabinets,hardware,wll,points,List.of());
+        }
+        public Result { points=List.copyOf(points);warnings=List.copyOf(warnings); }
     }
 
     /** Минимум точек подвеса по РЕАЛЬНОЙ длине ФЕРМЫ в мм (не по числу
@@ -402,7 +406,8 @@ public final class RiggingCalc {
             points.add(new PointLoad(i, pointX[i], pointWeight[i], over));
             maxLoad = Math.max(maxLoad, pointWeight[i]);
         }
-        return new Result(totalCabinetWeight, totalWithHardware, maxLoad, points);
+        return new Result(totalCabinetWeight, totalWithHardware, maxLoad, points,
+                screen.getScreenPath()==null?List.of():List.of(com.vjstb.ledscheme.i18n.UiText.get("prerig","rigging.unsupported")));
     }
 
     /** Заключительный проход по УЖЕ посчитанным {@code pointWeight} — по прямому

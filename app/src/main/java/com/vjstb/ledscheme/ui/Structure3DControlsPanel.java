@@ -17,9 +17,12 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JComboBox;
+import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
+import javax.swing.JSpinner;
+import javax.swing.SpinnerNumberModel;
 import javax.swing.Timer;
 
 /**
@@ -56,6 +59,13 @@ public class Structure3DControlsPanel extends JPanel {
     private final JSlider radiusSlider = new JSlider(0, StructureSliderMath.radiusTickCount(), 15);
     private final JSlider gapSlider = new JSlider(0, StructureSliderMath.gapTickCount(), 0);
     private final JSlider towersSlider = new JSlider(0, StructureSliderMath.TOWER_COUNT_MIN_MAX, 0);
+    private final JCheckBox radiusSnap = new JCheckBox(structureText("snap.radius"));
+    private final JCheckBox angleSnap = new JCheckBox(structureText("snap.angle"));
+    private final JSpinner radiusStep = new JSpinner(new SpinnerNumberModel(150.0, 1.0, 30_000.0, 1.0));
+    private final JSpinner angleStep = new JSpinner(new SpinnerNumberModel(0.5, 0.01, 179.0, 0.01));
+    private final JLabel stepStatus = new JLabel(" ");
+    /** Exact model value; the integer slider is a display/input projection only. */
+    private double radiusMm = 10_000;
     private final JLabel radiusLabel = new JLabel(" ");
     private final JLabel gapLabel = new JLabel(" ");
     private final JLabel towersLabel = new JLabel(" ");
@@ -63,6 +73,8 @@ public class Structure3DControlsPanel extends JPanel {
     private final Timer liveTimer;
     /** Идёт заполнение из модели — события компонентов не должны пересчитывать конструктив. */
     private boolean syncing;
+    private JSlider wheelSlider;
+    private double wheelRemainder;
 
     public Structure3DControlsPanel(AppModel model) {
         super(new BorderLayout(0, 2));
@@ -77,21 +89,58 @@ public class Structure3DControlsPanel extends JPanel {
         towersSlider.setName("structure3dTowers");
         statusLabel.setName("structure3dStatus");
         shapeCombo.setToolTipText(libraryText("chooseTheScreenShapeAsInSetup"));
-        radiusSlider.setToolTipText(libraryText("frontFaceRadius2530M"));
-        gapSlider.setToolTipText(libraryText("towerSpacingIn500MmStepsFor"));
+        radiusSlider.setToolTipText(structureText("radiusFineTip"));
+        gapSlider.setToolTipText(structureText("gapFineTip"));
         towersSlider.setToolTipText(libraryText("numberOfSeparateTowersEachWithTwo"));
 
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         JPanel shapeBox = column(new JLabel(libraryText("screenShape")), shapeCombo);
         row.add(shapeBox);
-        row.add(column(radiusLabel, radiusSlider));
+        row.add(column(radiusLabel, radiusSlider,
+                snapOptions(radiusSnap, radiusStep, "Radius", "snap.mm"),
+                snapOptions(angleSnap, angleStep, "Angle", "snap.degrees"), stepStatus));
         row.add(column(gapLabel, gapSlider));
         row.add(column(towersLabel, towersSlider));
         for (JSlider s : List.of(radiusSlider, gapSlider, towersSlider)) {
             s.setPreferredSize(new Dimension(200, s.getPreferredSize().height));
             // ширина колонки -- по подписи (у радиуса она длинная): ползунок тянется на всю колонку
             s.setMaximumSize(new Dimension(Integer.MAX_VALUE, s.getPreferredSize().height));
-            s.setFocusable(false); // стрелки клавиатуры остаются за 3D-видом/окном
+            s.setFocusable(true);
+            s.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                    if (s.isEnabled() && javax.swing.SwingUtilities.isLeftMouseButton(e)) {
+                        wheelSlider = s;
+                        wheelRemainder = 0;
+                        s.requestFocusInWindow();
+                    }
+                }
+            });
+            s.addFocusListener(new java.awt.event.FocusAdapter() {
+                @Override public void focusLost(java.awt.event.FocusEvent e) {
+                    if (wheelSlider == s) { wheelSlider = null; wheelRemainder = 0; }
+                }
+            });
+            s.addMouseWheelListener(e -> {
+                if (wheelSlider != s || !s.isEnabled() || s.getValueIsAdjusting()) return;
+                e.consume(); // One wheel notch is one model tick, independent of OS scroll-line settings.
+                wheelRemainder += e.getPreciseWheelRotation();
+                int ticks = (int) wheelRemainder;
+                wheelRemainder -= ticks;
+                if (ticks == 0) return;
+                if (s == radiusSlider) {
+                    double next = StructureSliderMath.stepCurveRadius(radiusMm, cabinetWidthMm(),
+                            radiusSnap.isSelected() ? stepValue(radiusStep) : 0,
+                            angleSnap.isSelected() ? stepValue(angleStep) : 0, -ticks);
+                    if (setRadiusValue(next)) {
+                        liveTimer.stop();
+                        updateLabelsFromSliders();
+                        applyFromSliders(false);
+                    }
+                } else {
+                    int value = (int) Math.max(s.getMinimum(), Math.min(s.getMaximum(), (long) s.getValue() - ticks));
+                    s.setValue(value);
+                }
+            });
         }
         add(row, BorderLayout.CENTER);
         statusLabel.setForeground(Palette.WARN);
@@ -109,7 +158,65 @@ public class Structure3DControlsPanel extends JPanel {
         syncFromModel();
     }
 
-    private static JPanel column(JLabel label, java.awt.Component control) {
+    private JPanel snapOptions(JCheckBox enabled, JSpinner step, String name, String unit) {
+        enabled.setName("structure3d" + name + "Snap");
+        step.setName("structure3d" + name + "Step");
+        step.setPreferredSize(new Dimension(105, step.getPreferredSize().height));
+        MathFields.enableExpressions(step);
+        step.setEnabled(false);
+        step.setToolTipText(structureText("snap.tip"));
+        enabled.setToolTipText(structureText("snap.tip"));
+        enabled.addActionListener(e -> {
+            step.setEnabled(enabled.isEnabled() && enabled.isSelected());
+            updateStepStatus();
+        });
+        step.addChangeListener(e -> updateStepStatus());
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 0));
+        row.add(enabled);
+        row.add(step);
+        row.add(new JLabel(structureText(unit)));
+        return row;
+    }
+
+    private static double stepValue(JSpinner spinner) {
+        return ((Number) spinner.getValue()).doubleValue();
+    }
+
+    private double cabinetWidthMm() {
+        Screen screen = model.getCurrentScreen();
+        CabinetType type = screen != null ? model.typeOf(screen) : null;
+        return type != null && type.getWidthMm() > 0 ? type.getWidthMm() : 500;
+    }
+
+    private double snapRadius(double requested, boolean shift) {
+        return StructureSliderMath.snapCurveRadius(requested, cabinetWidthMm(),
+                radiusSnap.isSelected() ? stepValue(radiusStep) : shift ? 500 : 0,
+                angleSnap.isSelected() ? stepValue(angleStep) : 0);
+    }
+
+    private void updateStepStatus() {
+        boolean feasible = Double.isFinite(snapRadius(radiusMm, false));
+        stepStatus.setText(structureText(!feasible ? "snap.unavailable"
+                : angleSnap.isSelected() ? "snap.anglePriority"
+                : radiusSnap.isSelected() ? "snap.radiusActive" : "snap.free"));
+    }
+
+    /** Preserve the exact angle-derived radius; round only the thumb position. */
+    private boolean setRadiusValue(double next) {
+        if (!Double.isFinite(next)) {
+            updateStepStatus();
+            next = radiusMm;
+        }
+        boolean changed = Math.abs(radiusMm - next) > 1e-9;
+        radiusMm = next;
+        boolean previous = syncing;
+        syncing = true;
+        try { radiusSlider.setValue(StructureSliderMath.radiusToTick(next)); }
+        finally { syncing = previous; }
+        return changed;
+    }
+
+    private static JPanel column(JLabel label, java.awt.Component control, java.awt.Component... options) {
         JPanel p = new JPanel();
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
         label.setAlignmentX(LEFT_ALIGNMENT);
@@ -119,12 +226,25 @@ public class Structure3DControlsPanel extends JPanel {
         p.add(label);
         p.add(Box.createVerticalStrut(2));
         p.add(control);
+        for (var option : options) {
+            if (option instanceof javax.swing.JComponent jc) jc.setAlignmentX(LEFT_ALIGNMENT);
+            p.add(option);
+        }
         return p;
     }
 
     private void onSliderChanged(JSlider source) {
         if (syncing) {
             return;
+        }
+        var event = java.awt.EventQueue.getCurrentEvent();
+        boolean shift = event instanceof java.awt.event.InputEvent input && input.isShiftDown();
+        if (source == radiusSlider) {
+            setRadiusValue(snapRadius(StructureSliderMath.tickToRadiusMm(source.getValue()), shift));
+        } else if (source == gapSlider && shift && !(event instanceof java.awt.event.MouseWheelEvent)) {
+            int snapped = (int) Math.round(source.getValue() / 500.0) * 500;
+            syncing = true;
+            try { source.setValue(snapped); } finally { syncing = false; }
         }
         updateLabelsFromSliders();
         if (source.getValueIsAdjusting()) {
@@ -141,7 +261,7 @@ public class Structure3DControlsPanel extends JPanel {
             return;
         }
         ScreenCurveType type = selectedType();
-        controller.apply(type, StructureSliderMath.tickToRadiusMm(radiusSlider.getValue()),
+        controller.apply(type, radiusMm,
                 StructureSliderMath.tickToGapMm(gapSlider.getValue(), type), towersSlider.getValue(), adjusting);
     }
 
@@ -155,7 +275,7 @@ public class Structure3DControlsPanel extends JPanel {
     private void updateLabelsFromSliders() {
         Screen s = model.getCurrentScreen();
         ScreenCurveType type = selectedType();
-        double radius = StructureSliderMath.tickToRadiusMm(radiusSlider.getValue());
+        double radius = radiusMm;
         double gap = StructureSliderMath.tickToGapMm(gapSlider.getValue(), type);
         boolean separate = StructureCurveMath.separateTowers(type, gap);
         radiusLabel.setText(radiusText(s, type.isCurved(), radius));
@@ -170,7 +290,7 @@ public class Structure3DControlsPanel extends JPanel {
         double w = t != null && t.getWidthMm() > 0 ? t.getWidthMm() : 500;
         double angle = StructureCurveMath.cabinetAngleDeg(w, radiusMm);
         double arc = Double.isNaN(angle) || s == null ? Double.NaN : angle * s.getCols();
-        return StructureSliderMath.radiusLabel(curved, s != null && s.isStructureCurveByAngle(), radiusMm, angle, arc);
+        return StructureSliderMath.radiusLabel(curved, (angleSnap.isSelected() || s != null && s.isStructureCurveByAngle()), radiusMm, angle, arc);
     }
 
     /** Заполняет ползунки, подписи и строку предупреждений из ТЕКУЩЕГО экрана модели —
@@ -182,8 +302,8 @@ public class Structure3DControlsPanel extends JPanel {
         boolean structure = s != null && s.getMountType() == ScreenMountType.STRUCTURE;
         syncing = true;
         try {
-            shapeCombo.setEnabled(structure);
-            if (!structure) {
+            shapeCombo.setEnabled(s != null && s.getScreenPath()==null);
+            if (s == null) {
                 radiusSlider.setEnabled(false);
                 gapSlider.setEnabled(false);
                 towersSlider.setEnabled(false);
@@ -193,25 +313,10 @@ public class Structure3DControlsPanel extends JPanel {
                 statusLabel.setText(s == null ? libraryText("selectAScreen") : libraryText("slidersAreAvailableOnlyForGroundSupport"));
                 return;
             }
-            if (s.isStructureManualLayout()) {
-                // Ручная расстановка (2026-10-22): форма/радиус/зазор/число башен не задают положение
-                // башен -- их ставит инженер; ползунки не должны молча пересобирать раскладку.
-                shapeCombo.setEnabled(false);
-                radiusSlider.setEnabled(false);
-                gapSlider.setEnabled(false);
-                towersSlider.setEnabled(false);
-                radiusLabel.setText(libraryText("radius"));
-                gapLabel.setText(libraryText("towerSpacing"));
-                towersLabel.setText(structureText("count.manual", s.getStructureTowerPlacements().size()));
-                List<String> manualWarnings = controller.warnings();
-                statusLabel.setText(manualWarnings.isEmpty() ? libraryText("towersHaveBeenPositionedManuallyInLayout")
-                        : "<html><div style='width:" + STATUS_WIDTH_PX + "px'>⚠ "
-                        + String.join("<br>⚠ ", manualWarnings) + "</div></html>");
-                return;
-            }
             ScreenCurveType type = s.getStructureCurveType();
             boolean separate = StructureCurveMath.separateTowers(s);
             shapeCombo.setSelectedItem(type);
+            if (!radiusSlider.getValueIsAdjusting()) radiusMm = s.getStructureCurveRadiusMm();
             setIfIdle(radiusSlider, StructureSliderMath.radiusToTick(s.getStructureCurveRadiusMm()));
             gapSlider.setMinimum(StructureSliderMath.minGapTick(type));
             setIfIdle(gapSlider, StructureSliderMath.gapToTick(s.getStructureTowerGapMm()));
@@ -222,9 +327,9 @@ public class Structure3DControlsPanel extends JPanel {
             }
             setIfIdle(towersSlider, StructureSliderMath.clampTowerCount(s.getStructureSeparateTowerCount(),
                     towersSlider.getMaximum()));
-            radiusSlider.setEnabled(type.isCurved());
-            gapSlider.setEnabled(true);
-            towersSlider.setEnabled(separate);
+            radiusSlider.setEnabled(type.isCurved() && s.getScreenPath()==null);
+            gapSlider.setEnabled(structure && !s.isStructureManualLayout() && s.getScreenPath()==null);
+            towersSlider.setEnabled(structure && separate && !s.isStructureManualLayout() && s.getScreenPath()==null);
 
             radiusLabel.setText(radiusText(s, type.isCurved(), s.getStructureCurveRadiusMm()));
             gapLabel.setText(StructureSliderMath.gapLabel(separate, s.getStructureTowerGapMm()));
@@ -236,6 +341,11 @@ public class Structure3DControlsPanel extends JPanel {
                     : "<html><div style='width:" + STATUS_WIDTH_PX + "px'>⚠ " + String.join("<br>⚠ ", warnings)
                     + "</div></html>");
         } finally {
+            radiusSnap.setEnabled(radiusSlider.isEnabled());
+            angleSnap.setEnabled(radiusSlider.isEnabled());
+            radiusStep.setEnabled(radiusSnap.isEnabled() && radiusSnap.isSelected());
+            angleStep.setEnabled(angleSnap.isEnabled() && angleSnap.isSelected());
+            updateStepStatus();
             syncing = false;
         }
     }

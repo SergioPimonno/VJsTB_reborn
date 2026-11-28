@@ -60,7 +60,7 @@ public final class ThemeLibrary {
     }
 
     public static Entry save(String id, String json) throws IOException {
-        VisualTheme theme = ThemeStore.parse(json);
+        VisualTheme theme = ThemeCodec.parse(json);
         return locked(state -> new Entry(state.save(id, json), theme.name()));
     }
 
@@ -80,14 +80,14 @@ public final class ThemeLibrary {
             var entries = state.styles.fields();
             while (entries.hasNext()) {
                 var entry = entries.next();
-                result.put(entry.getKey(), ThemeStore.parse(entry.getValue().textValue()));
+                result.put(entry.getKey(), ThemeCodec.parse(entry.getValue().textValue()));
             }
             return result;
         });
     }
 
     public static String saveStyle(String json) throws IOException {
-        ThemeStore.parse(json);
+        ThemeCodec.parse(json);
         return locked(state -> {
             String id = UUID.randomUUID().toString();
             state.styles.put(id, json);
@@ -116,12 +116,12 @@ public final class ThemeLibrary {
         });
     }
 
-    static VisualTheme current() throws IOException {
+    public static VisualTheme current() throws IOException {
         return locked(state -> state.selected == null ? null : BuiltInThemes.contains(state.selected) ? BuiltInThemes.load(state.selected) : state.load(state.selected));
     }
 
-    static VisualTheme install(String json) throws IOException {
-        VisualTheme theme = ThemeStore.parse(json);
+    public static VisualTheme install(String json) throws IOException {
+        VisualTheme theme = ThemeCodec.parse(json);
         return locked(state -> {
             state.selected = state.save(null, json);
             return theme;
@@ -149,7 +149,7 @@ public final class ThemeLibrary {
 
         VisualTheme load(String id) throws IOException {
             requireId(id);
-            return ThemeStore.parse(themes.get(id).textValue());
+            return ThemeCodec.parse(themes.get(id).textValue());
         }
 
         String save(String id, String json) throws IOException {
@@ -219,13 +219,13 @@ public final class ThemeLibrary {
         Path legacy = dir.resolve("visual-theme.json");
         String json;
         try (var input = Files.newInputStream(legacy)) {
-            byte[] bytes = input.readNBytes(ThemeStore.MAX_BYTES + 1);
-            if (bytes.length > ThemeStore.MAX_BYTES) throw new IOException("Legacy theme exceeds 64 KiB");
+            byte[] bytes = input.readNBytes(ThemeCodec.MAX_BYTES + 1);
+            if (bytes.length > ThemeCodec.MAX_BYTES) throw new IOException("Legacy theme exceeds 64 KiB");
             json = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
         } catch (NoSuchFileException absent) {
             return state;
         }
-        ThemeStore.parse(json);
+        ThemeCodec.parse(json);
         state.selected = state.save(null, json);
         write(library, state);
         // If interrupted here, the committed library is authoritative on the next read.

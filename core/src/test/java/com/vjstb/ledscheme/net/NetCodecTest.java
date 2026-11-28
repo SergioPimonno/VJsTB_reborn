@@ -1,12 +1,15 @@
 package com.vjstb.ledscheme.net;
 
+import com.vjstb.ledscheme.theme.schema.ThemeContract;
+
+import com.vjstb.ledscheme.theme.ThemeCodec;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.vjstb.ledscheme.theme.ThemeStore;
 import java.io.IOException;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -84,14 +87,14 @@ class NetCodecTest {
     void aThemeCarriesANetworkAndKeepsItThroughTheStore() throws IOException {
         String theme = "{\"version\":1,\"name\":\"Net\",\"shell\":\"net\",\"colors\":{\"background\":\"#101010\",\"surface\":\"#202020\","
                 + "\"text\":\"#EEEEEE\",\"accent\":\"#55AA55\"},\"windows\":[],\"net\":" + GOOD + "}";
-        var parsed = ThemeStore.parse(theme);
+        var parsed = ThemeCodec.parse(theme);
         assertEquals("net", parsed.shell());
         assertEquals("column", parsed.net().type());
-        assertTrue(ThemeStore.validCommand("stage:power"));
-        assertFalse(ThemeStore.validCommand("format:c"));
+        assertTrue(ThemeContract.validCommand("stage:power"));
+        assertFalse(ThemeContract.validCommand("format:c"));
         // a theme without a network is unchanged
-        assertEquals(null, ThemeStore.parse(theme.replace(",\"net\":" + GOOD, "").replace("\"shell\":\"net\",", "")).net());
-        assertThrows(IOException.class, () -> ThemeStore.parse(theme.replace("\"stage:setup\"", "\"nowhere\"")));
+        assertEquals(null, ThemeCodec.parse(theme.replace(",\"net\":" + GOOD, "").replace("\"shell\":\"net\",", "")).net());
+        assertThrows(IOException.class, () -> ThemeCodec.parse(theme.replace("\"stage:setup\"", "\"nowhere\"")));
     }
 
     @Test

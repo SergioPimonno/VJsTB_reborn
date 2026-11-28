@@ -12,6 +12,7 @@ import com.vjstb.ledscheme.settings.SettingsStore;
 import com.vjstb.ledscheme.store.WorkspaceStore;
 import java.io.Reader;
 import java.nio.file.Files;
+import java.nio.file.FileSystems;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Properties;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
+/** Language resources must remain consistent both in class directories and packaged reactor dependencies. */
 class InterfaceLanguageTest {
     @TempDir Path temporary;
 
@@ -101,23 +103,34 @@ class InterfaceLanguageTest {
     void everyBundledCatalogueHasBothLanguagesAndMatchingArguments() throws Exception {
         Set<Path> roots = new HashSet<>();
         for (Class<?> type : new Class<?>[]{UiText.class, InterfaceLanguageMenu.class}) {
-            roots.add(Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI()).resolve("i18n"));
+            roots.add(Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI()));
         }
         for (Path root : roots) {
-            try (var files = Files.list(root)) {
-                Set<String> names = new TreeSet<>();
-                files.map(path -> path.getFileName().toString()).filter(name -> name.endsWith(".properties"))
-                        .map(name -> name.replaceFirst("_(ru|en)\\.properties$", "")).forEach(names::add);
-                assertFalse(names.isEmpty(), root.toString());
-                for (String name : names) {
-                    var russian = read(root.resolve(name + "_ru.properties"));
-                    var english = read(root.resolve(name + "_en.properties"));
-                    assertEquals(russian.stringPropertyNames(), english.stringPropertyNames(), name);
-                    for (String key : russian.stringPropertyNames()) {
-                        String message = english.getProperty(key);
-                        assertFalse(message.isEmpty(), name + "." + key);
-                        assertEquals(arguments(russian.getProperty(key)), arguments(message), name + "." + key);
-                    }
+            // During `mvn package`, core is already a JAR when the app tests run.
+            if (Files.isDirectory(root)) {
+                verifyCatalogueRoot(root.resolve("i18n"));
+            } else {
+                try (var jar = FileSystems.newFileSystem(root)) {
+                    verifyCatalogueRoot(jar.getPath("/i18n"));
+                }
+            }
+        }
+    }
+
+    private static void verifyCatalogueRoot(Path root) throws Exception {
+        try (var files = Files.list(root)) {
+            Set<String> names = new TreeSet<>();
+            files.map(path -> path.getFileName().toString()).filter(name -> name.endsWith(".properties"))
+                    .map(name -> name.replaceFirst("_(ru|en)\\.properties$", "")).forEach(names::add);
+            assertFalse(names.isEmpty(), root.toString());
+            for (String name : names) {
+                var russian = read(root.resolve(name + "_ru.properties"));
+                var english = read(root.resolve(name + "_en.properties"));
+                assertEquals(russian.stringPropertyNames(), english.stringPropertyNames(), name);
+                for (String key : russian.stringPropertyNames()) {
+                    String message = english.getProperty(key);
+                    assertFalse(message.isEmpty(), name + "." + key);
+                    assertEquals(arguments(russian.getProperty(key)), arguments(message), name + "." + key);
                 }
             }
         }

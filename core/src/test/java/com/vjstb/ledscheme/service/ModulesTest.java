@@ -16,6 +16,22 @@ import org.junit.jupiter.api.io.TempDir;
  *  всё. Портативный режим: portable.flag рядом с приложением переносит данные в папку data. */
 class ModulesTest {
 
+    @Test
+    void managerProfilePersistsAndCanRestoreEngineerTools(@TempDir Path dir) throws Exception {
+        System.setProperty("ave.app", dir.toString());
+        System.setProperty("ave.data", dir.resolve("data").toString());
+        Modules.reload();
+        Modules.save(Modules.profileDefaults(true));
+        Modules.reload();
+        assertFalse(Modules.isEnabled(Modules.WIRING));
+        assertFalse(Modules.isEnabled(Modules.MASKS));
+        assertFalse(Modules.isEnabled(Modules.SCENE_3D));
+        assertTrue(Modules.isEnabled(Modules.EXTERNAL_API));
+        Modules.save(Modules.profileDefaults(false));
+        Modules.reload();
+        for (Modules.Info info : Modules.optional()) assertTrue(Modules.isEnabled(info.id()));
+    }
+
     @AfterEach
     void reset() {
         System.clearProperty("ave.app");

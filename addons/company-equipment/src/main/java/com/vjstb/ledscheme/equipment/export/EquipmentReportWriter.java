@@ -65,6 +65,7 @@ public final class EquipmentReportWriter {
         Font bold = workbook.createFont(); bold.setBold(true); heading.setFont(bold);
         heading.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
         heading.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+        manualEntrySheet(workbook, heading, checked);
         if ("catalogue".equals(checked.get("mode"))) {
             createCatalogueWorkbook(workbook, heading, checked);
             formatSheets(workbook);
@@ -205,6 +206,25 @@ public final class EquipmentReportWriter {
         overflowSheet(workbook, heading, overflow);
     }
 
+    /** Human-facing list first; underlying evidence and unresolved demand remain on the other sheets. */
+    private static void manualEntrySheet(Workbook workbook,CellStyle heading,Map<String,Object> checked){
+        Sheet manual=sheet(workbook,heading,"Ввод в 1С","Код","Точное название","Характеристика","Склад","Ед.","К вводу","Полная потребность","Нехватка","Проверка","Проект 1С","Снимок","Источники");
+        Map<String,Group> groups=new LinkedHashMap<>();
+        for(var line:rows(checked.get("lines"))){
+            if(text(line,"itemId").isBlank()||!(line.get("selectedQuantity") instanceof Number n)||n.longValue()<=0)continue;
+            String key=text(line,"itemId")+"/"+text(line,"characteristicId")+"/"+text(line,"warehouseId")+"/"+text(line,"warehouseName");
+            groups.computeIfAbsent(key,k->new Group(line)).add(line);
+        }
+        for(Group g:groups.values()){
+            var line=g.example;
+            add(manual,line.get("code"),line.get("itemName"),line.get("variantName"),line.get("warehouseName"),line.get("unit"),g.selected,g.requested,g.shortage,
+                    Boolean.TRUE.equals(checked.get("approximate"))?"По отчёту; проверить в 1С. Бронь не создана":"По снимку; бронь не создана",
+                    map(checked.get("project")).get("name"),checked.get("snapshotAt"),String.join("; ",g.lineIds));
+        }
+        manual.getFooter().setCenter("Для ручного ввода. Бронь не создана. Неразобранные строки — на листах сверки.");
+        manual.setRepeatingRows(new org.apache.poi.ss.util.CellRangeAddress(0,0,-1,-1));manual.getPrintSetup().setLandscape(true);
+    }
+
     /** Excel cells hold 32767 characters; a long list of source UUIDs moves to its own sheet instead of being cut. */
     private static final int CELL_LIMIT = 30_000;
 
@@ -225,6 +245,7 @@ public final class EquipmentReportWriter {
     private static void formatSheets(Workbook workbook) {
         for (Sheet s : workbook) {
             s.createFreezePane(0, 1);
+            if(s.getLastRowNum()>0)s.setAutoFilter(new org.apache.poi.ss.util.CellRangeAddress(0,s.getLastRowNum(),0,s.getRow(0).getLastCellNum()-1));
             int width = s.getRow(0).getLastCellNum();
             for (int c = 0; c < width; c++) {
                 s.autoSizeColumn(c);

@@ -488,7 +488,7 @@ class SchemaEdgeRoutingTest {
         canvas.renderImage(10, 10, false, 1.0); // прогревает style-поле (см. paint())
         Color color = canvas.edgeDefaultColorForTest(edge);
 
-        assertEquals(new Color(0x7A, 0x1F, 0xA3), color, "«Печатный»: цвет линии для роли SYNC — фиолетовый");
+        assertEquals(SchemaStyle.defaultScreenRoleLineColors().get(InterfaceRole.SYNC), color, "Print keeps the screen role colour");
     }
 
     @Test

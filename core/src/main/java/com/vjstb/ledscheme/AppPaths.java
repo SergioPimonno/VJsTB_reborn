@@ -23,7 +23,7 @@ public final class AppPaths {
         if (new File(appDir, "portable.flag").isFile()) {
             return new File(appDir, "data");
         }
-        return new File(System.getProperty("user.home", "."), ".led-scheme");
+        return new File(System.getProperty("user.home", "."), ProductIdentity.defaultDataDirectory());
     }
 
     /** Папка приложения (там же лежат {@code modules.properties}, {@code portable.flag}, {@code ffmpeg/}). */

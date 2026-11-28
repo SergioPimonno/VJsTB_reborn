@@ -1,0 +1,212 @@
+--- a/src/main/java/com/vjstb/ledscheme/admin/ui/library/EquipmentCustomCategoryFormPanel.java
++++ b/src/main/java/com/vjstb/ledscheme/admin/ui/library/EquipmentCustomCategoryFormPanel.java
+@@ -92,6 +92,7 @@
+ 
+     @Override
+     public String toJson() throws Exception {
++        if (nameField.getText().isBlank()) throw new IllegalArgumentException("Введите название категории");
+         SchemaMode mode = ((ModeItem) modeBox.getSelectedItem()).mode();
+         return MAPPER.writeValueAsString(new Payload(nameField.getText().trim(), mode));
+     }
+--- a/src/main/java/com/vjstb/ledscheme/admin/ui/library/EquipmentPresetFormPanel.java
++++ b/src/main/java/com/vjstb/ledscheme/admin/ui/library/EquipmentPresetFormPanel.java
+@@ -138,6 +138,13 @@
+         categoryBox.setSelectedItem(category);
+     }
+ 
++    public void preselectCustomCategory(String label) {
++        if (label != null && !label.isBlank()) {
++            categoryBox.setSelectedItem(SchemaNodeType.CUSTOM);
++            customCategoryLabelField.setText(label.trim());
++        }
++    }
++
+     @Override
+     public void clear() {
+         id = null;
+--- a/src/main/java/com/vjstb/ledscheme/admin/ui/LibraryBrowserPanel.java
++++ b/src/main/java/com/vjstb/ledscheme/admin/ui/LibraryBrowserPanel.java
+@@ -131,13 +131,15 @@
+     /** Вид EQUIPMENT (запрос 2026-10-03): слева колонка категорий в двух визуально разделённых
+      *  группах -- «Питание» и «Сигнал» (режим схемы модели), рядом -- модели выбранной категории.
+      *  Остальные виды по-прежнему показывают один плоский список. */
+-    private record CategoryEntry(String header, SchemaMode mode, SchemaNodeType type, int count) {
++    private record CategoryEntry(String header, SchemaMode mode, SchemaNodeType type, int count, String custom) {
++        CategoryEntry(String header, SchemaMode mode, SchemaNodeType type, int count) { this(header, mode, type, count, null); }
+         boolean isHeader() {
+             return header != null;
+         }
+     }
+ 
+-    private record EquipmentKey(SchemaMode mode, SchemaNodeType type) {
++    private record EquipmentKey(SchemaMode mode, SchemaNodeType type, String custom) {
++        EquipmentKey(SchemaMode mode, SchemaNodeType type) { this(mode, type, null); }
+     }
+ 
+     private final DefaultListModel<CategoryEntry> categoryModel = new DefaultListModel<>();
+@@ -150,6 +152,7 @@
+     /** Все загруженные записи текущего вида; {@code listModel} -- их видимая часть (для EQUIPMENT --
+      *  только выбранная категория). */
+     private List<AdminLibraryClient.ItemDto> allItems = List.of();
++    private List<AdminLibraryClient.ItemDto> customCategories = List.of();
+     private final Map<String, EquipmentKey> equipmentKeys = new java.util.HashMap<>();
+     private boolean updatingCategories;
+     /** После сохранения модели выбрать её (и её категорию) в списках -- форма могла перенести её в другую категорию. */
+@@ -212,6 +215,7 @@
+         JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+         top.add(new JLabel("Вид:"));
+         top.add(kindBox);
++        kindBox.setToolTipText("EQUIPMENT_CUSTOM_CATEGORY — подкатегории прочего оборудования; EQUIPMENT_CATEGORY_LABELS — только названия встроенных типов. Доступ к данным задаёт команда записи.");
+         // Переключение вида ДОЛЖНО сразу сбрасывать выбранную запись и перезагружать
+         // список — иначе editingId остаётся от ПРЕЖНЕГО вида, и "Удалить"/"Сохранить"
+         // применяются не к тому, что видно на экране (реальный баг: пользователь
+@@ -772,7 +776,7 @@
+                                 BorderFactory.createEmptyBorder(6, 6, 3, 4)));
+                         setForeground(java.awt.Color.GRAY);
+                     } else {
+-                        setText(e.type().getLabel() + "  (" + e.count() + ")");
++                        setText((e.custom() == null ? e.type().getLabel() : "    " + e.custom()) + "  (" + e.count() + ")");
+                         setBorder(BorderFactory.createEmptyBorder(3, 16, 3, 4));
+                         if (e.count() == 0 && !isSelected) {
+                             setForeground(java.awt.Color.GRAY);
+@@ -793,8 +797,11 @@
+     private static EquipmentKey equipmentKeyOf(String payloadJson) {
+         SchemaMode mode = SchemaMode.POWER;
+         SchemaNodeType type = SchemaNodeType.CUSTOM;
++        String custom = null;
+         try {
+             JsonNode node = new ObjectMapper().readTree(payloadJson);
++            custom = node.path("customCategoryLabel").asText("").trim();
++            if (custom.isEmpty()) custom = null;
+             try {
+                 mode = SchemaMode.valueOf(node.path("mode").asText(""));
+             } catch (IllegalArgumentException keepDefault) {
+@@ -808,7 +815,7 @@
+         } catch (Exception malformedPayload) {
+             // битая запись остаётся в категории по умолчанию
+         }
+-        return new EquipmentKey(mode, type);
++        return new EquipmentKey(mode, type, type == SchemaNodeType.CUSTOM ? custom : null);
+     }
+ 
+     /** Пересобирает колонку категорий по {@link #allItems} (счётчики), сохраняя выбор; если выбора
+@@ -821,6 +828,7 @@
+             equipmentKeys.put(item.id(), key);
+             if (matchesTeam(item)) {
+                 counts.merge(key, 1, Integer::sum);
++                if (key.custom() != null) counts.merge(new EquipmentKey(key.mode(), key.type()), 1, Integer::sum);
+             }
+         }
+         CategoryEntry previous = categoryList.getSelectedValue();
+@@ -839,14 +847,33 @@
+                             counts.getOrDefault(new EquipmentKey(mode, type), 0));
+                     categoryModel.addElement(entry);
+                     if (savedKey != null) {
+-                        if (savedKey.mode() == mode && savedKey.type() == type) {
++                        if (savedKey.mode() == mode && savedKey.type() == type && savedKey.custom() == null) {
+                             toSelect = entry;
+                         }
+-                    } else if (previous != null && previous.mode() == mode && previous.type() == type) {
++                    } else if (previous != null && previous.mode() == mode && previous.type() == type && previous.custom() == null) {
+                         toSelect = entry;
+                     }
+                     if (firstNonEmpty == null && entry.count() > 0) {
+                         firstNonEmpty = entry;
++                    }
++                    if (type == SchemaNodeType.CUSTOM) {
++                        java.util.Set<String> labels = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
++                        for (EquipmentKey key : counts.keySet())
++                            if (key.mode() == mode && key.custom() != null) labels.add(key.custom());
++                        for (AdminLibraryClient.ItemDto category : customCategories) {
++                            if (category.deleted() || !(category.teamId() == null || matchesTeam(category))) continue;
++                            String label = category.name();
++                            try { label = new ObjectMapper().readTree(category.payloadJson()).path("name").asText(label); }
++                            catch (Exception ignored) { }
++                            if (label != null && !label.isBlank()) labels.add(label.trim());
++                        }
++                        for (String label : labels) {
++                            CategoryEntry child = new CategoryEntry(null, mode, type,
++                                    counts.getOrDefault(new EquipmentKey(mode, type, label), 0), label);
++                            categoryModel.addElement(child);
++                            if (savedKey != null && savedKey.mode() == mode && label.equals(savedKey.custom())) toSelect = child;
++                            else if (savedKey == null && previous != null && previous.mode() == mode && label.equals(previous.custom())) toSelect = child;
++                        }
+                     }
+                 }
+             }
+@@ -875,7 +902,8 @@
+                 continue;
+             }
+             EquipmentKey key = equipmentKeys.get(item.id());
+-            if (key != null && key.mode() == sel.mode() && key.type() == sel.type()) {
++            if (key != null && key.mode() == sel.mode() && key.type() == sel.type()
++                    && (sel.custom() == null || sel.custom().equals(key.custom()))) {
+                 listModel.addElement(item);
+             }
+         }
+@@ -889,6 +917,7 @@
+         LibraryFormPanel form = typedForms.get("EQUIPMENT");
+         if (sel != null && !sel.isHeader() && form instanceof EquipmentPresetFormPanel eq) {
+             eq.preselect(sel.mode(), sel.type());
++            eq.preselectCustomCategory(sel.custom());
+         }
+     }
+ 
+@@ -912,6 +941,7 @@
+         boolean includeDeleted = includeDeletedBox.isSelected();
+         statusLabel.setText("Загрузка…");
+         new SwingWorker<List<AdminLibraryClient.ItemDto>, Void>() {
++            private List<AdminLibraryClient.ItemDto> loadedCategories = List.of();
+             @Override
+             protected List<AdminLibraryClient.ItemDto> doInBackground() throws Exception {
+                 try {
+@@ -919,13 +949,17 @@
+                 } catch (Exception teamsUnavailable) {
+                     // колонка команд просто останется со старым списком -- записи библиотеки важнее
+                 }
++                if (isEquipmentKind(kind)) loadedCategories = client.list(baseUrl, token, "EQUIPMENT_CUSTOM_CATEGORY", false);
+                 return client.list(baseUrl, token, kind, includeDeleted);
+             }
+ 
+             @Override
+             protected void done() {
+                 try {
+-                    allItems = get();
++                    var loaded = get();
++                    if (!java.util.Objects.equals(kind, kindBox.getSelectedItem())) return;
++                    allItems = loaded;
++                    customCategories = loadedCategories;
+                     boolean equipment = isEquipmentKind(kind);
+                     rebuildTeams();
+                     if (equipment) {
+--- /dev/null
++++ b/src/test/java/com/vjstb/ledscheme/admin/ui/library/CustomCategoriesTest.java
+@@ -0,0 +1,28 @@
++package com.vjstb.ledscheme.admin.ui.library;
++
++import static org.junit.jupiter.api.Assertions.*;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import com.vjstb.ledscheme.model.EquipmentPreset;
++import com.vjstb.ledscheme.model.SchemaMode;
++import com.vjstb.ledscheme.model.SchemaNodeType;
++import org.junit.jupiter.api.Test;
++
++/** A new item inherits its selected custom category; blank category definitions cannot be sent to the server. */
++class CustomCategoriesTest {
++    @Test void newProjectorInheritsCategoryWithoutLosingItsTypeOrPorts() throws Exception {
++        var form = new EquipmentPresetFormPanel(); form.clear();
++        form.preselect(SchemaMode.SIGNAL, SchemaNodeType.CUSTOM); form.preselectCustomCategory("PROJECTORS");
++        var preset = new ObjectMapper().readValue(form.toJson(), EquipmentPreset.class);
++        assertEquals(SchemaMode.SIGNAL, preset.getMode()); assertEquals(SchemaNodeType.CUSTOM, preset.getCategory());
++        assertEquals("PROJECTORS", preset.getCustomCategoryLabel());
++        form.loadFromJson(form.toJson());
++        assertEquals("PROJECTORS", new ObjectMapper().readValue(form.toJson(), EquipmentPreset.class).getCustomCategoryLabel());
++    }
++    @Test void categoryRenameAndWhitespaceHaveOneCanonicalPayload() throws Exception {
++        var form = new EquipmentCustomCategoryFormPanel(); form.clear();
++        assertThrows(IllegalArgumentException.class, form::toJson);
++        form.loadFromJson("{\"name\":\" Проекторы \",\"mode\":\"SIGNAL\"}");
++        assertEquals("Проекторы", form.currentName());
++        assertEquals("Проекторы", new ObjectMapper().readTree(form.toJson()).path("name").asText());
++    }
++}

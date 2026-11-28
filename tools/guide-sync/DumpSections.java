@@ -8,6 +8,7 @@ import java.util.Map;
 /** Выгружает defaultSections руководства и приветствия в JSON {"sections":[{title,bodyHtml}]}. */
 public class DumpSections {
     public static void main(String[] args) throws Exception {
+        if (args.length > 1) com.vjstb.ledscheme.i18n.UiText.initialize(args[1]);
         ObjectMapper m = new ObjectMapper();
         dump(m, Class.forName("com.vjstb.ledscheme.ui.GuideDialog"), new File(args[0], "GUIDE_NEW.json"), false);
         dump(m, Class.forName("com.vjstb.ledscheme.ui.OnboardingDialog"), new File(args[0], "ONBOARDING_NEW.json"), true);

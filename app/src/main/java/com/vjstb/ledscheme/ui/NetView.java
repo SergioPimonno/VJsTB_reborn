@@ -73,6 +73,8 @@ final class NetView {
         default void engineOptions(Component engine, Map<String, Object> options) {
         }
 
+        default void release(Component component) { }
+
         /** Items of a collection a {@code repeat} iterates over ({@code ui.stages}, {@code scene.screens}). */
         List<Map<String, Object>> collection(String name);
 
@@ -116,7 +118,15 @@ final class NetView {
     /** Number of components created; baking tests compare it with the node count. */
     private int built;
     /** Where the subscriptions of the node being built go, so a rebuilt repeat can drop them. */
-    private List<Runnable> scope;
+    private final List<Runnable> rootScope = new ArrayList<>();
+    private List<Runnable> scope = rootScope;
+
+    /** Release bindings of a replaced theme tree, including its repeated children. */
+    void dispose() {
+        rootScope.forEach(Runnable::run);
+        rootScope.clear();
+        shown.clear();
+    }
 
     NetView(NetRuntime runtime, Host host, Map<String, String> palette) {
         this.runtime = runtime;
@@ -209,6 +219,7 @@ final class NetView {
             if (id != null) pin = String.valueOf(id);
         }
         Component c = host.slot(n.text("ref"), "extra".equals(n.text("instance")), pin);
+        if ("extra".equals(n.text("instance"))) scope.add(() -> host.release(c));
         if (c instanceof JComponent j) return j;
         JPanel wrap = new JPanel(new java.awt.BorderLayout());
         wrap.add(c);
@@ -301,7 +312,7 @@ final class NetView {
         };
         fill.run();
         String key = "collection:" + over;
-        pull(key, () -> host.collection(over).stream().map(m -> m.get("id") + "|" + m.get("title")).toList());
+        pull(key, () -> host.collection(over).stream().map(m -> new HashMap<>(m)).toList());
         listen(List.of(key), fill);
         if (outer != null) outer.add(() -> mine.forEach(Runnable::run));
         return p;
@@ -827,6 +838,7 @@ final class NetView {
     /** A native engine as an element: made by the host, re-tuned when the expression behind its screens input changes. */
     private JComponent engine(NetNode n, Map<String, Object> item) {
         Component c = host.engine(n.text("ref"), engineOptions(n, item));
+        scope.add(() -> host.release(c));
         String screens = expr(n, "screens");
         if (screens != null) {
             NetExpr e = NetExpr.parse(screens);

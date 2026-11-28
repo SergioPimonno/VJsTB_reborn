@@ -16,6 +16,10 @@ import java.util.Properties;
  */
 public final class Modules {
 
+    /** Расключение питания и сигнала; скрывает инструменты, но сохраняет данные схем. */
+    public static final String WIRING = "wiring";
+    /** Генерация масок. */
+    public static final String MASKS = "masks";
     /** 3D-сцена: экраны и маски в 3D, камеры, рендер превью (контент — в {@link #CONTENT_PREVIEW}). */
     public static final String SCENE_3D = "scene3d";
     /** Наземный конструктив, изогнутые/напольные экраны, 3D-вид конструктива. */
@@ -48,6 +52,8 @@ public final class Modules {
     /** Необязательные модули в порядке показа (импорт и облако — в базовом комплекте, не выносятся). */
     public static java.util.List<Info> optional() {
         return java.util.List.of(
+                new Info(WIRING, UiText.get("moduleLabels", "module.wiring"), UiText.get("moduleLabels", "module.wiring.tip")),
+                new Info(MASKS, UiText.get("moduleLabels", "module.masks"), UiText.get("moduleLabels", "module.masks.tip")),
                 new Info(SCENE_3D, UiText.get("moduleLabels", "module.scene"), UiText.get("moduleLabels", "module.scene.tip")),
                 new Info(STRUCTURE, UiText.get("moduleLabels", "module.structure"), UiText.get("moduleLabels", "module.structure.tip")),
                 new Info(RECEIVERS, UiText.get("moduleLabels", "module.receivers"), UiText.get("moduleLabels", "module.receivers.tip")),
@@ -59,6 +65,23 @@ public final class Modules {
                 new Info(AGENT_VISUALIZER, UiText.get("moduleLabels", "module.cursors"), UiText.get("moduleLabels", "module.cursors.tip")),
                 new Info(EXTERNAL_API, UiText.get("moduleLabels", "module.api"),
                         UiText.get("moduleLabels", "module.api.tip")));
+    }
+
+    /** Workstation presets change available tools, never server permissions or stored project data. */
+    public static java.util.Map<String, Boolean> profileDefaults(boolean manager) {
+        var flags = new java.util.LinkedHashMap<String, Boolean>();
+        for (Info info : optional()) flags.put(info.id(), !manager || WorkstationProfile.MANAGER.requires(info.id()) || info.id().equals(EXTERNAL_API));
+        return flags;
+    }
+
+    public static WorkstationProfile profile() {
+        if (com.vjstb.ledscheme.ProductIdentity.isInstalledProduct())
+            return com.vjstb.ledscheme.ProductIdentity.isManager() ? WorkstationProfile.MANAGER : WorkstationProfile.ENGINEER;
+        return WorkstationProfile.fromId(props().getProperty("profile"));
+    }
+
+    public static boolean supportsNovaLct() {
+        return profile() != WorkstationProfile.MANAGER && isEnabled(WIRING);
     }
 
     /**
@@ -84,13 +107,19 @@ public final class Modules {
 
     /** То же с путём к своему ffmpeg ({@code null} или пусто — не задавать). */
     public static void save(java.util.Map<String, Boolean> flags, String ffmpegDir) throws IOException {
+        saveProfile(profile(), flags, ffmpegDir);
+    }
+
+    public static void saveProfile(WorkstationProfile profile, java.util.Map<String, Boolean> flags,
+                                   String ffmpegDir) throws IOException {
         Properties p = new Properties();
+        p.setProperty("profile", profile.id());
         p.setProperty("installer.language", installerLanguage());
         if (ffmpegDir != null && !ffmpegDir.isBlank()) {
             p.setProperty(FFMPEG_DIR_KEY, ffmpegDir.trim());
         }
         for (Info i : optional()) {
-            p.setProperty(i.id(), String.valueOf(flags.getOrDefault(i.id(), true)));
+            p.setProperty(i.id(), String.valueOf(profile.offers(i.id()) && (profile.requires(i.id()) || flags.getOrDefault(i.id(), true))));
         }
         File target = new File(AppPaths.appDir(), "modules.properties");
         try {
@@ -141,7 +170,7 @@ public final class Modules {
     /** Включён ли модуль (по умолчанию — да). */
     public static boolean isEnabled(String id) {
         Properties p = props();
-        return !"false".equalsIgnoreCase(p.getProperty(id, "true").trim());
+        return profile().offers(id) && (profile().requires(id) || !"false".equalsIgnoreCase(p.getProperty(id, "true").trim()));
     }
 
     /** Тесты и «Модули…»: перечитать файл при следующем обращении. */

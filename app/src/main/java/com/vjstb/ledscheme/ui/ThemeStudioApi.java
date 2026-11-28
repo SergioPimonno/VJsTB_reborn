@@ -1,5 +1,9 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.theme.schema.ThemeContract;
+
+import com.vjstb.ledscheme.theme.ThemeCodec;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -8,7 +12,6 @@ import com.vjstb.ledscheme.service.Modules;
 import com.vjstb.ledscheme.settings.SettingsManager;
 import com.vjstb.ledscheme.theme.BuiltInThemes;
 import com.vjstb.ledscheme.theme.ThemeLibrary;
-import com.vjstb.ledscheme.theme.ThemeStore;
 import com.vjstb.ledscheme.theme.VisualTheme;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -90,7 +93,7 @@ final class ThemeStudioApi {
     }
 
     private static void limits(ObjectNode n) {
-        n.put("themeBytes", ThemeStore.MAX_BYTES).put("windows", 8).put("buttonsPerWindow", 64).put("instruments", 64)
+        n.put("themeBytes", ThemeCodec.MAX_BYTES).put("windows", 8).put("buttonsPerWindow", 64).put("instruments", 64)
                 .put("controls", 256).put("labelChars", 80).put("elementScale", VisualTheme.ElementPlacement.SCALE)
                 .put("workspaceGrid", VisualTheme.Workspace.GRID_SIZE);
         n.put("idPattern", "[a-z][a-z0-9_-]{0,31}");
@@ -102,11 +105,11 @@ final class ThemeStudioApi {
 
     private static void stages(ArrayNode out) {
         var available = frame == null ? null : frame.designerStages();
-        for (String id : BuiltInThemes.STAGES) {
+        for (String id : ThemeContract.stages()) {
             String nativeId = StageNavigation.nativeId(id);
             var n = out.addObject().put("id", id).put("label", StageSwitcher.displayName(nativeId));
-            n.put("required", BuiltInThemes.SETUP.equals(id));
-            n.put("moduleOn", !"scene3d".equals(id) || Modules.isEnabled(Modules.SCENE_3D));
+            n.put("required", ThemeContract.SETUP.equals(id));
+            n.put("moduleOn", StageSwitcher.moduleEnabled(nativeId));
             if (available != null) n.put("inWindow", available.contains(nativeId));
             n.put("gotoCommand", "stage:" + id);
         }
@@ -129,7 +132,7 @@ final class ThemeStudioApi {
         for (String id : List.of("tree", "inspector", "timeline", "issues"))
             panels.putObject(id).put("shape", "{fold,hide,slide: boolean, start: open|fold|hide|slide}");
         var actions = f.putArray("windowActions");
-        new TreeSet<>(ThemeStore.ACTIONS).forEach(actions::add);
+        new TreeSet<>(ThemeContract.standardActions()).forEach(actions::add);
         f.put("windowActionsNote", "Кнопке палитры (windows[].buttons[].action) и workspace.actions разрешены эти действия; "
                 + "кнопке палитры и cabinetMenu ещё и идентификаторы из раздела commands");
         var cabinet = f.putArray("cabinetMenu");
@@ -152,13 +155,13 @@ final class ThemeStudioApi {
         if (frame == null) {
             out.put("commandsNote", "Главное окно не открыто: показаны только стандартные действия. Идентификаторы "
                     + "window.* и меню появятся при открытом окне");
-            for (String action : new TreeSet<>(ThemeStore.ACTIONS)) list.addObject().put("id", action).put("group", "standard");
-            for (String stage : BuiltInThemes.STAGES) list.addObject().put("id", "stage:" + stage).put("group", "stage");
+            for (String action : new TreeSet<>(ThemeContract.standardActions())) list.addObject().put("id", action).put("group", "standard");
+            for (String stage : ThemeContract.stages()) list.addObject().put("id", "stage:" + stage).put("group", "stage");
             return;
         }
         out.put("commandsNote", "id подходит для windows[].buttons[].action и cabinetMenu; enabled — доступна ли команда прямо "
                 + "сейчас (зависит от выбранного объекта и модулей), на допустимость в теме не влияет");
-        for (String action : new TreeSet<>(ThemeStore.ACTIONS)) list.addObject().put("id", action).put("group", "standard")
+        for (String action : new TreeSet<>(ThemeContract.standardActions())) list.addObject().put("id", action).put("group", "standard")
                 .put("label", action);
         ThemeRadialCommands.catalog(frame, true).forEach((id, entry) -> {
             boolean enabled;
@@ -245,7 +248,7 @@ final class ThemeStudioApi {
             ObjectNode next;
             String origin;
             if (themeText != null) {
-                next = ThemeDraft.initial(ThemeStore.parse(themeText));
+                next = ThemeDraft.initial(ThemeCodec.parse(themeText));
                 origin = null;
             } else if (id == null && ThemeLibrary.selectedId() == null) {
                 next = blank();
@@ -259,7 +262,7 @@ final class ThemeStudioApi {
             }
             if (!next.has("shell"))
                 next.put("shell", settings == null ? "classic" : UiShellKind.byId(settings.activeProfile().getUiShell()).id());
-            ThemeStore.parse(next.toString());
+            ThemeCodec.parse(next.toString());
             draft = next;
             initial = next.deepCopy();
             source = origin;
@@ -277,7 +280,7 @@ final class ThemeStudioApi {
     private static ObjectNode blank() {
         ObjectNode node = ThemeDraft.initial(null);
         node.put("shell", "classic");
-        node.putArray("stages").add(BuiltInThemes.SETUP);
+        node.putArray("stages").add(ThemeContract.SETUP);
         return node;
     }
 
@@ -312,7 +315,7 @@ final class ThemeStudioApi {
             index++;
         }
         try {
-            ThemeStore.parse(next.toString());
+            ThemeCodec.parse(next.toString());
         } catch (IOException ex) {
             throw ApiException.badRequest("Тема после правок некорректна, черновик не изменён: " + ex.getMessage());
         }
@@ -354,7 +357,7 @@ final class ThemeStudioApi {
         requireDraft();
         ObjectNode next = draft.deepCopy();
         var stages = next.putArray("stages");
-        for (String s : BuiltInThemes.STAGES) stages.add(s);
+        for (String s : ThemeContract.stages()) stages.add(s);
         if (!next.equals(draft)) {
             draft = next;
             revision++;
@@ -491,7 +494,7 @@ final class ThemeStudioApi {
 
     private static ObjectNode documentFor(String id, String themeText) {
         try {
-            if (themeText != null) return ThemeDraft.initial(ThemeStore.parse(themeText));
+            if (themeText != null) return ThemeDraft.initial(ThemeCodec.parse(themeText));
             if (id != null) return ThemeDraft.initial(ThemeLibrary.load(id));
         } catch (ThemeLibrary.UnknownEntryException ex) {
             throw ApiException.notFound("Неизвестный ID темы");
@@ -504,7 +507,7 @@ final class ThemeStudioApi {
     private static String nativeStage(String stage) {
         if (stage == null) return null;
         String id = StageNavigation.nativeId(stage);
-        if (id == null) throw ApiException.badRequest("stage: один из " + BuiltInThemes.STAGES);
+        if (id == null) throw ApiException.badRequest("stage: один из " + ThemeContract.stages());
         return id;
     }
 

@@ -1,10 +1,13 @@
 package com.vjstb.ledscheme.api;
 
+import com.vjstb.ledscheme.theme.ThemeLibrary;
+
+import com.vjstb.ledscheme.theme.ThemeCodec;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.store.WorkspaceStore;
-import com.vjstb.ledscheme.theme.ThemeStore;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -55,21 +58,21 @@ class ThemeApiTest {
         JsonNode checked = call(reader, "theme.validate", json(THEME));
         assertEquals("Midnight", checked.path("name").textValue());
         assertEquals(1, checked.path("version").intValue());
-        assertNull(ThemeStore.current());
+        assertNull(ThemeLibrary.current());
 
         assertEquals("missing_scope", assertThrows(ApiException.class,
                 () -> call(reader, "theme.import", json(THEME))).code());
-        assertNull(ThemeStore.current());
+        assertNull(ThemeLibrary.current());
         JsonNode installed = call(writer, "theme.import", json(THEME));
         assertEquals(checked.get("name"), installed.get("name"));
         assertEquals(checked.get("version"), installed.get("version"));
         assertTrue(installed.path("restartRequired").asBoolean());
         assertEquals("missing_scope", assertThrows(ApiException.class,
                 () -> call(reader, "theme.reset", null)).code());
-        assertEquals(ThemeStore.parse(THEME), ThemeStore.current());
+        assertEquals(ThemeCodec.parse(THEME), ThemeLibrary.current());
 
         assertTrue(call(writer, "theme.reset", null).path("restartRequired").asBoolean());
-        assertNull(ThemeStore.current());
+        assertNull(ThemeLibrary.current());
         assertEquals(revision, runtime.revision());
         assertEquals(undoDepth, runtime.model().undoDepth());
     }
@@ -86,7 +89,7 @@ class ThemeApiTest {
             }
         }
         assertEquals(400, assertThrows(ApiException.class, () -> call(writer, "theme.reset", json(THEME))).status());
-        assertEquals(ThemeStore.parse(THEME), ThemeStore.current());
+        assertEquals(ThemeCodec.parse(THEME), ThemeLibrary.current());
     }
 
     @Test void validInputWithAnUnwritableStoreIsAServerError() throws Exception {
@@ -113,7 +116,7 @@ class ThemeApiTest {
             assertEquals(400, assertThrows(ApiException.class, () -> call(writer, "theme.select", invalid)).status());
         }
         assertTrue(call(writer, "theme.select", select.putNull("id")).get("selectedId").isNull());
-        assertNull(ThemeStore.current());
+        assertNull(ThemeLibrary.current());
         call(writer, "theme.reset", null);
         assertEquals(list.get("entries"), call(reader, "theme.list", null).get("entries"));
     }

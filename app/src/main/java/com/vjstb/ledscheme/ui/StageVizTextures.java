@@ -16,15 +16,15 @@ import java.awt.image.BufferedImage;
 
 /**
  * Текстуры экранов для 3D-сцены (этап «3D-сцена»): вид «кабинеты» (сетап: каждый видимый кабинет своим
- * прямоугольником, кабинеты НЕ основного типа экрана отмечены другим цветом и подписью типа) и вид «маска сверху»
+ * фактическим контуром, кабинеты НЕ основного типа экрана отмечены другим цветом и подписью типа) и вид «маска сверху»
  * (та же маска, что в «Генерации масок», {@link PixelGridRenderer}). Обе рисуются сразу в уменьшенном размере —
  * не больше {@code maxSidePx} по длинной стороне: маска экрана может быть в десятки тысяч пикселей, а в сцене
  * нужна только текстура под лимит видеокарты (поэтому маска пишется через {@code scale}, не полной картинкой).
  *
  * <p>Размер плоскости экрана в сцене — {@link ScreenLogic#physicalSizeMm}; текстура «кабинеты» покрывает ровно
  * описанный вокруг видимых кабинетов прямоугольник, маска — номинальную сетку (для экранов с вырезанными
- * ячейками/смещениями это приближение: маска слегка растягивается на плоскость; точная форма — этап изогнутых и
- * нестандартных экранов).
+ * ячейками/смещениями нормализации различаются). StageVizCabinetLayout передаёт отдельные UV для обоих видов;
+ * CabinetMesh сохраняет реальный контур, поворот и изгиб независимо от текстуры.
  */
 public final class StageVizTextures {
 
@@ -76,9 +76,11 @@ public final class StageVizTextures {
                 int cw = Math.max(1, (int) Math.round(r[2] * k));
                 int ch = Math.max(1, (int) Math.round(r[3] * k));
                 g.setColor(other ? typeColor(eff) : ((cab.getRowIndex() + cab.getColIndex()) % 2 == 0 ? MAIN_FILL : MAIN_FILL_ALT));
-                g.fillRect(x0, y0, cw, ch);
+                var shape = cab.getShapeOverride() != null ? cab.getShapeOverride() : eff.getShape();
+                double rotation = SchemeRenderer.effectiveRotationDeg(cab, eff);
+                SchemeRenderer.fillCabinetShape(g, x0, y0, cw, ch, shape, rotation);
                 g.setColor(new Color(255, 255, 255, 60));
-                g.drawRect(x0, y0, cw, ch);
+                SchemeRenderer.outlineCabinetShape(g, x0, y0, cw, ch, shape, rotation);
                 if (other && cw > 36 && ch > 14) {
                     drawCentered(g, eff.getName(), x0, y0, cw, ch);
                 }
@@ -99,18 +101,11 @@ public final class StageVizTextures {
         Graphics2D g = img.createGraphics();
         try {
             g.scale(k, k);
-            PixelGridRenderer.paintMask(g, screen, geo, PixelGridRenderer.GridRenderOptions.defaultForScreen(screen));
+            PixelGridRenderer.paintMaskContent(g, screen, geo, PixelGridRenderer.GridRenderOptions.defaultForScreen(screen));
         } finally {
             g.dispose();
         }
-        // Чёрный фон маски (вырезанные/отсутствующие ячейки) — это НЕ часть маски, а отсутствие контента (запрос
-        // 2026-11-12): он не рисуется и в замечаниях не участвует, поэтому становится прозрачным.
-        int[] px = ((java.awt.image.DataBufferInt) img.getRaster().getDataBuffer()).getData();
-        for (int i = 0; i < px.length; i++) {
-            if ((px[i] & 0xffffff) == 0) {
-                px[i] = 0;
-            }
-        }
+        // Alpha comes from painted coverage, never from RGB: black checker cells are opaque.
         return img;
     }
 

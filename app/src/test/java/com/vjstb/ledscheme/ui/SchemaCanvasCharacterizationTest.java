@@ -137,6 +137,10 @@ class SchemaCanvasCharacterizationTest {
         shots.put("signal-screen-2x", canvas(sc.model(), dir, SchemaMode.SIGNAL, SchemaStylePreset.SCREEN,
                 SchemaRenderMode.MODERN, "e").renderImage(860, 520, false, 2.0));
 
+        if (Boolean.getBoolean("schema.render.capture")) {
+            Path output = Path.of("target", "schema-review"); Files.createDirectories(output);
+            for (var shot : shots.entrySet()) javax.imageio.ImageIO.write(shot.getValue(), "png", output.resolve(shot.getKey()+".png").toFile());
+        }
         Properties expected = baseline();
         if (Boolean.getBoolean("baseline.update") || expected.isEmpty()) {
             Properties fresh = new Properties();

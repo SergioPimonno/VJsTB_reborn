@@ -1,8 +1,9 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.theme.ThemeCodec;
+
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.vjstb.ledscheme.theme.ThemeStore;
 import com.vjstb.ledscheme.theme.ThemeLibrary;
 import com.vjstb.ledscheme.service.Modules;
 import com.vjstb.ledscheme.i18n.UiText;
@@ -29,7 +30,7 @@ class ThemeEditorPanelTest {
         System.setProperty("ave.data", dir.toString());
         try {
             var original = ThemeDraft.initial(null).put("name", "Installed palette");
-            ThemeStore.install(original.toString());
+            ThemeLibrary.install(original.toString());
             FutureTask<Void> task = new FutureTask<>(() -> {
                 SettingsManager manager = new SettingsManager(new SettingsStore(dir.resolve("settings.json").toFile()));
                 manager.setUiShell("guide");
@@ -40,7 +41,7 @@ class ThemeEditorPanelTest {
                             .filter(b -> "openThemeLibrary".equals(b.getName())).findFirst().orElseThrow();
                     assertTrue(library.isEnabled());
                     var draft=ThemeStudioSession.draft(ThemeLibrary.selectedId(),false,manager);
-                    assertEquals("Installed palette",ThemeStore.parse(draft.toString()).name());
+                    assertEquals("Installed palette",ThemeCodec.parse(draft.toString()).name());
                     assertEquals("guide",draft.path("shell").asText());
                 } finally {
                     dialog.dispose();

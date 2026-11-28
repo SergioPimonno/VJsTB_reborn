@@ -18,7 +18,7 @@ public final class ApiCapabilities {
     public static ObjectNode build(ApiRegistry registry, boolean headless) {
         ObjectNode root = ApiJson.MAPPER.createObjectNode();
         ObjectNode app = root.putObject("app");
-        app.put("name", "AVE_ToolBox");
+        app.put("name", com.vjstb.ledscheme.ProductIdentity.name());
         app.put("version", AppInfo.VERSION);
         app.put("headless", headless);
         root.put("apiVersion", HttpApiServer.API_VERSION);

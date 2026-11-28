@@ -1,0 +1,22 @@
+[
+  {
+    "path": "src/main/java/com/vjstb/ledscheme/admin/ui/library/EquipmentCustomCategoryFormPanel.java",
+    "original_sha256": "7d1fbae463f94adb14ddd911b926206ae1306d46b87998f2d1002d2c356d3626",
+    "updated_sha256": "0832a50cbd5975b0dc7921b3f222300cafb1028591eae9f9c58df99e1f76aaba"
+  },
+  {
+    "path": "src/main/java/com/vjstb/ledscheme/admin/ui/library/EquipmentPresetFormPanel.java",
+    "original_sha256": "0f4c505a4189b6e1e374184f2e9853aa74dc150baf906ea5306701aa3f6ea4b1",
+    "updated_sha256": "fdad91ceccbe60d5ad01536b3b8be91fef1d2aab73bc4b6e302433e45097795a"
+  },
+  {
+    "path": "src/main/java/com/vjstb/ledscheme/admin/ui/LibraryBrowserPanel.java",
+    "original_sha256": "a3d03b0ef6818c41ceb06ebf8db68c7a932167dc040ae72cb4601f3d687ad20c",
+    "updated_sha256": "3ad402af00cc5e730850796f68b6a0e59862babce0b889afb48f80a92bb0b9b8"
+  },
+  {
+    "path": "src/test/java/com/vjstb/ledscheme/admin/ui/library/CustomCategoriesTest.java",
+    "original_sha256": null,
+    "updated_sha256": "e92d5639fefb31263175ceb84c4ccf00dc0cf56e2e809db25632aa3c64fff3d6"
+  }
+]

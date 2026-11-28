@@ -1,11 +1,14 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.theme.schema.ThemeContract;
+
+import com.vjstb.ledscheme.theme.ThemeCodec;
+
 import com.fasterxml.jackson.databind.node.*;
 import com.formdev.flatlaf.FlatLaf;
 import com.vjstb.ledscheme.service.Modules;
 import com.vjstb.ledscheme.settings.SettingsManager;
 import com.vjstb.ledscheme.theme.BuiltInThemes;
-import com.vjstb.ledscheme.theme.ThemeStore;
 import java.awt.*;
 import java.awt.event.*;
 import java.io.IOException;
@@ -130,7 +133,7 @@ final class LiveThemeStudio extends JDialog {
         notes.setForeground(messages.isEmpty()?UIManager.getColor("Label.foreground"):new Color(0xED9D29));
         notes.setToolTipText(text);
         notes.getAccessibleContext().setAccessibleName(text);
-        classic.setVisible(draft.path("stages").size() == 1 && BuiltInThemes.SETUP.equals(draft.path("stages").path(0).asText()));
+        classic.setVisible(draft.path("stages").size() == 1 && ThemeContract.SETUP.equals(draft.path("stages").path(0).asText()));
     }
     private List<String> review(ObjectNode state) {
         var issues = ThemeWorkflowReview.notes(state,state.path("workflow").asText("selected"),ThemeWorkflowReview.access(frame,state),
@@ -153,8 +156,8 @@ final class LiveThemeStudio extends JDialog {
         var choices=new java.util.LinkedHashMap<String,JCheckBox>();
         var selectedStages = new java.util.HashSet<String>();
         if (draft.has("stages")) draft.path("stages").forEach(n -> selectedStages.add(n.asText()));
-        else selectedStages.addAll(BuiltInThemes.STAGES);
-        selectedStages.add(BuiltInThemes.SETUP);
+        else selectedStages.addAll(ThemeContract.stages());
+        selectedStages.add(ThemeContract.SETUP);
         JTextArea report=new JTextArea(7,43);
         report.setEditable(false); report.setLineWrap(true); report.setWrapStyleWord(true);
         report.setFont(new JLabel().getFont());
@@ -162,7 +165,7 @@ final class LiveThemeStudio extends JDialog {
             String profile=workflows.get(purpose.getSelectedIndex());
             if (profile.equals("selected")) next.remove("workflow"); else next.put("workflow",profile);
             ArrayNode list=next.putArray("stages");
-            for(String key:BuiltInThemes.STAGES){
+            for(String key:ThemeContract.stages()){
                 JCheckBox choice=choices.get(key);
                 if(choice==null ? selectedStages.contains(key) : choice.isSelected()) list.add(key);
             }
@@ -170,9 +173,9 @@ final class LiveThemeStudio extends JDialog {
             report.setText((lines.isEmpty()?t("reviewOk"):String.join("\n",lines))+"\n\n"+t("optional."+profile));
             report.setCaretPosition(0);
         };
-        for (String key : BuiltInThemes.STAGES) {
-            if (key.equals("scene3d") && !Modules.isEnabled(Modules.SCENE_3D)) continue;
-            boolean mandatory = BuiltInThemes.SETUP.equals(key);
+        for (String key : ThemeContract.stages()) {
+            if (!StageSwitcher.moduleEnabled(StageNavigation.nativeId(key))) continue;
+            boolean mandatory = ThemeContract.SETUP.equals(key);
             JCheckBox box = new JCheckBox(mandatory ? t("setupRequired") : stageName(key), selectedStages.contains(key));
             if (mandatory) box.setEnabled(false);
             choices.put(key,box); checklist.add(box);
@@ -190,7 +193,7 @@ final class LiveThemeStudio extends JDialog {
     }
     private void refreshDraft() {
         try {
-            StartupTheme.preview(ThemeStore.parse(draft.toString()));
+            StartupTheme.preview(ThemeCodec.parse(draft.toString()));
             frame.studioStagesChanged();
             ThemeControls.previewFaces(frame.getContentPane(),StartupTheme.active().controls());
             frame.validate();
@@ -469,7 +472,7 @@ final class LiveThemeStudio extends JDialog {
     private void radial() {
         inspected = null;
         showInspector(t("radial"), ThemeStudioTools.radial(frame,draft,before -> {
-            try { StartupTheme.preview(ThemeStore.parse(draft.toString())); track(before); }
+            try { StartupTheme.preview(ThemeCodec.parse(draft.toString())); track(before); }
             catch (IOException e) { draft.removeAll(); draft.setAll(before); error(e); }
         }));
     }
@@ -497,7 +500,7 @@ final class LiveThemeStudio extends JDialog {
                 boolean found=false;
                 for (var node:menu) if (stageId.equals(node.asText())) found=true;
                 if (!found) menu.add(stageId);
-                try {StartupTheme.preview(ThemeStore.parse(draft.toString()));track(before);radial();}
+                try {StartupTheme.preview(ThemeCodec.parse(draft.toString()));track(before);radial();}
                 catch(IOException e){draft.removeAll();draft.setAll(before);error(e);}
             });
             actions.add(sector);
@@ -567,7 +570,7 @@ final class LiveThemeStudio extends JDialog {
         form.add(btn("applyLayout",()->{
             var nav=draft.withObject("/navigation");
             nav.put("position",edges.get(positions.getSelectedIndex()));
-            if (!nav.has("order")) {ArrayNode order=nav.putArray("order"); BuiltInThemes.STAGES.forEach(order::add);}
+            if (!nav.has("order")) {ArrayNode order=nav.putArray("order"); ThemeContract.stages().forEach(order::add);}
             finish("draft.json",ThemeStudioSession.SWITCH_BASE);
         }));
         showInspector(t("navigationEdge"),form);
@@ -607,7 +610,7 @@ final class LiveThemeStudio extends JDialog {
             ObjectNode before=draft.deepCopy();
             var controls=draft.withObject("/controls");
             if (candidate.isEmpty()) controls.remove(key); else controls.set(key,candidate);
-            try { StartupTheme.preview(ThemeStore.parse(draft.toString())); }
+            try { StartupTheme.preview(ThemeCodec.parse(draft.toString())); }
             catch(IOException ex){draft.removeAll();draft.setAll(before);error(ex);return;}
             redraw.restart();
             track(before);
@@ -691,7 +694,7 @@ final class LiveThemeStudio extends JDialog {
     }
     private void previewStyle(){
         try{
-            StartupTheme.preview(ThemeStore.parse(draft.toString()));
+            StartupTheme.preview(ThemeCodec.parse(draft.toString()));
             var laf=StartupTheme.base(LafStyle.byId(settings.activeProfile().getLafStyle()).createLaf());
             if(laf instanceof FlatLaf flat) StartupTheme.configure(flat);
             UIManager.setLookAndFeel(laf);
@@ -711,14 +714,14 @@ final class LiveThemeStudio extends JDialog {
         if(Files.exists(target) && JOptionPane.showConfirmDialog(this,
                 com.vjstb.ledscheme.i18n.UiText.get("themeEditor","overwrite",target.getFileName()),
                 getTitle(),JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION) return;
-        try { String json=draft.toPrettyString(); ThemeStore.parse(json); Files.writeString(target,json); }
+        try { String json=draft.toPrettyString(); ThemeCodec.parse(json); Files.writeString(target,json); }
         catch(IOException ex) { error(ex); }
     }
     private boolean finish(String file,int status) {
         try {
             draft.put("name",name.getText().trim());
             String json=draft.toPrettyString();
-            ThemeStore.parse(json);
+            ThemeCodec.parse(json);
             Files.writeString(session.resolve(file),json);
             System.exit(status);
             return true;

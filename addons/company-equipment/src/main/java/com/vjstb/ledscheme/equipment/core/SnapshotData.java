@@ -111,6 +111,7 @@ final class SnapshotData {
         Map<String, Object> result = new LinkedHashMap<>(snapshot);
         result.put("itemCount", items(snapshot).size());
         result.remove("items");
+        if(isCatalogue(snapshot))result.put("reportedWarehouses", items(snapshot).stream().map(i->value(i.get("reportedWarehouse"))).filter(v->!v.isBlank()).distinct().sorted().toList());
         return copy(result);
     }
 

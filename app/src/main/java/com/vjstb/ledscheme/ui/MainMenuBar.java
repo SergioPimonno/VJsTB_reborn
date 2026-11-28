@@ -101,7 +101,7 @@ public class MainMenuBar extends JMenuBar {
         JMenuItem cabinetConfig = new JMenuItem(UiText.get("mainMenus", "receiverConfig"));
         cabinetConfig.setToolTipText(UiText.get("mainMenus", "receiverConfig.tip"));
         cabinetConfig.addActionListener(e -> CabinetConfigPickerDialog.show(owner, model, settings));
-        menu.add(cabinetConfig);
+        if (Modules.isEnabled(Modules.RECEIVERS)) menu.add(cabinetConfig);
 
         menu.addSeparator();
         JMenuItem account = new JMenuItem(UiText.get("mainMenus", "account"));
@@ -131,7 +131,7 @@ public class MainMenuBar extends JMenuBar {
         JMenuItem novaLctControllerExport = new JMenuItem(UiText.get("mainMenus", "nova"));
         novaLctControllerExport.addActionListener(e ->
                 com.vjstb.ledscheme.ui.NovaLctControllerExportDialog.showExportFlow(owner, model, settings));
-        menu.add(novaLctControllerExport);
+        if (Modules.supportsNovaLct()) menu.add(novaLctControllerExport);
 
         JMenuItem videoTiming = new JMenuItem(UiText.get("mainMenus", "timing"));
         videoTiming.setToolTipText(UiText.get("mainMenus", "timing.tip"));
@@ -144,6 +144,7 @@ public class MainMenuBar extends JMenuBar {
         vehicleCalc.addActionListener(e -> new VehicleCalculatorDialog(owner, model, settings).setVisible(true));
         if (com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.VEHICLE)) {
             menu.add(vehicleCalc);
+            themeActions.put("vehicle", vehicleCalc);
         }
 
         JMenuItem planner = new JMenuItem(UiText.get("mainMenus", "planner"));
@@ -323,7 +324,8 @@ public class MainMenuBar extends JMenuBar {
 
         JMenuItem about = new JMenuItem(UiText.get("mainMenus", "versionInfo"));
         about.addActionListener(e -> JOptionPane.showMessageDialog(owner,
-                UiText.get("mainMenus", "version.body", AppInfo.VERSION, AppInfo.AUTHOR),
+                UiText.get("mainMenus", com.vjstb.ledscheme.ProductIdentity.isManager() ? "version.manager.body" : "version.body",
+                        AppInfo.VERSION, AppInfo.AUTHOR, com.vjstb.ledscheme.ProductIdentity.name()),
                 UiText.get("mainMenus", "about"), JOptionPane.INFORMATION_MESSAGE));
         menu.add(about);
         themeActions.put("about", about);

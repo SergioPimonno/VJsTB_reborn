@@ -38,7 +38,7 @@ import javax.swing.ListSelectionModel;
 public class GuideDialog extends JDialog {
 
     private static final List<String> TOPICS = List.of(
-            "components", "agentApi", "agentCursors", "appearance", "chains", "controllers", "networks",
+            "components", "saving", "equipmentChecklist", "agentApi", "agentCursors", "appearance", "chains", "controllers", "networks",
             "radialMenu", "screenGroups", "diagram", "graphml", "diagramPorts", "portWiring", "cards",
             "libraries", "load", "receivers", "novaLct", "rigging", "masks", "documentation",
             "transport", "planner", "projection", "scene3d", "content", "cloud", "preferences", "ground");

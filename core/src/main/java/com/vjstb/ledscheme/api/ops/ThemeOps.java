@@ -1,11 +1,12 @@
 package com.vjstb.ledscheme.api.ops;
 
+import com.vjstb.ledscheme.theme.ThemeCodec;
+
 import com.vjstb.ledscheme.api.ApiException;
 import com.vjstb.ledscheme.api.ApiJson;
 import com.vjstb.ledscheme.api.ApiOperation;
 import com.vjstb.ledscheme.api.ApiRegistry;
 import com.vjstb.ledscheme.api.ApiScope;
-import com.vjstb.ledscheme.theme.ThemeStore;
 import com.vjstb.ledscheme.theme.ThemeLibrary;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -174,7 +175,7 @@ public final class ThemeOps {
                     // The store reports both format and persistence failures as IOException.
                     // Validate first so only invalid input becomes a client error.
                     parse(json);
-                    VisualTheme theme = ThemeStore.install(json);
+                    VisualTheme theme = ThemeLibrary.install(json);
                     return Map.of("name", theme.name(), "version", theme.version(), "restartRequired", true);
                 }));
         registry.register(ApiOperation.op("theme.reset", ApiScope.WRITE)
@@ -183,14 +184,14 @@ public final class ThemeOps {
                         + "запуске приложения. Возвращает restartRequired=true. Отмена сцены на тему не действует.")
                 .ownUndo()
                 .handler((ctx, params) -> {
-                    ThemeStore.reset();
+                    ThemeLibrary.select(null);
                     return Map.of("restartRequired", true);
                 }));
     }
 
     private static VisualTheme parse(String json) {
         try {
-            return ThemeStore.parse(json);
+            return ThemeCodec.parse(json);
         } catch (IOException e) {
             throw ApiException.badRequest("Некорректная тема: " + e.getMessage());
         }

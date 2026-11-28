@@ -69,6 +69,13 @@ public class Structure3DDialog extends JDialog {
     /** {@code settings} — для переназначаемых горячих клавиш окна (Персонализация → «Горячие клавиши»); {@code null} —
      *  значения по умолчанию. */
     public Structure3DDialog(Window owner, AppModel model, com.vjstb.ledscheme.settings.SettingsManager settings) {
+        this(owner, model, settings, null);
+    }
+
+    /** Reuses the setup screen editor while keeping the structure view open. */
+    public Structure3DDialog(Window owner, AppModel model,
+            com.vjstb.ledscheme.settings.SettingsManager settings,
+            java.util.function.Consumer<com.vjstb.ledscheme.model.Screen> editScreen) {
         super(owner, libraryText("3dGroundSupportPreview"), ModalityType.MODELESS);
         this.model = model;
         this.settings = settings;
@@ -100,6 +107,18 @@ public class Structure3DDialog extends JDialog {
         viewRow.add(viewButton(panel, structureText("view.side"), 90, 0));
         viewRow.add(viewButton(panel, structureText("view.rear"), 180, 0));
         viewRow.add(viewButton(panel, structureText("view.top"), 0, 89));
+        if (editScreen != null) {
+            JButton screenEditor = new JButton(structureText("screen.edit"));
+            screenEditor.setName("structureScreenEditor");
+            screenEditor.addActionListener(e -> {
+                if (model.getCurrentScreen() != null) editScreen.accept(model.getCurrentScreen());
+            });
+            viewRow.add(screenEditor);
+        }
+
+        JButton geometryEditor=new JButton(com.vjstb.ledscheme.i18n.UiText.get("prerig","path.edit"));
+        geometryEditor.addActionListener(e->Prerig3DPanel.showDialog(this,model));
+        viewRow.add(geometryEditor);
 
         // Легенда цветов индикатора осей в углу вида (Structure3DPanel.drawAxisGizmo) --
         // обычным Swing-текстом, не GL-шрифтом (в этом проекте GL-текст нигде не рендерится,

@@ -36,6 +36,18 @@ public enum OutputPart {
         this.defaultOn = defaultOn;
     }
 
+    public boolean available() {
+        String module = switch (this) {
+            case POWER, SIGNAL -> com.vjstb.ledscheme.service.Modules.WIRING;
+            case MASKS, RESOLUME, AFTER_EFFECTS -> com.vjstb.ledscheme.service.Modules.MASKS;
+            case TRANSPORT -> com.vjstb.ledscheme.service.Modules.VEHICLE;
+            case CONTROL_ROOM -> com.vjstb.ledscheme.service.Modules.PLANNER;
+            case CONNECTION_MAP -> com.vjstb.ledscheme.service.Modules.RECEIVERS;
+            default -> null;
+        };
+        return module == null || com.vjstb.ledscheme.service.Modules.isEnabled(module);
+    }
+
     public String label() {
         return UiText.get("stageOutput", labelKey);
     }

@@ -184,7 +184,7 @@ final class ThemeBrowser extends JDialog {
             action("extract",() -> {
                 String name=JOptionPane.showInputDialog(this,t("styleName"),item.name());
                 if (name==null || name.isBlank()) return;
-                String id=ThemeStyles.save(name,ThemeStore.parse(doc.toString()));
+                String id=ThemeStyles.save(name,ThemeCodec.parse(doc.toString()));
                 tabs.setSelectedIndex(1); reload(id);
             },true);
         }

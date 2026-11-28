@@ -62,7 +62,7 @@ final class CatalogData {
                     || !array(item.get("stocks"), "stocks").isEmpty())
                 fail("invalid_catalogue", tr("catalog.unverifiedRow"));
             Map<String, Object> input = map("sourceRow", row, "article", item.get("code"), "name", item.get("name"),
-                    "path", item.get("groupPath"));
+                    "path", item.get("groupPath"), "reportedWarehouse", item.get("reportedWarehouse"));
             input.putAll(object(item.get("reportedQuantities"), "reportedQuantities"));
             inputRows.add(input);
         }
@@ -112,6 +112,7 @@ final class CatalogData {
             items.add(map("itemId", rowId(source, number), "identityKind", "file_row", "characteristicId", null,
                     "code", article, "name", name, "variantName", null, "unit", null, "active", null,
                     "sourceRow", number, "sourceName", source.get("name"), "sourceSheet", source.get("sheet"),
+                    "reportedWarehouse", sourceText(row.get("reportedWarehouse"), number, "catalog.nameField"),
                     "groupPath", groupPath, "reportedQuantities", quantities, "stocks", List.of(), "issues", issues));
         }
         for (Map<String, Object> item : items) {

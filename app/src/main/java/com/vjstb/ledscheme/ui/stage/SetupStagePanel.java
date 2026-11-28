@@ -1830,7 +1830,11 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
 
         JPanel canvasArea = new JPanel(new BorderLayout());
         canvasArea.add(stats, BorderLayout.NORTH);
-        canvasArea.add(prerigCanvasHost, BorderLayout.CENTER);
+        javax.swing.JTabbedPane prerigViews = new javax.swing.JTabbedPane();
+        prerigViews.setName("prerigViews");
+        prerigViews.addTab(UiText.get("prerig","view.2d"),prerigCanvasHost);
+        prerigViews.addTab(UiText.get("prerig","view.3d"),new com.vjstb.ledscheme.ui.Prerig3DPanel(model));
+        canvasArea.add(prerigViews, BorderLayout.CENTER);
         // BoxLayout (не FlowLayout) — каждый компонент на СВОЕЙ строке. FlowLayout
         // раньше ставил чекбокс и кнопку в один ряд, но при недостаточной ширине
         // панели переносил кнопку на вторую строку ТОЛЬКО визуально: FlowLayout#
@@ -1860,6 +1864,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         }
         canvasFooter.add(selectionToolbar);
         canvasArea.add(canvasFooter, BorderLayout.SOUTH);
+        prerigViews.addChangeListener(e -> canvasFooter.setVisible(prerigViews.getSelectedIndex()==0));
 
         showCabinetsCheck.addActionListener(e -> {
             boolean detail = showCabinetsCheck.isSelected();
@@ -2012,7 +2017,8 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                 structure3DDialog.dispose();
                 return;
             }
-            structure3DDialog = new com.vjstb.ledscheme.ui.Structure3DDialog(topWindow(), model, settings);
+            structure3DDialog = new com.vjstb.ledscheme.ui.Structure3DDialog(topWindow(), model, settings,
+                    screen -> showScreenParamsDialog(structure3DDialog, screen));
             // Сброс текста кнопки, если окно закрыли крестиком, а не этой же кнопкой --
             // иначе кнопка молча осталась бы говорить «Скрыть 3D» для уже закрытого окна.
             structure3DDialog.addWindowListener(new java.awt.event.WindowAdapter() {
@@ -2024,7 +2030,8 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             structure3DDialog.setVisible(true);
             toggle3DBtn.setText(UiText.get("stageSetup", "structure.hide3d"));
         });
-        structureFieldsPanel.add(toggle3DBtn);
+        // Screen geometry is editable for every mount type, including manually positioned supports.
+        canvasFooter.add(toggle3DBtn);
         groupSpecBtn.setToolTipText(UiText.get("stageSetup", "structure.groupTip"));
         groupSpecBtn.setVisible(false); // покажется, когда у выбранного экрана есть группа с конструктивом
         groupSpecBtn.addActionListener(e -> buildGroupStructureSpec());
@@ -2328,6 +2335,18 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         dockZoneIndicator.setVisible(hot);
     }
 
+    /** Manager navigation opens the existing calculator, preserving its model and undo path. */
+    public void openManagerInspector(String mode) {
+        if (!java.util.Set.of("screen", "rigging", "structure", "floor").contains(mode))
+            throw new IllegalArgumentException(mode);
+        String prerequisite = inspectorPrerequisite(mode);
+        if (prerequisite != null) {
+            JOptionPane.showMessageDialog(this, UiText.get("themeStudio", prerequisite));
+            return;
+        }
+        showInspector(mode);
+    }
+
     JPanel cardFor(String level) {
         if ("screen".equals(level)) {
             return screenCard;
@@ -2606,6 +2625,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         com.vjstb.ledscheme.service.TrussCalc.Result trussGeom = com.vjstb.ledscheme.service.TrussCalc.compute(
                 preview, model.typeOf(scr), model.getWorkspace());
         StringBuilder loadMsg = new StringBuilder();
+        for(String warning:result.warnings())loadMsg.append(warning).append("\n\n");
         loadMsg.append(String.format(UiText.get("stageSetup", "rigging.result.points"), suggested));
         loadMsg.append(String.format(UiText.get("stageSetup", "rigging.result.truss"),
                 trussGeom.targetLengthMm(), trussGeom.leftOffsetMm(), trussGeom.rightOffsetMm()));
@@ -4052,9 +4072,9 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     }
 
     /** «(Base: 96, Heavy: 32)» — по одному типу на позицию, нулевые (их и не должно
-     *  быть в карте) не выводятся; для одного типа или пустой сцены — ничего. */
+     *  быть в карте) не выводятся; для пустой сцены — ничего. */
     private static String cabinetBreakdownSuffix(SceneStats s) {
-        if (s.cabinetCountByType().size() < 2) {
+        if (s.cabinetCountByType().isEmpty()) {
             return "";
         }
         StringBuilder sb = new StringBuilder(" (");

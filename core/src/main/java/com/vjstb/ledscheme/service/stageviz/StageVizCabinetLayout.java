@@ -5,6 +5,7 @@ import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.model.Workspace;
 import com.vjstb.ledscheme.service.ScreenLogic;
+import com.vjstb.ledscheme.service.StructureCurveMath;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,7 +28,7 @@ public final class StageVizCabinetLayout {
     /** Один кабинет-коробка. */
     public record Box(double xMm, double yMm, double wMm, double hMm, double depthMm,
                       double cabU0, double cabV0, double cabU1, double cabV1,
-                      double maskU0, double maskV0, double maskU1, double maskV1) {
+                      double maskU0, double maskV0, double maskU1, double maskV1, CabinetMesh mesh) {
     }
 
     /**
@@ -88,6 +89,8 @@ public final class StageVizCabinetLayout {
         double w = maxX - minX;
         double h = maxY - minY;
         List<Box> boxes = new ArrayList<>(visible.size());
+        var columns = com.vjstb.ledscheme.service.ScreenGeometryLayout.poses(screen, defaultType, workspace);
+        var physicalColumns = screen.getScreenPath() != null ? com.vjstb.ledscheme.service.ScreenGeometryLayout.columns(screen,defaultType,workspace) : null;
         double maxDepth = 0;
         for (int i = 0; i < visible.size(); i++) {
             double[] r = rects.get(i);
@@ -95,9 +98,22 @@ public final class StageVizCabinetLayout {
             maxDepth = Math.max(maxDepth, depths.get(i));
             double x = r[0] - minX;
             double y = r[1] - minY;
+            CabinetType effective = ScreenLogic.effectiveType(cab, defaultType, workspace);
+            var shape = cab.getShapeOverride() != null ? cab.getShapeOverride() : effective.getShape();
+            double rotation = cab.getRotationOverride() != null ? cab.getRotationOverride() : effective.getRotationDeg();
+            double cx = x + r[2] / 2, cz = 0, yaw = 0;
+            if ((screen.getScreenPath() != null || screen.getStructureCurveType().isCurved()) && cab.getColIndex() >= 0 && cab.getColIndex() < columns.size()) {
+                var col = columns.get(cab.getColIndex());
+                double flatCenter = physicalColumns != null ? physicalColumns.flatCenters().get(cab.getColIndex()) : (cab.getColIndex()+0.5)*defaultType.getWidthMm();
+                var center = col.at(r[0] + r[2] / 2 - flatCenter);
+                cx = center.x() - minX;
+                cz = center.z();
+                yaw = col.yawDeg();
+            }
+            CabinetMesh mesh = CabinetMesh.of(shape, rotation, x, y, r[2], r[3], depths.get(i), cx, cz, yaw);
             boxes.add(new Box(x, y, r[2], r[3], depths.get(i),
                     x / w, y / h, (x + r[2]) / w, (y + r[3]) / h,
-                    r[0] / gridW, r[1] / gridH, (r[0] + r[2]) / gridW, (r[1] + r[3]) / gridH));
+                    r[0] / gridW, r[1] / gridH, (r[0] + r[2]) / gridW, (r[1] + r[3]) / gridH, mesh));
         }
         return new Layout(boxes, w, h, new double[]{-minX, -minY, gridW, gridH}, List.of(), maxDepth);
     }

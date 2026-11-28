@@ -52,6 +52,32 @@ class StageVizTexturesTest {
     }
 
     @Test
+    void liveTextureReadsTheClockAgainWithoutRebuildingTheScene(@TempDir Path dir) {
+        double[] requested = {-1}, clock = {0};
+        AppModel model = new AppModel(new WorkspaceStore(dir.resolve("workspace.json").toFile())) {
+            @Override public BufferedImage contentFrame(Screen screen, double timeSec, double scale) {
+                requested[0] = timeSec;
+                return new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
+            }
+        };
+        CabinetType type = new CabinetType();
+        type.setWidthMm(500); type.setHeightMm(500); type.setResolutionWidth(128); type.setResolutionHeight(128);
+        model.addCabinetType(type);
+        model.selectProject(model.addProject("P")); model.selectScene(model.addScene("S"));
+        Screen screen = model.addScreen("Screen", type.getId(), 1, 1, 0, 0);
+        StageVizLayout layout = model.addStageVizLayout("Preview"); layout.setContentMode(true);
+        layout.getPlacements().add(new StageVizPlacement(screen.getId(), 0, 0, 0, 0));
+        var items = StageVizSceneItems.build(model, model.getCurrentScene(), layout, () -> clock[0], 128, 128);
+        assertEquals(1, items.size());
+        items.get(0).maskTexture.get(); assertEquals(0, requested[0]);
+        clock[0] = 1.25;
+        items.get(0).maskTexture.get(); assertEquals(1.25, requested[0]);
+        var exported = StageVizSceneItems.build(model,model.getCurrentScene(),layout,2.5,128,128);
+        clock[0] = 9;
+        exported.get(0).maskTexture.get(); assertEquals(2.5, requested[0]);
+    }
+
+    @Test
     void cabinetTextureKeepsAspectAndRespectsSideLimit(@TempDir Path dir) {
         Fixture f = new Fixture(dir);
         Screen s = f.model.addScreen("Wide", f.type.getId(), 2, 8, 0, 0); // 4000 × 1000 мм
@@ -93,6 +119,50 @@ class StageVizTexturesTest {
         BufferedImage m = StageVizTextures.mask(s, f.type, f.model.getWorkspace(), 256);
         assertEquals(0, m.getRGB(200, 10) >>> 24, "вырезанная ячейка — нет контента, прозрачно (фантом маски)");
         assertEquals(255, m.getRGB(10, 10) >>> 24, "кабинет с контентом непрозрачен");
+    }
+
+    /** Black is a valid mask colour, not a transparency key (camera artefact, 2026-11-28). */
+    @Test
+    void blackAndWhiteMaskKeepsOpaqueCellsAndTransparentHolesAtEveryTextureScale(@TempDir Path dir) {
+        Fixture f = new Fixture(dir);
+        Screen screen = f.model.addScreen("BW", f.type.getId(), 2, 4, 0, 0);
+        screen.setBackground(com.vjstb.ledscheme.model.MaskColorPreset.CUSTOM);
+        screen.setMaskColorA(0xffffff);
+        screen.setMaskColorB(0x000000);
+        screen.getCabinets().stream().filter(c -> c.getRowIndex() == 0 && c.getColIndex() == 2)
+                .findFirst().orElseThrow().setHidden(true);
+        for (int limit : new int[]{512, 256, 128}) {
+            BufferedImage image = StageVizTextures.mask(screen, f.type, f.model.getWorkspace(), limit);
+            double scale = limit / 512.0;
+            int y = (int) (50 * scale);
+            assertEquals(0xff000000, image.getRGB((int) (180 * scale), y),
+                    "black cell must remain opaque at " + limit);
+            assertEquals(0xffffffff, image.getRGB((int) (50 * scale), y),
+                    "white cell must remain opaque at " + limit);
+            assertEquals(0, image.getRGB((int) (310 * scale), y) >>> 24,
+                    "missing cell must remain transparent at " + limit);
+        }
+        BufferedImage export = PixelGridRenderer.renderMask(screen, f.type, f.model.getWorkspace(),
+                PixelGridRenderer.GridRenderOptions.defaultForScreen(screen));
+        assertEquals(0xff000000, export.getRGB(310, 50), "2D export still has an opaque black background");
+    }
+
+    @Test
+    void everyPresetKeepsCellColoursOpaqueAfterGpuSizeReduction(@TempDir Path dir) {
+        Fixture f = new Fixture(dir);
+        Screen screen = f.model.addScreen("Colours", f.type.getId(), 2, 4, 0, 0);
+        for (var preset : com.vjstb.ledscheme.model.MaskColorPreset.values()) {
+            screen.setBackground(preset);
+            screen.setMaskColorA(0x000000);
+            screen.setMaskColorB(0xffffff);
+            BufferedImage texture = StageVizTextures.mask(screen, f.type, f.model.getWorkspace(), 512);
+            BufferedImage fitted = StageViz3DPanel.fit(texture, 128);
+            for (int col = 0; col < 2; col++) {
+                int x = (col * 128 + 60) / 4, y = 50 / 4;
+                assertEquals(screen.maskColor(col).getRGB(), fitted.getRGB(x, y),
+                        "opaque cell colour after filtering: " + preset.name() + ", column " + col);
+            }
+        }
     }
 
     @Test

@@ -1822,7 +1822,9 @@ public final class SchemeRenderer {
                     }
                     java.awt.Rectangle r = cabinetScreenRect(cab, type, cellW, cellH, gx, gy, model.getWorkspace());
                     clipped.setColor(Palette.CELL_BG);
-                    clipped.fillRect(r.x, r.y, r.width, r.height);
+                    CabinetType fillType = ScreenLogic.effectiveType(cab, type, model.getWorkspace());
+                    fillCabinetShape(clipped, r.x, r.y, r.width, r.height,
+                            cab.getShapeOverride() != null ? cab.getShapeOverride() : fillType.getShape(), effectiveRotationDeg(cab, fillType));
                 }
                 if (tintByType) {
                     // заливка цветом типа ПОД линиями сетки (тот же стабильный цвет по id типа,
@@ -1838,7 +1840,9 @@ public final class SchemeRenderer {
                         Color base = Palette.stableColorFor(eff.getId());
                         clipped.setColor(new Color(base.getRed(), base.getGreen(), base.getBlue(), TINT_ALPHA));
                         java.awt.Rectangle r = cabinetScreenRect(cab, type, cellW, cellH, gx, gy, model.getWorkspace());
-                        clipped.fillRect(r.x, r.y, r.width, r.height);
+                        CabinetType fillType = ScreenLogic.effectiveType(cab, type, model.getWorkspace());
+                    fillCabinetShape(clipped, r.x, r.y, r.width, r.height,
+                            cab.getShapeOverride() != null ? cab.getShapeOverride() : fillType.getShape(), effectiveRotationDeg(cab, fillType));
                     }
                 }
                 paintScheme(clipped, scr, type, false, cellW, cellH, gx, gy, model.getWorkspace(),

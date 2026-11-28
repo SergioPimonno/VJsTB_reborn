@@ -15,9 +15,9 @@ import com.vjstb.ledscheme.service.StructureCurveMath;
  *
  * <p>JSlider целочисленный, поэтому каждый ползунок — номер шага («тик»):
  * <ul>
- *   <li>радиус — 2,5…30 м с шагом 0,5 м (тик 0 = 2,5 м); значение экрана вне диапазона
+ *   <li>радиус — 2,5…30 м с шагом 1 мм (тик 0 = 2,5 м); значение экрана вне диапазона
  *       показывается подписью как есть, ползунок встаёт на ближайший край;</li>
- *   <li>зазор — 0…5 м с шагом 500 мм; у изогнутого экрана минимум 500 мм (тик 1, правило
+ *   <li>зазор — 0…5 м с шагом 1 мм; у изогнутого экрана минимум 500 мм (тик 500, правило
  *       пользователя {@link StructureCurveMath#MIN_TOWER_GAP_MM}), у прямого 0 = башни вплотную
  *       стеной (прежнее поведение);</li>
  *   <li>число башен — 0 = авто, максимум — вдвое больше авто-подбора, но не меньше
@@ -28,8 +28,8 @@ public final class StructureSliderMath {
 
     public static final double RADIUS_MIN_MM = 2_500;
     public static final double RADIUS_MAX_MM = 30_000;
-    public static final double RADIUS_STEP_MM = 500;
-    public static final double GAP_STEP_MM = 500;
+    public static final double RADIUS_STEP_MM = 1;
+    public static final double GAP_STEP_MM = 1;
     public static final double GAP_MAX_MM = 5_000;
     /** Нижняя граница максимума ползунка числа башен — чтобы у короткого экрана было куда
      *  двигать (авто = 1–3 башни). */
@@ -57,11 +57,49 @@ public final class StructureSliderMath {
         return RADIUS_MIN_MM + Math.max(0, Math.min(radiusTickCount(), tick)) * RADIUS_STEP_MM;
     }
 
+    /** Snap a requested radius. Angle is authoritative when both increments are enabled.
+     *  A nonpositive increment disables it. NaN means no grid point fits the slider range. */
+    static double snapCurveRadius(double radiusMm, double cabinetWidthMm, double radiusStepMm,
+                                  double angleStepDeg) {
+        return curveGrid(radiusMm, cabinetWidthMm, radiusStepMm, angleStepDeg, 0);
+    }
+
+    /** Move by wheel notches to the next feasible grid point; positive notches increase radius.
+     *  Keep the calculated radius as a double: rounding to a slider tick would violate the angle grid. */
+    static double stepCurveRadius(double radiusMm, double cabinetWidthMm, double radiusStepMm,
+                                  double angleStepDeg, int notches) {
+        if (notches == 0) return radiusMm;
+        return curveGrid(radiusMm, cabinetWidthMm, radiusStepMm, angleStepDeg, notches);
+    }
+
+    private static double curveGrid(double radius, double width, double radiusStep, double angleStep,
+                                    int notches) {
+        boolean angle = angleStep > 0;
+        double step = angle ? angleStep : radiusStep > 0 ? radiusStep : 1;
+        if (!Double.isFinite(step) || !Double.isFinite(radius)) return Double.NaN;
+        if (!angle && radiusStep <= 0) {
+            return Math.max(RADIUS_MIN_MM, Math.min(RADIUS_MAX_MM, radius + notches));
+        }
+        double value = angle ? StructureCurveMath.cabinetAngleDeg(width, radius) : radius;
+        double min = angle ? StructureCurveMath.cabinetAngleDeg(width, RADIUS_MAX_MM) : RADIUS_MIN_MM;
+        double max = angle ? StructureCurveMath.cabinetAngleDeg(width, Math.max(RADIUS_MIN_MM, width / 2 + 1e-6))
+                           : RADIUS_MAX_MM;
+        if (!Double.isFinite(value) || !Double.isFinite(min) || !Double.isFinite(max)) return Double.NaN;
+        double first = Math.ceil(min / step - 1e-9), last = Math.floor(max / step + 1e-9);
+        if (first > last) return Double.NaN;
+        int direction = angle ? -notches : notches;
+        double index = direction > 0 ? Math.floor(value / step + 1e-9) + direction
+                     : direction < 0 ? Math.ceil(value / step - 1e-9) + direction
+                     : Math.round(value / step);
+        double snapped = Math.max(first, Math.min(last, index)) * step;
+        return angle ? StructureCurveMath.radiusFromCabinetAngle(width, snapped) : snapped;
+    }
+
     public static int gapTickCount() {
         return (int) Math.round(GAP_MAX_MM / GAP_STEP_MM);
     }
 
-    /** Минимальный тик зазора: у изогнутого экрана 500 мм (тик 1), у прямого 0 (стена). */
+    /** Минимальный тик зазора: у изогнутого экрана 500 мм (тик 500), у прямого 0 (стена). */
     public static int minGapTick(ScreenCurveType type) {
         return type != null && type.isCurved() ? (int) Math.round(StructureCurveMath.MIN_TOWER_GAP_MM / GAP_STEP_MM) : 0;
     }

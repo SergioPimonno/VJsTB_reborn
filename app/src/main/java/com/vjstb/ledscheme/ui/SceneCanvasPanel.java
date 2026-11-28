@@ -205,6 +205,10 @@ public class SceneCanvasPanel extends JPanel {
      *  выключено, поведение холста прежнее. */
     private CabinetSelectionEditor selectionEditor;
 
+    void disposeSelectionEditor() {
+        if (selectionEditor != null) selectionEditor.dispose();
+    }
+
     public void setSelectionEditor(CabinetSelectionEditor editor) {
         this.selectionEditor = editor;
         repaint();

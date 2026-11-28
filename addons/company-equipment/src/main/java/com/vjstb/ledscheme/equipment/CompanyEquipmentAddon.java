@@ -71,7 +71,7 @@ public final class CompanyEquipmentAddon implements AveAddon {
         operations.add(operation("equipment.draft.get", tr("api.read.title"), tr("api.read.description"), "read",
                 schema(List.of("draftId"), "draftId", string())));
         operations.add(operation("equipment.draft.update", tr("api.update.title"), tr("api.update.description"), "write",
-                schema(List.of("draftId", "draftRevision", "mutationId"), "draftId", string(), "draftRevision", number(), "mutationId", string(),
+                schema(List.of("draftId", "draftRevision", "mutationId"), "draftId", string(), "draftRevision", number(), "mutationId", string(), "checklistAnswers", object("type", "object", "additionalProperties", object("type", "boolean")),
                         "snapshotId", string(), "primaryWarehouseId", nullableString(), "lines", lines(),
                         "confirmedByEngineer", object("type", "boolean", "description", tr("api.field.confirmed")),
                         "rememberMapping", object("type", "boolean", "description", tr("api.field.remember")),
@@ -161,7 +161,7 @@ public final class CompanyEquipmentAddon implements AveAddon {
                 "lineId", string(), "text", object("type", "string", "minLength", 1, "description", tr("api.field.lineText")),
                 "quantity", quantity(true, 1), "unit", object("type", "string", "enum", List.of("pcs")),
                 "sourceKey", nullableString(), "sourceIds", object("type", "array", "items", string()),
-                "itemId", nullableUuid(), "characteristicId", nullableUuid(), "warehouseId", nullableUuid()));
+                "itemId", nullableUuid(), "characteristicId", nullableUuid(), "warehouseId", nullableUuid(), "warehouseLabel", nullableString()));
     }
     private static Map<String, Object> answerSchema() {
         Map<String, Object> answer = schema(List.of(), "itemId", uuid(), "characteristicId", nullableUuid(),
@@ -194,7 +194,7 @@ public final class CompanyEquipmentAddon implements AveAddon {
 
     private static Map<String, Object> catalogueSchema() {
         Map<String, Object> row = schema(List.of("sourceRow", "article", "name", "total", "repair", "onHand", "inUse", "reserved", "free"),
-                "sourceRow", object("type", "integer", "minimum", 1, "maximum", 1_048_576),
+                "sourceRow", object("type", "integer", "minimum", 1, "maximum", 1_048_576), "reportedWarehouse", nullableString(),
                 "article", nullableString(), "name", nullableString(),
                 "path", object("type", List.of("array", "null"), "maxItems", 16, "items", object("type", "string"),
                         "description", tr("api.field.groupPath")),

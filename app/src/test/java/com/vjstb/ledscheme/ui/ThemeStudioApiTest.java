@@ -1,5 +1,9 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.theme.schema.ThemeContract;
+
+import com.vjstb.ledscheme.theme.ThemeCodec;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.vjstb.ledscheme.api.*;
@@ -9,7 +13,6 @@ import com.vjstb.ledscheme.settings.SettingsStore;
 import com.vjstb.ledscheme.store.WorkspaceStore;
 import com.vjstb.ledscheme.theme.BuiltInThemes;
 import com.vjstb.ledscheme.theme.ThemeLibrary;
-import com.vjstb.ledscheme.theme.ThemeStore;
 import java.awt.GraphicsEnvironment;
 import java.nio.file.Path;
 import java.util.List;
@@ -96,8 +99,8 @@ class ThemeStudioApiTest {
             JsonNode got = call(reader, "theme.get", params().put("id", id));
             assertTrue(got.path("builtin").asBoolean());
             assertEquals(id, got.path("id").asText());
-            assertEquals(ThemeStore.parse(got.path("theme").toString()).name(), got.path("name").asText());
-            assertEquals(BuiltInThemes.STAGES, ApiJson.MAPPER.convertValue(got.at("/theme/stages"), List.class));
+            assertEquals(ThemeCodec.parse(got.path("theme").toString()).name(), got.path("name").asText());
+            assertEquals(ThemeContract.stages(), ApiJson.MAPPER.convertValue(got.at("/theme/stages"), List.class));
         }
         JsonNode standard = call(reader, "theme.get", params());
         // Nothing is selected in a fresh library: a built-in is the default selection.
@@ -157,7 +160,7 @@ class ThemeStudioApiTest {
         assertEquals("#FF8800", draft.at("/colors/accent").asText());
         assertEquals("settings", draft.at("/windows/0/buttons/0/action").asText());
         assertEquals("patched", draft.at("/instruments/0/binding").asText());
-        assertEquals("left", ThemeStore.parse(draft.toString()).navigation().position());
+        assertEquals("left", ThemeCodec.parse(draft.toString()).navigation().position());
 
         // An invalid correction is refused as a whole and leaves the draft alone.
         var badAction = patch(op("set", "/name", "Не должно сохраниться"), op("set", "/windows/0/buttons/0/action", "no:such"));
@@ -251,7 +254,7 @@ class ThemeStudioApiTest {
             catalog.path("commands").forEach(c -> ids.add(c.path("id").asText()));
             assertTrue(ids.contains("stage:power") && ids.contains("settings"));
             // Every command and element the catalog offers is accepted by the theme format.
-            ObjectNode theme = (ObjectNode) ApiJson.MAPPER.valueToTree(ThemeStore.parse(
+            ObjectNode theme = (ObjectNode) ApiJson.MAPPER.valueToTree(ThemeCodec.parse(
                     ApiJson.MAPPER.valueToTree(BuiltInThemes.load("builtin-classic")).toString()));
             var window = theme.putArray("windows").addObject().put("id", "all");
             window.putObject("title").put("ru", "Все").put("en", "All");
@@ -292,7 +295,7 @@ class ThemeStudioApiTest {
         call(writer, "theme.draft.patch", patch(op("set", "/net/children/-", ApiJson.MAPPER.readTree(
                 "{\"type\":\"button\",\"params\":{\"label\":\"Go\",\"command\":\"stage:signal\"}}"))));
         assertEquals(2, call(reader, "theme.draft.get", params()).at("/theme/net/children").size());
-        assertNotNull(ThemeStore.parse(call(reader, "theme.draft.get", params()).path("theme").toString()).net());
+        assertNotNull(ThemeCodec.parse(call(reader, "theme.draft.get", params()).path("theme").toString()).net());
 
         // a wrong node is refused as a whole and the draft stays as it was
         var refused = assertThrows(ApiException.class, () -> call(writer, "theme.draft.patch", patch(

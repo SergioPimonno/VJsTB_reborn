@@ -101,7 +101,7 @@ public final class StartupLog {
     public static String describeEnvironment(Function<String, String> property, String codeSource,
             long maxHeapBytes) {
         String nl = System.lineSeparator();
-        StringBuilder sb = new StringBuilder("=== Запуск AVE_ToolBox ===").append(nl);
+        StringBuilder sb = new StringBuilder("=== Запуск " + ProductIdentity.name() + " ===").append(nl);
         sb.append("  версия:             ").append(AppInfo.VERSION).append(nl);
         sb.append("  ОС:                 ").append(property.apply("os.name")).append(' ')
                 .append(property.apply("os.version")).append(" (").append(property.apply("os.arch")).append(')')

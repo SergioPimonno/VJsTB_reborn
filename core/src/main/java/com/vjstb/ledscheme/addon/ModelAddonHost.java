@@ -25,6 +25,8 @@ final class ModelAddonHost implements AddonHost {
         this.dataDirectory = dataDirectory.toAbsolutePath().normalize();
     }
 
+    @Override public String equipmentChecklistJson() { return onUiThread(() -> model().getWorkspace().getLibrary().getEquipmentChecklistJson()); }
+
     @Override public Path dataDirectory() { return dataDirectory; }
 
     private AppModel model() {

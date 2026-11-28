@@ -85,7 +85,15 @@ public final class LibraryXlsx {
     public record CabinetRow(int rowNumber, String name, String company, Double widthMm, Double heightMm,
                               Double depthMm, Integer resolutionWidth, Integer resolutionHeight,
                               Double powerW, Double weightKg, PowerConnectorType connector,
-                              Integer powerLines, Integer signalLines, Boolean receiverCardSeparate) {
+                              Integer powerLines, Integer signalLines, Boolean receiverCardSeparate,
+                              Double maxConcaveAngleDeg, Double maxConvexAngleDeg) {
+        public CabinetRow(int rowNumber, String name, String company, Double widthMm, Double heightMm,
+                          Double depthMm, Integer resolutionWidth, Integer resolutionHeight,
+                          Double powerW, Double weightKg, PowerConnectorType connector,
+                          Integer powerLines, Integer signalLines, Boolean receiverCardSeparate) {
+            this(rowNumber, name, company, widthMm, heightMm, depthMm, resolutionWidth, resolutionHeight,
+                    powerW, weightKg, connector, powerLines, signalLines, receiverCardSeparate, null, null);
+        }
     }
 
     /** Строка листа «Оборудование». */
@@ -246,7 +254,9 @@ public final class LibraryXlsx {
             new Col("connector", "Разъём питания", false, 18, "тип разъёма питания"),
             new Col("powerLines", "Линий питания на кабинет", false, 16, "линий питания"),
             new Col("signalLines", "Линий сигнала на кабинет", false, 16, "линий сигнала"),
-            new Col("receiverCardSeparate", "Приёмная карта отдельно (Да/Нет)", false, 18, "модуль"));
+            new Col("receiverCardSeparate", "Приёмная карта отдельно (Да/Нет)", false, 18, "модуль"),
+            new Col("maxConcaveAngleDeg", "Макс. вогнутый угол стыка, °", false, 24, "max concave angle", "maxConcaveAngleDeg"),
+            new Col("maxConvexAngleDeg", "Макс. выпуклый угол стыка, °", false, 24, "max convex angle", "maxConvexAngleDeg"));
 
     private static final List<Col> EQUIPMENT_COLS = List.of(
             C_NAME,
@@ -843,8 +853,14 @@ public final class LibraryXlsx {
                     warnings.add(modelMessage("xlsx.boolean", rd.where("receiverCardSeparate"), moduleText));
                 }
             }
+            Double concave = rd.dbl("maxConcaveAngleDeg"), convex = rd.dbl("maxConvexAngleDeg");
+            if (invalidBendLimit(concave) || invalidBendLimit(convex)) {
+                warnings.add(rd.where("name") + ": 0..180°");
+                continue;
+            }
+            if (rd.broken) continue;
             out.add(new CabinetRow(r + 1, name, blankToNull(rd.str("company")), w, h, depth, rx, ry, power, weight,
-                    connector, powerLines, signalLines, module));
+                    connector, powerLines, signalLines, module, concave, convex));
         }
     }
 
@@ -1345,7 +1361,13 @@ public final class LibraryXlsx {
         return null;
     }
 
+    private static boolean invalidBendLimit(Double value) {
+        return value != null && (!Double.isFinite(value) || value < 0 || value > 180);
+    }
+
     private static void applyCabinet(CabinetType t, CabinetRow r) {
+        if (r.maxConcaveAngleDeg() != null) t.setMaxConcaveAngleDeg(r.maxConcaveAngleDeg());
+        if (r.maxConvexAngleDeg() != null) t.setMaxConvexAngleDeg(r.maxConvexAngleDeg());
         t.setName(r.name());
         if (r.company() != null) {
             t.setCompany(r.company());

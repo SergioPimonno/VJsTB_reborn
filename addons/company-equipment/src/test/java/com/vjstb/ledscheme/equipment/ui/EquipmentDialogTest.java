@@ -54,6 +54,10 @@ class EquipmentDialogTest {
         EquipmentDialog dialog = holder.get();
         try {
             await(dialog, () -> true);
+            onEdt(() -> assertFalse(dialog.questionsForTest().getParent().getParent().getParent().isVisible()));
+            click(dialog, "▸ Вопросы и нехватка (0)");
+            onEdt(() -> assertTrue(dialog.questionsForTest().getParent().getParent().getParent().isVisible()));
+            click(dialog, "▾ Вопросы и нехватка (0)");
             onEdt(() -> dialog.importCatalogue(file, "Тестовый профиль"));
             await(dialog, () -> dialog.statusForTest().contains("Справочник принят"));
             onEdt(() -> { assertFalse(dialog.warehousesForTest().isEnabled()); assertEquals(1, dialog.warehousesForTest().getItemCount()); });

@@ -1,10 +1,10 @@
 package com.vjstb.ledscheme.net;
 
+import com.vjstb.ledscheme.theme.schema.ThemeContract;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vjstb.ledscheme.i18n.UiText;
-import com.vjstb.ledscheme.theme.BuiltInThemes;
-import com.vjstb.ledscheme.theme.ThemeStore;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -45,20 +45,21 @@ public final class NetCodec {
     private static final Map<String, P> COMMON = Map.of(
             "grow", P.integer(0, 10), "fixed", P.integer(1, 4000), "visibleWhen", P.expr(),
             "activeWhen", P.expr(), "select", P.expr(), "title", P.text());
-    private static final Map<String, Spec> TYPES = new LinkedHashMap<>();
-    static {
+    private static final Map<String, Spec> TYPES = createTypes();
+    private static Map<String, Spec> createTypes() {
+        var registry = new LinkedHashMap<String, Spec>();
         Map<String, P> linear = Map.of("gap", P.integer(0, 64), "padding", P.integer(0, 64),
                 "align", P.of("start", "center", "end", "fill"));
-        TYPES.put("row", new Spec(true, -1, linear));
-        TYPES.put("column", new Spec(true, -1, linear));
-        TYPES.put("stack", new Spec(true, -1, Map.of("show", P.expr())));
-        TYPES.put("split", new Spec(true, 2, Map.of("axis", P.of("horizontal", "vertical"), "ratio", P.integer(5, 95))));
-        TYPES.put("tabs", new Spec(true, -1, Map.of("placement", P.of("top", "left", "bottom", "right"))));
-        TYPES.put("scroll", new Spec(true, 1, Map.of()));
-        TYPES.put("card", new Spec(true, 1, Map.of("heading", P.text(), "padding", P.integer(0, 64))));
-        TYPES.put("repeat", new Spec(true, 1, Map.of("over", P.ref(), "axis", P.of("row", "column"), "gap", P.integer(0, 64))));
-        TYPES.put("text", new Spec(false, 0, Map.of("text", P.text())));
-        TYPES.put("button", new Spec(false, 0, Map.ofEntries(Map.entry("label", P.text()), Map.entry("command", P.command()),
+        registry.put("row", new Spec(true, -1, linear));
+        registry.put("column", new Spec(true, -1, linear));
+        registry.put("stack", new Spec(true, -1, Map.of("show", P.expr())));
+        registry.put("split", new Spec(true, 2, Map.of("axis", P.of("horizontal", "vertical"), "ratio", P.integer(5, 95))));
+        registry.put("tabs", new Spec(true, -1, Map.of("placement", P.of("top", "left", "bottom", "right"))));
+        registry.put("scroll", new Spec(true, 1, Map.of()));
+        registry.put("card", new Spec(true, 1, Map.of("heading", P.text(), "padding", P.integer(0, 64))));
+        registry.put("repeat", new Spec(true, 1, Map.of("over", P.ref(), "axis", P.of("row", "column"), "gap", P.integer(0, 64))));
+        registry.put("text", new Spec(false, 0, Map.of("text", P.text())));
+        registry.put("button", new Spec(false, 0, Map.ofEntries(Map.entry("label", P.text()), Map.entry("command", P.command()),
                 Map.entry("toggle", P.bool()), Map.entry("selected", P.expr()), Map.entry("enabled", P.expr()),
                 Map.entry("tip", P.text()), Map.entry("target", P.expr()), Map.entry("run", P.expr()),
                 Map.entry("select", P.expr()),
@@ -67,29 +68,30 @@ public final class NetCodec {
                 Map.entry("menu", P.of("undo.history", "quick.unpin")))));
         // values of the model: read and write go through the parameter catalog, the same commands the panels use
         Map<String, P> source = Map.of("param", P.param(), "of", P.expr());
-        TYPES.put("value", new Spec(false, 0, Map.of("param", P.param(), "of", P.expr(), "text", P.text())));
-        TYPES.put("field", new Spec(false, 0, source));
-        TYPES.put("slider", new Spec(false, 0, source));
-        TYPES.put("toggle", new Spec(false, 0, Map.of("param", P.param(), "of", P.expr(), "label", P.text())));
-        TYPES.put("dropdown", new Spec(false, 0, source));
-        TYPES.put("bar", new Spec(false, 0, Map.of("param", P.param(), "of", P.expr(), "min", P.integer(-100000, 100000),
+        registry.put("value", new Spec(false, 0, Map.of("param", P.param(), "of", P.expr(), "text", P.text())));
+        registry.put("field", new Spec(false, 0, source));
+        registry.put("slider", new Spec(false, 0, source));
+        registry.put("toggle", new Spec(false, 0, Map.of("param", P.param(), "of", P.expr(), "label", P.text())));
+        registry.put("dropdown", new Spec(false, 0, source));
+        registry.put("bar", new Spec(false, 0, Map.of("param", P.param(), "of", P.expr(), "min", P.integer(-100000, 100000),
                 "max", P.integer(-100000, 100000))));
         // a lamp lights from an expression, or from a catalog value (true, or a number above zero)
-        TYPES.put("led", new Spec(false, 0, Map.of("on", P.expr(), "tone", P.of("ok", "warn", "bad", "accent"),
+        registry.put("led", new Spec(false, 0, Map.of("on", P.expr(), "tone", P.of("ok", "warn", "bad", "accent"),
                 "param", P.param(), "of", P.expr(), "glow", P.bool())));
         // a native engine of the application (a canvas that draws and edits the model) placed as an element with ports:
         // the options below are its inputs (what to show and how), the shared selection of the model is its output
-        TYPES.put("engine", new Spec(false, 0, Map.ofEntries(Map.entry("ref", P.of("scene", "schema", "network", "viewer3d", "maskCanvas", "frontView")),
+        registry.put("engine", new Spec(false, 0, Map.ofEntries(Map.entry("ref", P.of("scene", "schema", "network", "viewer3d", "maskCanvas", "frontView")),
                 Map.entry("view", P.of("overview", "power", "signal")), Map.entry("compact", P.bool()),
                 Map.entry("rigging", P.bool()), Map.entry("surfaces", P.bool()), Map.entry("chains", P.bool()),
                 Map.entry("viewOnly", P.bool()), Map.entry("fit", P.bool()), Map.entry("screens", P.expr()))));
         // miniature of a screen's cabinet grid (hidden cabinets left empty)
-        TYPES.put("screenThumb", new Spec(false, 0, Map.of("of", P.expr())));
-        TYPES.put("spacer", new Spec(false, 0, Map.of()));
-        TYPES.put("divider", new Spec(false, 0, Map.of()));
+        registry.put("screenThumb", new Spec(false, 0, Map.of("of", P.expr())));
+        registry.put("spacer", new Spec(false, 0, Map.of()));
+        registry.put("divider", new Spec(false, 0, Map.of()));
         // a panel of the application; "extra" is another instance of a stage that supports it (Power, Signal), and "pin"
         // ties a panel to one screen (a screen id expression) instead of the selected one: the ports of a native engine
-        TYPES.put("slot", new Spec(false, 0, Map.of("ref", P.ref(), "instance", P.of("main", "extra"), "pin", P.expr())));
+        registry.put("slot", new Spec(false, 0, Map.of("ref", P.ref(), "instance", P.of("main", "extra"), "pin", P.expr())));
+        return java.util.Collections.unmodifiableMap(registry);
     }
     /** Collections a {@code repeat} may iterate over; the host provides them. */
     public static final Set<String> COLLECTIONS = Set.of("ui.stages", "scene.screens", "app.quick");
@@ -210,7 +212,7 @@ public final class NetCodec {
 
     static boolean validSlot(String ref) {
         return SLOTS.contains(ref) || ref.startsWith("stage:")
-                && (BuiltInThemes.STAGES.contains(ref.substring(6)) || ref.equals("stage:libraries"));
+                && ThemeContract.supportsStage(ref.substring(6));
     }
 
     private static void value(P p, JsonNode v, String path) throws IOException {
@@ -219,7 +221,7 @@ public final class NetCodec {
             case BOOL -> v.isBoolean();
             case ENUM -> v.isTextual() && p.values.contains(v.textValue());
             case TEXT -> plain(v, p.max);
-            case COMMAND -> v.isTextual() && ThemeStore.validCommand(v.textValue());
+            case COMMAND -> v.isTextual() && ThemeContract.validCommand(v.textValue());
             case EXPR -> exprOk(v);
             case REF -> v.isTextual() && v.textValue().length() <= 64;
             case PARAM -> v.isTextual() && v.textValue().matches("[a-z][a-z0-9_.-]{0,63}");
@@ -282,7 +284,7 @@ public final class NetCodec {
             }
         }
         SLOTS.forEach(out.putArray("slots")::add);
-        BuiltInThemes.STAGES.forEach(s -> out.withArray("slots").add("stage:" + s));
+        ThemeContract.stages().forEach(s -> out.withArray("slots").add("stage:" + s));
         out.withArray("slots").add("stage:libraries");
         COLLECTIONS.forEach(out.putArray("collections")::add);
         STYLE_KEYS.stream().sorted().forEach(out.putArray("style")::add);

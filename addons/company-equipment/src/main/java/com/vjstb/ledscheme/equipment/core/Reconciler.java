@@ -161,8 +161,14 @@ final class Reconciler {
                 row.put("reportFreeQuantity", free);
                 if (item.get("groupPath") instanceof List<?> path && !path.isEmpty()) {
                     row.put("groupPath", copy(path));
-                    // Not a verified warehouse: the report group (owner / section) the row sits in.
-                    row.put("warehouseName", path.stream().limit(2).map(Object::toString).collect(java.util.stream.Collectors.joining(" / ")));
+                    // Hierarchy belongs in groupPath; it is not evidence of an actual warehouse.
+                }
+                String reportWarehouse = item.get("reportedWarehouse") instanceof String w ? w : "";
+                String desiredWarehouse = line.get("warehouseLabel") instanceof String w ? w : "";
+                if (!reportWarehouse.isBlank()) row.put("warehouseName", reportWarehouse);
+                if (!desiredWarehouse.isBlank()) {
+                    row.put("warehouseName", desiredWarehouse);
+                    if (!desiredWarehouse.equals(reportWarehouse)) free = null;
                 }
                 if (requested != null) {
                     if (!(free instanceof Number number)) {

@@ -12,6 +12,11 @@ import java.util.Map;
  * проектов/сцен пользователя.
  */
 public class Library {
+    /** Server-managed questionnaire, interpreted by the optional equipment addon. */
+    private String equipmentChecklistJson;
+    public String getEquipmentChecklistJson() { return equipmentChecklistJson; }
+    public void setEquipmentChecklistJson(String value) { equipmentChecklistJson = value; }
+
 
     private List<CabinetType> cabinetTypes = new ArrayList<>();
     /** Библиотека типов контроллеров (аналог SmartLCT: модель, число портов, лимит на порт). */

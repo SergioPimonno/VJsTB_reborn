@@ -36,7 +36,7 @@ final class DesksTopBar extends JPanel {
         setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Palette.BORDER),
                 BorderFactory.createEmptyBorder(6, 12, 6, 12)));
 
-        JLabel app = new JLabel("AVE_ToolBox");
+        JLabel app = new JLabel(com.vjstb.ledscheme.ProductIdentity.name());
         app.setFont(app.getFont().deriveFont(Font.BOLD));
         where.setForeground(Palette.MUTED);
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));

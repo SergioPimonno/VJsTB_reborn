@@ -146,13 +146,26 @@ public final class PixelGridRenderer {
     }
 
     static void paintMask(Graphics2D g, Screen screen, MaskGeometry geo, GridRenderOptions opts) {
+        paintMask(g, screen, geo, opts, Color.BLACK);
+    }
+
+    /** Paint only mask content over the destination; missing cells keep its existing alpha.
+     *  Black cell fills, text and logos remain content, independently of their RGB colour. */
+    static void paintMaskContent(Graphics2D g, Screen screen, MaskGeometry geo, GridRenderOptions opts) {
+        paintMask(g, screen, geo, opts, null);
+    }
+
+    private static void paintMask(Graphics2D g, Screen screen, MaskGeometry geo, GridRenderOptions opts,
+                                  Color background) {
         Graphics2D g2 = (Graphics2D) g.create();
         try {
             int w = geo.width();
             int h = geo.height();
             prepare(g2);
-            g2.setColor(Color.BLACK);
-            g2.fillRect(0, 0, w, h);
+            if (background != null) {
+                g2.setColor(background);
+                g2.fillRect(0, 0, w, h);
+            }
 
             int cellW = geo.cellW();
             int cellH = geo.cellH();

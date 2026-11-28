@@ -31,7 +31,7 @@ class ParameterCatalogTest {
     }
 
     private static VisualTheme parse(String instruments) throws Exception {
-        return ThemeStore.parse(theme(instruments).toString());
+        return ThemeCodec.parse(theme(instruments).toString());
     }
 
     private record Fixture(AppModel model, SettingsManager settings, Screen first, Screen second) {}
@@ -81,7 +81,7 @@ class ParameterCatalogTest {
         var modern = parse("[{\"id\":\"w2\",\"stage\":\"signal\",\"kind\":\"toggle\",\"param\":\"profile.snap.center\"},"
                 + "{\"id\":\"w3\",\"stage\":\"signal\",\"kind\":\"number\",\"param\":\"screen.x\",\"context\":\"screen:abc-1\"}]");
         assertEquals("screen:abc-1", modern.instruments().get(1).context());
-        var again = ThemeStore.parse(JSON.valueToTree(modern).toString());
+        var again = ThemeCodec.parse(JSON.valueToTree(modern).toString());
         assertEquals(modern.instruments(), again.instruments());
         // An absent context is absent in the file too, so old readers of the format see nothing new.
         assertFalse(JSON.valueToTree(legacy).path("instruments").get(0).has("param"));

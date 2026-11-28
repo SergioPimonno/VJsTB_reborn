@@ -17,11 +17,11 @@ class ThemeWorkspaceTest {
             """;
 
     private static VisualTheme parse(String grid) throws IOException {
-        return ThemeStore.parse(BASE + ",\"workspace\":" + grid + "}");
+        return ThemeCodec.parse(BASE + ",\"workspace\":" + grid + "}");
     }
 
     @Test void optionalGridKeepsCoordinatesAndCommandOrder() throws IOException {
-        assertNull(ThemeStore.parse(BASE + "}").workspace());
+        assertNull(ThemeCodec.parse(BASE + "}").workspace());
         var grid = parse(GRID).workspace();
         assertEquals(new VisualTheme.Region(2, 1, 10, 11), grid.regions().workspace());
         assertEquals(List.of("guide", "settings"), grid.actions());

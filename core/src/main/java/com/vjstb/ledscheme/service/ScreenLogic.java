@@ -1764,6 +1764,8 @@ public final class ScreenLogic {
         live.setStructureCurveType(snapshot.getStructureCurveType());
         live.setStructureCurveRadiusMm(snapshot.getStructureCurveRadiusMm());
         live.setStructureCurveByAngle(snapshot.isStructureCurveByAngle());
+        live.setScreenPath(snapshot.getScreenPath());
+        live.setPrerigPlaced(snapshot.isPrerigPlaced());
         live.setStructureTowerGapMm(snapshot.getStructureTowerGapMm());
         live.setStructureSeparateTowerCount(snapshot.getStructureSeparateTowerCount());
         // Ручная расстановка башен и поза экрана в группе (2026-10-22) откатываются вместе с

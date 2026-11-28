@@ -77,11 +77,13 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
     /** Элементы строки «Карта подключения модулей» таблицы вывода: видны, только если в проекте есть модульный экран
      *  (docs/receiver-cards/PLAN.md, раздел 7) — для немодульных проектов таблица остаётся прежней. */
     private final java.util.List<java.awt.Component> connectionMapRow = new java.util.ArrayList<>();
+    private final java.util.Map<OutputPart, java.util.List<java.awt.Component>> partRows = new java.util.EnumMap<>(OutputPart.class);
     private File chosenFolder;
 
     public OutputStagePanel(AppModel model, com.vjstb.ledscheme.settings.SettingsManager settings) {
         this.model = model;
         this.settings = settings;
+        com.vjstb.ledscheme.service.Modules.addChangeListener(this::refreshConnectionMapRow);
         setLayout(new com.vjstb.ledscheme.ui.StageLayerLayout());
         add(new ContextBar(model, false), BorderLayout.NORTH);
         add(buildBody(), BorderLayout.CENTER);
@@ -93,7 +95,8 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
 
     /** Показывает строку «Карта подключения модулей», пока в проекте есть модульный экран. */
     private void refreshConnectionMapRow() {
-        boolean visible = com.vjstb.ledscheme.ui.receiver.ConnectionMapExport.projectHasModularScreen(
+        partRows.forEach((part, row) -> row.forEach(component -> component.setVisible(part.available())));
+        boolean visible = OutputPart.CONNECTION_MAP.available() && com.vjstb.ledscheme.ui.receiver.ConnectionMapExport.projectHasModularScreen(
                 model.getCurrentProject(), model.getWorkspace());
         for (java.awt.Component c : connectionMapRow) {
             c.setVisible(visible);
@@ -214,6 +217,7 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
             c.gridx = 2;
             c.fill = java.awt.GridBagConstraints.HORIZONTAL;
             table.add(export, c);
+            partRows.put(part, java.util.List.of(partLabel, check, export));
             if (part == OutputPart.CONNECTION_MAP) {
                 connectionMapRow.add(partLabel);
                 connectionMapRow.add(check);
@@ -494,6 +498,8 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
      *  частей выбор сцены не трогается: {@code PixelGridRenderer.renderCanvasMask} и прочие берут сцену
      *  параметром (баг-репорт 2026-09-30 «общий экспорт масок не отрисовывает канвасы другой сцены»). */
     private void runExport(java.util.Set<OutputPart> parts, boolean single) {
+        parts = new java.util.HashSet<>(parts);
+        parts.removeIf(part -> !part.available());
         if (parts.isEmpty()) {
             JOptionPane.showMessageDialog(this, UiText.get("stageOutput", "parts.select"),
                     UiText.get("stageOutput", "parts.empty"), JOptionPane.WARNING_MESSAGE);

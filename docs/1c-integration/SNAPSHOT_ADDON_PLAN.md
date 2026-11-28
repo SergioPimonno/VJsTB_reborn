@@ -23,6 +23,10 @@ worktree `next-version`, питающий `AVE_ToolBox_API_test`, с сохра�
 [работа агента](../../addons/company-equipment/AGENT_API.md),
 [формат снимка](SNAPSHOT_FORMAT.md).
 
+Целевые доработки полного списка площадки, шаблонов, обмена в изолированной
+RDP-среде, ручного Excel и будущего резервирования описаны в
+[EQUIPMENT_LIST_AND_1C_ROADMAP.md](EQUIPMENT_LIST_AND_1C_ROADMAP.md).
+
 ## Согласованный процесс
 
 1. Инженер открывает нужный проект в корпоративной 1С. По кнопке или запросу

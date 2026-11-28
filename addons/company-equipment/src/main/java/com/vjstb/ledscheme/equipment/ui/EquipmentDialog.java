@@ -77,6 +77,8 @@ public final class EquipmentDialog extends JDialog {
     private boolean busy;
     private boolean refreshing;
     private boolean dirty;
+    private final java.util.Deque<Map<String,Object>> listHistory=new java.util.ArrayDeque<>();
+    private boolean restoringHistory;
     private boolean engineerSelections;
     private String rememberMappingLineId;
     private boolean replaceMapping;
@@ -95,6 +97,7 @@ public final class EquipmentDialog extends JDialog {
         JPanel snapshotActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
         snapshotActions.add(button(tr("ui.importJson"), this::importSnapshot));
         snapshotActions.add(button(tr("ui.importExcel"), this::importCatalogue));
+        snapshotActions.add(button("Настроить импорт", this::importMapped));
         snapshotActions.add(button(tr("ui.applyToList"), this::changeSnapshot));
         snapshotRow.add(snapshotActions, BorderLayout.EAST);
         source.add(snapshotRow); source.add(snapshotInfo, BorderLayout.SOUTH); top.add(source);
@@ -137,7 +140,16 @@ public final class EquipmentDialog extends JDialog {
         warehouseAction = button(tr("ui.chooseWarehouse"), this::chooseLineWarehouse); edit.add(warehouseAction);
         removeLineAction = button(tr("ui.deleteLine"), this::removeLine); edit.add(removeLineAction);
         demand.getSelectionModel().addListSelectionListener(event -> updateLineActions());
-        listPanel.add(edit, BorderLayout.SOUTH);
+        JPanel edits = new JPanel(new java.awt.GridLayout(2, 1, 4, 4));
+        edits.add(edit);
+        JPanel extra = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        extra.add(button("Опросник площадки", this::questionnaire));
+        extra.add(button("Свои типовые позиции", this::checklist));
+        extra.add(button("Отменить изменения списка", this::undoList));
+        edits.add(extra); listPanel.add(edits, BorderLayout.SOUTH);
+        getRootPane().getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).put(javax.swing.KeyStroke.getKeyStroke("control Z"), "undoList");
+        getRootPane().getActionMap().put("undoList", new javax.swing.AbstractAction(){public void actionPerformed(java.awt.event.ActionEvent e){undoList();}});
+        demand.getColumnModel().getColumn(1).setCellEditor(com.vjstb.ledscheme.ui.MathFields.integerCellEditor());
         JPanel questionsPanel = new JPanel(new BorderLayout(4, 4));
         questionsPanel.setBorder(BorderFactory.createTitledBorder(tr("ui.questions")));
         questionsPanel.add(new JScrollPane(questions));
@@ -147,7 +159,26 @@ public final class EquipmentDialog extends JDialog {
         questionsPanel.add(questionActions, BorderLayout.SOUTH);
         questions.addListSelectionListener(event -> updateQuestionAction());
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, listPanel, questionsPanel);
-        split.setResizeWeight(.75); root.add(split);
+        split.setResizeWeight(.75);
+        JButton questionsToggle = new JButton();
+        questionsToggle.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        int dividerSize=split.getDividerSize();
+        double[] lastDivider={.75};
+        Runnable updateToggle=()->questionsToggle.setText((questionsPanel.isVisible()?"▾ ":"▸ ")+tr("ui.questions")+" ("+questionModel.size()+")");
+        questionsPanel.setVisible(false); split.setDividerSize(0);
+        questionsToggle.addActionListener(e->{
+            boolean show=!questionsPanel.isVisible();
+            if(!show && split.getHeight()>0)lastDivider[0]=Math.max(.2,Math.min(.9,(double)split.getDividerLocation()/split.getHeight()));
+            questionsPanel.setVisible(show);split.setDividerSize(show?dividerSize:0);
+            split.setDividerLocation(show?lastDivider[0]:1.0);updateToggle.run();split.revalidate();
+        });
+        questionModel.addListDataListener(new javax.swing.event.ListDataListener(){
+            public void intervalAdded(javax.swing.event.ListDataEvent e){updateToggle.run();}
+            public void intervalRemoved(javax.swing.event.ListDataEvent e){updateToggle.run();}
+            public void contentsChanged(javax.swing.event.ListDataEvent e){updateToggle.run();}
+        });
+        updateToggle.run();
+        JPanel center=new JPanel(new BorderLayout(4,4));center.add(split);center.add(questionsToggle,BorderLayout.SOUTH);root.add(center);
 
         JPanel bottom = new JPanel(new BorderLayout(4, 4));
         notes.setEditable(false); notes.setLineWrap(true); notes.setWrapStyleWord(true);
@@ -161,7 +192,16 @@ public final class EquipmentDialog extends JDialog {
         bottom.add(actions, BorderLayout.SOUTH); root.add(bottom, BorderLayout.SOUTH);
         snapshots.addActionListener(event -> { if (!refreshing) showSnapshot(); });
         warehouses.addActionListener(event -> {
-            if (!refreshing && !draft.isEmpty()) { engineerSelections = true; changed(); }
+            if (!refreshing && !draft.isEmpty()) {
+                if(catalogue(draft)){
+                    String label=text(selected(warehouses),"reportedWarehouse");
+                    if(label.isBlank())return;
+                    if(JOptionPane.showConfirmDialog(this,"Назначить склад «"+label+"» всем строкам списка? Остатки другого склада потребуют проверки.","Склад списка",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
+                    for(var line:demandModel.values)line.put("warehouseLabel",label);
+                    demandModel.fireTableDataChanged();
+                }
+                engineerSelections = true; changed();
+            }
         });
         setMinimumSize(new Dimension(1000, 660)); setSize(1280, 820); setLocationRelativeTo(owner);
         addWindowListener(new java.awt.event.WindowAdapter() {
@@ -223,9 +263,54 @@ public final class EquipmentDialog extends JDialog {
         refreshing = true; warehouses.removeAllItems(); warehouses.addItem(new Choice(Map.of(), catalogue(snapshot)
                 ? tr("ui.noSourceWarehouse") : tr("ui.selectPrimary")));
         for (Map<String, Object> value : rows(snapshot.get("warehouses"))) warehouses.addItem(new Choice(value, text(value, "name")));
+        if(catalogue(snapshot)&&snapshot.get("reportedWarehouses") instanceof List<?> names)
+            for(Object name:names)warehouses.addItem(new Choice(object("reportedWarehouse",name.toString()),name.toString()+" (из отчёта)"));
         select(warehouses, "warehouseId", selectedId); refreshing = false;
-        warehouses.setEnabled(!busy && !catalogue(snapshot));
+        warehouses.setEnabled(!busy && (!catalogue(snapshot)||warehouses.getItemCount()>1));
         updateLineActions();
+    }
+    private void undoList(){
+        if(busy||draft.isEmpty())return;
+        if(!dirty){
+            if(listHistory.isEmpty()){message("Нет предыдущих изменений в этом окне");return;}
+            Map<String,Object> before=listHistory.peekLast();Map<String,Object> params=updateParams();
+            params.put("lines",before.get("lines"));params.put("primaryWarehouseId",before.get("primaryWarehouseId"));params.put("checklistAnswers",before.getOrDefault("checklistAnswers",Map.of()));params.put("confirmedByEngineer",true);
+            run("Отмена изменения списка",()->bundle(service.call("equipment.draft.update",params)),result->{listHistory.removeLast();restoringHistory=true;try{applyBundle(result);}finally{restoringHistory=false;}});return;
+        }
+        demandModel.values.clear();for(var line:rows(draft.get("lines")))demandModel.values.add(copy(line));
+        dirty=false;engineerSelections=false;rememberMappingLineId=null;replaceMapping=false;
+        populateWarehouses(draft,text(draft,"primaryWarehouseId"));demandModel.fireTableDataChanged();
+        status.setText("Восстановлена последняя сохранённая версия списка");
+    }
+    private String questionnaireConfig(){
+        // API 1 hosts released before this optional default method still use the bundled example.
+        try{return host.equipmentChecklistJson();}catch(NoSuchMethodError oldHost){return null;}
+    }
+    private void questionnaire(){
+        if(!needDraft())return;finishEditing();
+        try {
+            QuestionnaireDialog dialog=new QuestionnaireDialog(this,questionnaireConfig(),object("lines",demandModel.values.stream().map(line -> copy(line)).toList(),"checklistAnswers",draft.get("checklistAnswers")));
+            dialog.setVisible(true);if(!dialog.accepted())return;
+            demandModel.values.removeIf(line->line.get("sourceIds") instanceof List<?> ids&&ids.stream().anyMatch(id->id.toString().startsWith("questionnaire:")));
+            demandModel.values.addAll(dialog.result());engineerSelections=true;changed();demandModel.fireTableDataChanged();
+            Map<String,Object> params=updateParams();params.put("checklistAnswers",dialog.answers());
+            run(tr("ui.savingDemand"),()->bundle(service.call("equipment.draft.update",params)),this::applyBundle);
+        }catch(Exception ex){message("Опросник не загружен: "+ex.getMessage());}
+    }
+    private void checklist(){
+        if(!needDraft())return;finishEditing();
+        ChecklistDialog dialog=new ChecklistDialog(this,host.dataDirectory().resolve("site-checklist.json"));dialog.setVisible(true);
+        if(dialog.result().isEmpty())return;demandModel.values.addAll(dialog.result());changed();demandModel.fireTableDataChanged();saveAndCheck(tr("ui.savingDemand"));
+    }
+    private void importMapped(){
+        JFileChooser chooser=chooser("Выберите выгрузку 1С","Excel","xlsx");if(chooser.showOpenDialog(this)!=JFileChooser.APPROVE_OPTION)return;
+        String profile=JOptionPane.showInputDialog(this,tr("ui.profilePrompt"));if(profile==null||profile.isBlank())return;
+        String key=UUID.nameUUIDFromBytes(profile.strip().getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        ImportMappingDialog dialog=new ImportMappingDialog(this,chooser.getSelectedFile().toPath(),profile,host.dataDirectory().resolve("import-mappings").resolve(key+".json"),params->{
+            run(tr("ui.readingCatalogue"),()->object("imported",service.call("equipment.catalog.import",params),"context",service.call("equipment.context",Map.of())),result->{
+                applyContext(map(result.get("context")),text(map(result.get("imported")),"snapshotId"),null);notes.setText(tr("ui.catalogueNote"));
+            });
+        });dialog.setVisible(true);
     }
     private void importCatalogue() {
         JFileChooser chooser = chooser(tr("ui.importCatalogue"), "Excel", "xlsx");
@@ -288,21 +373,11 @@ public final class EquipmentDialog extends JDialog {
     /** A line chosen by hand from the catalogue of the loaded source, without a diagram line to start from. */
     private void addFromCatalogue() {
         if (!needDraft()) return;
-        String query = JOptionPane.showInputDialog(this, tr("ui.itemQuery"), "");
-        if (query == null || query.isBlank()) return;
-        String snapshotId = text(draft, "snapshotId");
-        run(tr("ui.searchingCatalogue"), () -> service.call("equipment.search", object("snapshotId", snapshotId, "query", query, "limit", 100)), result -> {
-            Map<String, Object> chosen = pickItem(rows(result.get("items")), "");
-            if (chosen.isEmpty()) return;
-            Map<String, Object> line = object("lineId", UUID.randomUUID().toString(), "text", itemTitle(chosen), "quantity", 1,
-                    "unit", "pcs", "sourceIds", List.of());
-            line.put("itemId", chosen.get("itemId")); line.put("characteristicId", chosen.get("characteristicId"));
-            demandModel.values.add(line);
-            engineerSelections = true;
-            changed(); demandModel.fireTableDataChanged();
-            int last = demandModel.values.size() - 1; demand.setRowSelectionInterval(last, last);
-            saveAndCheck(tr("ui.savingMapping"));
-        });
+        Map<String,Object> chosen = browseItems("", "");
+        if(chosen.isEmpty())return;
+        demandModel.values.add(object("lineId", UUID.randomUUID().toString(), "text", itemTitle(chosen), "quantity", 1,
+                "unit", "pcs", "sourceIds", List.of(), "itemId", chosen.get("itemId"), "characteristicId", chosen.get("characteristicId")));
+        engineerSelections=true; changed(); demandModel.fireTableDataChanged(); saveAndCheck(tr("ui.savingMapping"));
     }
     private void changeSnapshot() {
         if (!needDraft()) return;
@@ -349,6 +424,10 @@ public final class EquipmentDialog extends JDialog {
         return object("draft", value, "check", result, "context", service.call("equipment.context", Map.of()));
     }
     private void applyDraft(Map<String, Object> value) {
+        if(!restoringHistory){
+            if(!java.util.Objects.equals(value.get("draftId"),draft.get("draftId"))||!java.util.Objects.equals(value.get("snapshotId"),draft.get("snapshotId")))listHistory.clear();
+            else if(!java.util.Objects.equals(value.get("draftRevision"),draft.get("draftRevision"))){listHistory.addLast(copy(draft));while(listHistory.size()>30)listHistory.removeFirst();}
+        }
         draft = copy(value); demandModel.values.clear();
         for (Map<String, Object> line : rows(value.get("lines"))) demandModel.values.add(copy(line));
         checked = Map.of(); checkedLines.clear(); dirty = false; engineerSelections = false; rememberMappingLineId = null; replaceMapping = false;
@@ -388,7 +467,7 @@ public final class EquipmentDialog extends JDialog {
     }
     private static Map<String, Object> inputLine(Map<String, Object> line) {
         Map<String, Object> value = new LinkedHashMap<>();
-        for (String key : List.of("lineId", "text", "quantity", "unit", "sourceKey", "sourceIds", "itemId", "characteristicId", "warehouseId")) {
+        for (String key : List.of("lineId", "text", "quantity", "unit", "sourceKey", "sourceIds", "itemId", "characteristicId", "warehouseId", "warehouseLabel")) {
             if (line.containsKey(key)) value.put(key, line.get(key));
         }
         return value;
@@ -420,19 +499,17 @@ public final class EquipmentDialog extends JDialog {
     }
     private void chooseItem() {
         int index = selectedLine(); if (index < 0) return;
-        String query = JOptionPane.showInputDialog(this, tr("ui.itemQuery"), text(demandModel.values.get(index), "text"));
-        if (query == null) return;
-        String snapshotId = text(draft, "snapshotId");
-        run(tr("ui.searchingCatalogue"), () -> service.call("equipment.search", object("snapshotId", snapshotId, "query", query, "limit", 100)), result -> {
-            Map<String, Object> chosen = pickItem(rows(result.get("items")), text(demandModel.values.get(index), "sourceKey"));
-            if (chosen.isEmpty()) return;
-            Map<String, Object> line = demandModel.values.get(index);
-            line.put("itemId", chosen.get("itemId")); line.put("characteristicId", chosen.get("characteristicId"));
-            engineerSelections = true;
-            rememberMappingLineId = Boolean.TRUE.equals(chosen.get("_rememberMapping")) ? text(line, "lineId") : null;
-            replaceMapping = Boolean.TRUE.equals(chosen.get("_replaceMapping"));
-            changed(); demandModel.fireTableRowsUpdated(index, index); saveAndCheck(tr("ui.savingMapping"));
-        });
+        Map<String,Object> line=demandModel.values.get(index);
+        Map<String,Object> chosen=browseItems(text(line,"text"),text(line,"sourceKey"));
+        if(chosen.isEmpty())return;
+        line.put("itemId",chosen.get("itemId"));line.put("characteristicId",chosen.get("characteristicId"));
+        engineerSelections=true;
+        rememberMappingLineId=Boolean.TRUE.equals(chosen.get("_rememberMapping"))?text(line,"lineId"):null;
+        replaceMapping=Boolean.TRUE.equals(chosen.get("_replaceMapping"));
+        changed();demandModel.fireTableRowsUpdated(index,index);saveAndCheck(tr("ui.savingMapping"));
+    }
+    private Map<String,Object> browseItems(String query,String key){
+        ItemPickerDialog picker=new ItemPickerDialog(this,service,draft,query,key);picker.setVisible(true);return picker.result();
     }
     private Map<String, Object> pickItem(List<Map<String, Object>> candidates, String sourceKey) {
         if (candidates.isEmpty()) { message(tr("ui.noMatches")); return Map.of(); }
@@ -482,7 +559,18 @@ public final class EquipmentDialog extends JDialog {
         answer.put("_rememberMapping", remember.isSelected()); answer.put("_replaceMapping", replace.isSelected()); return answer;
     }
     private void chooseLineWarehouse() {
-        if (catalogue(draft)) { message(tr("ui.noWarehouseInfo")); return; }
+        if (catalogue(draft)) {
+            int index=selectedLine();if(index<0)return;
+            javax.swing.JComboBox<String> choices=new javax.swing.JComboBox<>();choices.setEditable(true);
+            choices.addItem("");
+            if(draft.get("reportedWarehouses") instanceof List<?> names)for(Object name:names)choices.addItem(name.toString());
+            choices.setSelectedItem(text(demandModel.values.get(index),"warehouseLabel"));
+            JPanel panel=new JPanel(new BorderLayout(4,4));panel.add(new JLabel("Склад для ручного ввода. Другой склад требует проверки остатка."),BorderLayout.NORTH);panel.add(choices);
+            if(JOptionPane.showConfirmDialog(this,panel,"Склад из выгрузки",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
+            String value=choices.getSelectedItem()==null?"":choices.getSelectedItem().toString();
+            if(value==null)return;demandModel.values.get(index).put("warehouseLabel",emptyNull(value.strip()));
+            changed();demandModel.fireTableRowsUpdated(index,index);saveAndCheck(tr("ui.savingLineWarehouse"));return;
+        }
         int index = selectedLine(); if (index < 0) return;
         Map<String, Object> chosen = pickWarehouse(true);
         if (chosen == null) return;
@@ -511,14 +599,19 @@ public final class EquipmentDialog extends JDialog {
         Object selected = JOptionPane.showInputDialog(this, tr("ui.selectSheet"), tr("ui.aveDemand"),
                 JOptionPane.QUESTION_MESSAGE, null, options, options[0]);
         if (!(selected instanceof Choice choice)) return;
-        if (!demandModel.values.isEmpty() && JOptionPane.showConfirmDialog(this, tr("ui.confirmReplaceLines"),
-                tr("ui.replaceList"), JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
-        run(tr("ui.readingSheet"), () -> host.readDemand(text(choice.value, "id")), source -> {
-            demandModel.values.clear();
-            for (AddonHost.DemandLine line : source.lines()) demandModel.values.add(object("lineId", UUID.randomUUID().toString(),
-                    "sourceKey", line.sourceKey(), "text", line.label(), "quantity", line.quantity(), "unit", line.unit(), "sourceIds", line.sourceIds()));
-            notes.setText(source.scope() + "\n" + String.join("\n", source.warnings()));
-            changed(); demandModel.fireTableDataChanged(); saveAndCheck(tr("ui.savingDemand"));
+        String sourceId=text(choice.value,"id"), marker="sheet:"+sourceId;
+        if(JOptionPane.showConfirmDialog(this,"Обновить строки выбранного листа? Ручные строки, чеклист и другие листы сохранятся.\nОдин прибор на разных листах может повториться: проверьте итог.","Обновить из схемы",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
+        run(tr("ui.readingSheet"), () -> host.readDemand(sourceId), source -> {
+            Map<String,Map<String,Object>> previous=new LinkedHashMap<>();
+            for(var line:demandModel.values)if(line.get("sourceIds") instanceof List<?> ids&&ids.contains(marker))previous.put(text(line,"sourceKey"),line);
+            demandModel.values.removeIf(line->line.get("sourceIds") instanceof List<?> ids&&ids.contains(marker));
+            for(AddonHost.DemandLine line:source.lines()){
+                Map<String,Object> value=previous.containsKey(line.sourceKey())?copy(previous.get(line.sourceKey())):object("lineId",UUID.randomUUID().toString());
+                List<String> ids=new ArrayList<>(line.sourceIds());ids.add(marker);
+                value.putAll(object("sourceKey",line.sourceKey(),"text",line.label(),"quantity",line.quantity(),"unit",line.unit(),"sourceIds",ids));
+                demandModel.values.add(value);
+            }
+            notes.setText(source.scope()+"\n"+String.join("\n",source.warnings()));changed();demandModel.fireTableDataChanged();saveAndCheck(tr("ui.savingDemand"));
         });
     }
     private void resolveQuestion() {
@@ -616,13 +709,13 @@ public final class EquipmentDialog extends JDialog {
     private void controls(boolean enabled) {
         buttons.forEach(button -> button.setEnabled(enabled)); snapshots.setEnabled(enabled); drafts.setEnabled(enabled);
         boolean isCatalogue = catalogue(draft.isEmpty() ? selected(snapshots) : draft);
-        warehouses.setEnabled(enabled && !isCatalogue); updateLineActions();
+        warehouses.setEnabled(enabled && (!isCatalogue||warehouses.getItemCount()>1)); updateLineActions();
         demand.setEnabled(enabled); questions.setEnabled(enabled); updateQuestionAction();
     }
     private void updateLineActions() {
         boolean selected = !busy && !draft.isEmpty() && demand.getSelectedRow() >= 0;
         findItemAction.setEnabled(selected);
-        warehouseAction.setEnabled(selected && !catalogue(draft));
+        warehouseAction.setEnabled(selected);
         removeLineAction.setEnabled(selected);
     }
     private void updateQuestionAction() {
@@ -674,7 +767,7 @@ public final class EquipmentDialog extends JDialog {
                 case 0 -> text(line, "text"); case 1 -> line.get("quantity");
                 case 2 -> result.isEmpty() ? (line.get("itemId") == null ? "—" : tr("ui.selectionUnchecked")) : itemTitle(result)
                         + (result.get("sourceRow") == null ? "" : " — " + text(result, "sourceSheet") + ":" + text(result, "sourceRow"));
-                case 3 -> result.isEmpty() ? warehouseName(text(line, "warehouseId")) : text(result, "warehouseName");
+                case 3 -> result.isEmpty() ? (catalogue(draft)?text(line,"warehouseLabel"):warehouseName(text(line, "warehouseId"))) : text(result, "warehouseName");
                 case 4 -> result.isEmpty() ? "—" : quantity(result.get("selectedQuantity"));
                 case 5 -> result.isEmpty() ? "—" : quantity(result.get("shortageQuantity"));
                 default -> result.isEmpty() ? tr("ui.checkRequired") : statusTitle(result.get("status"));

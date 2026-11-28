@@ -297,14 +297,18 @@ public final class StructureLayoutMath {
      *  лицевой поверхности в ней (у прямого экрана — {@code (0, 0, 0°)} слева и {@code (W, 0, 0°)}
      *  справа; у изогнутого — край крайней колонны и её поворот). От неё считается стык экранов. */
     public static Placement screenEdgePose(Screen screen, CabinetType type, boolean right) {
-        StructureCurveMath.Curve curve = StructureCurveMath.curveOf(screen, type);
-        List<Placement> cols = StructureCurveMath.cabinetColumns(curve);
-        if (cols.isEmpty()) {
-            return new Placement(0, right ? curve.screenWidthMm() : 0, 0, 0);
-        }
-        Placement col = cols.get(right ? cols.size() - 1 : 0);
-        double[] p = col.toWorld(right ? curve.cabinetWidthMm() / 2.0 : -curve.cabinetWidthMm() / 2.0, 0);
-        return new Placement(0, p[0], p[1], col.yawDeg());
+        return screenEdgePose(screen,type,null,right);
+    }
+
+    public static Placement screenEdgePose(Screen screen, CabinetType type, Workspace workspace, boolean right) {
+        if(type==null || screen.getCols()==0) return new Placement(0,0,0,0);
+        var columns=ScreenGeometryLayout.poses(screen,type,workspace);
+        int index=right?columns.size()-1:0;
+        double width=screen.getScreenPath()!=null
+                ?ScreenGeometryLayout.columns(screen,type,workspace).specs().get(index).widthMm():type.getWidthMm();
+        var col=columns.get(index);
+        var edge=col.at((right?1:-1)*width/2);
+        return new Placement(0,edge.x(),edge.z(),col.yawDeg());
     }
 
     /** Поза экрана-«перемещаемого» (в системе группы), примыкающего краем к краю экрана-опоры под
@@ -367,6 +371,9 @@ public final class StructureLayoutMath {
     /** Контуры колонн кабинетов экрана в мировой системе: прямоугольник {@code [−w/2, w/2] ×
      *  [−глубина, 0]} на каждую колонну, где есть хотя бы один видимый кабинет. */
     public static List<double[][]> screenRects(Screen screen, CabinetType type) {
+        return screenRects(screen,type,null);
+    }
+    public static List<double[][]> screenRects(Screen screen, CabinetType type, Workspace workspace) {
         List<double[][]> out = new ArrayList<>();
         if (type == null) {
             return out;
@@ -376,12 +383,16 @@ public final class StructureLayoutMath {
         boolean[] visible = visibleColumns(screen, curve.cols());
         double hw = curve.cabinetWidthMm() / 2.0;
         double d = curve.cabinetDepthMm();
-        List<Placement> cols = StructureCurveMath.cabinetColumns(curve);
+        var geometry=ScreenGeometryLayout.poses(screen,type,workspace);
+        var widths=ScreenGeometryLayout.columns(screen,type,workspace).specs();
+        List<Placement> cols=new ArrayList<>();
+        for(int i=0;i<geometry.size();i++){var p=geometry.get(i);cols.add(new Placement(i,p.x(),p.z(),p.yawDeg()));}
         double[][] local = {{-hw, 0}, {hw, 0}, {hw, -d}, {-hw, -d}};
         for (int i = 0; i < cols.size(); i++) {
             if (!visible[i]) {
                 continue;
             }
+            if(screen.getScreenPath()!=null){hw=widths.get(i).widthMm()/2;local=new double[][]{{-hw,0},{hw,0},{hw,-d},{-hw,-d}};}
             Placement w = compose(pose, cols.get(i));
             double[][] r = new double[4][];
             for (int j = 0; j < 4; j++) {

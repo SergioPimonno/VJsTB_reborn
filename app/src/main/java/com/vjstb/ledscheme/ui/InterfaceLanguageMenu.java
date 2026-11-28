@@ -35,7 +35,7 @@ final class InterfaceLanguageMenu extends JMenu {
             if (code.equals(settings.getSettings().getInterfaceLanguage())) return;
             settings.setInterfaceLanguage(code);
             if (!code.equals(UiText.locale().getLanguage())) {
-                JOptionPane.showMessageDialog(owner, UiText.get("application", "language.restart"),
+                JOptionPane.showMessageDialog(owner, UiText.get("application", "language.restart", com.vjstb.ledscheme.ProductIdentity.name()),
                         getText(), JOptionPane.INFORMATION_MESSAGE);
             }
         });

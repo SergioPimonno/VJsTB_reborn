@@ -85,7 +85,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
     private final JCheckBox contentCheck = new JCheckBox(UiText.get("sceneMediaUi", "scene.layers"));
     private final JCheckBox labelsCheck = new JCheckBox(UiText.get("sceneMediaUi", "scene.labels"));
     /** Момент таймлайна для кадров контента, секунды (воспроизведение — следующая волна). */
-    private double contentTimeSec;
+    private volatile double contentTimeSec;
     private final JComboBox<StageVizCamera> cameraCombo = new JComboBox<>();
     private final JSpinner renderW = new JSpinner(new SpinnerNumberModel(3840, 320, 16384, 160));
     private final JSpinner renderH = new JSpinner(new SpinnerNumberModel(2160, 240, 16384, 90));
@@ -410,7 +410,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
 
     private List<StageViz3DPanel.Item> buildItems() {
         return com.vjstb.ledscheme.ui.StageVizSceneItems.build(model, model.getCurrentScene(), currentLayout(),
-                contentTimeSec, TEXTURE_MAX_PX, CONTENT_TEXTURE_MAX_PX);
+                () -> contentTimeSec, TEXTURE_MAX_PX, CONTENT_TEXTURE_MAX_PX);
     }
 
     /** Текстура экрана в режиме «Контент»: кадр слоёв поверх чёрного, в размере маски экрана (не больше лимита текстуры). */

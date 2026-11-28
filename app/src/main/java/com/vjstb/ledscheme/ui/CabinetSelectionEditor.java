@@ -87,6 +87,13 @@ public final class CabinetSelectionEditor {
     private boolean gesture;
 
     private JDialog palette;
+    private final AppModel.Listener modelListener = this::onModelChanged;
+
+    public void dispose() {
+        active = false;
+        model.removeListener(modelListener);
+        if (palette != null) { palette.dispose(); palette = null; }
+    }
     private JPanel modePanel;
     private JRadioButton artist;
     private final java.util.EnumMap<Tool,JToggleButton> toolButtons = new java.util.EnumMap<>(Tool.class);
@@ -101,20 +108,27 @@ public final class CabinetSelectionEditor {
             // нет сохранённого режима — «Инженер»
         }
         this.mode = saved;
-        model.addListener(this::onModelChanged);
+        model.addListener(modelListener);
         canvas.addHierarchyListener(ev -> {
             if ((ev.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0) {
                 syncPalette(); // переключили этап или окно свернули — панель уходит вместе с холстом
             }
         });
+        canvas.addHierarchyBoundsListener(new java.awt.event.HierarchyBoundsAdapter() {
+            @Override public void ancestorMoved(java.awt.event.HierarchyEvent e) { clampVisiblePalette(); }
+            @Override public void ancestorResized(java.awt.event.HierarchyEvent e) { clampVisiblePalette(); }
+        });
         installKeys();
         for (Tool next : Tool.values()) {
             String id = "artist." + next.name().toLowerCase(java.util.Locale.ROOT);
             canvas.getActionMap().put(id, new AbstractAction(ThemeStudioTools.t("op." + id)) {
-                @Override public boolean isEnabled() { return model.getCurrentScreen() != null && artist != null; }
+                @Override public boolean isEnabled() { return model.getCurrentScreen() != null; }
                 @Override public void actionPerformed(java.awt.event.ActionEvent event) {
                     if (!isEnabled()) return;
-                    artist.doClick(0);
+                    canvas.setDetailMode(true, false, false);
+                    setActive(true);
+                    if (artist != null) artist.doClick(0);
+                    else setMode(Mode.ARTIST);
                     if (toolButtons.containsKey(next)) toolButtons.get(next).doClick(0);
                 }
             });
@@ -190,16 +204,36 @@ public final class CabinetSelectionEditor {
         if (show) {
             JDialog d = palette();
             if (!d.isVisible()) {
-                Point p = canvas.isShowing() ? canvas.getLocationOnScreen() : new Point(200, 200);
-                d.setLocation(p.x + 14, p.y + 14);
+                java.awt.Rectangle visible = canvas.getVisibleRect();
+                Point p = new Point(visible.x + 14, visible.y + 14);
+                SwingUtilities.convertPointToScreen(p, canvas);
+                d.setLocation(p);
                 d.pack(); // size from the current icon size and interface scale, not from an earlier state
+                keepPaletteOnScreen(d);
                 d.setVisible(true);
                 d.pack(); // the frame insets are known only once the window exists
+                keepPaletteOnScreen(d);
             }
+            keepPaletteOnScreen(d);
         } else if (palette != null) {
             palette.setVisible(false);
         }
         canvas.repaint();
+    }
+
+    private void clampVisiblePalette() {
+        if (palette != null && palette.isVisible()) keepPaletteOnScreen(palette);
+    }
+
+    private void keepPaletteOnScreen(JDialog dialog) {
+        var config = canvas.getGraphicsConfiguration();
+        if (config == null) return;
+        var area = new java.awt.Rectangle(config.getBounds());
+        var insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(config);
+        area.x += insets.left; area.y += insets.top;
+        area.width -= insets.left + insets.right; area.height -= insets.top + insets.bottom;
+        dialog.setLocation(Math.max(area.x, Math.min(dialog.getX(), area.x + area.width - dialog.getWidth())),
+                Math.max(area.y, Math.min(dialog.getY(), area.y + area.height - dialog.getHeight())));
     }
 
     /** Размер значков плавающей панели, px (мелкие/средние/крупные); выбор — ПКМ по панели, помнится между запусками. */

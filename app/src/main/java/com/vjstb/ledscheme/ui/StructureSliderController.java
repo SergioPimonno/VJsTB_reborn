@@ -45,7 +45,7 @@ public final class StructureSliderController {
     /** Ползунки применимы: текущий экран — наземный конструктив. */
     public boolean applicable() {
         Screen s = model.getCurrentScreen();
-        return s != null && s.getMountType() == ScreenMountType.STRUCTURE;
+        return s != null;
     }
 
     /** Пересчитывает конструктив текущего экрана с новыми формой/радиусом/зазором/числом башен.
@@ -56,12 +56,17 @@ public final class StructureSliderController {
     public boolean apply(ScreenCurveType type, double radiusMm, double gapMm, int separateTowerCount,
             boolean adjusting) {
         Screen s = model.getCurrentScreen();
-        if (s == null || s.getMountType() != ScreenMountType.STRUCTURE) {
+        if (s == null) {
             gestureScreen = null;
             return false;
         }
         ScreenCurveType curve = type != null ? type : ScreenCurveType.FLAT;
         boolean start = gestureScreen != s;
+        if (s.isStructureManualLayout() || s.getMountType() != ScreenMountType.STRUCTURE) {
+            model.updateScreenCurveLive(s, curve, radiusMm, start, !adjusting);
+            gestureScreen = adjusting ? s : null;
+            return true;
+        }
         CabinetType cabinetType = model.typeOf(s);
         StructureFrameType frameType = model.getWorkspace().structureFrameTypeById(s.getStructureFrameTypeId());
         double towerHeight = s.getStructureTowerHeightMm();

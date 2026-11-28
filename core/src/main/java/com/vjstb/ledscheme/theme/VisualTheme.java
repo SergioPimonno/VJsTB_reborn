@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.theme;
 
+import com.vjstb.ledscheme.theme.schema.ThemeContract;
+
 import java.util.List;
 import java.util.Map;
 
@@ -41,13 +43,7 @@ public record VisualTheme(int version, String name, Map<String,String> colors, L
     }
 
     public VisualTheme {
-        // Old themes could omit Setup even though projects and scenes are created there.
-        // An absent list retains the legacy meaning of all available stages.
-        if (stages != null) {
-            var active = new java.util.ArrayList<>(stages);
-            if (!active.contains(BuiltInThemes.SETUP)) active.addFirst(BuiltInThemes.SETUP);
-            stages = List.copyOf(active);
-        }
+        stages = ThemeContract.withRequiredStage(stages);
         instruments = instruments == null ? List.of() : List.copyOf(instruments);
         inspectors = inspectors == null ? List.of() : List.copyOf(inspectors);
         cabinetMenu = cabinetMenu == null ? null : List.copyOf(cabinetMenu);

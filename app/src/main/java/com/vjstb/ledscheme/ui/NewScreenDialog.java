@@ -43,6 +43,13 @@ public class NewScreenDialog extends JDialog {
                           ScreenMountType mountType) {
     }
 
+    private final javax.swing.JCheckBox byPixels = new javax.swing.JCheckBox(UiText.get("stageSetup", "pixel.mode"));
+    private final JSpinner pixelWidth = new JSpinner(new SpinnerNumberModel(1920, 1, 1000000, 1));
+    private final JSpinner pixelHeight = new JSpinner(new SpinnerNumberModel(1080, 1, 1000000, 1));
+    private final JLabel sizeSummary = new JLabel();
+    private boolean syncingSize;
+    private String sizeError;
+
     private final JTextField nameField = new JTextField();
     private final JComboBox<CabinetType> typeField = new JComboBox<>();
     private final JComboBox<ScreenMountType> mountTypeField = new JComboBox<>(ScreenMountType.values());
@@ -110,6 +117,10 @@ public class NewScreenDialog extends JDialog {
         form.add(typeRow);
         form.add(new JLabel(UiText.get("stageSetup", "mount")));
         form.add(mountTypeField);
+        form.add(byPixels); form.add(new JLabel(UiText.get("stageSetup", "pixel.round")));
+        form.add(new JLabel(UiText.get("stageSetup", "pixel.width"))); form.add(pixelWidth);
+        form.add(new JLabel(UiText.get("stageSetup", "pixel.height"))); form.add(pixelHeight);
+        MathFields.enableExpressions(pixelWidth); MathFields.enableExpressions(pixelHeight);
         form.add(new JLabel(UiText.get("stageSetup", "columns")));
         form.add(colsField);
         MathFields.enableExpressions(colsField);
@@ -121,6 +132,12 @@ public class NewScreenDialog extends JDialog {
         form.add(new JLabel(UiText.get("stageSetup", "y")));
         form.add(yField);
 
+        form.add(new JLabel(UiText.get("stageSetup", "pixel.actual"))); form.add(sizeSummary);
+        byPixels.addActionListener(e -> updateSize());
+        typeField.addActionListener(e -> updateSize());
+        for (JSpinner field : List.of(pixelWidth, pixelHeight, rowsField, colsField))
+            field.addChangeListener(e -> updateSize());
+        updateSize();
         JButton ok = new JButton(UiText.get("stageSetup", "create"));
         ok.addActionListener(e -> onOk());
         JButton cancel = new JButton(UiText.get("stageSetup", "cancel"));
@@ -150,7 +167,7 @@ public class NewScreenDialog extends JDialog {
         setTitle(UiText.get("stageSetup", "screen.convertTitle"));
         Runnable fit = () -> {
             CabinetType t = (CabinetType) typeField.getSelectedItem();
-            if (t != null && t.getWidthMm() > 0 && t.getHeightMm() > 0) {
+            if (!byPixels.isSelected() && t != null && t.getWidthMm() > 0 && t.getHeightMm() > 0) {
                 colsField.setValue((int) Math.max(1, Math.min(200, Math.ceil(widthMm / t.getWidthMm() - 1e-6))));
                 rowsField.setValue((int) Math.max(1, Math.min(200, Math.ceil(heightMm / t.getHeightMm() - 1e-6))));
             }
@@ -183,8 +200,42 @@ public class NewScreenDialog extends JDialog {
         return btn;
     }
 
+    static int cabinetsForPixels(int requested, int cabinetPixels) {
+        if (requested <= 0 || cabinetPixels <= 0) throw new IllegalArgumentException(UiText.get("stageSetup", "pixel.positive"));
+        long count = ((long) requested + cabinetPixels - 1) / cabinetPixels;
+        if (count > 200) throw new IllegalArgumentException(UiText.get("stageSetup", "pixel.limit"));
+        return (int) count;
+    }
+
+    private void updateSize() {
+        if (syncingSize) return;
+        syncingSize = true;
+        sizeError = null;
+        try {
+            boolean pixels = byPixels.isSelected();
+            pixelWidth.setEnabled(pixels); pixelHeight.setEnabled(pixels);
+            rowsField.setEnabled(!pixels); colsField.setEnabled(!pixels);
+            CabinetType type = (CabinetType) typeField.getSelectedItem();
+            if (type == null) { sizeSummary.setText("—"); return; }
+            if (pixels) {
+                colsField.setValue(cabinetsForPixels(((Number)pixelWidth.getValue()).intValue(), type.getResolutionWidth()));
+                rowsField.setValue(cabinetsForPixels(((Number)pixelHeight.getValue()).intValue(), type.getResolutionHeight()));
+            }
+            int cols = (int)colsField.getValue(), rows = (int)rowsField.getValue();
+            sizeSummary.setText("<html><body style='width:260px'>" + UiText.get("stageSetup", "pixel.summary", cols, rows, cols*type.getResolutionWidth(), rows*type.getResolutionHeight(), UiKit.fmt(cols*type.getWidthMm()), UiKit.fmt(rows*type.getHeightMm())) + "</body></html>");
+        } catch (IllegalArgumentException ex) {
+            sizeError = ex.getMessage();
+            sizeSummary.setText("<html><body style='width:260px'>" + sizeError + "</body></html>");
+        } finally { syncingSize = false; }
+    }
+
     private void onOk() {
         try {
+            try {
+                for (JSpinner field : List.of(pixelWidth, pixelHeight, rowsField, colsField)) if (field.isEnabled()) field.commitEdit();
+            } catch (java.text.ParseException ex) { throw new IllegalArgumentException(UiText.get("stageSetup", "pixel.invalid")); }
+            updateSize();
+            if (sizeError != null) throw new IllegalArgumentException(sizeError);
             String name = nameField.getText().trim();
             if (name.isEmpty()) {
                 throw new IllegalArgumentException(UiText.get("stageSetup", "screen.nameRequired"));

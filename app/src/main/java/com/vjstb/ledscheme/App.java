@@ -104,12 +104,14 @@ public class App {
         } catch (java.io.IOException ex) {
             startupLog.writeThrowable("Theme library", ex);
         }
-        UiShellKind shellKind = StartupTheme.shell(activeProfile.getUiShell());
+        boolean manager = com.vjstb.ledscheme.service.Modules.profile()
+                == com.vjstb.ledscheme.service.WorkstationProfile.MANAGER;
+        UiShellKind shellKind = manager ? UiShellKind.WORKSPACES : StartupTheme.shell(activeProfile.getUiShell());
         boolean themed = shellKind != UiShellKind.CLASSIC && style.isDark();
         ShellTheme.prepare(themed ? shellKind : UiShellKind.CLASSIC, activeProfile.getFontFamily() != null);
         try {
-            var laf = StartupTheme.base(style.createLaf());
-            if (laf instanceof FlatLaf flatLaf) {
+            var laf = manager ? style.createLaf() : StartupTheme.base(style.createLaf());
+            if (!manager && laf instanceof FlatLaf flatLaf) {
                 StartupTheme.configure(flatLaf);
             }
             UIManager.setLookAndFeel(laf);
@@ -129,7 +131,7 @@ public class App {
         if (themed) {
             ShellTheme.applyPalette(shellKind, activeProfile.getAccentColor() != null);
         }
-        if (StartupTheme.active() != null) {
+        if (!manager && StartupTheme.active() != null) {
             Palette.applyImportedColors(StartupTheme.active().colors());
         }
         com.vjstb.ledscheme.ui.ThemeControls.install();

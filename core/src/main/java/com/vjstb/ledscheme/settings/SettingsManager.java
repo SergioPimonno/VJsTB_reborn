@@ -43,8 +43,22 @@ public class SettingsManager {
         listeners.add(r);
     }
 
+    public void removeListener(Runnable r) { listeners.remove(r); }
+
+    /** Scope the subscriptions of a newly constructed theme panel, including its children (EDT only). */
+    public Runnable captureListeners(Runnable construct) {
+        var before = new ArrayList<>(listeners);
+        try { construct.run(); }
+        catch (RuntimeException | Error ex) {
+            listeners.removeIf(l -> !before.contains(l));
+            throw ex;
+        }
+        var owned = new ArrayList<>(listeners); owned.removeAll(before);
+        return () -> listeners.removeAll(owned);
+    }
+
     private void fireChanged() {
-        for (Runnable r : listeners) {
+        for (Runnable r : new ArrayList<>(listeners)) {
             r.run();
         }
     }

@@ -57,6 +57,7 @@ public interface UiShell {
 
         /** Новый экземпляр панели этапа для второй панели того же этапа; {@code null}, если этап этого не умеет. */
         StagePanel createExtra(String stage);
+        default void releaseExtra(StagePanel panel) { }
     }
 
     /** Размещает рамку и панели в окне; вызывается один раз при создании. */

@@ -681,16 +681,7 @@ public class SchemaCanvasPanel extends JPanel {
     }
 
     Screen screenById(String id) {
-        Scene scene = model.getCurrentScene();
-        if (scene == null) {
-            return null;
-        }
-        for (Screen s : scene.getScreens()) {
-            if (s.getId().equals(id)) {
-                return s;
-            }
-        }
-        return null;
+        return model.screenOrSurfaceById(model.getCurrentScene(), id);
     }
 
     List<SchemaNode> nodes() {

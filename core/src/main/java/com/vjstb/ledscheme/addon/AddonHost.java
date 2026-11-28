@@ -11,6 +11,8 @@ import java.util.List;
 public interface AddonHost {
     /** Private persistent directory for this addon, not the installation directory. */
     Path dataDirectory();
+    /** Optional server questionnaire; old hosts/addons keep working through this default. */
+    default String equipmentChecklistJson() { return null; }
     ProjectContext currentProject();
     List<DemandSource> demandSources();
     DemandSnapshot readDemand(String sourceId);

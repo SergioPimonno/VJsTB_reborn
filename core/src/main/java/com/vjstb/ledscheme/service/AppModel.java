@@ -288,6 +288,7 @@ public class AppModel {
     /** Commit a fully validated library-only import: durable atomic file replacement precedes visibility.
      * Project objects and scene selection/undo are untouched. No module/PSU reconciliation is allowed here. */
     public void commitLibraryImport(com.vjstb.ledscheme.model.Library prepared) {
+        flushPendingSave();
         libraryStore.save(prepared);
         workspace.setLibrary(prepared);
         fireChanged();
@@ -361,6 +362,7 @@ public class AppModel {
         defaults.add(new InterfaceType("XLR", List.of()));
         defaults.add(new InterfaceType("BNC", List.of()));
         workspace.getInterfaceTypes().addAll(defaults);
+        libraryDirty = true;
         persist();
     }
 
@@ -385,6 +387,22 @@ public class AppModel {
         listeners.remove(l);
     }
 
+    /** Own all listeners registered synchronously while constructing a disposable view (EDT only).
+     * The returned handle does not affect subscriptions belonging to existing application panels. */
+    public Runnable captureListeners(Runnable construct) {
+        var before = new ArrayList<>(listeners);
+        var layoutsBefore = new ArrayList<>(layoutListeners);
+        try { construct.run(); }
+        catch (RuntimeException | Error ex) {
+            listeners.removeIf(l -> !before.contains(l));
+            layoutListeners.removeIf(l -> !layoutsBefore.contains(l));
+            throw ex;
+        }
+        var owned = new ArrayList<>(listeners); owned.removeAll(before);
+        var ownedLayouts = new ArrayList<>(layoutListeners); ownedLayouts.removeAll(layoutsBefore);
+        return () -> { listeners.removeAll(owned); layoutListeners.removeAll(ownedLayouts); };
+    }
+
     private void fireChanged() {
         if (batchDepth > 0) return;
         // Копия — слушатель может отписаться (закрыть своё окно) прямо из оповещения.
@@ -395,40 +413,67 @@ public class AppModel {
 
     private void persist() {
         if (store == null) throw new IllegalStateException(modelMessage("model.renderReadOnly"));
-        if (layoutSaveTimer != null) {
-            layoutSaveTimer.stop();
+        workspaceDirty = true;
+        if (backgroundSaving && javax.swing.SwingUtilities.isEventDispatchThread()) {
+            saveTimer().restart();
+        } else {
+            // CLI/import callers historically return only after durable persistence.
+            capturePendingSave(false);
         }
-        drainBackgroundSave();
-        store.save(workspace);
-        libraryStore.save(workspace.getLibrary());
     }
 
-    /** Отложенное сохранение правок раскладок пультовой: серия правок (перетаскивания, вставки) пишет проект один раз. */
+    /** Debounce snapshots on the model thread, then write their immutable bytes in one ordered queue. */
     private javax.swing.Timer layoutSaveTimer;
-    /** Однопоточная очередь фоновой записи проекта: сериализация делается сразу, запись на диск — вне потока интерфейса. */
-    private java.util.concurrent.ExecutorService backgroundSaver;
+    private boolean workspaceDirty;
+    private boolean libraryDirty;
+    private boolean backgroundSaving;
 
-    private void drainBackgroundSave() {
-        if (backgroundSaver != null) {
-            try {
-                backgroundSaver.submit(() -> { }).get(10, java.util.concurrent.TimeUnit.SECONDS);
-            } catch (Exception ignored) {
-                // дожидаться дольше не будем: следующая запись всё равно перепишет файл целиком
-            }
-        }
+    /** The GUI opts into debounced writes; standalone model/CLI calls retain their durable return contract. */
+    public void enableBackgroundSaving() { backgroundSaving = true; }
+    private volatile RuntimeException saveFailure;
+    private java.util.function.Consumer<RuntimeException> saveErrorHandler = ex -> { };
+    private final com.vjstb.ledscheme.store.PendingSaveQueue saveQueue =
+            new com.vjstb.ledscheme.store.PendingSaveQueue(this::reportSaveFailure);
+
+    public void setSaveErrorHandler(java.util.function.Consumer<RuntimeException> handler) {
+        saveErrorHandler = java.util.Objects.requireNonNull(handler);
     }
 
-    /** Записать только проект (без библиотеки: правки раскладок её не меняют, а файл библиотеки — десятки МБ). */
-    private void saveWorkspaceInBackground() {
-        byte[] content = store.serialize(workspace);
-        if (backgroundSaver == null) {
-            backgroundSaver = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
-                Thread t = new Thread(r, "workspace-saver");
-                t.setDaemon(true);
-                return t;
+    private void reportSaveFailure(RuntimeException ex) {
+        saveFailure = ex;
+        javax.swing.SwingUtilities.invokeLater(() -> saveErrorHandler.accept(ex));
+    }
+
+    private javax.swing.Timer saveTimer() {
+        if (layoutSaveTimer == null) {
+            layoutSaveTimer = new javax.swing.Timer(250, e -> {
+                try { capturePendingSave(true); } catch (RuntimeException ex) { reportSaveFailure(ex); }
             });
+            layoutSaveTimer.setRepeats(false);
         }
-        backgroundSaver.execute(() -> store.writeBytes(content));
+        return layoutSaveTimer;
+    }
+
+    private void capturePendingSave(boolean background) {
+        if (layoutSaveTimer != null) layoutSaveTimer.stop();
+        // Serialize both before clearing dirty flags: serialization failures must remain retryable.
+        byte[] project = workspaceDirty ? store.serialize(workspace) : null;
+        byte[] library = libraryDirty ? libraryStore.serialize(workspace.getLibrary()) : null;
+        if (background) {
+            if (project != null) saveQueue.submit("workspace", () -> store.writeBytes(project));
+            if (library != null) saveQueue.submit("library", () -> libraryStore.writeBytes(library));
+        } else {
+            saveQueue.flush();
+            if (project != null) store.writeBytes(project);
+            if (library != null) libraryStore.writeBytes(library);
+        }
+        workspaceDirty = false;
+        libraryDirty = false;
+    }
+
+    private void libraryChanged() {
+        libraryDirty = true;
+        changed();
     }
 
     private void changed() {
@@ -552,6 +597,8 @@ public class AppModel {
         requireSceneForLayouts();
         com.vjstb.ledscheme.model.StageVizLayout l =
                 com.vjstb.ledscheme.service.stageviz.StageVizLayouts.create(currentScene, name);
+        for(Screen screen:currentScene.getScreens())if(screen.isPrerigPlaced() && typeOf(screen)!=null)
+            l.getPlacements().add(PrerigLayouts.placement(screen,typeOf(screen),getWorkspace()));
         changed();
         return l;
     }
@@ -607,6 +654,8 @@ public class AppModel {
         requireSceneForLayouts();
         pushUndo(label, true);
         edit.run();
+        for (SchemaNode node : currentScene.getSchemaNodes())
+            if (surface.getId().equals(node.getScreenRefId())) node.setLabel(surface.getName());
         changed();
     }
 
@@ -621,6 +670,10 @@ public class AppModel {
         pushUndo(UiText.get("stageActions", "surface.delete"), true);
         String id = surface.getId();
         currentScene.getProjectionSurfaces().remove(surface);
+        Set<String> surfaceNodes = new HashSet<>();
+        for (SchemaNode node : currentScene.getSchemaNodes()) if (id.equals(node.getScreenRefId())) surfaceNodes.add(node.getId());
+        currentScene.getSchemaEdges().removeIf(edge -> surfaceNodes.contains(edge.getFromNodeId()) || surfaceNodes.contains(edge.getToNodeId()));
+        currentScene.getSchemaNodes().removeIf(node -> surfaceNodes.contains(node.getId()));
         removeTargetPlacements(id);
         surfaceTypes.remove(ProjectionSurfaces.TYPE_ID_PREFIX + id);
         pruneEmptySurfaceGroups(currentScene);
@@ -862,32 +915,36 @@ public class AppModel {
     /** Планер изменил содержимое раскладки (свой undo у окна планера, общий {@code pushUndo} к
      *  нему не относится): сохранить проект и оповестить слушателей. */
     public void controlRoomLayoutEdited() {
-        // Раскладка пультовой не нужна остальному приложению, поэтому слушателей НЕ будим (иначе на каждую правку
-        // перестраивались бы дерево проекта и все этапы), а проект пишем отложенно, одним разом на серию правок.
-        if (layoutSaveTimer == null) {
-            layoutSaveTimer = new javax.swing.Timer(1200, e -> saveWorkspaceInBackground());
-            layoutSaveTimer.setRepeats(false);
-            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                try {
-                    flushPendingSave();
-                } catch (RuntimeException ignored) {
-                    // при выходе записать уже нечего или некуда — не мешаем завершению
-                }
-            }));
-        }
-        layoutSaveTimer.restart();
+        workspaceDirty = true;
+        saveTimer().restart();
         for (Listener listener : new ArrayList<>(layoutListeners)) listener.onModelChanged();
     }
 
-    /** Дописать на диск отложенные правки раскладок (закрытие окна Планера, выход из приложения). */
-    public void flushPendingSave() {
-        if (layoutSaveTimer != null && layoutSaveTimer.isRunning()) {
-            layoutSaveTimer.stop();
-            drainBackgroundSave();
-            store.save(workspace);
-        } else {
-            drainBackgroundSave();
+    /** Capture pending edits on the owning model thread before waiting on disk I/O. */
+    public void preparePendingSave() {
+        if (store == null) return;
+        if (saveFailure != null) {
+            workspaceDirty = true;
+            libraryDirty = true;
         }
+        capturePendingSave(true);
+    }
+
+    /** Wait for all captured snapshots; no timeout and no competing synchronous replacement. */
+    public void awaitPendingSave() {
+        saveQueue.flush();
+        saveFailure = null;
+    }
+
+    /** Called on the model thread: edits arriving while the close worker waited need another drain. */
+    public boolean hasPendingSave() {
+        return workspaceDirty || libraryDirty || saveFailure != null || !saveQueue.isIdle();
+    }
+
+    /** Used by explicit save/close paths. Call on the model thread before destroying the UI. */
+    public void flushPendingSave() {
+        preparePendingSave();
+        awaitPendingSave();
     }
 
     private void requireSceneForLayouts() {
@@ -958,7 +1015,7 @@ public class AppModel {
             }
         }
         if (anyChanged) {
-            changed();
+            libraryChanged();
         }
     }
 
@@ -1117,7 +1174,7 @@ public class AppModel {
     public CabinetType addCabinetType(CabinetType type) {
         requireUniqueName(type.getName(), null);
         workspace.getCabinetTypes().add(type);
-        changed();
+        libraryChanged();
         return type;
     }
 
@@ -1135,7 +1192,7 @@ public class AppModel {
             // библиотеки не отменяется, как и остальные правки типов.
             ModuleIntegrity.reconcileWorkspace(workspace);
         }
-        changed();
+        libraryChanged();
     }
 
     /** Что случится с картами и блоками питания во ВСЕХ проектах, если у типа кабинета снять флаг «Приёмная карта
@@ -1150,7 +1207,7 @@ public class AppModel {
             throw new IllegalStateException(modelMessage("cabinet.inUse"));
         }
         workspace.getCabinetTypes().removeIf(ct -> ct.getId().equals(id));
-        changed();
+        libraryChanged();
     }
 
     public boolean isCabinetTypeInUse(String id) {
@@ -1192,7 +1249,7 @@ public class AppModel {
                 workspace.getCabinetTypes().add(inc);
             }
         }
-        changed();
+        libraryChanged();
         return incoming.size();
     }
 
@@ -2620,6 +2677,18 @@ public class AppModel {
         }
     }
 
+    /** Change screen geometry independently of its manually positioned supports. One undo entry per gesture. */
+    public void updateScreenCurveLive(Screen screen, ScreenCurveType curve, double radiusMm, boolean start, boolean end) {
+        if (start) pushUndo(UiText.get("stageActions", "structure.slider"));
+        screen.setScreenPath(null);
+        screen.setStructureCurveType(curve);
+        if (Double.isFinite(radiusMm) && radiusMm > 0) screen.setStructureCurveRadiusMm(radiusMm);
+        enforceScreenCurveLimit(screen);
+        if(screen.isPrerigPlaced())refreshScreenAssemblyGeometry(screen);
+        else propagateAttachments(screen,new java.util.HashSet<>());
+        if (end) changed(); else fireChanged();
+    }
+
     // ---- ручная расстановка башен и поза экрана в группе (запрос 2026-10-22) ----
 
     /** Включает/выключает РУЧНУЮ расстановку башен экрана (одна запись отмены).
@@ -2774,6 +2843,7 @@ public class AppModel {
         // ручная правка позы разрывает связь «примыкает к…» этого экрана, а примкнутые к нему едут следом
         screen.setStructureAttachRefId(null);
         propagateAttachments(screen, new java.util.HashSet<>());
+        if(screen.isPrerigPlaced())PrerigLayouts.apply(currentScene,attachmentFamily(screen),this::typeOf,getWorkspace());
         if (gestureEnd) {
             changed();
         } else {
@@ -2799,6 +2869,8 @@ public class AppModel {
             pushUndo(UiText.get("stageActions", "screen.height"));
         }
         screen.setStructureScreenElevationMm(clamped);
+        propagateAttachments(screen,new java.util.HashSet<>());
+        if(screen.isPrerigPlaced())PrerigLayouts.apply(currentScene,attachmentFamily(screen),this::typeOf,getWorkspace());
         changed();
     }
 
@@ -2842,27 +2914,110 @@ public class AppModel {
      *  лицевыми поверхностями (180° — в линию); {@code towardViewer} — загиб к зрителю. Считает абсолютную
      *  позу и запоминает привязку: при перемещении опоры экран следует за ней; собственная ручная правка позы
      *  или detachStructureScreen разрывают связь. Одна запись отмены. */
+    private <T> T runScreenAssemblyEdit(String label,java.util.function.Supplier<T> action) {
+        // An external API batch already owns rollback and the scene snapshot.
+        return batchDepth>0?action.get():runAtomicBatch(label,false,currentScene.getScreens(),null,action);
+    }
+
+    public StructureCurveMath.Placement previewScreenAttachment(Screen mover, Screen reference,
+            boolean right, double angleDeg, boolean toward) {
+        if(mover==null || reference==null || mover==reference || isAttachedThrough(reference,mover))
+            throw new IllegalArgumentException(UiText.get("prerig","attach.cycle"));
+        var ref=StructureLayoutMath.compose(StructureLayoutMath.screenPose(reference),
+                StructureLayoutMath.screenEdgePose(reference,typeOf(reference),getWorkspace(),right));
+        var edge=StructureLayoutMath.screenEdgePose(mover,typeOf(mover),getWorkspace(),!right);
+        return StructureLayoutMath.attachScreenByEdges(ref,right,edge,angleDeg,toward);
+    }
+
     public void attachStructureScreen(Screen mover, Screen reference, boolean moverToRight,
                                        double interiorAngleDeg, boolean towardViewer) {
-        if (mover == reference) {
-            return;
-        }
-        StructureCurveMath.Placement refEdge = StructureLayoutMath.compose(StructureLayoutMath.screenPose(reference),
-                StructureLayoutMath.screenEdgePose(reference, typeOf(reference), moverToRight));
-        StructureCurveMath.Placement moverEdge = StructureLayoutMath.screenEdgePose(mover, typeOf(mover),
-                !moverToRight);
-        if (isAttachedThrough(reference, mover)) {
-            return; // reference сам примкнут к mover (прямо или цепочкой) — получился бы цикл
-        }
-        StructureCurveMath.Placement pose = StructureLayoutMath.attachScreenByEdges(refEdge, moverToRight,
-                moverEdge, interiorAngleDeg, towardViewer);
-        setStructureScreenPose(mover, pose.anchorX(), pose.anchorZ(), pose.yawDeg(), true, true);
-        // связь запоминается: сдвинули/повернули опору — экран поедет следом (setStructureScreenPose её сбросил)
-        mover.setStructureAttachRefId(reference.getId());
-        mover.setStructureAttachRight(moverToRight);
-        mover.setStructureAttachAngleDeg(interiorAngleDeg);
-        mover.setStructureAttachToward(towardViewer);
+        if(mover==reference || isAttachedThrough(reference,mover))return;
+        var pose=previewScreenAttachment(mover,reference,moverToRight,interiorAngleDeg,towardViewer);
+        runScreenAssemblyEdit(UiText.get("prerig","attach.undo"),()->{
+            mover.setStructurePoseXMm(pose.anchorX());mover.setStructurePoseZMm(pose.anchorZ());
+            mover.setStructurePoseYawDeg(pose.yawDeg());
+            mover.setStructureAttachRefId(reference.getId());mover.setStructureAttachRight(moverToRight);
+            mover.setStructureAttachAngleDeg(interiorAngleDeg);mover.setStructureAttachToward(towardViewer);
+            mover.setStructureScreenElevationMm(reference.getStructureScreenElevationMm());
+            propagateAttachments(mover,new java.util.HashSet<>());
+            PrerigLayouts.applyRelativeTo(currentScene,reference,attachmentFamily(reference),this::typeOf,getWorkspace());
+            return null;
+        });
     }
+
+    private void refreshScreenAssemblyGeometry(Screen screen) {
+        Screen root=screen;java.util.Set<String> seen=new java.util.HashSet<>();
+        while(root.getStructureAttachRefId()!=null && seen.add(root.getId())){
+            Screen parent=screenById(currentScene,root.getStructureAttachRefId());if(parent==null)break;root=parent;
+        }
+        propagateAttachments(root,new java.util.HashSet<>());
+        PrerigLayouts.applyRelativeTo(currentScene,root,attachmentFamily(root),this::typeOf,getWorkspace());
+    }
+
+    private List<Screen> attachmentFamily(Screen root) {
+        List<Screen> result=new ArrayList<>();result.add(root);
+        for(Screen s:currentScene.getScreens())if(s!=root && isAttachedThrough(s,root))result.add(s);
+        return result;
+    }
+
+    private void enforceScreenCurveLimit(Screen screen) {
+        if(!screen.getStructureCurveType().isCurved() || typeOf(screen)==null)return;
+        var columns=ScreenGeometryLayout.columns(screen,typeOf(screen),getWorkspace()).specs();
+        Double limit=null;
+        for(var column:columns)limit=ScreenGeometry.stricter(limit,
+                screen.getStructureCurveType()==ScreenCurveType.CONCAVE?column.concaveDeg():column.convexDeg());
+        if(limit==null)return;
+        if(limit==0){screen.setStructureCurveType(ScreenCurveType.FLAT);return;}
+        double minimumRadius=StructureCurveMath.radiusFromCabinetAngle(typeOf(screen).getWidthMm(),limit);
+        if(Double.isFinite(minimumRadius))screen.setStructureCurveRadiusMm(Math.max(screen.getStructureCurveRadiusMm(),minimumRadius));
+    }
+
+    public void approveScreenPath(Screen screen, com.vjstb.ledscheme.model.ScreenPath draft) {
+        var columns=ScreenGeometryLayout.columns(screen,typeOf(screen),getWorkspace());
+        if(!columns.compatible())throw new IllegalArgumentException(UiText.get("prerig",columns.incompatibility()));
+        var fit=ScreenGeometry.fit(draft,columns.specs());
+        if(fit.columns().isEmpty())throw new IllegalArgumentException(UiText.get("prerig","path.empty"));
+        var approved=draft.approved(fit.columns().getFirst().yawDeg(),fit.joints());
+        runScreenAssemblyEdit(UiText.get("prerig","path.undo"),()->{
+            screen.setScreenPath(approved);
+            refreshScreenAssemblyGeometry(screen);
+            return null;
+        });
+    }
+
+    public void movePrerigScreens(java.util.Map<String,com.vjstb.ledscheme.model.StageVizPlacement> placements) {
+        var moved=currentScene.getScreens().stream().filter(screen->{
+            var target=placements.get(screen.getId());if(target==null||typeOf(screen)==null)return false;
+            var current=PrerigLayouts.placement(screen,typeOf(screen),getWorkspace());
+            return Math.abs(target.getXMm()-current.getXMm())+Math.abs(target.getYMm()-current.getYMm())
+                +Math.abs(target.getZMm()-current.getZMm())+Math.abs(target.getYawDeg()-current.getYawDeg())>.0001;
+        }).toList();
+        if(moved.isEmpty())return;
+        runScreenAssemblyEdit(UiText.get("prerig","layout.undo"),()->{
+            for(Screen screen:moved){
+                var target=placements.get(screen.getId());var type=typeOf(screen);
+                var geometry=com.vjstb.ledscheme.service.stageviz.StageVizCabinetLayout.of(screen,type,getWorkspace());
+                double center=-geometry.maskRectMm()[0]+geometry.widthMm()/2,a=Math.toRadians(target.getYawDeg());
+                double bottom=screen.getRows()*type.getHeightMm()+geometry.maskRectMm()[1]-geometry.heightMm();
+                screen.setStructurePoseXMm(target.getXMm()-Math.cos(a)*center);
+                screen.setStructurePoseZMm(target.getZMm()+Math.sin(a)*center);
+                screen.setStructurePoseYawDeg(target.getYawDeg());
+                screen.setStructureScreenElevationMm(target.getYMm()-bottom);
+                screen.setStructureAttachRefId(null);
+            }
+            for(Screen screen:moved)propagateAttachments(screen,new java.util.HashSet<>());
+            java.util.Set<Screen> affected=new java.util.LinkedHashSet<>(moved);
+            for(Screen screen:moved)affected.addAll(attachmentFamily(screen));
+            PrerigLayouts.apply(currentScene,new ArrayList<>(affected),this::typeOf,getWorkspace());return null;
+        });
+    }
+
+    public void applyPrerigLayout(List<Screen> screens) {
+        runScreenAssemblyEdit(UiText.get("prerig","layout.undo"),()->{
+            PrerigLayouts.apply(currentScene,screens,this::typeOf,getWorkspace());return null;
+        });
+    }
+
 
     /** {@code screen} примкнут к {@code target} прямо или цепочкой связей. */
     private boolean isAttachedThrough(Screen screen, Screen target) {
@@ -2886,14 +3041,15 @@ public class AppModel {
             if (changed.getId().equals(s.getStructureAttachRefId()) && s != changed) {
                 StructureCurveMath.Placement refEdge = StructureLayoutMath.compose(
                         StructureLayoutMath.screenPose(changed),
-                        StructureLayoutMath.screenEdgePose(changed, typeOf(changed), s.isStructureAttachRight()));
-                StructureCurveMath.Placement edge = StructureLayoutMath.screenEdgePose(s, typeOf(s),
+                        StructureLayoutMath.screenEdgePose(changed, typeOf(changed), getWorkspace(), s.isStructureAttachRight()));
+                StructureCurveMath.Placement edge = StructureLayoutMath.screenEdgePose(s, typeOf(s), getWorkspace(),
                         !s.isStructureAttachRight());
                 StructureCurveMath.Placement pose = StructureLayoutMath.attachScreenByEdges(refEdge,
                         s.isStructureAttachRight(), edge, s.getStructureAttachAngleDeg(), s.isStructureAttachToward());
                 s.setStructurePoseXMm(pose.anchorX());
                 s.setStructurePoseZMm(pose.anchorZ());
                 s.setStructurePoseYawDeg(pose.yawDeg());
+                s.setStructureScreenElevationMm(changed.getStructureScreenElevationMm());
                 propagateAttachments(s, visited);
             }
         }
@@ -3052,6 +3208,7 @@ public class AppModel {
         }
         screen.setStructureCurveType(curveType);
         screen.setStructureCurveRadiusMm(curveRadiusMm);
+        if(screen.getScreenPath()==null)enforceScreenCurveLimit(screen);
         screen.setStructureCurveByAngle(curveByAngle);
         screen.setStructureTowerGapMm(towerGapMm);
         screen.setStructureSeparateTowerCount(separateTowerCount);
@@ -3770,6 +3927,39 @@ public class AppModel {
             SchemaSheetMigration.ensure(scene);
         }
         return node.getSheetId();
+    }
+
+    /** Add each screen missing from the active sheet, with one undo entry and no duplicate nodes. */
+    public int addAllScreenNodes(SchemaMode mode, double x, double y, double rowWidth) {
+        if (currentScene == null) return 0;
+        String sheetId = targetSchemaSheetId(mode);
+        List<SchemaNode> existing = new ArrayList<>(schemaNodesOfSheet(currentScene, sheetId));
+        Set<String> present = new HashSet<>();
+        for (SchemaNode node : existing) if (node.getScreenRefId() != null) present.add(node.getScreenRefId());
+        List<Screen> missing = currentScene.getScreens().stream().filter(screen -> !present.contains(screen.getId())).toList();
+        if (missing.isEmpty()) return 0;
+        return runBatch("Добавить все экраны", () -> {
+            double px = x, py = y, rowHeight = 0;
+            for (Screen screen : missing) {
+                SchemaNode node = addSchemaNode(mode, SchemaNodeType.SCREEN, screen.getName(), px, py, screen.getId());
+                autoFitScreenNode(node, screen);
+                boolean occupied;
+                do {
+                    if (px > x && px + node.getWidth() > x + Math.max(200, rowWidth)) { px = x; py += rowHeight + 24; rowHeight = 0; }
+                    occupied = false;
+                    for (SchemaNode other : existing) {
+                        if (px < other.getX()+other.getWidth()+24 && px+node.getWidth()+24 > other.getX()
+                                && py < other.getY()+other.getHeight()+24 && py+node.getHeight()+24 > other.getY()) {
+                            rowHeight = Math.max(rowHeight, other.getY()+other.getHeight()-py);
+                            px = other.getX()+other.getWidth()+24; occupied = true; break;
+                        }
+                    }
+                } while (occupied);
+                node.setX(px); node.setY(py); existing.add(node);
+                px += node.getWidth()+24; rowHeight = Math.max(rowHeight,node.getHeight());
+            }
+            return missing.size();
+        });
     }
 
     public SchemaNode addSchemaNode(SchemaMode mode, SchemaNodeType type, String label, double x, double y,
@@ -5145,7 +5335,7 @@ public class AppModel {
             }
         }
         workspace.getEquipmentPresets().add(preset);
-        changed();
+        libraryChanged();
         return preset;
     }
 
@@ -5161,7 +5351,7 @@ public class AppModel {
         copy.setId(java.util.UUID.randomUUID().toString());
         copy.setName(newName);
         workspace.getEquipmentPresets().add(copy);
-        changed();
+        libraryChanged();
         return copy;
     }
 
@@ -5195,7 +5385,7 @@ public class AppModel {
             preset.getPowerConnectors().add(duplicatePortWithFreshId(p));
         }
         workspace.getEquipmentPresets().add(preset);
-        changed();
+        libraryChanged();
         return preset;
     }
 
@@ -5240,7 +5430,7 @@ public class AppModel {
         preset.setCards(cards);
         preset.setPowerConnectors(connectors);
         preset.setDefaultCardTemplateIds(new ArrayList<>());
-        changed();
+        libraryChanged();
     }
 
     private static void requireNodeHasContentForPreset(SchemaNode node) {
@@ -5272,7 +5462,7 @@ public class AppModel {
         preset.setCompany(company);
         preset.setDescription(description == null ? "" : description.trim());
         preset.setCustomCategoryLabel(customCategoryLabel);
-        changed();
+        libraryChanged();
     }
 
     /** Complete personal preset edit prepared and validated before this single notification.
@@ -5293,18 +5483,18 @@ public class AppModel {
             target.setCards(edited.getCards()); target.setPowerConnectors(edited.getPowerConnectors());
             target.setDefaultCardTemplateIds(edited.getDefaultCardTemplateIds()); target.setPhysical(edited.getPhysical());
         }
-        changed(); return target;
+        libraryChanged(); return target;
     }
 
     /** Interface names/versions belong to the admin catalog; engineers can edit the default role. */
     public void updateInterfaceTypeDefaultRole(InterfaceType type, InterfaceRole role) {
         if (!getInterfaceTypes().contains(type)) throw new IllegalArgumentException(modelMessage("interface.missing"));
-        type.setDefaultRole(role); changed();
+        type.setDefaultRole(role); libraryChanged();
     }
 
     public void deleteEquipmentPreset(EquipmentPreset preset) {
         workspace.getEquipmentPresets().remove(preset);
-        changed();
+        libraryChanged();
     }
 
     /** Серия оборудования модели и лимиты её карт (запрос 2026-10-02): {@code seriesId == null} — вне
@@ -5314,7 +5504,7 @@ public class AppModel {
         preset.setSeriesId(seriesId);
         preset.setMaxInputCards(seriesId == null ? null : maxInputCards);
         preset.setMaxOutputCards(seriesId == null ? null : maxOutputCards);
-        changed();
+        libraryChanged();
     }
 
     /** Поля, значимые только для {@code category == CONTROLLER} (перенесены из
@@ -5330,7 +5520,7 @@ public class AppModel {
         preset.setPortBandwidthMbps(portBandwidthMbps);
         preset.setInputPortCount(inputPortCount);
         preset.setLoopPort(loopPort);
-        changed();
+        libraryChanged();
     }
 
     /** Строит и добавляет в личную библиотеку {@link EquipmentPreset} (category ==
@@ -5352,7 +5542,7 @@ public class AppModel {
         }
         preset.setCards(copiedCards);
         workspace.getEquipmentPresets().add(preset);
-        changed();
+        libraryChanged();
         return preset;
     }
 
@@ -5416,7 +5606,7 @@ public class AppModel {
         CableType cable = new CableType(mode, trimmed);
         cable.setFixedLengthM(fixedLengthM);
         workspace.getCableTypes().add(cable);
-        changed();
+        libraryChanged();
         return cable;
     }
 
@@ -5428,12 +5618,12 @@ public class AppModel {
         cable.setMode(mode);
         cable.setLabel(trimmed);
         cable.setFixedLengthM(fixedLengthM);
-        changed();
+        libraryChanged();
     }
 
     public void deleteCableType(CableType cable) {
         workspace.getCableTypes().remove(cable);
-        changed();
+        libraryChanged();
     }
 
     // ---- каталог "Тип разъёма" в диалоге разъёмов питания распределения
@@ -5458,7 +5648,7 @@ public class AppModel {
         }
         PowerConnectorPreset preset = new PowerConnectorPreset(trimmed);
         workspace.getPowerConnectorPresets().add(preset);
-        changed();
+        libraryChanged();
         return preset;
     }
 
@@ -5468,12 +5658,12 @@ public class AppModel {
             throw new IllegalArgumentException(modelMessage("connector.nameRequired"));
         }
         preset.setName(trimmed);
-        changed();
+        libraryChanged();
     }
 
     public void deletePowerConnectorPreset(PowerConnectorPreset preset) {
         workspace.getPowerConnectorPresets().remove(preset);
-        changed();
+        libraryChanged();
     }
 
     /** Импорт: существующие по (режим, подпись) обновляются, новые добавляются
@@ -5494,7 +5684,7 @@ public class AppModel {
                 workspace.getCableTypes().add(inc);
             }
         }
-        changed();
+        libraryChanged();
         return incoming.size();
     }
 
@@ -5540,7 +5730,7 @@ public class AppModel {
                 workspace.getSharedReceiverCardTypes(), workspace.getReceiverCardTypes(),
                 workspace.getSharedPowerSupplyTypes(), workspace.getPowerSupplyTypes()));
         if (report.total() > 0) {
-            changed();
+            libraryChanged();
         }
         return report;
     }
@@ -5563,7 +5753,7 @@ public class AppModel {
             }
             workspace.getEquipmentPresets().add(inc);
         }
-        changed();
+        libraryChanged();
         return incoming.size();
     }
 
@@ -5619,7 +5809,7 @@ public class AppModel {
      *  найдёт в личном списке, т.к. общие туда не попадают. */
     public void deleteInterfaceType(String id) {
         workspace.getInterfaceTypes().removeIf(t -> t.getId().equals(id));
-        changed();
+        libraryChanged();
     }
 
     // Добавление/изменение вида интерфейса — только через отдельную
@@ -5680,7 +5870,7 @@ public class AppModel {
     public CableLengthProfile addCableLengthProfile(CableLengthProfile profile) {
         requireUniqueCableLengthProfileName(profile.getName(), null);
         workspace.getCableLengthProfiles().add(profile);
-        changed();
+        libraryChanged();
         return profile;
     }
 
@@ -5690,12 +5880,12 @@ public class AppModel {
                 .filter(p -> p.getId().equals(edited.getId())).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(modelMessage("library.lengthsMissing")));
         existing.applyEditedValues(edited);
-        changed();
+        libraryChanged();
     }
 
     public void deleteCableLengthProfile(String id) {
         workspace.getCableLengthProfiles().removeIf(p -> p.getId().equals(id));
-        changed();
+        libraryChanged();
     }
 
     /** Общая библиотека ("GTO") ++ личная — см. javadoc {@link #getCabinetTypes()}
@@ -5721,7 +5911,7 @@ public class AppModel {
     public HoistType addHoistType(HoistType hoist) {
         requireUniqueHoistTypeName(hoist.getName(), null);
         workspace.getHoistTypes().add(hoist);
-        changed();
+        libraryChanged();
         return hoist;
     }
 
@@ -5731,12 +5921,12 @@ public class AppModel {
                 .filter(h -> h.getId().equals(edited.getId())).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(modelMessage("library.hoistMissing")));
         existing.applyEditedValues(edited);
-        changed();
+        libraryChanged();
     }
 
     public void deleteHoistType(String id) {
         workspace.getHoistTypes().removeIf(h -> h.getId().equals(id));
-        changed();
+        libraryChanged();
     }
 
     /** Общая библиотека ("GTO") ++ личная — см. javadoc {@link #getCabinetTypes()}
@@ -5762,7 +5952,7 @@ public class AppModel {
     public TrussProfile addTrussProfile(TrussProfile profile) {
         requireUniqueTrussProfileName(profile.getName(), null);
         workspace.getTrussProfiles().add(profile);
-        changed();
+        libraryChanged();
         return profile;
     }
 
@@ -5772,12 +5962,12 @@ public class AppModel {
                 .filter(t -> t.getId().equals(edited.getId())).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(modelMessage("library.trussMissing")));
         existing.applyEditedValues(edited);
-        changed();
+        libraryChanged();
     }
 
     public void deleteTrussProfile(String id) {
         workspace.getTrussProfiles().removeIf(t -> t.getId().equals(id));
-        changed();
+        libraryChanged();
     }
 
     /** Общая библиотека ("GTO") ++ личная — см. javadoc {@link #getCabinetTypes()}
@@ -5804,7 +5994,7 @@ public class AppModel {
     public StructureFrameType addStructureFrameType(StructureFrameType type) {
         requireUniqueStructureFrameTypeName(type.getName(), null);
         workspace.getStructureFrameTypes().add(type);
-        changed();
+        libraryChanged();
         return type;
     }
 
@@ -5814,12 +6004,12 @@ public class AppModel {
                 .filter(t -> t.getId().equals(edited.getId())).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(modelMessage("library.structureMissing")));
         existing.applyEditedValues(edited);
-        changed();
+        libraryChanged();
     }
 
     public void deleteStructureFrameType(String id) {
         workspace.getStructureFrameTypes().removeIf(t -> t.getId().equals(id));
-        changed();
+        libraryChanged();
     }
 
     /** Общая библиотека ("GTO") ++ личная — см. javadoc {@link #getCabinetTypes()}
@@ -5845,7 +6035,7 @@ public class AppModel {
     public CaseType addCaseType(CaseType caseType) {
         requireUniqueCaseTypeName(caseType.getName(), null);
         workspace.getCaseTypes().add(caseType);
-        changed();
+        libraryChanged();
         return caseType;
     }
 
@@ -5855,12 +6045,12 @@ public class AppModel {
                 .filter(c -> c.getId().equals(edited.getId())).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(modelMessage("library.caseMissing")));
         existing.applyEditedValues(edited);
-        changed();
+        libraryChanged();
     }
 
     public void deleteCaseType(String id) {
         workspace.getCaseTypes().removeIf(c -> c.getId().equals(id));
-        changed();
+        libraryChanged();
     }
 
     // ---- библиотека Планера пультовой: оборудование и мебель/станки/мониторы ----
@@ -5896,7 +6086,7 @@ public class AppModel {
         } else {
             workspace.getPhysicalOverrides().put(ref.key(), spec.copy());
         }
-        changed();
+        libraryChanged();
     }
 
     /** Общая библиотека ++ личная — см. javadoc {@link #getCabinetTypes()}. */
@@ -5921,7 +6111,7 @@ public class AppModel {
     public RoomEquipmentType addRoomEquipmentType(RoomEquipmentType type) {
         requireUniqueRoomEquipmentName(type.getName(), null);
         workspace.getRoomEquipmentTypes().add(type);
-        changed();
+        libraryChanged();
         return type;
     }
 
@@ -5932,14 +6122,14 @@ public class AppModel {
                 .orElseThrow(() -> new IllegalArgumentException(
                         modelMessage("library.personalEquipmentMissing")));
         existing.applyEditedValues(edited);
-        changed();
+        libraryChanged();
     }
 
     public void deleteRoomEquipmentType(String id) {
         workspace.getRoomEquipmentTypes().removeIf(t -> t.getId().equals(id));
         workspace.getPhysicalOverrides().remove(new com.vjstb.ledscheme.model.RoomLibRef(
                 com.vjstb.ledscheme.model.RoomLibRef.Kind.ROOM_EQUIPMENT, id).key());
-        changed();
+        libraryChanged();
     }
 
     /** Общая библиотека ++ личная — см. javadoc {@link #getCabinetTypes()}. */
@@ -5964,7 +6154,7 @@ public class AppModel {
     public RoomFurnitureType addRoomFurnitureType(RoomFurnitureType type) {
         requireUniqueRoomFurnitureName(type.getName(), null);
         workspace.getRoomFurnitureTypes().add(type);
-        changed();
+        libraryChanged();
         return type;
     }
 
@@ -5975,14 +6165,14 @@ public class AppModel {
                 .orElseThrow(() -> new IllegalArgumentException(
                         modelMessage("library.personalItemMissing")));
         existing.applyEditedValues(edited);
-        changed();
+        libraryChanged();
     }
 
     public void deleteRoomFurnitureType(String id) {
         workspace.getRoomFurnitureTypes().removeIf(t -> t.getId().equals(id));
         workspace.getPhysicalOverrides().remove(new com.vjstb.ledscheme.model.RoomLibRef(
                 com.vjstb.ledscheme.model.RoomLibRef.Kind.ROOM_FURNITURE, id).key());
-        changed();
+        libraryChanged();
     }
 
     // ---- библиотека модульных экранов: приёмные карты и блоки питания (docs/receiver-cards/PLAN.md) ----
@@ -6012,7 +6202,7 @@ public class AppModel {
     public ReceiverCardType addReceiverCardType(ReceiverCardType type) {
         requireUniqueReceiverCardName(type.getName(), null);
         workspace.getReceiverCardTypes().add(type);
-        changed();
+        libraryChanged();
         return type;
     }
 
@@ -6023,7 +6213,7 @@ public class AppModel {
                 .orElseThrow(() -> new IllegalArgumentException(
                         modelMessage("library.personalReceiverMissing")));
         existing.applyEditedValues(edited);
-        changed();
+        libraryChanged();
     }
 
     /** Тип карты, на который ссылается хоть одна карта хоть одного экрана, удалить нельзя — как у типа кабинета
@@ -6033,7 +6223,7 @@ public class AppModel {
             throw new IllegalStateException(modelMessage("library.receiverInUse"));
         }
         workspace.getReceiverCardTypes().removeIf(t -> t.getId().equals(id));
-        changed();
+        libraryChanged();
     }
 
     public boolean isReceiverCardTypeReferenced(String id) {
@@ -6090,7 +6280,7 @@ public class AppModel {
     public PowerSupplyType addPowerSupplyType(PowerSupplyType type) {
         requireUniquePowerSupplyName(type.getName(), null);
         workspace.getPowerSupplyTypes().add(type);
-        changed();
+        libraryChanged();
         return type;
     }
 
@@ -6108,7 +6298,7 @@ public class AppModel {
             // пересозданные блоки теряют фазы (D23). Правка библиотеки не отменяется, как и остальные.
             recalcPowerAutoAreas(edited.getId());
         }
-        changed();
+        libraryChanged();
     }
 
     /** Пересчитывает автоматически разбитые области блоков питания типа {@code typeId} на всех экранах всех
@@ -6133,7 +6323,7 @@ public class AppModel {
             throw new IllegalStateException(modelMessage("library.psuInUse"));
         }
         workspace.getPowerSupplyTypes().removeIf(t -> t.getId().equals(id));
-        changed();
+        libraryChanged();
     }
 
     public boolean isPowerSupplyTypeReferenced(String id) {
@@ -6196,7 +6386,7 @@ public class AppModel {
     public VehicleType addVehicleType(VehicleType vehicle) {
         requireUniqueVehicleTypeName(vehicle.getName(), null);
         workspace.getVehicleTypes().add(vehicle);
-        changed();
+        libraryChanged();
         return vehicle;
     }
 
@@ -6206,12 +6396,12 @@ public class AppModel {
                 .filter(v -> v.getId().equals(edited.getId())).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(modelMessage("library.vehicleMissing")));
         existing.applyEditedValues(edited);
-        changed();
+        libraryChanged();
     }
 
     public void deleteVehicleType(String id) {
         workspace.getVehicleTypes().removeIf(v -> v.getId().equals(id));
-        changed();
+        libraryChanged();
     }
 
     /** Общая библиотека ("GTO") ++ личная — см. javadoc {@link #getCabinetTypes()}
@@ -6237,7 +6427,7 @@ public class AppModel {
     public NetworkDeviceType addNetworkDeviceType(NetworkDeviceType deviceType) {
         requireUniqueNetworkDeviceTypeName(deviceType.getName(), null);
         workspace.getNetworkDeviceTypes().add(deviceType);
-        changed();
+        libraryChanged();
         return deviceType;
     }
 
@@ -6247,12 +6437,12 @@ public class AppModel {
                 .filter(t -> t.getId().equals(edited.getId())).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(modelMessage("library.deviceMissing")));
         existing.applyEditedValues(edited);
-        changed();
+        libraryChanged();
     }
 
     public void deleteNetworkDeviceType(String id) {
         workspace.getNetworkDeviceTypes().removeIf(t -> t.getId().equals(id));
-        changed();
+        libraryChanged();
     }
 
     /** Тип библиотеки, которым файл экспорта себя маркирует (Task #5) — null, если
@@ -6292,6 +6482,7 @@ public class AppModel {
         int skippedDeleted = 0;
         for (LibrarySyncClient.LibraryItemDto dto : items) {
             if (dto.deleted()) {
+                if ("EQUIPMENT_CHECKLIST".equals(dto.kind())) { workspace.getLibrary().setEquipmentChecklistJson(null); deletedCount++; continue; }
                 if (applyDeletion(dto)) {
                     deletedCount++;
                 } else {
@@ -6391,6 +6582,13 @@ public class AppModel {
                     case "INTERACTIVE_SCENARIOS" -> applySingletonScenarios(dto, workspace.getLibrary()::setInteractiveScenarios);
                     case "EQUIPMENT_CATEGORY_LABELS" -> applyCategoryLabels(dto);
                     case "CALC_DEFAULTS" -> applyCalcDefaults(dto);
+                    case "EQUIPMENT_CHECKLIST" -> {
+                        var json = SYNC_MAPPER.readTree(dto.payloadJson());
+                        if (json.path("version").asInt() != 1 || !json.path("questions").isArray() || !json.path("rules").isArray())
+                            yield null;
+                        workspace.getLibrary().setEquipmentChecklistJson(dto.payloadJson());
+                        yield true;
+                    }
                     default -> null; // незнакомый вид -- задел на будущее, тихо пропускаем
                 };
                 if (wasAdded == null) {
@@ -6409,7 +6607,7 @@ public class AppModel {
             // Сервер мог снять флаг «Приёмная карта отдельно» у общего типа кабинета: модули, переставшие быть
             // модулями, уходят из карт и блоков (для проектов без карт — мгновенный выход).
             ModuleIntegrity.reconcileWorkspace(workspace);
-            changed();
+            libraryChanged();
         }
         return new LibrarySyncSummary(added, updated, deletedCount, skippedDeleted);
     }
@@ -6737,7 +6935,10 @@ public class AppModel {
         CustomCategoryPayload payload = SYNC_MAPPER.readValue(dto.payloadJson(), CustomCategoryPayload.class);
         Map<String, String> byId = workspace.getServerCustomEquipmentCategoriesById();
         boolean isNew = !byId.containsKey(dto.id());
-        byId.put(dto.id(), payload.name());
+        String name = payload.name();
+        if (name == null || name.isBlank()) name = dto.name();
+        if (name == null || name.isBlank()) { byId.remove(dto.id()); return false; }
+        byId.put(dto.id(), name.trim());
         return isNew;
     }
 
@@ -6789,7 +6990,13 @@ public class AppModel {
     //      правится только через отдельную админ-консоль (ledscheme-admin) ----
 
     public List<String> getCustomEquipmentCategories() {
-        return new java.util.ArrayList<>(workspace.getServerCustomEquipmentCategoriesById().values());
+        java.util.Set<String> names = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for (String name : workspace.getServerCustomEquipmentCategoriesById().values())
+            if (name != null && !name.isBlank()) names.add(name.trim());
+        for (EquipmentPreset preset : getEquipmentPresets())
+            if (preset.getCategory() == SchemaNodeType.CUSTOM && preset.getCustomCategoryLabel() != null
+                    && !preset.getCustomCategoryLabel().isBlank()) names.add(preset.getCustomCategoryLabel().trim());
+        return new java.util.ArrayList<>(names);
     }
 
     /** Подпись встроенной категории для отображения пользователю — переопределённая
@@ -7002,7 +7209,7 @@ public class AppModel {
         }
         workspace.getControllerTypes().clear();
         workspace.getSharedControllerTypes().clear();
-        changed();
+        libraryChanged();
     }
 
     /** Мигрирует ОДИН устаревший {@link ControllerType} в {@code targetList} — если
@@ -10639,7 +10846,7 @@ public class AppModel {
         for (Screen scr : currentScene.getScreens()) {
             poses.put(scr, new Object[]{scr.getStructurePoseXMm(), scr.getStructurePoseZMm(),
                     scr.getStructurePoseYawDeg(), scr.getStructureAttachRefId(), scr.isStructureAttachRight(),
-                    scr.getStructureAttachAngleDeg(), scr.isStructureAttachToward()});
+                    scr.getStructureAttachAngleDeg(), scr.isStructureAttachToward(), scr.getStructureScreenElevationMm(), scr.isPrerigPlaced(), scr.getScreenPath()});
         }
         // экраны, чьё СОДЕРЖИМОЕ правит операция (смена владельца башни): снимок целиком, не только текущего
         java.util.Map<Screen, Screen> extra = null;
@@ -10777,6 +10984,9 @@ public class AppModel {
                 screen.setStructureAttachRight((Boolean) pose[4]);
                 screen.setStructureAttachAngleDeg((Double) pose[5]);
                 screen.setStructureAttachToward((Boolean) pose[6]);
+                screen.setStructureScreenElevationMm((Double) pose[7]);
+                screen.setPrerigPlaced((Boolean) pose[8]);
+                screen.setScreenPath((com.vjstb.ledscheme.model.ScreenPath) pose[9]);
             });
         }
         if (snap.extraScreensSnapshot() != null) {

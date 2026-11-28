@@ -23,7 +23,10 @@ class EquipmentReportWriterTest {
         Path output = temporary.resolve("lists.xlsx");
         EquipmentReportWriter.write(output, check(List.of(first, second, third), List.of()));
         try (var workbook = WorkbookFactory.create(output.toFile())) {
-            assertEquals(5, workbook.getNumberOfSheets());
+            assertEquals(6, workbook.getNumberOfSheets());
+            assertEquals("Ввод в 1С", workbook.getSheetAt(0).getSheetName());
+            assertEquals(2, workbook.getSheetAt(0).getLastRowNum());
+            assertEquals(3, workbook.getSheetAt(0).getRow(1).getCell(5).getNumericCellValue());
             var pick = workbook.getSheet("Комплектация");
             assertEquals(2, pick.getLastRowNum());
             assertEquals(3, pick.getRow(1).getCell(5).getNumericCellValue());
@@ -74,7 +77,7 @@ class EquipmentReportWriterTest {
         Path output = temporary.resolve("catalogue.xlsx");
         EquipmentReportWriter.write(output, checked);
         try (var workbook = WorkbookFactory.create(output.toFile(), null, true)) {
-            assertEquals(5, workbook.getNumberOfSheets());
+            assertEquals(6, workbook.getNumberOfSheets());
             assertNull(workbook.getSheet("Комплектация"));
             var demand = workbook.getSheet("Потребность");
             assertEquals(3, demand.getLastRowNum(), "Unmatched demand must remain in the handoff document");

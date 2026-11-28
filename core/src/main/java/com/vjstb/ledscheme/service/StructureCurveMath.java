@@ -354,21 +354,12 @@ public final class StructureCurveMath {
      *  поворот (локально кабинет занимает {@code x ∈ [−w/2, w/2]}, {@code z ∈ [−d, 0]}). У
      *  прямого экрана — обычная сетка без поворота. */
     public static List<Placement> cabinetColumns(Curve c) {
-        List<Placement> list = new ArrayList<>();
-        double w = c.cabinetWidthMm();
-        double theta = c.cabinetAngleRad();
-        double a = c.apothemMm();
-        for (int i = 0; i < c.cols(); i++) {
-            double gamma = (i + 0.5 - c.cols() / 2.0) * theta;
-            switch (c.type()) {
-                case CONCAVE -> list.add(new Placement(i, c.centerX() + a * Math.sin(gamma),
-                        c.radiusMm() - a * Math.cos(gamma), -Math.toDegrees(gamma)));
-                case CONVEX -> list.add(new Placement(i, c.centerX() + a * Math.sin(gamma),
-                        -c.radiusMm() + a * Math.cos(gamma), Math.toDegrees(gamma)));
-                default -> list.add(new Placement(i, i * w + w / 2.0, 0, 0));
-            }
+        var columns = ScreenGeometry.circular(c.type(), c.radiusMm(), c.cabinetWidthMm(), c.cols());
+        List<Placement> result = new ArrayList<>();
+        for (int i=0;i<columns.size();i++) {
+            var p=columns.get(i); result.add(new Placement(i,p.x(),p.z(),p.yawDeg()));
         }
-        return list;
+        return result;
     }
 
     /** Отрезок развёрнутой ширины экрана {@code [uMin, uMax]} (мм от левого края), который

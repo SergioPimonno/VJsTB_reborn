@@ -1,5 +1,7 @@
 package com.vjstb.ledscheme.theme;
 
+import com.vjstb.ledscheme.theme.schema.ThemeContract;
+
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -9,14 +11,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
 
-public final class ThemeStore {
+/** Strict theme-document codec. Parsing is pure: selection, migration and persistence belong to ThemeLibrary. */
+public final class ThemeCodec {
     public static final int MAX_BYTES = 65536;
     private static final ObjectMapper JSON = new ObjectMapper()
             .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private static final Set<String> COLORS = Set.of("background", "surface", "text", "accent");
-    public static final Set<String> ACTIONS = Set.of("settings", "guide", "about", "hotkeys", "vtiming", "planner");
-    private ThemeStore() {}
+    private ThemeCodec() {}
 
     public static VisualTheme parse(String json) throws IOException {
         require(json != null && json.length() <= MAX_BYTES && json.getBytes(StandardCharsets.UTF_8).length <= MAX_BYTES, "size");
@@ -71,7 +73,7 @@ public final class ThemeStore {
             for (var item : menu) {
                 String id = item.asText("");
                 boolean known = Set.of("visibility", "add", "shape", "rotation", "type").contains(id)
-                        || commandId(id);
+                        || ThemeContract.isCommandReference(id);
                 require(item.isTextual() && known && seen.add(id), "property", "cabinetMenu");
             }
         }
@@ -92,7 +94,7 @@ public final class ThemeStore {
                 String context = item.path("context").asText(null);
                 boolean old = param == null;
                 require(id.matches("[a-z][a-z0-9_-]{0,31}") && ids.add(id)
-                        && (BuiltInThemes.STAGES.contains(stage) || "libraries".equals(stage))
+                        && ThemeContract.supportsStage(stage)
                         && VisualTheme.Instrument.KINDS.contains(kind)
                         && (binding != null || param != null)
                         // An old binding keeps its fixed, kind-specific list; with a parameter it is only an alias.
@@ -123,7 +125,7 @@ public final class ThemeStore {
         }
         if (root != null && root.has("stages")) {
             required.add("stages");
-            var remaining = new HashSet<>(BuiltInThemes.STAGES);
+            var remaining = new HashSet<>(ThemeContract.stages());
             require(root.get("stages").isArray(),"stage");
             for (var stage : root.get("stages")) require(remaining.remove(stage.asText("")),"stage");
         }
@@ -161,25 +163,11 @@ public final class ThemeStore {
             for (var button : buttons) {
                 fields(button, button.has("style") ? Set.of("action","label","style") : Set.of("action","label"), id);
                 if (button.has("style")) require(VisualTheme.BUTTON_STYLES.contains(button.path("style").asText("")),"style");
-                require(ACTIONS.contains(button.path("action").asText("")) || commandId(button.path("action").asText("")), "action", id);
+                require(ThemeContract.standardActions().contains(button.path("action").asText("")) || ThemeContract.isCommandReference(button.path("action").asText("")), "action", id);
                 label(button.get("label"), id);
             }
         }
         return JSON.treeToValue(root, VisualTheme.class);
-    }
-
-    /** A command a button may run: a palette action or any catalog command id. */
-    public static boolean validCommand(String id) {
-        return id != null && (ACTIONS.contains(id) || commandId(id));
-    }
-
-    private static boolean commandId(String id) {
-        return id.startsWith("stage:") && (BuiltInThemes.STAGES.contains(id.substring(6)) || id.equals("stage:libraries"))
-                || id.matches("menu:[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}")
-                || id.matches("element:live/[A-Za-z0-9_-]{1,40}/[0-9a-f]{32}")
-                || id.matches("app:[A-Za-z0-9_.-]{1,64}")
-                || id.matches("popup:live/[A-Za-z0-9_-]{1,40}/[0-9a-f]{32}/[A-Za-z0-9_.-]{1,200}")
-                || id.matches("key:live/[A-Za-z0-9_-]{1,40}/[0-9a-f]{32}/[a-zA-Z0-9_.-]{1,80}");
     }
 
     private static void elements(JsonNode elements) throws IOException {
@@ -256,7 +244,7 @@ public final class ThemeStore {
         }
         var actions = layout.get("actions");
         require(actions.isArray(), "gridActions");
-        var remaining = new HashSet<>(ACTIONS);
+        var remaining = new HashSet<>(ThemeContract.standardActions());
         for (var action : actions) {
             require(action.isTextual() && remaining.remove(action.textValue()), "gridActions");
         }
@@ -318,15 +306,4 @@ public final class ThemeStore {
         if (!condition) throw new IOException(com.vjstb.ledscheme.i18n.UiText.get("themeValidation", key, args));
     }
 
-    public static VisualTheme current() throws IOException {
-        return ThemeLibrary.current();
-    }
-
-    public static VisualTheme install(String json) throws IOException {
-        return ThemeLibrary.install(json);
-    }
-
-    public static void reset() throws IOException {
-        ThemeLibrary.select(null);
-    }
 }

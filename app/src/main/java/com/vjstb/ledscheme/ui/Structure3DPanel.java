@@ -1369,9 +1369,12 @@ public class Structure3DPanel extends JPanel {
             return null;
         }
         StructureCurveMath.Curve curve = StructureCurveMath.curveOf(s, type);
-        List<StructureCurveMath.Placement> cols = StructureCurveMath.cabinetColumns(curve);
+        var geometry = com.vjstb.ledscheme.service.ScreenGeometryLayout.poses(s,type,model.getWorkspace());
+        var widths = com.vjstb.ledscheme.service.ScreenGeometryLayout.columns(s,type,model.getWorkspace()).specs();
+        List<StructureCurveMath.Placement> cols = new ArrayList<>();
+        for(int i=0;i<geometry.size();i++){var p=geometry.get(i);cols.add(new StructureCurveMath.Placement(i,p.x(),p.z(),p.yawDeg()));}
         boolean[] visible = StructureLayoutMath.visibleColumns(s, curve.cols());
-        double hw = curve.cabinetWidthMm() / 2.0;
+
         double elev = s.getStructureScreenElevationMm();
         double h = s.getRows() * type.getHeightMm();
         StructureCurveMath.Placement pose = StructureLayoutMath.screenPose(s);
@@ -1380,6 +1383,7 @@ public class Structure3DPanel extends JPanel {
             if (!visible[i]) {
                 continue;
             }
+            double hw = (s.getScreenPath()!=null?widths.get(i).widthMm():curve.cabinetWidthMm())/2;
             StructureCurveMath.Placement w = StructureLayoutMath.compose(pose, cols.get(i));
             Double t = StructurePickMath.intersectObb(ray, new Vec3(-hw, elev, -curve.cabinetDepthMm()),
                     new Vec3(hw, elev + h, 0), new YawTransform(w.anchorX(), w.anchorZ(), w.yawDeg(), 0, 0));
@@ -2040,49 +2044,30 @@ public class Structure3DPanel extends JPanel {
          *  реальной маской экрана, остальные 5 граней — нейтральный тёмный цвет корпуса. */
         private void drawScreenCabinets(GL2 gl, Screen screen, CabinetType defaultType, Workspace ws,
                 double elevationMm) {
-            double cellW = defaultType.getWidthMm();
-            double cellH = defaultType.getHeightMm();
-            double totalHeight = screen.getRows() * cellH;
-            // Изогнутый экран наземного конструктива (2026-10-01): каждая колонна кабинетов —
-            // повёрнутая коробка реальной глубины кабинета, лицевые грани — хорды окружности
-            // радиуса R (StructureCurveMath#cabinetColumns; клин-зазоры между тыльными углами
-            // соседних колонн — так и есть у плоских кабинетов). Прямой экран рисуется как раньше.
-            // Объём кабинета (2026-10-22): и прямой, и изогнутый экран рисуются коробками РЕАЛЬНОЙ
-            // глубины из библиотеки (у кабинета с переопределённым типом — его глубины), лицевая грань
-            // на z = 0, корпус уходит назад. Раньше прямой экран был плитой 15 мм.
-            List<StructureCurveMath.Placement> columns = null;
-            if (screen.getMountType() == ScreenMountType.STRUCTURE && screen.getStructureCurveType().isCurved()) {
-                columns = StructureCurveMath.cabinetColumns(StructureCurveMath.curveOf(screen, defaultType));
+            var layout = com.vjstb.ledscheme.service.stageviz.StageVizCabinetLayout.of(screen, defaultType, ws);
+            var visible = screen.getCabinets().stream().filter(c -> !c.isHidden()).toList();
+            double totalHeight = screen.getRows() * defaultType.getHeightMm();
+            double offsetX = -layout.maskRectMm()[0], offsetY = -layout.maskRectMm()[1];
+            gl.glBegin(GL2.GL_TRIANGLES);
+            for (int c = 0; c < layout.boxes().size(); c++) {
+                var mesh = layout.boxes().get(c).mesh();
+                double[][] points = mesh.vertices();
+                int n = mesh.uv().length;
+                var cabinet = visible.get(c);
+                java.awt.Color front = screen.maskColor((cabinet.getRowIndex() + cabinet.getColIndex()) % 2);
+                gl.glColor3f(front.getRed()/255f, front.getGreen()/255f, front.getBlue()/255f);
+                for (int i=1;i+1<n;i++) for (int v : new int[]{0,i,i+1})
+                    gl.glVertex3d(points[v][0]+offsetX, elevationMm+totalHeight-points[v][1]-offsetY,points[v][2]);
+                gl.glColor3f(CABINET_CHASSIS_COLOR.getRed()/255f, CABINET_CHASSIS_COLOR.getGreen()/255f, CABINET_CHASSIS_COLOR.getBlue()/255f);
+                for (int i=1;i+1<n;i++) for (int v : new int[]{n,n+i,n+i+1})
+                    gl.glVertex3d(points[v][0]+offsetX, elevationMm+totalHeight-points[v][1]-offsetY,points[v][2]);
+                for (int i=0;i<n;i++) {
+                    int j=(i+1)%n;
+                    for (int v : new int[]{i,j,j+n,i,j+n,i+n})
+                        gl.glVertex3d(points[v][0]+offsetX, elevationMm+totalHeight-points[v][1]-offsetY,points[v][2]);
+                }
             }
-            for (var cab : screen.getCabinets()) {
-                if (cab.isHidden()) {
-                    continue;
-                }
-                CabinetType effective = defaultType;
-                if (cab.getCabinetTypeId() != null && ws != null) {
-                    CabinetType override = ws.cabinetTypeById(cab.getCabinetTypeId());
-                    if (override != null) {
-                        effective = override;
-                    }
-                }
-                double w = effective.getWidthMm();
-                double h = effective.getHeightMm();
-                double depth = StructureCurveMath.cabinetDepthOf(effective);
-                double x = cab.getColIndex() * cellW;
-                double yTop = totalHeight - cab.getRowIndex() * cellH;
-                java.awt.Color front = screen.maskColor((cab.getRowIndex() + cab.getColIndex()) % 2);
-                if (columns != null && cab.getColIndex() >= 0 && cab.getColIndex() < columns.size()) {
-                    StructureCurveMath.Placement col = columns.get(cab.getColIndex());
-                    gl.glPushMatrix();
-                    gl.glTranslated(col.anchorX(), 0, col.anchorZ());
-                    gl.glRotated(col.yawDeg(), 0, 1, 0);
-                    boxFrontColored(gl, -cellW / 2.0, elevationMm + yTop - h, -depth, w, h, depth, front,
-                            CABINET_CHASSIS_COLOR);
-                    gl.glPopMatrix();
-                    continue;
-                }
-                boxFrontColored(gl, x, elevationMm + yTop - h, -depth, w, h, depth, front, CABINET_CHASSIS_COLOR);
-            }
+            gl.glEnd();
         }
 
         /** Выделение режима «Раскладка»: контур текущего экрана (синий), у выбранной башни — оранжевая
@@ -2102,7 +2087,7 @@ public class Structure3DPanel extends JPanel {
                 double y1 = y0 + active.getRows() * type.getHeightMm();
                 gl.glColor3f(0.35f, 0.65f, 1f);
                 gl.glBegin(GL2.GL_LINES);
-                for (double[][] r : StructureLayoutMath.screenRects(active, type)) {
+                for (double[][] r : StructureLayoutMath.screenRects(active, type, model.getWorkspace())) {
                     for (int i = 0; i < 4; i++) {
                         double[] a = r[i];
                         double[] b = r[(i + 1) % 4];

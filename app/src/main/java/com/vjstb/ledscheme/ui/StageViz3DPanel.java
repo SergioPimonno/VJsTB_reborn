@@ -20,6 +20,7 @@ import com.vjstb.ledscheme.model.StageVizCamera;
 import com.vjstb.ledscheme.model.StageVizLayout;
 import com.vjstb.ledscheme.model.StageVizPlacement;
 import com.vjstb.ledscheme.service.stageviz.StageVizMath;
+import com.vjstb.ledscheme.service.stageviz.CabinetMesh;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -146,6 +147,15 @@ public class StageViz3DPanel extends JPanel {
 
         public CabinetBox(double xMm, double yMm, double wMm, double hMm, double depthMm, double cabU0, double cabV0,
                 double cabU1, double cabV1, double maskU0, double maskV0, double maskU1, double maskV1) {
+            this(xMm, yMm, wMm, hMm, depthMm, cabU0, cabV0, cabU1, cabV1, maskU0, maskV0, maskU1, maskV1,
+                    CabinetMesh.of(null, 0, xMm, yMm, wMm, hMm, depthMm, xMm + wMm / 2, 0, 0));
+        }
+
+        public final CabinetMesh mesh;
+
+        public CabinetBox(double xMm, double yMm, double wMm, double hMm, double depthMm, double cabU0, double cabV0,
+                double cabU1, double cabV1, double maskU0, double maskV0, double maskU1, double maskV1, CabinetMesh mesh) {
+            this.mesh = mesh;
             this.xMm = xMm;
             this.yMm = yMm;
             this.wMm = wMm;
@@ -170,6 +180,7 @@ public class StageViz3DPanel extends JPanel {
      */
     public static final class Item {
         public final String screenId;
+        public final boolean ghost;
         public final String name;
         /** Мелкая подпись под именем, например «8064×2496 px». */
         public final String subtitle;
@@ -194,6 +205,14 @@ public class StageViz3DPanel extends JPanel {
                 StageVizPlacement placement, List<CabinetBox> cabinets, double[] maskRectMm,
                 List<double[]> maskOnMissingRectsMm, Supplier<BufferedImage> cabinetsTexture,
                 Supplier<BufferedImage> maskTexture) {
+            this(screenId,name,subtitle,widthMm,heightMm,placement,cabinets,maskRectMm,maskOnMissingRectsMm,cabinetsTexture,maskTexture,false);
+        }
+
+        public Item(String screenId, String name, String subtitle, double widthMm, double heightMm,
+                StageVizPlacement placement, List<CabinetBox> cabinets, double[] maskRectMm,
+                List<double[]> maskOnMissingRectsMm, Supplier<BufferedImage> cabinetsTexture,
+                Supplier<BufferedImage> maskTexture, boolean ghost) {
+            this.ghost = ghost;
             this.screenId = screenId;
             this.name = name;
             this.subtitle = subtitle;
@@ -433,7 +452,7 @@ public class StageViz3DPanel extends JPanel {
         flyTo = null;
         List<double[][]> screens = new ArrayList<>();
         for (Item it : visibleItems()) {
-            screens.add(StageVizMath.screenCorners(it.placement, it.widthMm, it.heightMm));
+            screens.add(corners(it));
         }
         applyCamera(StageVizMath.frameBounds(StageVizMath.bounds(screens), aspect(), camera.getFovDeg()));
         cameraInitialized = true;
@@ -501,13 +520,16 @@ public class StageViz3DPanel extends JPanel {
 
     /** Описанная коробка экрана (8 точек, с учётом глубины) — для габаритов, расстояний и центра орбиты. */
     private static double[][] corners(Item it) {
-        return StageVizMath.rectBox(it.placement, it.widthMm, it.heightMm, 0, 0, it.widthMm, it.heightMm,
-                it.maxDepthMm);
+        var boxes = new java.util.ArrayList<double[][]>();
+        for (CabinetBox c : it.cabinets) boxes.add(c.mesh.world(it.placement, it.widthMm, it.heightMm));
+        double[] b = StageVizMath.bounds(boxes);
+        return new double[][]{{b[0],b[1],b[2]}, {b[3],b[1],b[2]}, {b[3],b[4],b[2]}, {b[0],b[4],b[2]},
+                {b[0],b[1],b[5]}, {b[3],b[1],b[5]}, {b[3],b[4],b[5]}, {b[0],b[4],b[5]}};
     }
 
     /** Лицевые четыре угла кабинета в мире. */
     private static double[][] cabinetFront(Item it, CabinetBox c) {
-        return StageVizMath.rectFront(it.placement, it.widthMm, it.heightMm, c.xMm, c.yMm, c.wMm, c.hMm);
+        return java.util.Arrays.copyOf(c.mesh.world(it.placement, it.widthMm, it.heightMm), c.mesh.uv().length);
     }
 
     /** Расстояние вдоль луча до лицевых граней кабинетов экрана или {@code NaN}. */
@@ -527,6 +549,7 @@ public class StageViz3DPanel extends JPanel {
         Item best = null;
         double bestT = Double.POSITIVE_INFINITY;
         for (Item it : visibleItems()) {
+            if (it.ghost) continue;
             double t = hitItem(ray, it);
             if (!Double.isNaN(t) && t < bestT) {
                 bestT = t;
@@ -1302,7 +1325,7 @@ public class StageViz3DPanel extends JPanel {
         gl2.glPolygonOffset(1f, 1f);
         List<Item> labelled = new ArrayList<>();
         for (Item it : its) {
-            if (!isDrawable(it)) {
+            if (!isDrawable(it) || it.ghost) {
                 continue;
             }
             drawCabinets(gl2, it, lay.isMaskOverlay() || lay.isContentMode(), ctx);
@@ -1327,6 +1350,9 @@ public class StageViz3DPanel extends JPanel {
             gl2.glDepthMask(true);
         }
 
+        gl2.glDepthMask(false);
+        for (Item it : its) if (it.ghost && isDrawable(it)) drawPlacementGhost(gl2,it);
+        gl2.glDepthMask(true);
         gl2.glDisable(GL.GL_DEPTH_TEST);
         if (ctx.live && ctx.gizmoOrigin != null) {
             drawGizmo(gl2, cam, ctx);
@@ -1398,16 +1424,21 @@ public class StageViz3DPanel extends JPanel {
      * не нужна.
      */
     private static void drawCabinets(GL2 gl, Item it, boolean mask, Ctx ctx) {
-        StageVizPlacement p = it.placement;
-        gl.glBegin(GL2.GL_QUADS);
+        // Explicit texture state: text rendering in the preceding frame may bind its own atlas.
+        gl.glActiveTexture(GL.GL_TEXTURE0);
+        gl.glDisable(GL.GL_TEXTURE_2D);
+        gl.glBegin(GL.GL_TRIANGLES);
         for (CabinetBox c : it.cabinets) {
-            double[][] b = StageVizMath.rectBox(p, it.widthMm, it.heightMm, c.xMm, c.yMm, c.wMm, c.hMm, c.depthMm);
-            for (int f = 0; f < SIDE_FACES.length; f++) {
-                float s = SIDE_SHADE[f];
-                gl.glColor4f(s, s, s * 1.05f, 1f);
-                for (int i : SIDE_FACES[f]) {
-                    gl.glVertex3d(b[i][0], b[i][1], b[i][2]);
-                }
+            double[][] b = c.mesh.world(it.placement, it.widthMm, it.heightMm);
+            int n = c.mesh.uv().length;
+            for (int i = 0; i < n; i++) {
+                int j = (i + 1) % n;
+                gl.glColor4f(0.21f, 0.21f, 0.23f, 1f);
+                for (int v : new int[]{i, j, j + n, i, j + n, i + n}) gl.glVertex3dv(b[v], 0);
+            }
+            gl.glColor4f(0.10f, 0.10f, 0.11f, 1f);
+            for (int i = 1; i + 1 < n; i++) {
+                for (int v : new int[]{n, n + i, n + i + 1}) gl.glVertex3dv(b[v], 0);
             }
         }
         gl.glEnd();
@@ -1423,31 +1454,22 @@ public class StageViz3DPanel extends JPanel {
         } else {
             gl.glColor4f(0.18f, 0.22f, 0.30f, 1f);
         }
-        // Лицо кабинета всегда непрозрачное: текстура маски теперь ARGB (чёрные пиксели — alpha 0), и со
-        // включённым смешиванием они «прожгли» бы кабинет насквозь.
+        // Physical cabinet faces are opaque, even outside mask coverage; only the ghost uses alpha.
         gl.glDisable(GL.GL_BLEND);
         gl.glDisable(GL2.GL_ALPHA_TEST);
-        gl.glBegin(GL2.GL_QUADS);
+        gl.glBegin(GL.GL_TRIANGLES);
         for (CabinetBox c : it.cabinets) {
-            double[][] f = StageVizMath.rectFront(p, it.widthMm, it.heightMm, c.xMm, c.yMm, c.wMm, c.hMm);
-            if (tc != null) {
-                double u0 = mask ? c.maskU0 : c.cabU0;
-                double v0 = mask ? c.maskV0 : c.cabV0;
-                double u1 = mask ? c.maskU1 : c.cabU1;
-                double v1 = mask ? c.maskV1 : c.cabV1;
-                // v = 0 — верх картинки; нижний край кабинета (индексы 0, 1) берёт v1.
-                float s0 = tc.left() + (float) u0 * (tc.right() - tc.left());
-                float s1 = tc.left() + (float) u1 * (tc.right() - tc.left());
-                float t0 = tc.top() + (float) v0 * (tc.bottom() - tc.top());
-                float t1 = tc.top() + (float) v1 * (tc.bottom() - tc.top());
-                float[][] uv = {{s0, t1}, {s1, t1}, {s1, t0}, {s0, t0}};
-                for (int i = 0; i < 4; i++) {
-                    gl.glTexCoord2f(uv[i][0], uv[i][1]);
-                    gl.glVertex3d(f[i][0], f[i][1], f[i][2]);
-                }
-            } else {
-                for (double[] q : f) {
-                    gl.glVertex3d(q[0], q[1], q[2]);
+            double[][] f = cabinetFront(it, c);
+            double[][] uv = c.mesh.uv();
+            double u0 = mask ? c.maskU0 : c.cabU0, v0 = mask ? c.maskV0 : c.cabV0;
+            double u1 = mask ? c.maskU1 : c.cabU1, v1 = mask ? c.maskV1 : c.cabV1;
+            for (int i = 1; i + 1 < f.length; i++) {
+                for (int v : new int[]{0, i, i + 1}) {
+                    if (tc != null) {
+                        double u = u0 + uv[v][0] * (u1 - u0), t = v0 + uv[v][1] * (v1 - v0);
+                        gl.glTexCoord2d(tc.left() + u * (tc.right() - tc.left()), tc.top() + t * (tc.bottom() - tc.top()));
+                    }
+                    gl.glVertex3dv(f[v], 0);
                 }
             }
         }
@@ -1458,17 +1480,31 @@ public class StageViz3DPanel extends JPanel {
         }
     }
 
+    private static void drawPlacementGhost(GL2 gl,Item it) {
+        gl.glDisable(GL2.GL_TEXTURE_2D);
+        gl.glEnable(GL.GL_BLEND);
+        gl.glColor4f(.15f,.75f,1f,.28f);
+        gl.glBegin(GL2.GL_TRIANGLES);
+        for(CabinetBox cabinet:it.cabinets) {
+            double[][] b=cabinet.mesh.world(it.placement,it.widthMm,it.heightMm);
+            int n=cabinet.mesh.uv().length;
+            for(int i=1;i+1<n;i++) for(int v:new int[]{0,i,i+1}) gl.glVertex3dv(b[v],0);
+        }
+        gl.glEnd();
+        drawEdges(gl,it);
+    }
+
     /** Тонкие светлые рёбра всех кабинетов — одним батчем линий. */
     private static void drawEdges(GL2 gl, Item it) {
         gl.glLineWidth(1f);
         gl.glColor4f(0.85f, 0.87f, 0.9f, 0.45f);
         gl.glBegin(GL.GL_LINES);
         for (CabinetBox c : it.cabinets) {
-            double[][] b = StageVizMath.rectBox(it.placement, it.widthMm, it.heightMm, c.xMm, c.yMm, c.wMm, c.hMm,
-                    c.depthMm);
-            for (int[] e : BOX_EDGES) {
-                gl.glVertex3d(b[e[0]][0], b[e[0]][1], b[e[0]][2]);
-                gl.glVertex3d(b[e[1]][0], b[e[1]][1], b[e[1]][2]);
+            double[][] b = c.mesh.world(it.placement, it.widthMm, it.heightMm);
+            int n = c.mesh.uv().length;
+            for (int i = 0; i < n; i++) {
+                int j = (i + 1) % n;
+                for (int v : new int[]{i, j, i + n, j + n, i, i + n}) gl.glVertex3dv(b[v], 0);
             }
         }
         gl.glEnd();

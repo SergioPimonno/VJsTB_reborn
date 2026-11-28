@@ -1,10 +1,11 @@
 package com.vjstb.ledscheme.ui;
 
+import com.vjstb.ledscheme.theme.ThemeCodec;
+
 import com.vjstb.ledscheme.i18n.UiText;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.vjstb.ledscheme.service.Modules;
 import com.vjstb.ledscheme.settings.SettingsManager;
-import com.vjstb.ledscheme.theme.ThemeStore;
 import com.vjstb.ledscheme.theme.ThemeLibrary;
 import com.vjstb.ledscheme.theme.BuiltInThemes;
 import java.awt.BorderLayout;
@@ -267,7 +268,7 @@ public class SettingsDialog extends JDialog {
             String code = language.getSelectedIndex() == 1 ? "en" : "ru";
             if (!code.equals(settings.getSettings().getInterfaceLanguage())) settings.setInterfaceLanguage(code);
         });
-        plain(GENERAL, UiText.get("application", "language.menu"), UiText.get("application", "language.restart"),
+        plain(GENERAL, UiText.get("application", "language.menu"), UiText.get("application", "language.restart", com.vjstb.ledscheme.ProductIdentity.name()),
                 "язык русский английский language russian english", language, null);
         plain(GENERAL, UiText.get("settingsDialog", "overview"), UiText.get("settingsDialog", "overview.hint"),
                 UiText.get("settingsDialog", "overview.search"), prefs.previewWidgetCheck, null);
@@ -619,10 +620,10 @@ public class SettingsDialog extends JDialog {
         try {
             byte[] bytes;
             try (var input = Files.newInputStream(file)) {
-                bytes = input.readNBytes(Math.toIntExact(ThemeStore.MAX_BYTES + 1L));
+                bytes = input.readNBytes(Math.toIntExact(ThemeCodec.MAX_BYTES + 1L));
             }
-            if (bytes.length > ThemeStore.MAX_BYTES) {
-                showThemeMessage(owner,"theme.tooLarge", JOptionPane.ERROR_MESSAGE, ThemeStore.MAX_BYTES);
+            if (bytes.length > ThemeCodec.MAX_BYTES) {
+                showThemeMessage(owner,"theme.tooLarge", JOptionPane.ERROR_MESSAGE, ThemeCodec.MAX_BYTES);
                 return null;
             }
             String json = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();

@@ -165,7 +165,7 @@ public final class EquipmentWorkbookReader {
         }
         return HexFormat.of().formatHex(digest.digest());
     }
-    private static void preflight(Path path) throws Exception {
+    static void preflight(Path path) throws Exception {
         SAXParserFactory factory = SAXParserFactory.newInstance();
         factory.setNamespaceAware(true);
         factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);

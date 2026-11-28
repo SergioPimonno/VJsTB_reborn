@@ -214,6 +214,11 @@ public final class EquipmentService {
             requireConfirmation(params);
             rememberMappings(state, snapshot, draft, mappingLineIds(params, draft), Boolean.TRUE.equals(params.get("replaceMapping")));
         }
+        if (params.containsKey("checklistAnswers")) {
+            Map<String,Object> answers=object(params.get("checklistAnswers"),"checklistAnswers");
+            if(answers.size()>100 || answers.values().stream().anyMatch(v->!(v instanceof Boolean))) fail("invalid_argument","Invalid questionnaire answers");
+            draft.put("checklistAnswers", copy(answers));
+        }
         if (params.containsKey("name")) draft.put("name", listName(params.get("name")));
         draft.put("_acceptedShortages", new ArrayList<>());
         bump(draft);
@@ -358,6 +363,7 @@ public final class EquipmentService {
                     "quantity", quantity(line.get("quantity"), "quantity", true, true), "unit", unit,
                     "sourceKey", optionalString(line.get("sourceKey"), "sourceKey"), "sourceIds", sources,
                     "itemId", item, "characteristicId", characteristic,
+                    "warehouseLabel", optionalString(line.get("warehouseLabel"), "warehouseLabel"),
                     "warehouseId", optionalUuid(line.get("warehouseId"), "warehouseId")));
         }
         return result;
@@ -436,6 +442,7 @@ public final class EquipmentService {
         for (String field : List.of("companyId", "baseId", "project", "period", "snapshotAt", "availabilityBasis", "availabilityMeaning", "demoData", "warehouses",
                 "mode", "identityKind", "profileId", "source", "importedAt", "sourceComplete"))
             result.put(field, copy(snapshot.get(field)));
+        if(SnapshotData.isCatalogue(snapshot))result.put("reportedWarehouses", SnapshotData.metadata(snapshot).get("reportedWarehouses"));
         return result;
     }
 

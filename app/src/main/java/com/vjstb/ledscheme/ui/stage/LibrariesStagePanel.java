@@ -77,16 +77,16 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
             SchemaNodeType.SERVER, SchemaNodeType.CONTROLLER, SchemaNodeType.MONITOR, SchemaNodeType.CUSTOM
     };
 
-    private final DefaultListModel<SchemaNodeType> powerCategoryModel = new DefaultListModel<>();
-    private final JList<SchemaNodeType> powerCategoryList = new JList<>(powerCategoryModel);
+    private final DefaultListModel<Object> powerCategoryModel = new DefaultListModel<>();
+    private final JList<Object> powerCategoryList = new JList<>(powerCategoryModel);
     private final JScrollPane powerCategoryScroll = new JScrollPane(powerCategoryList);
 
     private final DefaultListModel<EquipmentPreset> powerPresetModel = new DefaultListModel<>();
     private final JList<EquipmentPreset> powerPresetList = new JList<>(powerPresetModel);
     private final JScrollPane powerPresetScroll = new JScrollPane(powerPresetList);
 
-    private final DefaultListModel<SchemaNodeType> signalCategoryModel = new DefaultListModel<>();
-    private final JList<SchemaNodeType> signalCategoryList = new JList<>(signalCategoryModel);
+    private final DefaultListModel<Object> signalCategoryModel = new DefaultListModel<>();
+    private final JList<Object> signalCategoryList = new JList<>(signalCategoryModel);
     private final JScrollPane signalCategoryScroll = new JScrollPane(signalCategoryList);
 
     private final DefaultListModel<EquipmentPreset> signalPresetModel = new DefaultListModel<>();
@@ -484,20 +484,20 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
 
     /** Категория, выделенная сейчас в дереве библиотеки — первая по списку, если
      *  выделения ещё нет (первая сборка) вместо неопределённого "ничего не показывать". */
-    private static SchemaNodeType selectedOrFirstCategory(JList<SchemaNodeType> categoryList) {
-        SchemaNodeType sel = categoryList.getSelectedValue();
-        return sel != null ? sel : EQUIPMENT_CATEGORIES[0];
+    private static SchemaNodeType selectedOrFirstCategory(JList<Object> categoryList) {
+        Object sel = categoryList.getSelectedValue();
+        return sel instanceof SchemaNodeType type ? type : sel instanceof String ? SchemaNodeType.CUSTOM : EQUIPMENT_CATEGORIES[0];
     }
 
     // ---- пресеты оборудования питания: категории | пресеты этой категории ----
 
     private JPanel buildEquipmentPresetSection(SchemaMode mode, String title, JList<EquipmentPreset> presetList,
-                                                JScrollPane presetScroll, JList<SchemaNodeType> categoryList,
+                                                JScrollPane presetScroll, JList<Object> categoryList,
                                                 JScrollPane categoryScroll) {
         categoryList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         categoryList.setCellRenderer(categoryRenderer());
         for (SchemaNodeType t : EQUIPMENT_CATEGORIES) {
-            ((DefaultListModel<SchemaNodeType>) categoryList.getModel()).addElement(t);
+            ((DefaultListModel<Object>) categoryList.getModel()).addElement(t);
         }
         categoryList.setSelectedIndex(0);
         categoryScroll.setMinimumSize(new Dimension(160, 120));
@@ -518,7 +518,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         JButton add = new JButton(libraryText("add"));
         add.addActionListener(e -> {
             EquipmentPresetDialog.Result r = new EquipmentPresetDialog(topWindow(), model, null,
-                    selectedOrFirstCategory(categoryList), mode).showDialog();
+                    selectedOrFirstCategory(categoryList), mode).withCustomCategory(categoryList.getSelectedValue()).showDialog();
             if (r != null) {
                 tryRun(() -> {
                     EquipmentPreset created = model.addEquipmentPreset(mode, r.category(), r.name(), r.description(),
@@ -897,23 +897,11 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         return (JPanel) UiKit.dynamicSection(libraryText("interfaceTypes"), listSectionBody(interfaceTypeScroll, addRow));
     }
 
-    /** Проставляет роль по умолчанию НАПРЯМУЮ на объект вида интерфейса и сохраняет
-     *  личную библиотеку тем же способом, что {@code AppModel.persist()} делает под
-     *  капотом — {@code AppModel} на момент задачи T5.1 «горячий» файл (правит
-     *  параллельный агент этапов 2-4 схемы, PLAN.md §0 правило 10) и добавлять туда
-     *  новый мутатор нельзя, а готового метода для этого поля там ещё нет ({@code
-     *  InterfaceType} в клиенте вообще не имеет ни одного add/update-метода — виды
-     *  интерфейса добавляются/переименовываются только через админ-консоль). {@code
-     *  sel} — живая ссылка на элемент {@code workspace.getLibrary().getInterfaceTypes()}
-     *  (см. {@code AppModel.getInterfaceTypes()}), а не копия, поэтому прямая мутация
-     *  поля корректна; {@code LibraryStore} с тем же путём к файлу, что использует
-     *  {@code AppModel} (родительская папка workspace-файла, см. конструктор AppModel),
-     *  замыкает сохранение на диск. Когда AppModel перестанет быть «горячим» — стоит
-     *  завести туда обычный updateInterfaceTypeDefaultRole(...) и убрать этот обход. */
+    /** Раньше роль писалась напрямую отдельным LibraryStore: во время T5.1 AppModel
+     *  меняли параллельно. Теперь используем общий мутатор, чтобы сохранить
+     *  уведомления и порядок фоновых записей библиотеки без конкурирующего writer. */
     private void applyInterfaceTypeDefaultRole(InterfaceType type, InterfaceRole role) {
-        type.setDefaultRole(role);
-        java.io.File libraryFile = new java.io.File(model.getStore().getWorkspaceFile().getParentFile(), "library.json");
-        new com.vjstb.ledscheme.store.LibraryStore(libraryFile).save(model.getWorkspace().getLibrary());
+        model.updateInterfaceTypeDefaultRole(type, role);
         refresh();
     }
 
@@ -1257,7 +1245,7 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         JButton add = new JButton(libraryText("add"));
         add.addActionListener(e -> {
             EquipmentPresetDialog.Result r = new EquipmentPresetDialog(topWindow(), model, null,
-                    selectedOrFirstCategory(signalCategoryList)).showDialog();
+                    selectedOrFirstCategory(signalCategoryList)).withCustomCategory(signalCategoryList.getSelectedValue()).showDialog();
             if (r != null) {
                 tryRun(() -> {
                     EquipmentPreset created = model.addEquipmentPreset(SchemaMode.SIGNAL, r.category(), r.name(),
@@ -1614,7 +1602,8 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
     private void refreshPowerPresets() {
         EquipmentPreset selPreset = powerPresetList.getSelectedValue();
         SchemaNodeType category = selectedOrFirstCategory(powerCategoryList);
-        List<EquipmentPreset> presets = presetsForModeAndCategory(SchemaMode.POWER, category);
+        List<EquipmentPreset> presets = presetsForModeAndCategory(SchemaMode.POWER, category).stream()
+                .filter(p -> !(powerCategoryList.getSelectedValue() instanceof String label) || label.equals(p.getCustomCategoryLabel())).toList();
         syncList(powerPresetModel, presets);
         ListSizing.fit(powerPresetList, powerPresetScroll, 2, 8, false);
         if (selPreset != null && presets.contains(selPreset)) {
@@ -1627,7 +1616,8 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
     private void refreshSignalPresets() {
         EquipmentPreset selPreset = signalPresetList.getSelectedValue();
         SchemaNodeType category = selectedOrFirstCategory(signalCategoryList);
-        List<EquipmentPreset> presets = presetsForModeAndCategory(SchemaMode.SIGNAL, category);
+        List<EquipmentPreset> presets = presetsForModeAndCategory(SchemaMode.SIGNAL, category).stream()
+                .filter(p -> !(signalCategoryList.getSelectedValue() instanceof String label) || label.equals(p.getCustomCategoryLabel())).toList();
         syncList(signalPresetModel, presets);
         ListSizing.fit(signalPresetList, signalPresetScroll, 2, 8, false);
         if (selPreset != null && presets.contains(selPreset)) {
@@ -1636,7 +1626,21 @@ public class LibrariesStagePanel extends JPanel implements com.vjstb.ledscheme.u
         refreshSignalCards();
     }
 
+    private void refreshCategories(JList<Object> list, DefaultListModel<Object> entries) {
+        var values = new java.util.ArrayList<Object>();
+        for (SchemaNodeType type : EQUIPMENT_CATEGORIES) {
+            values.add(type);
+            if (type == SchemaNodeType.CUSTOM) values.addAll(model.getCustomEquipmentCategories());
+        }
+        if (java.util.Collections.list(entries.elements()).equals(values)) return;
+        Object selected = list.getSelectedValue();
+        entries.clear(); for (Object value : values) entries.addElement(value);
+        if (values.contains(selected)) list.setSelectedValue(selected, false); else list.setSelectedIndex(0);
+    }
+
     private void refresh() {
+        refreshCategories(powerCategoryList, powerCategoryModel);
+        refreshCategories(signalCategoryList, signalCategoryModel);
         int w = listWidth();
         int rw = rendererWidth(w);
         libRenderer.setFixedWidth(rw);

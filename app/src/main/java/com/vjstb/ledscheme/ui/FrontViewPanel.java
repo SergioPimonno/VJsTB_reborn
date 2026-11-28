@@ -28,6 +28,7 @@ final class FrontViewPanel extends JPanel {
     private final AppModel model;
     private final SettingsManager settings;
     private final Map<Rectangle2D, Screen> hit = new LinkedHashMap<>();
+    private final AppModel.Listener modelListener = () -> SwingUtilities.invokeLater(this::repaint);
 
     FrontViewPanel(AppModel model, SettingsManager settings) {
         this.model = model;
@@ -48,7 +49,12 @@ final class FrontViewPanel extends JPanel {
 
     @Override public void addNotify() {
         super.addNotify();
-        model.addListener(() -> SwingUtilities.invokeLater(this::repaint));
+        model.addListener(modelListener);
+    }
+
+    @Override public void removeNotify() {
+        model.removeListener(modelListener);
+        super.removeNotify();
     }
 
     private static Color accent() {

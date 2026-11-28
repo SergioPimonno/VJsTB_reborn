@@ -110,6 +110,10 @@ final class SchemaNodeContent {
         if (scr == null) {
             return UiText.get("stageDetails", "node.invalidLink");
         }
+        if (com.vjstb.ledscheme.service.ProjectionSurfaces.isSurfaceTypeId(scr.getCabinetTypeId())) {
+            CabinetType type = panel.model.typeOf(scr);
+            return "Проекционная поверхность · " + (int)type.getWidthMm() + " × " + (int)type.getHeightMm() + " мм";
+        }
         if (panel.mode == SchemaMode.POWER) {
             String sockets = inSocketsSummary(n.getPowerConnectors());
             return UiText.get("stageDetails", "node.power", scr.getCols(), scr.getRows(),

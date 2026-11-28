@@ -16,37 +16,16 @@ import org.junit.jupiter.api.Test;
 class StructureSliderMathTest {
 
     @Test
-    void radiusSliderCovers2point5To30MetresInHalfMetreSteps() {
-        assertEquals(55, StructureSliderMath.radiusTickCount());
-        assertEquals(2_500, StructureSliderMath.tickToRadiusMm(0));
-        assertEquals(30_000, StructureSliderMath.tickToRadiusMm(55));
-        assertEquals(15, StructureSliderMath.radiusToTick(10_000), "R = 10 м экрана пользователя");
-        for (int t = 0; t <= 55; t++) {
-            assertEquals(t, StructureSliderMath.radiusToTick(StructureSliderMath.tickToRadiusMm(t)), "тик " + t);
-        }
-        assertEquals(0, StructureSliderMath.radiusToTick(1_000), "меньше диапазона — к краю");
-        assertEquals(55, StructureSliderMath.radiusToTick(50_000), "больше диапазона — к краю");
-        assertEquals(0, StructureSliderMath.radiusToTick(Double.NaN));
-        assertEquals(15, StructureSliderMath.radiusToTick(10_200), "не кратное — к ближайшему шагу");
-        assertEquals(30_000, StructureSliderMath.tickToRadiusMm(99), "тик за пределами зажат");
-    }
-
-    @Test
-    void gapIsClampedTo500ForCurvedAndZeroMeansWallOnlyForFlat() {
-        assertEquals(10, StructureSliderMath.gapTickCount(), "0…5 м шагом 500 мм");
-        assertEquals(0, StructureSliderMath.minGapTick(ScreenCurveType.FLAT));
-        assertEquals(1, StructureSliderMath.minGapTick(ScreenCurveType.CONCAVE));
-        assertEquals(1, StructureSliderMath.minGapTick(ScreenCurveType.CONVEX));
-        assertEquals(0, StructureSliderMath.tickToGapMm(0, ScreenCurveType.FLAT), "прямой, 0 — стена");
-        assertEquals(500, StructureSliderMath.tickToGapMm(0, ScreenCurveType.CONCAVE), "изогнутый — не меньше 500");
-        assertEquals(1500, StructureSliderMath.tickToGapMm(3, ScreenCurveType.CONVEX));
-        assertEquals(5000, StructureSliderMath.tickToGapMm(42, ScreenCurveType.FLAT));
-        assertEquals(500, StructureSliderMath.clampGapMm(ScreenCurveType.FLAT, 300), "прямой с зазором — от 500");
-        assertEquals(0, StructureSliderMath.clampGapMm(ScreenCurveType.FLAT, 0));
-        assertEquals(500, StructureSliderMath.clampGapMm(ScreenCurveType.CONCAVE, 0));
-        assertEquals(1, StructureSliderMath.gapToTick(500));
-        assertEquals(1, StructureSliderMath.gapToTick(600), "введённое в «Сетапе» не кратное — ближайший шаг");
-        assertEquals(10, StructureSliderMath.gapToTick(20_000));
+    void radiusAndGapPreserveFineAdjustmentsWithoutLosingPhysicalLimits() {
+        assertEquals(27500, StructureSliderMath.radiusTickCount());
+        assertEquals(2500, StructureSliderMath.tickToRadiusMm(0));
+        assertEquals(30000, StructureSliderMath.tickToRadiusMm(99999));
+        assertEquals(10237, StructureSliderMath.tickToRadiusMm(StructureSliderMath.radiusToTick(10237)));
+        assertEquals(643, StructureSliderMath.tickToGapMm(StructureSliderMath.gapToTick(643), ScreenCurveType.CONCAVE));
+        assertEquals(500, StructureSliderMath.tickToGapMm(0, ScreenCurveType.CONCAVE));
+        assertEquals(0, StructureSliderMath.tickToGapMm(0, ScreenCurveType.FLAT));
+        assertEquals(500, StructureSliderMath.clampGapMm(ScreenCurveType.FLAT,300));
+        assertEquals(5000, StructureSliderMath.tickToGapMm(99999, ScreenCurveType.FLAT));
     }
 
     @Test
@@ -74,5 +53,25 @@ class StructureSliderMathTest {
         assertEquals("Башен: 7", StructureSliderMath.towerLabel(true, 7, 7));
         assertTrue(StructureSliderMath.towerLabel(false, 0, 15).contains("15 столбов"));
         assertFalse(StructureSliderMath.radiusLabel(true, false, 200, Double.NaN, Double.NaN).contains("NaN"));
+    }
+    /** Hardware angle increments must dominate the radius grid, including endpoints and reverse wheel travel. */
+    @org.junit.jupiter.api.Test
+    void curveStepGridUsesPhysicalAnglesAndDoesNotClampThemToAnOffGridRadius() {
+        double radius = StructureSliderMath.snapCurveRadius(10_037, 500, 150, 0.5);
+        assertEquals(com.vjstb.ledscheme.service.StructureCurveMath.radiusFromCabinetAngle(500, 3),
+                radius, 1e-9);
+        double up = StructureSliderMath.stepCurveRadius(radius, 500, 150, 0.5, 1);
+        assertEquals(2.5, com.vjstb.ledscheme.service.StructureCurveMath.cabinetAngleDeg(500, up), 1e-10);
+        assertEquals(radius, StructureSliderMath.stepCurveRadius(up, 500, 150, 0.5, -1), 1e-9);
+        double far = StructureSliderMath.stepCurveRadius(up, 500, 150, 0.5, 1000);
+        double near = StructureSliderMath.stepCurveRadius(up, 500, 150, 0.5, -1000);
+        assertTrue(far <= StructureSliderMath.RADIUS_MAX_MM);
+        assertTrue(near >= StructureSliderMath.RADIUS_MIN_MM);
+        assertEquals(1, com.vjstb.ledscheme.service.StructureCurveMath.cabinetAngleDeg(500, far), 1e-9);
+        assertEquals(11, com.vjstb.ledscheme.service.StructureCurveMath.cabinetAngleDeg(500, near), 1e-9);
+        assertTrue(Double.isNaN(StructureSliderMath.snapCurveRadius(10_000, 500, 150, 30)),
+                "impossible step is reported, not silently converted to a nonphysical angle");
+        assertEquals(10_050, StructureSliderMath.snapCurveRadius(10_037, 500, 150, 0), 1e-9);
+        assertEquals(10_038, StructureSliderMath.stepCurveRadius(10_037, 500, 0, 0, 1), 1e-9);
     }
 }

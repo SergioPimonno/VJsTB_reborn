@@ -12,7 +12,7 @@ class TemplateStagesTest {
         ThemeStudioApi.startDraft(com.vjstb.ledscheme.theme.BuiltInThemes.NEW, null);
         assertEquals(1, ThemeStudioApi.currentDraft().path("stages").size(), "a blank draft has Setup alone");
         ThemeStudioNet.start("pult");
-        assertEquals(com.vjstb.ledscheme.theme.BuiltInThemes.STAGES.size(), ThemeStudioApi.currentDraft().path("stages").size());
+        assertEquals(com.vjstb.ledscheme.theme.schema.ThemeContract.stages().size(), ThemeStudioApi.currentDraft().path("stages").size());
         ThemeStudioApi.startDraft(com.vjstb.ledscheme.theme.BuiltInThemes.NEW, null);
         ThemeStudioNet.start("blank");
         assertEquals(1, ThemeStudioApi.currentDraft().path("stages").size(), "a blank network keeps the draft as it is");

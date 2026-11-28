@@ -40,6 +40,8 @@ public class CabinetTypeDialog extends JDialog {
     private final JTextField widthField = new JTextField();
     private final JTextField heightField = new JTextField();
     private final JTextField depthField = new JTextField();
+    private final JTextField concaveLimitField = new JTextField();
+    private final JTextField convexLimitField = new JTextField();
     private final JTextField resWField = new JTextField();
     private final JTextField resHField = new JTextField();
     private final JTextField powerField = new JTextField();
@@ -61,6 +63,7 @@ public class CabinetTypeDialog extends JDialog {
     /** Живой предпросмотр формы+угла (Task #92/v1.5) — вместо того чтобы гадать по
      *  голому числу градусов, какой угол именно куда повернёт треугольник. */
     private final ShapePreviewPanel previewPanel = new ShapePreviewPanel();
+    private JDialog previewDialog;
     private final JLabel previewLabel = new JLabel(libraryText("shapePreview"));
     private JPanel previewRow;
     private final JComboBox<PowerConnectorType> powerConnectorTypeField = new JComboBox<>(PowerConnectorType.values());
@@ -113,6 +116,13 @@ public class CabinetTypeDialog extends JDialog {
         formTop.add(heightField);
         formTop.add(new JLabel(libraryText("depthMmOptional")));
         formTop.add(depthField);
+        formTop.add(new JLabel(UiText.get("libraryForms", "cabinet.maxConcave")));
+        formTop.add(concaveLimitField);
+        formTop.add(new JLabel(UiText.get("libraryForms", "cabinet.maxConvex")));
+        formTop.add(convexLimitField);
+        for (JTextField field : new JTextField[]{concaveLimitField, convexLimitField}) {
+            field.setToolTipText(UiText.get("libraryForms", "cabinet.bendLimitTip"));
+        }
         formTop.add(new JLabel(libraryText("horizontalResolutionPx")));
         formTop.add(resWField);
         formTop.add(new JLabel(libraryText("verticalResolutionPx")));
@@ -150,7 +160,20 @@ public class CabinetTypeDialog extends JDialog {
         previewRow.setBorder(BorderFactory.createEmptyBorder(0, 14, 6, 14));
         previewRow.add(previewLabel, BorderLayout.WEST);
         JPanel previewHolder = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        previewHolder.add(previewPanel);
+        JButton previewButton = new JButton(libraryText("shapePreview"));
+        previewButton.addActionListener(e -> {
+            refreshPreview();
+            if (previewDialog == null) {
+                previewDialog = new JDialog(this, libraryText("shapePreview"), false);
+                previewDialog.setDefaultCloseOperation(JDialog.HIDE_ON_CLOSE);
+                previewDialog.add(previewPanel);
+                previewDialog.setSize(480, 400);
+                previewDialog.setLocationRelativeTo(this);
+            }
+            previewDialog.setVisible(true);
+            previewDialog.toFront();
+        });
+        previewHolder.add(previewButton);
         previewRow.add(previewHolder, BorderLayout.CENTER);
 
         JPanel formBottom = new JPanel(new GridLayout(0, 2, 8, 6));
@@ -177,6 +200,8 @@ public class CabinetTypeDialog extends JDialog {
         widthField.setText(num(src.getWidthMm()));
         heightField.setText(num(src.getHeightMm()));
         depthField.setText(src.getDepthMm() != null ? num(src.getDepthMm()) : "");
+        concaveLimitField.setText(src.getMaxConcaveAngleDeg() == null ? "" : num(src.getMaxConcaveAngleDeg()));
+        convexLimitField.setText(src.getMaxConvexAngleDeg() == null ? "" : num(src.getMaxConvexAngleDeg()));
         resWField.setText(String.valueOf(src.getResolutionWidth()));
         resHField.setText(String.valueOf(src.getResolutionHeight()));
         powerField.setText(num(src.getPowerConsumptionW()));
@@ -203,6 +228,13 @@ public class CabinetTypeDialog extends JDialog {
         receiverCardSeparateCheck.setSelected(src.isReceiverCardSeparate());
         refreshRotationVisibility();
 
+        javax.swing.event.DocumentListener previewChanges = new javax.swing.event.DocumentListener() {
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { refreshPreview(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { refreshPreview(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { refreshPreview(); }
+        };
+        widthField.getDocument().addDocumentListener(previewChanges);
+        heightField.getDocument().addDocumentListener(previewChanges);
         JButton ok = new JButton(libraryText("save"));
         ok.addActionListener(e -> onOk(existing));
         JButton cancel = new JButton(libraryText("cancel"));
@@ -255,7 +287,12 @@ public class CabinetTypeDialog extends JDialog {
     private void refreshPreview() {
         CabinetShape shape = (CabinetShape) defaultShapeField.getSelectedItem();
         Integer rotation = (Integer) rotationField.getSelectedItem();
-        previewPanel.update(shape, rotation != null ? rotation : 0);
+        previewPanel.update(shape, rotation != null ? rotation : 0, previewDimension(widthField), previewDimension(heightField));
+    }
+
+    private static double previewDimension(JTextField field) {
+        try { return Math.max(1, MathExpr.eval(field.getText())); }
+        catch (IllegalArgumentException ex) { return 500; }
     }
 
     private static int nearestQuarterTurn(double deg) {
@@ -291,6 +328,14 @@ public class CabinetTypeDialog extends JDialog {
         customConnectorAmpField.setEnabled(isOther);
     }
 
+    private static Double optionalBendAngle(JTextField field) {
+        if (field.getText().isBlank()) return null;
+        double value = MathExpr.eval(field.getText());
+        if (!Double.isFinite(value) || value < 0 || value > 180)
+            throw new IllegalArgumentException(UiText.get("libraryForms", "cabinet.bendLimitRange"));
+        return value;
+    }
+
     private void onOk(CabinetType existing) {
         try {
             CabinetType ct = existing != null ? existing.copy() : new CabinetType();
@@ -304,6 +349,8 @@ public class CabinetTypeDialog extends JDialog {
             ct.setWidthMm(parsePositive(widthField.getText(), UiText.get("libraryForms", "cabinet.width")));
             ct.setHeightMm(parsePositive(heightField.getText(), UiText.get("libraryForms", "cabinet.height")));
             ct.setDepthMm(depthField.getText().trim().isEmpty() ? null : parsePositive(depthField.getText(), UiText.get("libraryForms", "cabinet.depth")));
+            ct.setMaxConcaveAngleDeg(optionalBendAngle(concaveLimitField));
+            ct.setMaxConvexAngleDeg(optionalBendAngle(convexLimitField));
             ct.setResolutionWidth((int) parsePositive(resWField.getText(), UiText.get("libraryForms", "cabinet.resolutionW")));
             ct.setResolutionHeight((int) parsePositive(resHField.getText(), UiText.get("libraryForms", "cabinet.resolutionH")));
             ct.setPowerConsumptionW(parseNonNeg(powerField.getText(), UiText.get("libraryForms", "cabinet.power")));
@@ -437,15 +484,18 @@ public class CabinetTypeDialog extends JDialog {
     private static final class ShapePreviewPanel extends JPanel {
         private CabinetShape shape = CabinetShape.RECTANGLE;
         private int rotationDeg;
+        private double widthMm = 500, heightMm = 500;
 
         ShapePreviewPanel() {
             setPreferredSize(new Dimension(64, 64));
             setOpaque(false);
         }
 
-        void update(CabinetShape shape, int rotationDeg) {
+        void update(CabinetShape shape, int rotationDeg, double widthMm, double heightMm) {
             this.shape = shape != null ? shape : CabinetShape.RECTANGLE;
             this.rotationDeg = rotationDeg;
+            this.widthMm = widthMm;
+            this.heightMm = heightMm;
             repaint();
         }
 
@@ -455,15 +505,15 @@ public class CabinetTypeDialog extends JDialog {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             int pad = 4;
-            int size = Math.min(getWidth(), getHeight()) - pad * 2;
-            int x = (getWidth() - size) / 2;
-            int y = (getHeight() - size) / 2;
+            double scale = Math.max(0, Math.min((getWidth() - pad * 2) / widthMm, (getHeight() - pad * 2) / heightMm));
+            int w = (int) Math.round(widthMm * scale), h = (int) Math.round(heightMm * scale);
+            int x = (getWidth() - w) / 2, y = (getHeight() - h) / 2;
             g2.setColor(Palette.PANEL);
-            g2.fillRect(x, y, size, size);
+            g2.fillRect(x, y, w, h);
             g2.setColor(new Color(0x2f, 0x81, 0xf7).darker());
-            SchemeRenderer.fillCabinetShape(g2, x, y, size, size, shape, rotationDeg);
+            SchemeRenderer.fillCabinetShape(g2, x, y, w, h, shape, rotationDeg);
             g2.setColor(Palette.ACCENT);
-            SchemeRenderer.outlineCabinetShape(g2, x, y, size, size, shape, rotationDeg);
+            SchemeRenderer.outlineCabinetShape(g2, x, y, w, h, shape, rotationDeg);
             g2.dispose();
         }
     }

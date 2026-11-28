@@ -60,13 +60,26 @@ public class LibraryStore {
      *  WorkspaceStore#save} — тот же баг-репорт и то же исправление, здесь для второго
      *  файла хранилища). */
     public void save(Library library) {
+        writeBytes(serialize(library));
+    }
+
+    /** Capture on the model thread; the writer must never walk a mutable library in the background. */
+    public byte[] serialize(Library library) {
+        try {
+            return mapper.writeValueAsBytes(library);
+        } catch (IOException e) {
+            throw new RuntimeException(UiText.get("clientErrors", "library.save", libraryFile, e.getMessage()), e);
+        }
+    }
+
+    public void writeBytes(byte[] content) {
         try {
             File dir = libraryFile.getParentFile();
             if (dir != null && !dir.exists() && !dir.mkdirs()) {
                 throw new IOException(UiText.get("clientErrors", "file.createDirectory", dir));
             }
             File tmp = new File(dir, libraryFile.getName() + ".tmp");
-            mapper.writeValue(tmp, library);
+            java.nio.file.Files.write(tmp.toPath(), content);
             try {
                 java.nio.file.Files.move(tmp.toPath(), libraryFile.toPath(),
                         java.nio.file.StandardCopyOption.REPLACE_EXISTING,
