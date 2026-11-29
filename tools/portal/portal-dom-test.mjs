@@ -12,14 +12,18 @@ let hash='#academy/text';
 globalThis.location={search:'',pathname:'/',origin:'https://example.test',get hash(){return hash;},set hash(v){hash=v.startsWith('#')?v:'#'+v;window.dispatchEvent(new Event('hashchange'));}};
 globalThis.history={replaceState(a,b,url){hash=url.slice(url.indexOf('#'));}};
 const storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
-let role='USER',pendingTeam=true,pendingProposal=true;
+let role='USER',pendingTeam=true,pendingProposal=true,nativeCatalog=false,failQueueRefresh=false;
 const requests=[];const exported=[];URL.createObjectURL=blob=>{exported.push(blob);return 'blob:test';};URL.revokeObjectURL=()=>{};
 globalThis.fetch=async(path,options={})=>{
  requests.push({path,method:options.method||'GET',auth:options.headers?.Authorization,body:options.body});
  let data;
  if(path==='/academy/videos.json')data=JSON.parse(await readFile('C:/Development/VJsTB_reborn/outputs/portal-client-20261129/videos/catalog.json','utf8'));
- else if(path.startsWith('/academy/')||path==='/downloads/catalog.json')data=JSON.parse(await readFile(base+path.slice(1),'utf8'));
+ else if(path.startsWith('/academy/')||path==='/downloads/catalog.json'){
+ data=JSON.parse(await readFile(base+path.slice(1),'utf8'));
+ if(path==='/downloads/catalog.json'&&!nativeCatalog)data.files=data.files.filter(f=>(f.os||'windows')==='windows');
+ }
  else if(path==='/api/auth/me')data={username:'Reviewer',teamName:'Fixture team',role,teamId:'t1'};
+ else if(path==='/api/admin/team-requests'&&failQueueRefresh)throw new Error('offline after decision');
  else if(path==='/api/admin/team-requests')data=pendingTeam?[{id:'r1',requesterUsername:'<img src=x>',existingTeamId:'t1',status:'PENDING'}]:[];
  else if(path==='/api/admin/team-requests/r1/approve'){pendingTeam=false;data={status:'APPROVED'};}
  else if(path==='/api/proposals/pending')data=pendingProposal?[{id:'p1',authorUserId:'User',kind:'NEW_ITEM',libraryItemKind:'CABINET',draftJson:'{"name":"Fixture cabinet","widthMm":500}',justification:'New equipment'}]:[];
@@ -83,9 +87,19 @@ role='ADMIN';location.hash='moderation';await tick();assert.ok(main.querySelecto
 main.querySelector('[name=note]').value='Checked';
 await main.onclick({target:main.querySelector('[data-proposal] [data-decision=reject]')});
 assert.equal(main.querySelectorAll('[data-proposal]').length,0);assert.equal(JSON.parse(requests.find(r=>r.path==='/api/proposals/p1/reject').body).note,'Checked');
+pendingTeam=true;role='MODERATOR';location.hash='moderation';await tick();failQueueRefresh=true;
+await main.onclick({target:main.querySelector('[data-request] [data-decision=approve]')});
+assert.equal(main.querySelector('[data-request] [data-decision=approve]').disabled,true);
+assert.match(main.querySelector('[data-request] [role=status]').textContent,/Решение сохранено/);
+failQueueRefresh=false;
 location.hash='libraries';await tick();main.querySelector('#library-export').click();
 let archive=JSON.parse(await exported.at(-1).text());assert.equal(archive.kind,'AVE_LIBRARY');assert.equal(archive.categories.cabinets[0].widthMm,500);assert.equal(archive.categories.structureFrames[0].customField,17);assert.equal(archive.sourceItems.length,2);
 main.querySelector('#library-search').value='Frame';main.querySelector('#library-search').oninput();main.querySelector('#library-export').click();archive=JSON.parse(await exported.at(-1).text());assert.equal(archive.sourceItems.length,1);assert.equal(archive.categories.cabinets,undefined);
 main.querySelector('#library-search').value='no-such-item';main.querySelector('#library-search').oninput();assert.equal(main.querySelector('#library-export').disabled,true);
 const {libraryArchive}=await import(pathToFileURL(base+'portal-library.js').href);assert.throws(()=>libraryArchive([{id:'bad',kind:'CABINET',name:'broken',payloadJson:'invalid'}]),/Повреждены/);
-console.log(JSON.stringify({ok:true,checks:50,topics:31,downloads:5,requests:requests.length}));
+
+nativeCatalog=true;location.hash='downloads';await tick();assert.equal(main.querySelectorAll('[data-os]').length,3);assert.equal(main.querySelectorAll('a[download]').length,5);
+await main.onclick({target:main.querySelector('[data-os=macos]')});assert.equal(main.querySelectorAll('a[download]').length,3);assert.ok([...main.querySelectorAll('a[download]')].every(a=>a.getAttribute('href').includes('arm64')));assert.match(main.textContent,/Applications/);
+await main.onclick({target:main.querySelector('[data-arch=x64]')});assert.ok([...main.querySelectorAll('a[download]')].every(a=>a.getAttribute('href').includes('x64')));
+await main.onclick({target:main.querySelector('[data-os=linux]')});assert.equal(main.querySelectorAll('a[download]').length,2);assert.equal(main.querySelector('.a-hero'),null);
+console.log(JSON.stringify({ok:true,checks:61,topics:31,windowsDownloads:5,macDownloadsPerCpu:3,linuxDownloads:2,requests:requests.length}));

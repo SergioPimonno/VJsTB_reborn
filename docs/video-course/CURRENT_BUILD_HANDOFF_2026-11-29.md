@@ -1,48 +1,42 @@
 # Эталонные сборки для курса AVE_ToolBox 3.0
 
-Сводка агента исправлений, 29.11.2026, время Москвы. Номер продукта остаётся **3.0**. Это сборки из текущего рабочего дерева; версия продукта и Git-тег не повышались. Комплект обновлён после добавления контроля перекоса фаз, исправлений пола в общем 3D и API формы; он также включает исправления светлой темы и резерва MCTRL через карты H2.
+Сводка агента исправлений, 29.11.2026, время Москвы. Актуализация: релизный комплект 20261129-release. Номер продукта остаётся **3.0**. Это сборки из текущего рабочего дерева; версия продукта остаётся 3.0; опубликован тег v3.0, исходники приложений 2cdb6d0. Комплект обновлён после добавления контроля перекоса фаз, исправлений пола в общем 3D и API формы; он также включает исправления светлой темы и резерва MCTRL через карты H2.
 
 ## 1. Что использовать сейчас
 
-Эталон — комплект **20261129-portal**. Добавлены ссылки на ВидеоАкадемию из приложения и сохранение размеров использованных типов кабинетов/рам в облачной версии проекта для веб-визуализации.  Он содержит включаемый контроль перекоса фаз с порогом 10% в статистике питания, горизонтальную модель пола с каркасом и завершённый API траекторий/стыковки, а также предыдущие исправления редактора формы, установщиков, палитры AVM, параметров экрана, ригтеха и закрепления дерева.
+Эталон — комплект **20261129-release**. Добавлены ссылки на ВидеоАкадемию из приложения и сохранение размеров использованных типов кабинетов/рам в облачной версии проекта для веб-визуализации.  Он содержит включаемый контроль перекоса фаз с порогом 10% в статистике питания, горизонтальную модель пола с каркасом и завершённый API траекторий/стыковки, а также предыдущие исправления редактора формы, установщиков, палитры AVM, параметров экрана, ригтеха и закрепления дерева.
 
 | Назначение | Точный абсолютный путь |
 |---|---|
 | AVE 3.0, основной EXE для записи инженерского интерфейса | `C:\Development\VJsTB_reborn\dist\Toolbox_Current\AVE_ToolBox\AVE_ToolBox.exe` |
 | AVM 3.0, EXE интерфейса менеджера | `C:\Development\VJsTB_reborn\dist\Toolbox_Current\AVM_Toolbox\AVM_Toolbox.exe` |
-| Общий установщик с выбором менеджер/инженер — для урока установки | `C:\Development\VJsTB_reborn\dist\Toolbox_Current\AudioVideo_Toolbox_3.0_20261129_portal_setup.exe` |
-| Отдельный инженерский установщик | `C:\Development\VJsTB_reborn\dist\Toolbox_Current\AVE_ToolBox_3.0_20261129_portal_setup.exe` |
-| Отдельный менеджерский установщик | `C:\Development\VJsTB_reborn\dist\Toolbox_Current\AVM_Toolbox_3.0_20261129_portal_setup.exe` |
-| Проверенный общий JAR в AVE | `C:\Development\VJsTB_reborn\dist\Toolbox_Current\AVE_ToolBox\app\led-scheme-20261129-portal.jar` |
-| Проверенный общий JAR в AVM | `C:\Development\VJsTB_reborn\dist\Toolbox_Current\AVM_Toolbox\app\led-scheme-20261129-portal.jar` |
-| Отчёт проверки исходников, тестов и хешей | `C:\Development\VJsTB_reborn\outputs\portal-20261129\verification.json` |
-| Контрольные суммы установщиков | `C:\Development\VJsTB_reborn\dist\Toolbox_Current\SHA256.txt` |
+| Общий установщик с выбором менеджер/инженер — для урока установки | `C:\Development\VJsTB_reborn\dist\release-3.0-20261129\AudioVideo_Toolbox_3.0_setup.exe` |
+| Отдельный инженерский установщик | `C:\Development\VJsTB_reborn\dist\release-3.0-20261129\AVE_ToolBox_3.0_setup.exe` |
+| Отдельный менеджерский установщик | `C:\Development\VJsTB_reborn\dist\release-3.0-20261129\AVM_Toolbox_3.0_setup.exe` |
+| Проверенный общий JAR в AVE | `C:\Development\VJsTB_reborn\dist\Toolbox_Current\AVE_ToolBox\app\led-scheme-20261129-release.jar` |
+| Проверенный общий JAR в AVM | `C:\Development\VJsTB_reborn\dist\Toolbox_Current\AVM_Toolbox\app\led-scheme-20261129-release.jar` |
+| Отчёт проверки исходников, тестов и хешей | `C:\Development\VJsTB_reborn\outputs\portal-release-20261129\checks.json` |
+| Контрольные суммы установщиков | `C:\Development\VJsTB_reborn\dist\release-3.0-20261129\SHA256-windows.txt` |
 
-Пакет исходной упаковки, с теми же проверенными JAR и EXE-установщиками, расположен в `C:\Development\VJsTB_reborn\outputs\portal-20261129\package`. В этой папке имена установщиков без суффикса даты: `AudioVideo_Toolbox_3.0_setup.exe`, `AVE_ToolBox_3.0_setup.exe`, `AVM_Toolbox_3.0_setup.exe`. Для курса предпочтительны однозначные ссылки из таблицы выше.
+Все публичные Windows-пакеты собраны в `C:\Development\VJsTB_reborn\dist\release-3.0-20261129`. Общий JAR: `e2766b58eadfd36cfc770b05691a00663e191334ccec6876d79e1b81a4daa7e2`. Native Mac/Intel/Apple Silicon и Linux: `docs/release-v3.0/RELEASE_REPORT_2026-11-29.md`.
 
 ### Как проверить, что запущена нужная копия
 
 1. Проверить полный путь процесса EXE. Название окна и «3.0» в «О программе» не различают эти исправления.
-2. У текущих EXE файл `app\AVE_ToolBox.cfg` / `app\AVM_Toolbox.cfg` должен содержать `app.classpath=$APPDIR\led-scheme-20261129-portal.jar`.
+2. У текущих EXE файл `app\AVE_ToolBox.cfg` / `app\AVM_Toolbox.cfg` должен содержать `app.classpath=$APPDIR\led-scheme-20261129-release.jar`.
 3. Проверить SHA-256 именно JAR, указанного в cfg, по приложенному отчёту. Хеш EXE-загрузчика сам по себе недостаточен: исполняемый код находится в JAR.
 4. В свежей установке из нового установщика JAR будет называться `app\led-scheme.jar`; имя другое, SHA-256 тот же.
 5. Уже работающий старый процесс не подхватывает замену файлов. Для записи нужен новый запуск проверенного EXE. В ходе этой работы приложение пользователя не закрывалось и не перезапускалось.
 
 В `dist\Toolbox_Current` остались прежние установщики без даты и с суффиксом `_20261129_setup.exe` — **для нового курса их не брать**. Утренний комплект `_20261129_setup.exe` содержит менеджерские правки, но ещё не исправления темы и смешанного резерва. Старый общий установщик ранее был открыт и заблокирован Windows, поэтому последующие комплекты получили однозначные имена.
 
-## 2. Portable и Review
+## 2. Portable, macOS и Review
 
-Все варианты пересобраны из того же проверенного JAR, что и обычные установщики. Для записи использовать:
+Для записи Portable используйте ZIP из `C:\Development\VJsTB_reborn\dist\release-3.0-20261129`. Оба содержат `portable.flag` и хранят данные рядом с EXE.
 
-- `C:\Development\VJsTB_reborn\dist\Toolbox_Current\AVE_ToolBox_3.0_20261129_portal_portable.zip`
-- `C:\Development\VJsTB_reborn\dist\Toolbox_Current\AVM_Toolbox_3.0_20261129_portal_portable.zip`
-- `C:\Development\VJsTB_reborn\dist\Toolbox_Current\Review\AudioVideo_Toolbox_3.0_20261129_portal_review_setup.exe`
-- `C:\Development\VJsTB_reborn\dist\Toolbox_Current\Review\AVE_ToolBox_3.0_20261129_portal_review_setup.exe`
-- `C:\Development\VJsTB_reborn\dist\Toolbox_Current\Review\AVM_Toolbox_3.0_20261129_portal_review_setup.exe`
+Для Mac есть общие DMG с двумя приложениями и отдельные AVM / AVE, каждый для Apple Silicon либо Intel. Установка — перенос приложения в Applications. Java включена. Подписи Developer ID / нотариализации Apple пока нет. Для Linux подготовлены отдельные DEB, x86-64, Ubuntu / Debian.
 
-Review служит только локальной проверке и не публикуется на сайте. Основная публичная загрузка — общий установщик с выбором AVM/AVE; отдельные установщики и Portable доступны дополнительно.
-
-Portable ZIP содержит portable.flag; данные изолированы в data рядом с EXE. Review имеет отдельные AppId и каталоги AVE_ToolBox_Review / AVM_Toolbox_Review, требует пустую папку и автоматически создаёт portable.flag. Обычный установщик тоже предлагает portable-режим хранения данных. Старые комплекты 28.11, theme-backup и floor-path уступают этому комплекту.
+Review не является публичным продуктом и на сайте отсутствует. Сохранённые локальные Review относятся к предыдущей проверке; для новых уроков их не использовать. Старые установщики с тем же номером 3.0 различаются датой и хешем JAR, они не эталон текущего релиза.
 
 ## 3. Реальная конфигурация установки
 
@@ -124,7 +118,7 @@ AVE и AVM имеют разные AppId, имена, ярлыки и обычн
 4. Установка для пользователя/для всех и отличие portable-режима хранения данных; отдельная папка установки не означает изоляцию данных.
 5. Совместная установка AVM и AVE; где находятся данные и как не задеть рабочую копию с 1С.
 
-Для урока Review и portable использовать только файлы с суффиксом 20261129_portal из раздела 2.
+Для урока Review и portable использовать только файлы с суффиксом 20261129_release из раздела 2.
 
 ## 7. Итоговая фиксация эталона
 
@@ -133,16 +127,16 @@ AVE и AVM имеют разные AppId, имена, ярлыки и обычн
 | Файл | SHA-256 |
 |---|---|
 | Общий JAR | `98e1fb3b5b3945166935f0f6bf6a2b34829eb738080d4dbd3b3d68aa81cf9cad` |
-| AudioVideo_Toolbox_3.0_20261129_portal_setup.exe | `55cafa354f7bd5bf7443e181e5b355be3a5f13ecbf4d5946555cfbda955593d0` |
-| AVE_ToolBox_3.0_20261129_portal_setup.exe | `37e31e8465822a27b7891fee2baf795b53a9ebb3be0a40f832efeeb1dcc0bde8` |
-| AVM_Toolbox_3.0_20261129_portal_setup.exe | `8c64ffe5dbd2e30368479a280987255ef05e64b955338cfd598045c6728409e7` |
-| AudioVideo_Toolbox_3.0_20261129_portal_review_setup.exe | `a13e352067b9a8511d6dc855c985dcbf3ff7a7a5ef6175d726d6ee178bbad112` |
-| AVE_ToolBox_3.0_20261129_portal_review_setup.exe | `d681f908a69053b255b30371ec2dec854cf4f30af6f5dfb1c3e1a513fc4b8ccb` |
-| AVM_Toolbox_3.0_20261129_portal_review_setup.exe | `243a72e612ed35d14b7b162205692261523c4002a1c162b53aa2c40066ea98a1` |
-| AVE_ToolBox_3.0_20261129_portal_portable.zip | `f645fd59fd2bfafe70901dce7d10bdc9867bd36aecc14fd206bc78430890b36d` |
-| AVM_Toolbox_3.0_20261129_portal_portable.zip | `4ab3d42efb616731716e74c8e11a873aeae4f0e68938306f5a7809e8563ce4c1` |
+| AudioVideo_Toolbox_3.0_20261129_release_setup.exe | `55cafa354f7bd5bf7443e181e5b355be3a5f13ecbf4d5946555cfbda955593d0` |
+| AVE_ToolBox_3.0_20261129_release_setup.exe | `37e31e8465822a27b7891fee2baf795b53a9ebb3be0a40f832efeeb1dcc0bde8` |
+| AVM_Toolbox_3.0_20261129_release_setup.exe | `8c64ffe5dbd2e30368479a280987255ef05e64b955338cfd598045c6728409e7` |
+| AudioVideo_Toolbox_3.0_20261129_release_review_setup.exe | `a13e352067b9a8511d6dc855c985dcbf3ff7a7a5ef6175d726d6ee178bbad112` |
+| AVE_ToolBox_3.0_20261129_release_review_setup.exe | `d681f908a69053b255b30371ec2dec854cf4f30af6f5dfb1c3e1a513fc4b8ccb` |
+| AVM_Toolbox_3.0_20261129_release_review_setup.exe | `243a72e612ed35d14b7b162205692261523c4002a1c162b53aa2c40066ea98a1` |
+| AVE_ToolBox_3.0_20261129_release_portable.zip | `f645fd59fd2bfafe70901dce7d10bdc9867bd36aecc14fd206bc78430890b36d` |
+| AVM_Toolbox_3.0_20261129_release_portable.zip | `4ab3d42efb616731716e74c8e11a873aeae4f0e68938306f5a7809e8563ce4c1` |
 
-Полная проверка: `C:\Development\VJsTB_reborn\outputs\portal-20261129\verification.json`. Откат JAR: testbuild/previous/20261129-portal; прежние cfg текущих AVE/AVM: outputs/portal-20261129/previous-current. Предыдущий versioned JAR сохранён рядом с новым. Подробности: docs/next-version/PHASE_IMBALANCE_2026-11-29.md и FLOOR_PATH_FIX_2026-11-29.md.
+Полная проверка: `C:\Development\VJsTB_reborn\outputs\portal-release-20261129\checks.json`. Откат JAR: testbuild/previous/20261129-release; прежние cfg текущих AVE/AVM: outputs/portal-20261129/previous-current. Предыдущий versioned JAR сохранён рядом с новым. Подробности: docs/next-version/PHASE_IMBALANCE_2026-11-29.md и FLOOR_PATH_FIX_2026-11-29.md.
 
 
 ## 8. Портал и публикация учебных материалов
