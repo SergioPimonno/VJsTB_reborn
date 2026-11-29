@@ -19,6 +19,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Use verified Maven 3.9.9
+        run: |
+          mvn --version
+          base=https://archive.apache.org/dist/maven/maven-3/3.9.9/binaries
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 "$base/apache-maven-3.9.9-bin.tar.gz" -o maven.tar.gz
+          curl --fail --location --retry 3 "$base/apache-maven-3.9.9-bin.tar.gz.sha512" -o maven.sha512
+          echo "$(cat maven.sha512)  maven.tar.gz" | sha512sum --check
+          tar -xzf maven.tar.gz
+          echo "$RUNNER_TEMP/apache-maven-3.9.9/bin" >> "$GITHUB_PATH"
       - uses: webfactory/ssh-agent@v0.9.0
         with:
           ssh-private-key: ${{ secrets.LEDSCHEME_MODEL_DEPLOY_KEY }}
