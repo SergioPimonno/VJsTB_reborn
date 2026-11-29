@@ -111,6 +111,20 @@ class ScreenGeometryTest {
         assertThrows(IllegalArgumentException.class,()->m.approveScreenPath(s,path(true,true)));
         assertNull(s.getScreenPath());assertEquals(30,s.getCabinets().getFirst().getOffsetXMm());
     }
+    @Test void arrangingUsesActualCurvedEdgesAndAutomaticallyUpdatesVenueWithOneUndo() {
+        AppModel m=model();Screen a=add(m,"A"),b=add(m,"B");m.selectScreen(a);
+        m.approveScreenPath(a,path(true,true));
+        var layout=m.addStageVizLayout("Venue");
+        var before=PrerigLayouts.placement(b,m.typeOf(b),m.getWorkspace());
+        m.arrangeStructureScreensInLine(List.of(a,b),0);
+        var end=StructureLayoutMath.compose(StructureLayoutMath.screenPose(a),StructureLayoutMath.screenEdgePose(a,m.typeOf(a),m.getWorkspace(),true));
+        var start=StructureLayoutMath.compose(StructureLayoutMath.screenPose(b),StructureLayoutMath.screenEdgePose(b,m.typeOf(b),m.getWorkspace(),false));
+        assertEquals(end.anchorX(),start.anchorX(),1e-8);assertEquals(end.anchorZ(),start.anchorZ(),1e-8);
+        var expected=PrerigLayouts.placement(b,m.typeOf(b),m.getWorkspace());
+        assertEquals(expected.getXMm(),layout.placementFor(b.getId()).getXMm(),1e-8);
+        assertEquals(expected.getZMm(),layout.placementFor(b.getId()).getZMm(),1e-8);
+        m.undo();assertEquals(before.getXMm(),PrerigLayouts.placement(b,m.typeOf(b),m.getWorkspace()).getXMm(),1e-8);
+    }
     @Test void circularSegmentPassesThroughRequestedArcAndPreservesEndpoints() {
         var arc=new ScreenPath(new ScreenPath.Point(0,0),List.of(new ScreenPath.Segment(ScreenPath.Kind.ARC,
             new ScreenPath.Point(1000,1000),null,new ScreenPath.Point(2000,0))),false,.5,false,150,0,List.of());

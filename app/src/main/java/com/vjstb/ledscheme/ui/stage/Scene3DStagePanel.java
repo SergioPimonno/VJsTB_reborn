@@ -500,8 +500,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
                 continue;
             }
             StageVizCabinetLayout.Layout lay = StageVizCabinetLayout.of(s, t, model.getWorkspace());
-            items.add(new StageVizChecks.Item(s.getId(), s.getName(), p, lay.widthMm(), lay.heightMm(),
-                    lay.maxDepthMm(), lay.boxes().size(), lay.maskOnMissingRectsMm().size()));
+            items.add(StageVizChecks.item(s.getId(),s.getName(),p,lay));
         }
         warningsBar.setWarnings(StageVizChecks.check(layout, items));
     }

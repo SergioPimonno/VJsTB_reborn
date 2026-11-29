@@ -118,40 +118,41 @@ public class PortPickerPanel extends JPanel {
             if (portsInPool == 0) {
                 continue;
             }
-            if (poolCount > 1) {
-                // Баг-репорт: t.getCards().get(poolIdx) — СЫРОЙ индекс, считает ВСЕ карты
-                // подряд, включая чисто входные (без единого Ethernet-выхода) -- у H2-серии
-                // Novastar (карта 1 — HDMI+DP Input, карта 2 — Ethernet+Fiber Output)
-                // showed "Карта 1 — HDMI+DP Input card" над портами ВЫХОДНОЙ карты.
-                // sendingCardAt(poolIdx) резолвит ТЕМ ЖЕ способом, что и сама нумерация
-                // портов (ethernetPortCountInPool/globalPortFor чуть выше/ниже) — только
-                // среди карт с ethernetOutput, см. её javadoc в ControllerInstance.
-                com.vjstb.ledscheme.model.SchemaCard sendingCard = t.sendingCardAt(poolIdx);
-                String cardName = sendingCard != null ? sendingCard.getName() : "";
-                JLabel header = new JLabel(UiText.get("stageWiring", "card.title", (poolIdx + 1), (cardName.isEmpty() ? "" : " — " + cardName)));
-                header.setFont(header.getFont().deriveFont(Font.BOLD, 11f));
-                header.setAlignmentX(LEFT_ALIGNMENT);
-                boolean pending = selectedController.getId().equals(pendingCardBackupControllerId)
-                        && Objects.equals(poolIdx, pendingCardBackupPoolIdx);
-                boolean reservedAsBackup = model.isCardReservedAsBackup(
-                        model.getCurrentScene(), selectedController.getId(), poolIdx);
-                header.setForeground(reservedAsBackup ? Color.ORANGE : Palette.MUTED);
-                header.setBorder(pending ? BorderFactory.createLineBorder(Color.ORANGE, 2) : null);
-                header.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
-                header.setToolTipText(UiText.get("stageWiring", "card.backupTip"));
-                int capturedPoolIdx = poolIdx;
-                header.addMouseListener(new MouseAdapter() {
-                    @Override
-                    public void mousePressed(MouseEvent e) {
-                        if (SwingUtilities.isRightMouseButton(e)) {
-                            listener.onCardHeaderRightClick(capturedPoolIdx);
-                        } else if (SwingUtilities.isLeftMouseButton(e)) {
-                            listener.onCardHeaderLeftClick(capturedPoolIdx);
-                        }
+            // Баг-репорт: t.getCards().get(poolIdx) — СЫРОЙ индекс, считает ВСЕ карты
+            // подряд, включая чисто входные (без единого Ethernet-выхода) -- у H2-серии
+            // Novastar (карта 1 — HDMI+DP Input, карта 2 — Ethernet+Fiber Output)
+            // showed "Карта 1 — HDMI+DP Input card" над портами ВЫХОДНОЙ карты.
+            // sendingCardAt(poolIdx) резолвит ТЕМ ЖЕ способом, что и сама нумерация
+            // портов (ethernetPortCountInPool/globalPortFor чуть выше/ниже) — только
+            // среди карт с ethernetOutput, см. её javadoc в ControllerInstance.
+            com.vjstb.ledscheme.model.SchemaCard sendingCard = t.sendingCardAt(poolIdx);
+            String cardName = sendingCard != null ? sendingCard.getName() : "";
+            JLabel header = new JLabel(sendingCard == null
+                    ? UiText.get("stageWiring", "controller.outputs")
+                    : UiText.get("stageWiring", "card.title", (poolIdx + 1), (cardName.isEmpty() ? "" : " - " + cardName)));
+            header.setName("controllerPool." + poolIdx);
+            header.setFont(header.getFont().deriveFont(Font.BOLD, 11f));
+            header.setAlignmentX(LEFT_ALIGNMENT);
+            boolean pending = selectedController.getId().equals(pendingCardBackupControllerId)
+                    && Objects.equals(poolIdx, pendingCardBackupPoolIdx);
+            boolean reservedAsBackup = model.isCardReservedAsBackup(
+                    model.getCurrentScene(), selectedController.getId(), poolIdx);
+            header.setForeground(reservedAsBackup ? Color.ORANGE : Palette.MUTED);
+            header.setBorder(pending ? BorderFactory.createLineBorder(Color.ORANGE, 2) : null);
+            header.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+            header.setToolTipText(UiText.get("stageWiring", "card.backupTip"));
+            int capturedPoolIdx = poolIdx;
+            header.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    if (SwingUtilities.isRightMouseButton(e)) {
+                        listener.onCardHeaderRightClick(capturedPoolIdx);
+                    } else if (SwingUtilities.isLeftMouseButton(e)) {
+                        listener.onCardHeaderLeftClick(capturedPoolIdx);
                     }
-                });
-                add(header);
-            }
+                }
+            });
+            add(header);
             JPanel grid = new JPanel(new GridLayout(0, COLUMNS, 4, 4));
             grid.setAlignmentX(LEFT_ALIGNMENT);
             grid.setOpaque(false);

@@ -4,6 +4,10 @@ import com.vjstb.ledscheme.model.CabinetInstance;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.model.Workspace;
+import com.vjstb.ledscheme.model.ScreenMountType;
+import com.vjstb.ledscheme.service.FloorCalc;
+import com.vjstb.ledscheme.service.FloorGeometry;
+import com.vjstb.ledscheme.service.FloorPickMath;
 import com.vjstb.ledscheme.service.ScreenLogic;
 import com.vjstb.ledscheme.service.StructureCurveMath;
 import java.util.ArrayList;
@@ -45,8 +49,23 @@ public final class StageVizCabinetLayout {
      *                        (обрезка по форме маски) и контент окажется над отсутствующим кабинетом
      * @param maxDepthMm      наибольшая глубина кабинета
      */
+    public record Solid(CabinetMesh mesh, int rgb) { }
+
     public record Layout(List<Box> boxes, double widthMm, double heightMm, double[] maskRectMm,
-                         List<double[]> maskOnMissingRectsMm, double maxDepthMm) {
+                         List<double[]> maskOnMissingRectsMm, double maxDepthMm, List<Solid> solids) {
+        public Layout(List<Box> boxes, double widthMm, double heightMm, double[] maskRectMm,
+                List<double[]> missing, double depth) {
+            this(boxes,widthMm,heightMm,maskRectMm,missing,depth,List.of());
+        }
+        public double[][] worldBoundsCorners(com.vjstb.ledscheme.model.StageVizPlacement placement) {
+            if(boxes.isEmpty())return new double[0][3];
+            List<double[][]> meshes=new ArrayList<>();
+            for(var box:boxes)meshes.add(box.mesh().world(placement,widthMm,heightMm));
+            for(var solid:solids)meshes.add(solid.mesh().world(placement,widthMm,heightMm));
+            double[] b=StageVizMath.bounds(meshes);
+            return new double[][]{{b[0],b[1],b[2]},{b[3],b[1],b[2]},{b[3],b[4],b[2]},{b[0],b[4],b[2]},
+                    {b[0],b[1],b[5]},{b[3],b[1],b[5]},{b[3],b[4],b[5]},{b[0],b[4],b[5]}};
+        }
         public boolean isEmpty() {
             return boxes.isEmpty();
         }
@@ -86,6 +105,8 @@ public final class StageVizCabinetLayout {
         if (visible.isEmpty()) {
             return new Layout(List.of(), 0, 0, new double[]{0, 0, gridW, gridH}, List.of(), 0);
         }
+        boolean floor = screen.getMountType() == ScreenMountType.FLOOR;
+        double floorTop = floor ? FloorGeometry.frameTop(FloorCalc.layout(screen,defaultType,workspace)) : 0;
         double w = maxX - minX;
         double h = maxY - minY;
         List<Box> boxes = new ArrayList<>(visible.size());
@@ -95,14 +116,15 @@ public final class StageVizCabinetLayout {
         for (int i = 0; i < visible.size(); i++) {
             double[] r = rects.get(i);
             CabinetInstance cab = visible.get(i);
-            maxDepth = Math.max(maxDepth, depths.get(i));
+            double depth=floor?FloorPickMath.DISPLAY_CABINET_THICKNESS_MM:depths.get(i);
+            maxDepth = Math.max(maxDepth, depth);
             double x = r[0] - minX;
             double y = r[1] - minY;
             CabinetType effective = ScreenLogic.effectiveType(cab, defaultType, workspace);
             var shape = cab.getShapeOverride() != null ? cab.getShapeOverride() : effective.getShape();
             double rotation = cab.getRotationOverride() != null ? cab.getRotationOverride() : effective.getRotationDeg();
             double cx = x + r[2] / 2, cz = 0, yaw = 0;
-            if ((screen.getScreenPath() != null || screen.getStructureCurveType().isCurved()) && cab.getColIndex() >= 0 && cab.getColIndex() < columns.size()) {
+            if (!floor && (screen.getScreenPath() != null || screen.getStructureCurveType().isCurved()) && cab.getColIndex() >= 0 && cab.getColIndex() < columns.size()) {
                 var col = columns.get(cab.getColIndex());
                 double flatCenter = physicalColumns != null ? physicalColumns.flatCenters().get(cab.getColIndex()) : (cab.getColIndex()+0.5)*defaultType.getWidthMm();
                 var center = col.at(r[0] + r[2] / 2 - flatCenter);
@@ -111,10 +133,24 @@ public final class StageVizCabinetLayout {
                 yaw = col.yawDeg();
             }
             CabinetMesh mesh = CabinetMesh.of(shape, rotation, x, y, r[2], r[3], depths.get(i), cx, cz, yaw);
-            boxes.add(new Box(x, y, r[2], r[3], depths.get(i),
+            if (floor) {
+                // The same display thickness as the dedicated floor editor; texture UVs remain flat.
+                double thickness=FloorPickMath.DISPLAY_CABINET_THICKNESS_MM;
+                mesh=CabinetMesh.of(shape,rotation,x+4,y+4,Math.max(1,r[2]-8),Math.max(1,r[3]-8),thickness,x+r[2]/2,0,0);
+                double[][] vertices=mesh.vertices();
+                for(double[] v:vertices){double planY=v[1],extrusion=v[2];v[1]=h-floorTop-thickness-extrusion;v[2]=planY;}
+            }
+            boxes.add(new Box(x, y, r[2], r[3], depth,
                     x / w, y / h, (x + r[2]) / w, (y + r[3]) / h,
                     r[0] / gridW, r[1] / gridH, (r[0] + r[2]) / gridW, (r[1] + r[3]) / gridH, mesh));
         }
-        return new Layout(boxes, w, h, new double[]{-minX, -minY, gridW, gridH}, List.of(), maxDepth);
+        List<Solid> solids=new ArrayList<>();
+        if(floor) for(var part:FloorGeometry.parts(screen,defaultType,workspace,true)) {
+            var mesh=CabinetMesh.of(null,0,
+                    part.x()-minX,h-part.y()-part.height(),part.width(),part.height(),part.depth(),
+                    part.x()-minX+part.width()/2,part.z()-minY+part.depth(),0);
+            solids.add(new Solid(mesh,part.rgb()));
+        }
+        return new Layout(boxes, w, h, new double[]{-minX, -minY, gridW, gridH}, List.of(), maxDepth, List.copyOf(solids));
     }
 }

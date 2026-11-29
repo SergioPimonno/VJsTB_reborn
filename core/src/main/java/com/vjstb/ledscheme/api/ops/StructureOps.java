@@ -24,8 +24,9 @@ public final class StructureOps {
                 .string("frameTypeId","FRAME из библиотеки",false).string("cupTypeId","CUP из библиотеки",false).string("ballastTypeId","BALLAST_CONTAINER",false)
                 .number("screenElevationMm","Высота нижнего края, 0..50000 мм",false).string("notes","Примечания",false)
                 .enumString("curveType","Форма в плане",false,ScreenEngineeringOps.names(ScreenCurveType.values()))
-                .number("curveRadiusMm","Радиус или угол: зависит от curveByAngle, >0 до 1000000",false)
-                .bool("curveByAngle","Число curveRadiusMm задаёт угол, а не радиус",false).number("towerGapMm","Зазор 0..50000 мм",false)
+                .number("curveRadiusMm","Радиус в мм, >0 до 1000000. При явном curveByAngle=true устаревший ввод угла; используйте curveAngleDeg",false)
+                .number("curveAngleDeg","Угол между кабинетами >0..180°, пересчитывается в радиус; несовместим с curveRadiusMm",false)
+                .bool("curveByAngle","Режим UI; для старых клиентов явное true с curveRadiusMm означает угол",false).number("towerGapMm","Зазор 0..50000 мм",false)
                 .integer("separateTowerCount","Число раздельных башен 0..200, 0 авто",false)
                 .bool("autoCounts","Пересчитать towerCount/verticalFramesPerTower/backRowSegments/peremychkaLevels",false)
                 .bool("cupsEnabled","Стаканы включены; включение возвращает отдельно убранные стыки",false)
@@ -58,7 +59,15 @@ public final class StructureOps {
                     String notes=MountOps.notes(p,"notes",s.getStructureNotes());
                     ScreenCurveType curve=p.has("curveType")?ScreenCurveType.valueOf(p.path("curveType").asText()):s.getStructureCurveType();
                     boolean byAngle=p.path("curveByAngle").asBoolean(s.isStructureCurveByAngle());
-                    if(byAngle&&radius>360)throw ApiException.badRequest("Угол изгиба должен быть ≤360°");
+                    if(p.has("curveAngleDeg") && p.has("curveRadiusMm"))throw ApiException.badRequest("Укажите curveAngleDeg или curveRadiusMm");
+                    boolean legacyAngle=p.has("curveRadiusMm") && p.path("curveByAngle").asBoolean(false);
+                    if(p.has("curveAngleDeg") || legacyAngle) {
+                        double angle=MountOps.number(p,p.has("curveAngleDeg")?"curveAngleDeg":"curveRadiusMm",1,Double.MIN_VALUE,180);
+                        if(m.typeOf(s)==null)throw ApiException.badRequest("Нет типа кабинета");
+                        radius=StructureCurveMath.radiusFromCabinetAngle(m.typeOf(s).getWidthMm(),angle);
+                        if(!Double.isFinite(radius)||radius>1_000_000)throw ApiException.badRequest("Угол даёт радиус больше 1000000 мм");
+                        byAngle=true;
+                    }
                     if(p.path("autoCounts").asBoolean()) {
                         for(String f:List.of("towerCount","verticalFramesPerTower","backRowSegments","peremychkaLevels"))ScreenEngineeringOps.exclusive(p,"autoCounts",f);
                         Screen draft=s.copy();draft.setStructureTowerHeightMm(height);draft.setStructureFrameTypeId(frame);draft.setStructureCupTypeId(cup);
@@ -105,6 +114,7 @@ public final class StructureOps {
                 .put("curveRadiusMm",s.getStructureCurveRadiusMm()).put("curveByAngle",s.isStructureCurveByAngle()).put("towerGapMm",s.getStructureTowerGapMm())
                 .put("separateTowerCount",s.getStructureSeparateTowerCount()).put("manualLayout",s.isStructureManualLayout())
                 .put("cupsEnabled",!s.isStructureWithoutCups()).put("countTies",s.isStructureCountTies()).put("tiesPerContact",s.getStructureTiesPerContact());
+        if(m.typeOf(s)!=null)p.put("curveAngleDeg",Math.toDegrees(2*Math.asin(Math.min(1,m.typeOf(s).getWidthMm()/(2*s.getStructureCurveRadiusMm())))));
         out.putObject("pose").put("xMm",s.getStructurePoseXMm()).put("zMm",s.getStructurePoseZMm()).put("yawDeg",s.getStructurePoseYawDeg())
                 .put("attachRefId",s.getStructureAttachRefId()).put("attachRight",s.isStructureAttachRight())
                 .put("attachAngleDeg",s.getStructureAttachAngleDeg()).put("attachToward",s.isStructureAttachToward());

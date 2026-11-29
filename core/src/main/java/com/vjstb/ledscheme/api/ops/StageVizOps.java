@@ -87,7 +87,7 @@ public final class StageVizOps {
                 .handler((c,p)-> {
                     var m=c.model();var s=MaskEditOps.scene(m,p);var l=layout(m,p);Set<String> ids=p.has("screenIds")?new HashSet<>(ScreenEngineeringOps.ids(p.path("screenIds"))):null;
                     if(ids!=null)for(String id:ids){target(m,s,id);if(l.placementFor(id)==null)throw ApiException.notFound("Цель не размещена "+id);}
-                    var corners=new ArrayList<double[][]>();for(var placement:l.getPlacements())if(placement.isVisible()&&(ids==null||ids.contains(placement.getScreenId()))){var screen=target(m,s,placement.getScreenId());var g=geometry(m,screen);if(!g.boxes().isEmpty())corners.add(StageVizMath.screenCorners(placement,g.widthMm(),g.heightMm()));}
+                    var corners=new ArrayList<double[][]>();for(var placement:l.getPlacements())if(placement.isVisible()&&(ids==null||ids.contains(placement.getScreenId()))){var screen=target(m,s,placement.getScreenId());var g=geometry(m,screen);if(!g.boxes().isEmpty())corners.add(g.worldBoundsCorners(placement));}
                     if(corners.isEmpty())throw new ApiException(409,"empty_geometry","Нет видимых целей для кадрирования");var camera=StageVizMath.frameBounds(StageVizMath.bounds(corners),number(p,"aspect",16.0/9,0.01,100),number(p,"fovDeg",60,20,110));var out=cameraTree(camera);out.remove("id");out.remove("name");return out;
                 }));
     }
@@ -121,8 +121,8 @@ public final class StageVizOps {
         for(var placement:l.getPlacements()) {
             var screen=m.screenOrSurfaceById(s,placement.getScreenId());if(screen==null){unknown.add(placement.getScreenId());continue;}var g=geometry(m,screen);
             var n=entities.addObject().put("screenId",screen.getId()).put("name",screen.getName()).put("widthMm",g.widthMm()).put("heightMm",g.heightMm()).put("depthMm",g.maxDepthMm()).put("cabinetCount",g.boxes().size()).put("missingMaskCells",g.maskOnMissingRectsMm().size());
-            var points=StageVizMath.screenCorners(placement,g.widthMm(),g.heightMm());n.set("cornersMm",ApiJson.MAPPER.valueToTree(points));if(placement.isVisible()&&!g.boxes().isEmpty())corners.add(points);
-            checks.add(new StageVizChecks.Item(screen.getId(),screen.getName(),placement,g.widthMm(),g.heightMm(),g.maxDepthMm(),g.boxes().size(),g.maskOnMissingRectsMm().size()));
+            var points=g.worldBoundsCorners(placement);n.set("cornersMm",ApiJson.MAPPER.valueToTree(points));if(placement.isVisible()&&!g.boxes().isEmpty())corners.add(points);
+            checks.add(StageVizChecks.item(screen.getId(),screen.getName(),placement,g));
         }
         out.set("boundsMm",ApiJson.MAPPER.valueToTree(corners.isEmpty()?null:StageVizMath.bounds(corners)));out.set("checks",ApiJson.MAPPER.valueToTree(StageVizChecks.check(l,checks)));
         out.set("unplacedTargetIds",ApiJson.MAPPER.valueToTree(m.screensWithSurfaces(s).stream().filter(v->l.placementFor(v.getId())==null).map(Screen::getId).toList()));return out;

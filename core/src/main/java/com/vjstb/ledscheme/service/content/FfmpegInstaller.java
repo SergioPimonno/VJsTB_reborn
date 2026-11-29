@@ -40,6 +40,8 @@ public final class FfmpegInstaller {
 
     /** Сначала манифест с сервера (короткий таймаут), при любой неудаче — встроенный в приложение. */
     static Manifest manifest() throws IOException {
+        if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).startsWith("windows"))
+            throw new IOException(UiText.get("sceneMedia", "ffmpegInstall.platformManual"));
         Manifest remote = remoteManifest();
         return remote != null ? remote : bundledManifest();
     }

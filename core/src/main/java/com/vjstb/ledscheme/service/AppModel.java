@@ -2999,8 +2999,10 @@ public class AppModel {
                 var geometry=com.vjstb.ledscheme.service.stageviz.StageVizCabinetLayout.of(screen,type,getWorkspace());
                 double center=-geometry.maskRectMm()[0]+geometry.widthMm()/2,a=Math.toRadians(target.getYawDeg());
                 double bottom=screen.getRows()*type.getHeightMm()+geometry.maskRectMm()[1]-geometry.heightMm();
-                screen.setStructurePoseXMm(target.getXMm()-Math.cos(a)*center);
-                screen.setStructurePoseZMm(target.getZMm()+Math.sin(a)*center);
+                double floorZ=screen.getMountType()==ScreenMountType.FLOOR?-geometry.maskRectMm()[1]:0;
+                if(screen.getMountType()==ScreenMountType.FLOOR)bottom=0;
+                screen.setStructurePoseXMm(target.getXMm()-Math.cos(a)*center-Math.sin(a)*floorZ);
+                screen.setStructurePoseZMm(target.getZMm()+Math.sin(a)*center-Math.cos(a)*floorZ);
                 screen.setStructurePoseYawDeg(target.getYawDeg());
                 screen.setStructureScreenElevationMm(target.getYMm()-bottom);
                 screen.setStructureAttachRefId(null);
@@ -3165,7 +3167,8 @@ public class AppModel {
         if (screens.size() < 2) {
             return;
         }
-        pushUndo(UiText.get("stageActions", "group.arrange"));
+        runScreenAssemblyEdit(UiText.get("stageActions", "group.arrange"), () -> {
+        for (Screen screen : screens) screen.setStructureAttachRefId(null);
         Screen first = screens.get(0);
         first.setStructurePoseXMm(0);
         first.setStructurePoseZMm(0);
@@ -3174,8 +3177,8 @@ public class AppModel {
             Screen prev = screens.get(i - 1);
             Screen cur = screens.get(i);
             StructureCurveMath.Placement refEdge = StructureLayoutMath.compose(
-                    StructureLayoutMath.screenPose(prev), StructureLayoutMath.screenEdgePose(prev, typeOf(prev), true));
-            StructureCurveMath.Placement curEdge = StructureLayoutMath.screenEdgePose(cur, typeOf(cur), false);
+                    StructureLayoutMath.screenPose(prev), StructureLayoutMath.screenEdgePose(prev, typeOf(prev), getWorkspace(), true));
+            StructureCurveMath.Placement curEdge = StructureLayoutMath.screenEdgePose(cur, typeOf(cur), getWorkspace(), false);
             StructureCurveMath.Placement pose = StructureLayoutMath.attachScreenByEdges(refEdge, true, curEdge, 180,
                     true);
             double[] shifted = new StructureCurveMath.Placement(0, pose.anchorX(), pose.anchorZ(), pose.yawDeg())
@@ -3184,7 +3187,14 @@ public class AppModel {
             cur.setStructurePoseZMm(shifted[1]);
             cur.setStructurePoseYawDeg(pose.yawDeg());
         }
-        changed();
+        java.util.Set<Screen> affected = new java.util.LinkedHashSet<>(screens);
+        for (Screen screen : screens) {
+            propagateAttachments(screen, new java.util.HashSet<>());
+            affected.addAll(attachmentFamily(screen));
+        }
+        PrerigLayouts.apply(currentScene, new ArrayList<>(affected), this::typeOf, getWorkspace());
+        return null;
+        });
     }
 
     private void applyScreenStructure(Screen screen, double towerHeightMm,

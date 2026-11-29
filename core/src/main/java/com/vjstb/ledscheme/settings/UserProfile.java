@@ -63,6 +63,8 @@ public class UserProfile {
      *  этот флаг — {@code SetupStagePanel#hideInspector()} против {@code
      *  #closeInspector()} (последний — явное открепление кнопкой «✕»). */
     private boolean inspectorDocked = false;
+    /** Keep project navigation beside the editor in shells that otherwise use a popup. */
+    private boolean projectTreePinned = false;
 
     /** Учитывать ли центр канваса как цель прилипания при Shift-перетаскивании
      *  экрана в редакторе канваса (помимо краёв уже размещённых экранов и краёв
@@ -393,6 +395,8 @@ public class UserProfile {
      *  (см. {@code PowerStagePanel}/{@code SignalStagePanel}), выключение —
      *  осознанный шаг пользователя, не смена поведения по умолчанию. */
     private boolean powerSceneStatsEnabled = true;
+    private boolean phaseImbalanceEnabled = true;
+    private double phaseImbalanceThresholdPercent = 10.0;
     private boolean signalSceneStatsEnabled = true;
 
     /** Id варианта отрисовки FlatLaf (см. {@code ui.LafStyle}) — свободная строка,
@@ -648,6 +652,9 @@ public class UserProfile {
     public boolean isInspectorDocked() {
         return inspectorDocked;
     }
+
+    public boolean isProjectTreePinned() { return projectTreePinned; }
+    public void setProjectTreePinned(boolean pinned) { projectTreePinned = pinned; }
 
     public void setInspectorDocked(boolean inspectorDocked) {
         this.inspectorDocked = inspectorDocked;
@@ -1169,6 +1176,23 @@ public class UserProfile {
         return signalSceneStatsEnabled;
     }
 
+    public boolean isPhaseImbalanceEnabled() {
+        return phaseImbalanceEnabled;
+    }
+
+    public void setPhaseImbalanceEnabled(boolean enabled) {
+        phaseImbalanceEnabled = enabled;
+    }
+
+    public double getPhaseImbalanceThresholdPercent() {
+        return phaseImbalanceThresholdPercent;
+    }
+
+    public void setPhaseImbalanceThresholdPercent(double percent) {
+        phaseImbalanceThresholdPercent = Double.isFinite(percent)
+                ? Math.round(Math.max(0, Math.min(200, percent)) * 10) / 10.0 : 10.0;
+    }
+
     public void setSignalSceneStatsEnabled(boolean signalSceneStatsEnabled) {
         this.signalSceneStatsEnabled = signalSceneStatsEnabled;
     }
@@ -1392,6 +1416,8 @@ public class UserProfile {
         p.maskPreviewResolution = maskPreviewResolution;
         p.exportRootFolder = exportRootFolder;
         p.powerSceneStatsEnabled = powerSceneStatsEnabled;
+        p.phaseImbalanceEnabled = phaseImbalanceEnabled;
+        p.phaseImbalanceThresholdPercent = phaseImbalanceThresholdPercent;
         p.signalSceneStatsEnabled = signalSceneStatsEnabled;
         p.lafStyle = lafStyle;
         p.fontFamily = fontFamily;

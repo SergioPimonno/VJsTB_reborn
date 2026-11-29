@@ -25,6 +25,59 @@ import org.junit.jupiter.api.io.TempDir;
 
 /** All shells must restore the real tree and retarget the original screen inspector while it is hidden. */
 class SetupThemeDockTest {
+    /** Project navigation must stay usable while the canvas is edited and survive a restart. */
+    @org.junit.jupiter.api.Test
+    void projectTreeCanPinUnpinAndRestoreWhileScreenPropertiesRemainAccessible(@TempDir Path dir) throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless());
+        AppModel model = new AppModel(new WorkspaceStore(dir.resolve("ws.json").toFile()));
+        CabinetType type = new CabinetType(); model.addCabinetType(type);
+        model.selectProject(model.addProject("P")); model.selectScene(model.addScene("S"));
+        model.selectScreen(model.addScreen("Screen", type.getId(), 2, 2, 0, 0));
+        var file = dir.resolve("settings.json").toFile();
+        var settings = new SettingsManager(new SettingsStore(file));
+        JFrame frame = new JFrame();
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                var stage = new SetupStagePanel(model, settings);
+                stage.adaptForShell(UiShellKind.GUIDE);
+                frame.setContentPane(stage); frame.setSize(1200, 800); frame.setVisible(true);
+            });
+            SwingUtilities.invokeAndWait(() -> {
+                JButton properties = find(frame, JButton.class, b -> "screenParameters".equals(b.getName()));
+                assertTrue(properties.isShowing());
+                JButton projects = find(frame, JButton.class, b -> UiText.get("stageSetup", "tree.projects").equals(b.getText()));
+                projects.doClick(0);
+                var path = MenuSelectionManager.defaultManager().getSelectedPath();
+                JPopupMenu popup = (JPopupMenu) path[path.length - 1];
+                JCheckBox pin = find(popup, JCheckBox.class, b -> "pinProjectTree".equals(b.getName()));
+                assertNotNull(pin); pin.doClick(0);
+                frame.validate();
+                assertFalse(popup.isVisible());
+                assertNotNull(find(frame, JTree.class, JTree::isShowing));
+                assertTrue(new SettingsManager(new SettingsStore(file)).activeProfile().isProjectTreePinned());
+                properties.doClick(0);
+                assertNotNull(find(frame, JTree.class, JTree::isShowing));
+                JTabbedPane views = find(frame, JTabbedPane.class, v -> "prerigViews".equals(v.getName()));
+                views.setSelectedIndex(1);
+                properties.doClick(0);
+                assertEquals(1, views.getSelectedIndex());
+                assertTrue(java.util.Arrays.stream(frame.getOwnedWindows()).anyMatch(w -> w instanceof JDialog dialog
+                        && dialog.isShowing()
+                        && UiText.get("stageSetup", "screen.title", " — Screen").equals(dialog.getTitle())
+                        && find(dialog, JTextField.class, f -> f.isShowing() && "Screen".equals(f.getText())) != null));
+                for (var window : frame.getOwnedWindows()) if (window instanceof JDialog) window.dispose();
+                pin.doClick(0); frame.validate();
+                assertNull(find(frame, JTree.class, JTree::isShowing));
+                assertFalse(new SettingsManager(new SettingsStore(file)).activeProfile().isProjectTreePinned());
+                settings.setProjectTreePinned(true);
+                var restored = new SetupStagePanel(model, new SettingsManager(new SettingsStore(file)));
+                restored.adaptForShell(UiShellKind.GUIDE);
+                frame.setContentPane(restored); frame.validate();
+                assertNotNull(find(frame, JTree.class, JTree::isShowing));
+                assertTrue(find(frame, JCheckBox.class, b -> "pinProjectTree".equals(b.getName())).isSelected());
+            });
+        } finally { SwingUtilities.invokeAndWait(frame::dispose); }
+    }
     private static <T extends Component> T find(Container root, Class<T> type, Predicate<T> matches) {
         for (Component child : root.getComponents()) {
             if (type.isInstance(child) && matches.test(type.cast(child))) return type.cast(child);

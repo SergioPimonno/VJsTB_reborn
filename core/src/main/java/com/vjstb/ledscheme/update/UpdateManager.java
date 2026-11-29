@@ -51,10 +51,18 @@ public final class UpdateManager {
 
     /** Имя файла релиза для текущей ОС — см. release-macos.yml / релизные ассеты. */
     public static String assetNameFor(String releaseTag) {
-        if (isWindows()) {
+        return assetNameFor(releaseTag, System.getProperty("os.name", ""), System.getProperty("os.arch", ""),
+                com.vjstb.ledscheme.ProductIdentity.isManager());
+    }
+
+    static String assetNameFor(String releaseTag, String os, String arch, boolean manager) {
+        if (os.toLowerCase(java.util.Locale.ROOT).startsWith("windows")) {
             return "led-scheme-" + releaseTag + ".jar";
         }
-        return "LED-Scheme-Designer-" + releaseTag + "-mac.dmg";
+        String product=manager ? "AVM_Toolbox" : "AVE_ToolBox";
+        if (os.toLowerCase(java.util.Locale.ROOT).contains("linux")) return product+"-"+releaseTag+"-linux.deb";
+        String cpu=arch.equalsIgnoreCase("aarch64") || arch.equalsIgnoreCase("arm64") ? "arm64" : "x64";
+        return product+"-"+releaseTag+"-mac-"+cpu+".dmg";
     }
 
     public static String downloadUrlFor(String releaseTag) {
@@ -137,23 +145,33 @@ public final class UpdateManager {
             if (assets == null || !assets.isArray()) {
                 return null;
             }
-            String suffix = isWindows() ? ".jar" : ".dmg";
-            for (com.fasterxml.jackson.databind.JsonNode asset : assets) {
-                String name = asset.path("name").asText("");
-                if (name.toLowerCase(java.util.Locale.ROOT).endsWith(suffix)) {
-                    String dlUrl = asset.path("browser_download_url").asText(null);
-                    if (dlUrl != null) {
-                        return dlUrl;
-                    }
-                }
-            }
-            return null;
+            return selectAssetUrl(assets, assetNameFor(releaseTag));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             return null;
         } catch (IOException | RuntimeException ex) {
             return null;
         }
+    }
+
+    /** Exact product/CPU first; legacy unqualified engineer packages remain usable. */
+    static String selectAssetUrl(com.fasterxml.jackson.databind.JsonNode assets, String preferred) {
+        for (var asset:assets) if (preferred.equals(asset.path("name").asText()))
+            return asset.path("browser_download_url").asText(null);
+        String wanted=preferred.toLowerCase(java.util.Locale.ROOT);
+        String suffix=wanted.endsWith(".jar")?".jar":wanted.endsWith(".deb")?".deb":".dmg";
+        for (var asset:assets) {
+            String name=asset.path("name").asText("").toLowerCase(java.util.Locale.ROOT);
+            if (!name.endsWith(suffix)) continue;
+            if (!suffix.equals(".jar")) {
+                if (name.startsWith("avm_") != wanted.startsWith("avm_")) continue;
+                if (name.contains("arm64") || name.contains("aarch64") || name.contains("x64")
+                        || name.contains("x86_64") || name.contains("amd64")) continue;
+                if (!name.startsWith("avm_") && !name.startsWith("ave_") && !name.startsWith("led-scheme-designer")) continue;
+            }
+            return asset.path("browser_download_url").asText(null);
+        }
+        return null;
     }
 
     /** Простая проверка целостности — jar это zip-архив (сигнатура "PK"), для .dmg

@@ -6,17 +6,16 @@ import com.vjstb.ledscheme.service.SceneStats;
 import java.awt.*;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.function.Consumer;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
 /** Manager workflow around the existing stage editors. No duplicate screen model or calculator. */
 final class ManagerShell implements UiShell {
     private static final String EQUIPMENT = "manager.equipment";
-    private final Consumer<String> openInspector;
     private final CardLayout layout = new CardLayout();
     private final JPanel content = new JPanel(layout);
     private final JPanel navigation = new JPanel();
+    private final JPanel tools = new JPanel(new GridLayout(0, 1, 0, 6));
     private final Map<String, JToggleButton> sections = new LinkedHashMap<>();
     private final JLabel project = new JLabel();
     private final JLabel screens = new JLabel();
@@ -38,8 +37,7 @@ final class ManagerShell implements UiShell {
     private String current = StageSwitcher.SETUP;
     private boolean listening;
 
-    ManagerShell(Consumer<String> openInspector) {
-        this.openInspector = openInspector;
+    ManagerShell() {
         refreshTimer.setRepeats(false);
     }
 
@@ -66,19 +64,9 @@ final class ManagerShell implements UiShell {
         navigation.setLayout(new BoxLayout(navigation, BoxLayout.Y_AXIS));
         JPanel railTools = new JPanel(new BorderLayout(0, 12));
         railTools.add(navigation, BorderLayout.NORTH);
-        JPanel calculators = new JPanel(new GridLayout(0, 1, 0, 6));
-        calculators.setBorder(BorderFactory.createTitledBorder(text("calculators")));
-        for (String mode : new String[]{"structure", "floor", "rigging"}) {
-            JButton button = new JButton(text(mode));
-            button.setHorizontalAlignment(SwingConstants.LEFT);
-            button.setName("managerCalculator." + mode);
-            button.addActionListener(e -> { showStage(StageSwitcher.SETUP); openInspector.accept(mode); });
-            calculators.add(button);
-        }
-        JButton transport = command(text("transport"), "vehicle");
-        transport.setHorizontalAlignment(SwingConstants.LEFT);
-        calculators.add(transport);
-        railTools.add(calculators, BorderLayout.CENTER);
+        tools.setName("managerTools");
+        tools.setBorder(BorderFactory.createTitledBorder(UiText.get("mainMenus", "tools")));
+        railTools.add(tools, BorderLayout.CENTER);
         rail.add(railTools, BorderLayout.NORTH);
         JTable cabinetTable = new JTable(types);
         cabinetTable.setName("managerCabinetTypes");
@@ -155,6 +143,16 @@ final class ManagerShell implements UiShell {
     private void syncPanels() {
         content.removeAll();
         navigation.removeAll();
+        tools.removeAll();
+        for (var action : ctx.commands()) {
+            if (!action.available() || !(action.id().equals("vehicle") || action.id().equals("brief")
+                    || action.id().equals("addon.company_equipment"))) continue;
+            JButton button = command(action.title(), action.id());
+            button.setHorizontalAlignment(SwingConstants.LEFT);
+            tools.add(button);
+        }
+        tools.setVisible(tools.getComponentCount() > 0);
+        tools.revalidate();
         sections.clear();
         ButtonGroup group = new ButtonGroup();
         addSection(StageSwitcher.SETUP, text("nav.screens"), group);

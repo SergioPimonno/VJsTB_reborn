@@ -131,7 +131,7 @@ public class App {
         if (themed) {
             ShellTheme.applyPalette(shellKind, activeProfile.getAccentColor() != null);
         }
-        if (!manager && StartupTheme.active() != null) {
+        if (!manager && StartupTheme.hasCustomColors()) {
             Palette.applyImportedColors(StartupTheme.active().colors());
         }
         com.vjstb.ledscheme.ui.ThemeControls.install();

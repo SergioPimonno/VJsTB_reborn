@@ -193,7 +193,7 @@ public class MainFrame extends JFrame {
         add(south, BorderLayout.SOUTH);
 
         var theme = StartupTheme.active();
-        uiShell = managerWorkplace ? new ManagerShell(setupStage::openManagerInspector)
+        uiShell = managerWorkplace ? new ManagerShell()
                 : theme != null && theme.net() != null && !SetupVariant.onlySetup()
                 ? new NetShell(theme.net(), theme.colors())
                 : UiShells.create(shell, SetupVariant.onlySetup(), navigation, theme == null ? null : theme.workspace());

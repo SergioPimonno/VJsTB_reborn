@@ -105,6 +105,12 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     private final JLabel sceneStatPower = new JLabel("—");
     private final JLabel sceneStatWeight = new JLabel("—");
     private final JLabel sceneStatPhases = new JLabel();
+    private final JCheckBox phaseImbalanceEnabled = new JCheckBox(UiText.get("stageWiring", "balance.enabled"));
+    private final javax.swing.JSpinner phaseImbalanceThreshold = new javax.swing.JSpinner(
+            new javax.swing.SpinnerNumberModel(10.0, 0.0, 200.0, 0.1));
+    private final JLabel statBalance = new JLabel();
+    private final JLabel sceneStatBalance = new JLabel();
+    private boolean updatingBalanceControls;
 
     public PowerStagePanel(AppModel model, com.vjstb.ledscheme.settings.SettingsManager settings) {
         this.model = model;
@@ -466,6 +472,29 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         statsBody.add(UiKit.vgap());
         statPhases.setForeground(Palette.MUTED);
         statsBody.add(statPhases);
+        phaseImbalanceEnabled.setName("power.balance.enabled");
+        phaseImbalanceThreshold.setName("power.balance.threshold");
+        statBalance.setName("power.balance.screen");
+        sceneStatBalance.setName("power.balance.scene");
+        String balanceHint = UiText.get("stageWiring", "balance.hint");
+        phaseImbalanceEnabled.setToolTipText(balanceHint);
+        phaseImbalanceThreshold.setToolTipText(balanceHint);
+        statBalance.setToolTipText(balanceHint);
+        sceneStatBalance.setToolTipText(balanceHint);
+        com.vjstb.ledscheme.ui.MathFields.enableExpressions(phaseImbalanceThreshold);
+        phaseImbalanceEnabled.addActionListener(e -> {
+            if (!updatingBalanceControls) settings.setPhaseImbalanceEnabled(phaseImbalanceEnabled.isSelected());
+        });
+        phaseImbalanceThreshold.addChangeListener(e -> {
+            if (!updatingBalanceControls) settings.setPhaseImbalanceThresholdPercent(
+                    ((Number) phaseImbalanceThreshold.getValue()).doubleValue());
+        });
+        statsBody.add(phaseImbalanceEnabled);
+        JPanel thresholdRow = UiKit.wrappingRow(FlowLayout.LEFT, 4, 0);
+        thresholdRow.add(new JLabel(UiText.get("stageWiring", "balance.threshold")));
+        thresholdRow.add(phaseImbalanceThreshold);
+        statsBody.add(thresholdRow);
+        statsBody.add(statBalance);
         body.add(UiKit.vgap());
         // statPhases изначально пустой (текст на 3 строки появляется только в refresh()) —
         // поэтому тоже «динамическая» секция, пересчитываем высоту после заполнения.
@@ -486,6 +515,7 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         sceneStatsBody.add(UiKit.vgap());
         sceneStatPhases.setForeground(Palette.MUTED);
         sceneStatsBody.add(sceneStatPhases);
+        sceneStatsBody.add(sceneStatBalance);
         body.add(UiKit.vgap());
         sceneStatsSection = UiKit.dynamicSection(UiText.get("stageWiring", "stats.scene"), sceneStatsBody);
         body.add(sceneStatsSection);
@@ -568,11 +598,20 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         chainListPanel.revalidate();
         chainListPanel.repaint();
 
+        updatingBalanceControls = true;
+        try {
+            phaseImbalanceEnabled.setSelected(settings.activeProfile().isPhaseImbalanceEnabled());
+            phaseImbalanceThreshold.setValue(settings.activeProfile().getPhaseImbalanceThresholdPercent());
+            phaseImbalanceThreshold.setEnabled(phaseImbalanceEnabled.isSelected());
+        } finally {
+            updatingBalanceControls = false;
+        }
         if (has && showAllScreens.isSelected() && model.getCurrentScene() != null) {
             // Показана вся сцена — статистика одного активного экрана не даёт полной
             // картины нагрузки, показываем сумму по всем экранам сцены (Task #71).
             List<Screen> screens = model.getCurrentScene().getScreens();
             ScreenStats s = ScreenLogic.aggregateStats(screens, model::typeOf, model.getWorkspace());
+            updatePhaseBalance(statBalance, s);
             statCabinetType.setText(cabinetTypeSummary(screens));
             statRes.setText(UiText.get("stageWiring", "stats.screenCount", screens.size()));
             statSize.setText("—");
@@ -587,6 +626,7 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                     s.phaseCabinetCounts()[3], UiKit.displayPower(s.phasePowerW()[3], kw)));
         } else if (has) {
             ScreenStats s = ScreenLogic.stats(scr, model.typeOf(scr), model.getWorkspace());
+            updatePhaseBalance(statBalance, s);
             com.vjstb.ledscheme.model.CabinetType ct = model.typeOf(scr);
             boolean kw = settings.activeProfile().isPowerUnitKw();
             statCabinetType.setText(ct != null ? ct.getName() : "—");
@@ -609,6 +649,7 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             statPower.setText("—");
             statWeight.setText("—");
             statPhases.setText("");
+            updatePhaseBalance(statBalance, null);
         }
         UiKit.recapHeight(statsSection);
 
@@ -619,6 +660,7 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             List<Screen> sceneScreens = sceneForStats != null ? sceneForStats.getScreens() : List.of();
             if (!sceneScreens.isEmpty()) {
                 ScreenStats ss = ScreenLogic.aggregateStats(sceneScreens, model::typeOf, model.getWorkspace());
+                updatePhaseBalance(sceneStatBalance, ss);
                 boolean kwScene = settings.activeProfile().isPowerUnitKw();
                 sceneStatScreens.setText(String.valueOf(sceneScreens.size()));
                 sceneStatCount.setText(String.valueOf(ss.activeCabinetCount()));
@@ -635,6 +677,7 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                 sceneStatPower.setText("—");
                 sceneStatWeight.setText("—");
                 sceneStatPhases.setText("");
+                updatePhaseBalance(sceneStatBalance, null);
             }
             UiKit.recapHeight(sceneStatsSection);
         }
@@ -648,6 +691,26 @@ public class PowerStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
 
     private void updateCornerPreviewVisibility() {
         cornerPreviewHost.setVisible(settings.activeProfile().isPreviewWidgetEnabled() && !showAllScreens.isSelected());
+    }
+
+    private void updatePhaseBalance(JLabel label, ScreenStats stats) {
+        label.setVisible(settings.activeProfile().isPhaseImbalanceEnabled());
+        label.setForeground(Palette.MUTED);
+        if (stats == null) {
+            label.setText("");
+            return;
+        }
+        double[] phases = stats.phasePowerW();
+        double assigned = phases[1] + phases[2] + phases[3];
+        int[] counts = stats.phaseCabinetCounts();
+        int unassigned = Math.max(0, stats.activeCabinetCount() - counts[1] - counts[2] - counts[3]);
+        double percent = com.vjstb.ledscheme.service.PowerCalc.phaseImbalancePercent(phases[1], phases[2], phases[3]);
+        boolean warning = assigned > 0 && percent > settings.activeProfile().getPhaseImbalanceThresholdPercent() + 1e-9;
+        String message = assigned == 0 ? UiText.get("stageWiring", "balance.noLoad")
+                : UiText.get("stageWiring", warning ? "balance.warning" : "balance.value", UiKit.fmt(percent));
+        if (unassigned > 0) message += "<br>" + UiText.get("stageWiring", "balance.unassigned", unassigned);
+        label.setText("<html><body style='width:210px'>" + message + "</body></html>");
+        label.setForeground(warning ? Palette.WARN : Palette.MUTED);
     }
 
     private javax.swing.JComponent chainRow(String label, java.awt.Color dot, AppModel.ChainLoadStatus status,

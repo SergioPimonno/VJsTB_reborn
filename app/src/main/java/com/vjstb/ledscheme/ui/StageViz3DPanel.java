@@ -188,6 +188,7 @@ public class StageViz3DPanel extends JPanel {
         public final double heightMm;
         public final StageVizPlacement placement;
         public final List<CabinetBox> cabinets;
+        public final List<com.vjstb.ledscheme.service.stageviz.StageVizCabinetLayout.Solid> solids;
         /** Прямоугольник номинальной сетки маски {@code {x, y, w, h}} в координатах {@link CabinetBox}; может
          *  выходить за описанный прямоугольник (часть ячеек вырезана). {@code null} — призрака нет. */
         public final double[] maskRectMm;
@@ -212,6 +213,15 @@ public class StageViz3DPanel extends JPanel {
                 StageVizPlacement placement, List<CabinetBox> cabinets, double[] maskRectMm,
                 List<double[]> maskOnMissingRectsMm, Supplier<BufferedImage> cabinetsTexture,
                 Supplier<BufferedImage> maskTexture, boolean ghost) {
+            this(screenId,name,subtitle,widthMm,heightMm,placement,cabinets,maskRectMm,maskOnMissingRectsMm,
+                    cabinetsTexture,maskTexture,ghost,List.of());
+        }
+        public Item(String screenId,String name,String subtitle,double widthMm,double heightMm,
+                StageVizPlacement placement,List<CabinetBox> cabinets,double[] maskRectMm,
+                List<double[]> maskOnMissingRectsMm,Supplier<BufferedImage> cabinetsTexture,
+                Supplier<BufferedImage> maskTexture,boolean ghost,
+                List<com.vjstb.ledscheme.service.stageviz.StageVizCabinetLayout.Solid> solids) {
+            this.solids=List.copyOf(solids);
             this.ghost = ghost;
             this.screenId = screenId;
             this.name = name;
@@ -522,6 +532,7 @@ public class StageViz3DPanel extends JPanel {
     private static double[][] corners(Item it) {
         var boxes = new java.util.ArrayList<double[][]>();
         for (CabinetBox c : it.cabinets) boxes.add(c.mesh.world(it.placement, it.widthMm, it.heightMm));
+        for(var solid:it.solids)boxes.add(solid.mesh().world(it.placement,it.widthMm,it.heightMm));
         double[] b = StageVizMath.bounds(boxes);
         return new double[][]{{b[0],b[1],b[2]}, {b[3],b[1],b[2]}, {b[3],b[4],b[2]}, {b[0],b[4],b[2]},
                 {b[0],b[1],b[5]}, {b[3],b[1],b[5]}, {b[3],b[4],b[5]}, {b[0],b[4],b[5]}};
@@ -1424,6 +1435,7 @@ public class StageViz3DPanel extends JPanel {
      * не нужна.
      */
     private static void drawCabinets(GL2 gl, Item it, boolean mask, Ctx ctx) {
+        drawSolids(gl,it);
         // Explicit texture state: text rendering in the preceding frame may bind its own atlas.
         gl.glActiveTexture(GL.GL_TEXTURE0);
         gl.glDisable(GL.GL_TEXTURE_2D);
@@ -1478,6 +1490,20 @@ public class StageViz3DPanel extends JPanel {
         if (tex != null) {
             tex.disable(gl);
         }
+    }
+
+    private static void drawSolids(GL2 gl, Item it) {
+        gl.glActiveTexture(GL.GL_TEXTURE0);
+        gl.glDisable(GL.GL_TEXTURE_2D);
+        gl.glBegin(GL.GL_TRIANGLES);
+        for(var solid:it.solids) {
+            double[][] v=solid.mesh().world(it.placement,it.widthMm,it.heightMm);
+            int color=solid.rgb(),n=solid.mesh().uv().length;
+            gl.glColor3f(((color>>16)&255)/255f,((color>>8)&255)/255f,(color&255)/255f);
+            for(int i=1;i+1<n;i++)for(int k:new int[]{0,i,i+1,n,n+i+1,n+i})gl.glVertex3dv(v[k],0);
+            for(int i=0;i<n;i++){int j=(i+1)%n;for(int k:new int[]{i,j,j+n,i,j+n,i+n})gl.glVertex3dv(v[k],0);}
+        }
+        gl.glEnd();
     }
 
     private static void drawPlacementGhost(GL2 gl,Item it) {

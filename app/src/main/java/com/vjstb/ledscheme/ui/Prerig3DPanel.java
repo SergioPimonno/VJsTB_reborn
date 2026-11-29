@@ -53,12 +53,7 @@ public final class Prerig3DPanel extends JPanel {
         selected.setPreferredSize(new Dimension(160,28));selected.setRenderer(renderer());reference.setRenderer(renderer());
         toolbar.add(selected);
         button(toolbar,"path.edit",this::editPath);
-        button(toolbar,"layout.arrange",()->{
-            if(screens().isEmpty())return;
-            model.runAtomicBatch(t("layout.undo"),false,screens(),null,()->{
-                model.arrangeStructureScreensInLine(screens(),0);PrerigLayouts.apply(model.getCurrentScene(),screens(),model::typeOf,model.getWorkspace());return null;
-            });
-        });
+        button(toolbar,"layout.arrange",()->model.arrangeStructureScreensInLine(screens(),0));
         button(toolbar,"view.fit",view::frameAll);
         button(toolbar,"view.top",this::frameTop);
         add(toolbar,BorderLayout.NORTH);
@@ -143,7 +138,7 @@ public final class Prerig3DPanel extends JPanel {
         var placement=PrerigLayouts.placement(screen,type,model.getWorkspace());
         out.add(new StageViz3DPanel.Item((isGhost?"ghost:":"")+screen.getId(),screen.getName(),"",geometry.widthMm(),geometry.heightMm(),
             placement,boxes,geometry.maskRectMm(),List.of(),()->StageVizTextures.cabinets(screen,type,model.getWorkspace(),1024),
-            ()->StageVizTextures.mask(screen,type,model.getWorkspace(),1024),isGhost));
+            ()->StageVizTextures.mask(screen,type,model.getWorkspace(),1024),isGhost,geometry.solids()));
     }
     private void cancelPreview(){
         if(filling)return;ghost=null;pending=null;snap.setText(t("attach.preview"));rebuildItems();

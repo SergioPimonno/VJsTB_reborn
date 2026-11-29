@@ -12,6 +12,11 @@ public final class PrerigLayouts {
         double center=-geometry.maskRectMm()[0]+geometry.widthMm()/2;
         double a=Math.toRadians(screen.getStructurePoseYawDeg());
         double bottom=screen.getRows()*type.getHeightMm()+geometry.maskRectMm()[1]-geometry.heightMm();
+        if(screen.getMountType()==ScreenMountType.FLOOR) {
+            double z=-geometry.maskRectMm()[1];
+            return new StageVizPlacement(screen.getId(),screen.getStructurePoseXMm()+Math.cos(a)*center+Math.sin(a)*z,
+                    screen.getStructureScreenElevationMm(),screen.getStructurePoseZMm()-Math.sin(a)*center+Math.cos(a)*z,screen.getStructurePoseYawDeg());
+        }
         return new StageVizPlacement(screen.getId(),screen.getStructurePoseXMm()+Math.cos(a)*center,
                 screen.getStructureScreenElevationMm()+bottom,screen.getStructurePoseZMm()-Math.sin(a)*center,
                 screen.getStructurePoseYawDeg());

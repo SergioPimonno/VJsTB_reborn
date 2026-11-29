@@ -44,13 +44,15 @@ class ManagerWorkplaceTest {
             var commands = AppCommands.build(null, model, settings, s -> {}, List.of(StageSwitcher.SETUP));
             assertTrue(commands.stream().anyMatch(c -> c.id().equals("vehicle")));
             assertFalse(commands.stream().anyMatch(c -> c.id().equals("novalct")));
+            assertTrue(commands.stream().anyMatch(c -> c.id().equals("brief")));
+            assertFalse(commands.stream().anyMatch(c -> c.id().equals("addon.company_equipment")));
         } finally {
             if (old == null) System.clearProperty("ave.product"); else System.setProperty("ave.product", old);
             Modules.reload();
         }
     }
 
-    @Test void allTypesStayVisibleAndCalculatorButtonsActivateSetup(@TempDir Path dir) throws Exception {
+    @Test void allTypesStayVisibleAndToolsUseAvailableCommands(@TempDir Path dir) throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             var model = new AppModel(new WorkspaceStore(dir.resolve("ws.json").toFile()));
@@ -70,7 +72,10 @@ class ManagerWorkplaceTest {
                     new Stage(StageSwitcher.LIBRARIES));
             List<String> calculators = new ArrayList<>();
             AtomicReference<String> active = new AtomicReference<>();
-            ManagerShell shell = new ManagerShell(calculators::add);
+            ManagerShell shell = new ManagerShell();
+            List<AppCommands.Command> toolCommands = new ArrayList<>();
+            for (String id : List.of("vehicle", "brief", "addon.company_equipment"))
+                toolCommands.add(new AppCommands.Command(id, id, "Tools", null, () -> calculators.add(id)));
             try {
                 shell.install(new UiShell.Context() {
                     public Container frame() { return frame.getContentPane(); }
@@ -79,7 +84,7 @@ class ManagerWorkplaceTest {
                     public List<StagePanel> panels() { return panels; }
                     public SettingsManager settings() { return settings; }
                     public AppModel model() { return model; }
-                    public List<AppCommands.Command> commands() { return List.of(); }
+                    public List<AppCommands.Command> commands() { return toolCommands; }
                     public void openPalette() {}
                     public void hideTopBar() {}
                     public void activate(String stage) { active.set(stage); }
@@ -94,8 +99,13 @@ class ManagerWorkplaceTest {
                 assertEquals("Base", table.getValueAt(0, 0));
                 assertEquals("Half", table.getValueAt(1, 0));
                 for (String mode : List.of("structure", "floor", "rigging"))
-                    ((JButton) named(frame, "managerCalculator." + mode)).doClick();
-                assertEquals(List.of("structure", "floor", "rigging"), calculators);
+                    assertNull(named(frame, "managerCalculator." + mode));
+                for (String id : List.of("vehicle", "brief", "addon.company_equipment"))
+                    ((JButton) named(frame, "managerCommand." + id)).doClick();
+                assertEquals(List.of("vehicle", "brief", "addon.company_equipment"), calculators);
+                toolCommands.removeIf(c -> c.id().startsWith("addon."));
+                shell.modulesChanged();
+                assertNull(named(frame, "managerCommand.addon.company_equipment"));
                 assertEquals(StageSwitcher.SETUP, active.get());
                 shell.showStage(StageSwitcher.LIBRARIES);
                 assertEquals(StageSwitcher.LIBRARIES, active.get());

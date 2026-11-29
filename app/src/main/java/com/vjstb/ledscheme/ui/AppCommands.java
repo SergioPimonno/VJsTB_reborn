@@ -63,7 +63,19 @@ public final class AppCommands {
                 () -> new VehicleCalculatorDialog(owner, model, settings).setVisible(true)));
         c.add(new Command("planner", UiText.get("mainMenus", "planner"), UiText.get("mainMenus", "tools"), Modules.PLANNER,
                 () -> ControlRoomPlannerDialog.showWindow(owner, model, settings)));
+        c.add(new Command("brief", UiText.get("mainMenus", "brief"), UiText.get("mainMenus", "tools"), Modules.CONTENT_TZ,
+                () -> TzEditorDialog.showWindow(owner, model, settings)));
+        for (var addon : com.vjstb.ledscheme.addon.AddonManager.forModel(model).installed()) {
+            c.add(new Command("addon." + addon.id(), addon.title(), UiText.get("mainMenus", "tools"), addon.id(), () -> {
+                try { addon.instance().open(owner); }
+                catch (RuntimeException | LinkageError failure) {
+                    javax.swing.JOptionPane.showMessageDialog(owner, failure.getMessage(),
+                            UiText.get("mainMenus", "addonOpenFailed"), javax.swing.JOptionPane.ERROR_MESSAGE);
+                }
+            }));
+        }
 
+        c.add(new Command("academy", UiText.get("helpUi", "academy.title"), UiText.get("mainMenus", "about"), null, () -> AcademyLinks.open(owner, null, false)));
         c.add(new Command("guide", UiText.get("mainMenus", "guide"), UiText.get("mainMenus", "about"), null, () -> new GuideDialog(owner, model).setVisible(true)));
         c.add(new Command("welcome", UiText.get("mainMenus", "welcome"), UiText.get("mainMenus", "about"), null,
                 () -> new OnboardingDialog(owner, model, settings).setVisible(true)));

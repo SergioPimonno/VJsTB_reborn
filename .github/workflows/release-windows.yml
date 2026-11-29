@@ -11,9 +11,6 @@ on:
         description: 'Тег релиза, к которому прикладывать установщик (например v3.0)'
         required: true
         default: 'v3.0'
-  push:
-    tags:
-      - 'v*'
 
 permissions:
   contents: write
@@ -52,7 +49,8 @@ jobs:
         run: |
           mkdir -p ~/.ssh
           ssh-keyscan -H github.com >> ~/.ssh/known_hosts
-          git clone --depth 1 git@github.com:SergioPimonno/ledscheme-model.git /tmp/ledscheme-model
+          git clone git@github.com:SergioPimonno/ledscheme-model.git /tmp/ledscheme-model
+          git -C /tmp/ledscheme-model checkout "$(cat packaging/model-ref.txt)"
           cd /tmp/ledscheme-model
           mvn -q -DskipTests install
 

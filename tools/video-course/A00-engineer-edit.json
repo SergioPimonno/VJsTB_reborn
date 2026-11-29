@@ -1,0 +1,39 @@
+{
+  "id": "A00-01_Установка_AVE_и_проверка",
+  "crops": {
+    "A00-install-03": [761, 422, 998, 766],
+    "A00-first-launch-01": [249, 135, 2022, 1340],
+    "A00-restart-01": [249, 135, 2022, 1340]
+  },
+  "segments": [
+    {"recording":"A00-install-03","event":11,"duration":8,"caption":"Выбираем отдельную папку для учебной копии AVE_ToolBox 3.0."},
+    {"recording":"A00-install-03","event":13,"duration":9},
+    {"recording":"A00-install-03","event":15,"duration":8},
+    {"recording":"A00-install-03","event":17,"duration":7},
+    {"recording":"A00-install-03","event":19,"duration":6},
+    {"recording":"A00-install-03","event":21,"duration":8},
+    {"recording":"A00-install-03","event":23,"duration":8},
+    {"recording":"A00-install-03","event":25,"duration":7},
+    {"recording":"A00-install-03","event":27,"duration":7},
+    {"recording":"A00-install-03","event":29,"duration":12,"caption":"Запускаем установку. Для просмотра контента установщик скачивает ffmpeg."},
+    {"recording":"A00-install-03","event":31,"duration":6,"caption":"Установка завершена. Оставляем запуск программы включённым и нажимаем «Завершить»."},
+    {"recording":"A00-first-launch-01","start":5,"duration":8,"caption":"Первый запуск: знакомимся с приветствием и изменениями текущей сборки 3.0."},
+    {"recording":"A00-first-launch-01","event":34,"duration":9},
+    {"recording":"A00-first-launch-01","event":36,"duration":8,"caption":"Приветствие можно пропустить и позднее открыть через меню «О программе»."},
+    {"recording":"A00-first-launch-01","event":38,"duration":8},
+    {"recording":"A00-first-launch-01","event":40,"duration":12,"caption":"«О программе → Сведения о версии»: проверяем AVE_ToolBox, версия 3.0."},
+    {"recording":"A00-first-launch-01","event":42,"duration":6},
+    {"recording":"A00-first-launch-01","event":44,"duration":8},
+    {"recording":"A00-first-launch-01","event":46,"duration":9,"caption":"«Настройки → Модули»: проверяем доступные инструменты и обнаруженный ffmpeg."},
+    {"recording":"A00-first-launch-01","event":48,"duration":10,"caption":"Кнопка «Проверить» проверяет именно указанный путь. Пустое поле вызывает подсказку."},
+    {"recording":"A00-first-launch-01","event":50,"duration":8},
+    {"recording":"A00-first-launch-01","event":52,"duration":8,"caption":"Указываем папку ffmpeg внутри установленной учебной копии."},
+    {"recording":"A00-first-launch-01","event":54,"duration":14,"caption":"Проверяем путь. Результат «Всё нужное есть» подтверждает наличие ffmpeg и ffprobe."},
+    {"recording":"A00-first-launch-01","event":56,"duration":8},
+    {"recording":"A00-first-launch-01","event":58,"duration":7},
+    {"recording":"A00-first-launch-01","event":60,"duration":9},
+    {"recording":"A00-first-launch-01","event":62,"duration":8},
+    {"recording":"A00-first-launch-01","event":64,"duration":11,"caption":"Создаём проект «Проверка установки». В портативной копии данные находятся рядом с программой."},
+    {"recording":"A00-restart-01","event":70,"duration":8,"caption":"После закрытия и повторного запуска проект остался на месте: сохранение работает."}
+  ]
+}

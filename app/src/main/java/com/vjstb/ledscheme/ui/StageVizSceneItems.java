@@ -20,7 +20,7 @@ public final class StageVizSceneItems {
    var st=ScreenLogic.stats(s,t,model.getWorkspace());items.add(new StageViz3DPanel.Item(s.getId(),s.getName(),st.resolutionWidthPx()+"×"+st.resolutionHeightPx()+" px",lay.widthMm(),lay.heightMm(),p,boxes,lay.maskRectMm(),lay.maskOnMissingRectsMm(),
     ()->StageVizTextures.cabinets(s,t,model.getWorkspace(),textureMax),()->{if(!layout.isContentMode())return StageVizTextures.mask(s,t,model.getWorkspace(),textureMax);
      var geo=MaskGeometry.of(s,t,model.getWorkspace());double scale=Math.min(1.0,contentMax/(double)Math.max(1,Math.max(geo.width(),geo.height())));
-     return StageVizTextures.contentOnBlack(model.contentFrame(s,timeSec.getAsDouble(),scale),Math.max(1,(int)Math.round(geo.width()*scale)),Math.max(1,(int)Math.round(geo.height()*scale)));}));
+     return StageVizTextures.contentOnBlack(model.contentFrame(s,timeSec.getAsDouble(),scale),Math.max(1,(int)Math.round(geo.width()*scale)),Math.max(1,(int)Math.round(geo.height()*scale)));},false,lay.solids()));
   }return items;
  }
 }

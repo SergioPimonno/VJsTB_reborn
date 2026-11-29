@@ -455,8 +455,23 @@ public class SettingsManager {
         persist();
     }
 
+    public void setProjectTreePinned(boolean pinned) {
+        activeProfile().setProjectTreePinned(pinned);
+        persist();
+    }
+
     public void setPowerSceneStatsEnabled(boolean enabled) {
         activeProfile().setPowerSceneStatsEnabled(enabled);
+        persist();
+    }
+
+    public void setPhaseImbalanceEnabled(boolean enabled) {
+        activeProfile().setPhaseImbalanceEnabled(enabled);
+        persist();
+    }
+
+    public void setPhaseImbalanceThresholdPercent(double percent) {
+        activeProfile().setPhaseImbalanceThresholdPercent(percent);
         persist();
     }
 

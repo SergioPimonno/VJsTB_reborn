@@ -87,6 +87,12 @@ public class GuideDialog extends JDialog {
                 ScenarioListDialog.show(owner, model.getWorkspace().getLibrary().getInteractiveScenarios()));
         JButton close = new JButton(UiText.get("helpUi", "close"));
         close.addActionListener(e -> dispose());
+        JButton academyText = new JButton(UiText.get("helpUi", "academy.text"));
+        academyText.addActionListener(e -> AcademyLinks.open(this, selectedTopicId(), false));
+        JButton academyVideo = new JButton(UiText.get("helpUi", "academy.video"));
+        academyVideo.addActionListener(e -> AcademyLinks.open(this, selectedTopicId(), true));
+        bottom.add(academyText);
+        bottom.add(academyVideo);
         bottom.add(scenarios);
         bottom.add(close);
         root.add(bottom, BorderLayout.SOUTH);
@@ -110,6 +116,14 @@ public class GuideDialog extends JDialog {
         int idx = previousTitle != null ? topicListModel.indexOf(previousTitle) : -1;
         topicList.setSelectedIndex(idx >= 0 ? idx : (topicListModel.isEmpty() ? -1 : 0));
         showSelectedTopic();
+    }
+
+    private String selectedTopicId() {
+        String title = topicList.getSelectedValue();
+        for (String topic : TOPICS) {
+            if (UiText.get("guide", topic + ".title").equals(title)) return topic;
+        }
+        return null;
     }
 
     private void showSelectedTopic() {

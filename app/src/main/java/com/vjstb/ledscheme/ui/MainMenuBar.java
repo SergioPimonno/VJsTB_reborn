@@ -295,6 +295,11 @@ public class MainMenuBar extends JMenuBar {
         menu.add(guide);
         themeActions.put("guide", guide);
 
+        JMenuItem academy = new JMenuItem(UiText.get("helpUi", "academy.title"));
+        academy.addActionListener(e -> AcademyLinks.open(owner, null, false));
+        menu.add(academy);
+        themeActions.put("academy", academy);
+
         JMenuItem scenarios = new JMenuItem(UiText.get("mainMenus", "examples"));
         scenarios.addActionListener(e ->
                 ScenarioListDialog.show(owner, model.getWorkspace().getLibrary().getInteractiveScenarios()));

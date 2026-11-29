@@ -1,93 +1,58 @@
-name: Release Linux build
-
-# Собирает нативный .deb для Linux (с встроенным Java-рантаймом — пользователю
-# не нужно ставить Java отдельно) и прикладывает его к существующему GitHub
-# Release с указанным тегом. jpackage умеет собирать только под ту ОС, на
-# которой запущен, поэтому linux-сборка обязательно идёт на ubuntu-latest
-# раннере, а не локально (разработка ведётся на Windows).
+name: Release Linux AVM and AVE
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Тег релиза, к которому прикладывать .deb (например v2.0)'
+        description: Existing release tag
         required: true
-        default: 'v2.0'
-  push:
-    tags:
-      - 'v*'
-
+        default: v3.0
 permissions:
   contents: write
-
 jobs:
-  build-linux-deb:
+  linux:
     runs-on: ubuntu-latest
     steps:
-      - name: Определить тег
-        id: ver
-        run: |
-          TAG="${{ github.event.inputs.tag }}"
-          if [ -z "$TAG" ]; then
-            TAG="${{ github.ref_name }}"
-          fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
-
       - uses: actions/checkout@v4
         with:
-          ref: ${{ steps.ver.outputs.tag }}
-
+          ref: ${{ inputs.tag }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-
-      - name: SSH-агент для ledscheme-model (приватный репозиторий)
-        uses: webfactory/ssh-agent@v0.9.0
+      - uses: webfactory/ssh-agent@v0.9.0
         with:
           ssh-private-key: ${{ secrets.LEDSCHEME_MODEL_DEPLOY_KEY }}
-
-      - name: Собрать и установить ledscheme-model в локальный m2
+      - name: Build shared model
         run: |
           mkdir -p ~/.ssh
           ssh-keyscan -H github.com >> ~/.ssh/known_hosts
-          git clone --depth 1 git@github.com:SergioPimonno/ledscheme-model.git /tmp/ledscheme-model
-          cd /tmp/ledscheme-model
-          mvn -q -DskipTests install
-
-      - name: Собрать jar
-        run: mvn -q -DskipTests package
-
-      - name: Подготовить вход для jpackage
+          git clone git@github.com:SergioPimonno/ledscheme-model.git "$RUNNER_TEMP/model"
+          git -C "$RUNNER_TEMP/model" checkout "$(cat packaging/model-ref.txt)"
+          mvn -B -q -f "$RUNNER_TEMP/model/pom.xml" -DskipTests install
+      - name: Build application
+        run: mvn -B -q -DskipTests package
+      - name: Package both workstations
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
-          mkdir -p dist-input
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          mkdir -p dist-input dist
           cp app/target/led-scheme.jar dist-input/led-scheme.jar
-
-      - name: Собрать .deb (jpackage, со встроенным рантаймом)
-        run: |
-          # --java-options -XX:MaxRAMPercentage=75: по умолчанию JVM берёт под heap лишь 25% RAM,
-          # а маски/канвасы до 30000 px (снят предел 16k, решение D7 от 2026-09-30) требуют больше.
-          jpackage \
-            --type deb \
-            --input dist-input \
-            --dest dist \
-            --name "AVE_ToolBox" \
-            --main-jar led-scheme.jar \
-            --main-class com.vjstb.ledscheme.App \
-            --java-options "-XX:MaxRAMPercentage=75" \
-            --app-version "${{ steps.ver.outputs.version }}" \
-            --vendor "AVE_ToolBox" \
-            --linux-package-name "ave-toolbox" \
-            --linux-shortcut \
-            --icon packaging/icon-main.png
-
-      - name: Загрузить .deb в релиз
+          for id in ave avm; do
+            if [[ "$id" == avm ]]; then product=AVM_Toolbox; icon=icon-avm.png; else product=AVE_ToolBox; icon=icon-main.png; fi
+            mkdir -p "dist/$id"
+            jpackage --type deb --input dist-input --dest "dist/$id" --name "$product" \
+              --main-jar led-scheme.jar --main-class com.vjstb.ledscheme.App \
+              --java-options '-XX:MaxRAMPercentage=75' --java-options "-Dave.product=$id" \
+              --app-version "${RELEASE_TAG#v}" --vendor "$product" --linux-package-name "$id-toolbox" \
+              --linux-shortcut --icon "packaging/$icon"
+            deb=$(find "dist/$id" -name '*.deb' -print -quit)
+            dpkg-deb --info "$deb"
+            mv "$deb" "dist/$product-$RELEASE_TAG-linux.deb"
+          done
+          (cd dist && sha256sum *.deb > SHA256-linux.txt)
+      - name: Attach packages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          DEB=$(find dist -name '*.deb' | head -n1)
-          mv "$DEB" "dist/AVE_ToolBox-${{ steps.ver.outputs.tag }}-linux.deb"
-          gh release upload "${{ steps.ver.outputs.tag }}" \
-            "dist/AVE_ToolBox-${{ steps.ver.outputs.tag }}-linux.deb" \
-            --repo "${{ github.repository }}" \
-            --clobber
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: gh release upload "$RELEASE_TAG" dist/*.deb dist/SHA256-linux.txt --repo "$GITHUB_REPOSITORY" --clobber

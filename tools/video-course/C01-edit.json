@@ -1,0 +1,156 @@
+{
+  "id": "C01_Ручные_цепочки_питания",
+  "crops": {
+    "A03-C01-power-01": [
+      249,
+      135,
+      2022,
+      1340
+    ]
+  },
+  "segments": [
+    {
+      "recording": "A03-C01-power-01",
+      "event": 222,
+      "duration": 7,
+      "caption": "Научимся строить силовые цепочки L1, L2 и L3, исправлять звенья и продолжать сохранённое подключение."
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "start": 1,
+      "duration": 10,
+      "caption": "Питание → Расключение экрана. Проверяем проект, сцену и экран «Центральный»."
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 172,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 174,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 176,
+      "duration": 10,
+      "caption": "Быстрая протяжка здесь пропустила промежуточные кабинеты. Проверяем стрелки и исправляем порядок."
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 178,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 180,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 182,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 184,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 186,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 188,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 190,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 192,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 194,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 196,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 198,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 200,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 202,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 204,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 206,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 208,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 210,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 212,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 214,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 216,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 218,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 220,
+      "duration": 8
+    },
+    {
+      "recording": "A03-C01-power-01",
+      "event": 222,
+      "duration": 11
+    }
+  ]
+}

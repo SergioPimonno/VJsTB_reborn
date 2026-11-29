@@ -53,6 +53,7 @@ public final class ExternalApi {
         com.vjstb.ledscheme.api.ops.MountOps.register(r);
         com.vjstb.ledscheme.api.ops.StructureOps.register(r);
         com.vjstb.ledscheme.api.ops.StructureManualOps.register(r);
+        com.vjstb.ledscheme.api.ops.ScreenPathOps.register(r);
         com.vjstb.ledscheme.api.ops.ModuleOps.register(r);
         com.vjstb.ledscheme.api.ops.ChainOps.register(r);
         com.vjstb.ledscheme.api.ops.ControllerOps.register(r);
