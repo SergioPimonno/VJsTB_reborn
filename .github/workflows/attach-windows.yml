@@ -1,0 +1,24 @@
+name: Attach verified local Windows packages
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and verify the locally built 3.0 packages
+        run: |
+          mkdir -p dist/windows
+          cd dist/windows
+          cp ../../packaging/windows-v3.0.sha256 SHA256-windows.txt
+          while read -r checksum name; do
+            [[ "$name" =~ ^[A-Za-z0-9_.-]+$ ]]
+            curl --fail --location --retry 3 "https://ledschemedesigner.ru/downloads/files/$name" -o "$name"
+          done < SHA256-windows.txt
+          sha256sum --check SHA256-windows.txt
+      - name: Attach to the existing draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload v3.0 dist/windows/* --repo "$GITHUB_REPOSITORY" --clobber
