@@ -1,0 +1,47 @@
+name: Verify published Linux launchers
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to verify
+        required: true
+        default: v3.0
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and verify packaged applications
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          mkdir dist
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern '*-linux.deb' --pattern SHA256-linux.txt --dir dist
+          (cd dist && sha256sum --check SHA256-linux.txt)
+      - name: Check AVE and AVM startup and shutdown
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          for product in AVE_ToolBox AVM_Toolbox; do
+            check="$RUNNER_TEMP/check-$product"
+            mkdir -p "$check/data"
+            dpkg-deb --extract "dist/$product-$RELEASE_TAG-linux.deb" "$check/image"
+            launcher=$(find "$check/image" -type f -path "*/bin/$product" -print -quit)
+            test -n "$launcher"
+            set +e
+            JAVA_TOOL_OPTIONS="-Dave.data=$check/data" xvfb-run -a \
+              timeout --foreground --signal=TERM --kill-after=10s 20s "$launcher" > "dist/$product-launch.log" 2>&1
+            status=$?
+            set -e
+            cat "dist/$product-launch.log"
+            test "$status" -eq 124
+            ! grep -E 'Exception in thread|Could not find or load main class|NoClassDefFoundError|UnsatisfiedLinkError|FATAL ERROR|Nativewindow X11 IOError' "dist/$product-launch.log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-release-verification
+          path: dist/*-launch.log

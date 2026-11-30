@@ -6,6 +6,16 @@ on:
         description: Existing release tag
         required: true
         default: v3.0
+      architecture:
+        description: Architectures to rebuild
+        type: choice
+        options: [all, arm64, x64]
+        default: all
+      arm_runner:
+        description: Apple Silicon runner image
+        type: choice
+        options: [macos-15, macos-26]
+        default: macos-15
 permissions:
   contents: write
 jobs:
@@ -13,12 +23,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: macos-15
-            arch: arm64
-          - runner: macos-15-intel
-            arch: x64
-    runs-on: ${{ matrix.runner }}
+        arch: ${{ fromJSON(inputs.architecture == 'arm64' && '["arm64"]' || inputs.architecture == 'x64' && '["x64"]' || '["arm64","x64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && inputs.arm_runner || 'macos-15-intel' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,7 +66,7 @@ jobs:
             dist/macos-*/installers/SHA256-*.txt
   legacy-updater:
     needs: macos
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
         with:
