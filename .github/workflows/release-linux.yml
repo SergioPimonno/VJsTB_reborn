@@ -72,13 +72,13 @@ jobs:
             launcher=$(find "$check/image" -type f -path "*/bin/$product" -print -quit)
             test -n "$launcher"
             set +e
-            JAVA_TOOL_OPTIONS="-Dave.data=$check/data" timeout --signal=TERM 20s \
-              xvfb-run -a "$launcher" > "dist/$product-launch.log" 2>&1
+            JAVA_TOOL_OPTIONS="-Dave.data=$check/data" xvfb-run -a \
+              timeout --foreground --signal=TERM --kill-after=10s 20s "$launcher" > "dist/$product-launch.log" 2>&1
             status=$?
             set -e
             cat "dist/$product-launch.log"
             test "$status" -eq 124
-            ! grep -E 'Exception in thread|Could not find or load main class|NoClassDefFoundError|UnsatisfiedLinkError' "dist/$product-launch.log"
+            ! grep -E 'Exception in thread|Could not find or load main class|NoClassDefFoundError|UnsatisfiedLinkError|FATAL ERROR|Nativewindow X11 IOError' "dist/$product-launch.log"
           done
       - name: Attach packages
         env:
