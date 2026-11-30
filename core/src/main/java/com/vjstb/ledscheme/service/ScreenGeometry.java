@@ -24,8 +24,11 @@ public final class ScreenGeometry {
             return new Point(x + Math.cos(a) * localX, z - Math.sin(a) * localX);
         }
     }
+    public static final double ENDPOINT_TOLERANCE_MM = .1;
     public record Result(List<Pose> columns, List<Double> joints, double maxDeviationMm,
-                         boolean unknownLimits, boolean limited, boolean targetTooShort) { }
+                         boolean unknownLimits, boolean limited, boolean targetTooShort, double endpointDeviationMm) {
+        public boolean endpointsClosed() { return endpointDeviationMm <= ENDPOINT_TOLERANCE_MM; }
+    }
     /** Historical chord-based circular geometry, shared without depending on the structure calculator. */
     public static List<Pose> circular(com.vjstb.ledscheme.model.ScreenCurveType type, double radius, double width, int count) {
         List<Pose> poses = new ArrayList<>();
@@ -100,8 +103,12 @@ public final class ScreenGeometry {
             maxError = Math.max(maxError, distanceToPolyline(edge, target));
             cursor += col.widthMm();
         }
+        poses=ScreenEndpointFit.close(path,specs,poses,joints);
+        maxError=0;
+        for(int i=0;i<poses.size();i++)maxError=Math.max(maxError,distanceToPolyline(poses.get(i).at(specs.get(i).widthMm()/2),target));
+        double endpointError=poses.isEmpty()?Double.POSITIVE_INFINITY:distance(poses.getLast().at(specs.getLast().widthMm()/2),path.segments().getLast().end());
         return new Result(List.copyOf(poses), List.copyOf(joints), maxError, unknown, limited,
-                cursor > totalLength + Math.max(1, cursor * .001));
+                cursor > totalLength + Math.max(1, cursor * .001),endpointError);
     }
     /** Reconstruct approved joints without refitting or changing the cabinet widths. */
     public static List<Pose> approved(ScreenPath path, List<Column> specs) {

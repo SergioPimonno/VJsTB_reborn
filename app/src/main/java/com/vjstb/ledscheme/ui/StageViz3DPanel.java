@@ -189,6 +189,7 @@ public class StageViz3DPanel extends JPanel {
         public final StageVizPlacement placement;
         public final List<CabinetBox> cabinets;
         public final List<com.vjstb.ledscheme.service.stageviz.StageVizCabinetLayout.Solid> solids;
+        public final List<com.vjstb.ledscheme.service.stageviz.StageVizJointAngles.Joint> jointAngles;
         /** Прямоугольник номинальной сетки маски {@code {x, y, w, h}} в координатах {@link CabinetBox}; может
          *  выходить за описанный прямоугольник (часть ячеек вырезана). {@code null} — призрака нет. */
         public final double[] maskRectMm;
@@ -221,6 +222,16 @@ public class StageViz3DPanel extends JPanel {
                 List<double[]> maskOnMissingRectsMm,Supplier<BufferedImage> cabinetsTexture,
                 Supplier<BufferedImage> maskTexture,boolean ghost,
                 List<com.vjstb.ledscheme.service.stageviz.StageVizCabinetLayout.Solid> solids) {
+            this(screenId,name,subtitle,widthMm,heightMm,placement,cabinets,maskRectMm,maskOnMissingRectsMm,
+                    cabinetsTexture,maskTexture,ghost,solids,List.of());
+        }
+        public Item(String screenId,String name,String subtitle,double widthMm,double heightMm,
+                StageVizPlacement placement,List<CabinetBox> cabinets,double[] maskRectMm,
+                List<double[]> maskOnMissingRectsMm,Supplier<BufferedImage> cabinetsTexture,
+                Supplier<BufferedImage> maskTexture,boolean ghost,
+                List<com.vjstb.ledscheme.service.stageviz.StageVizCabinetLayout.Solid> solids,
+                List<com.vjstb.ledscheme.service.stageviz.StageVizJointAngles.Joint> jointAngles) {
+            this.jointAngles=List.copyOf(jointAngles);
             this.solids=List.copyOf(solids);
             this.ghost = ghost;
             this.screenId = screenId;
@@ -317,6 +328,9 @@ public class StageViz3DPanel extends JPanel {
     private long flyStartNanos;
     private final Timer rotateCommit;
     private String rotateId;
+    private volatile boolean showJointAngles;
+    public void setShowJointAngles(boolean value){showJointAngles=value;if(gl!=null)gl.repaint();}
+    public boolean isShowJointAngles(){return showJointAngles;}
 
     public StageViz3DPanel(Host host) {
         this(host, false);
@@ -1372,6 +1386,7 @@ public class StageViz3DPanel extends JPanel {
         if (lay.isShowLabels()) {
             drawLabels(gl2, cam, labelled, w, h, scale, ctx);
         }
+        if(showJointAngles)drawJointAngles(gl2,cam,its,w,h,scale,ctx);
         if (ctx.live) {
             ctx.labels.draw(HINT, 12, false, w, h, w / 2.0, 8, new Color(150, 156, 166));
         }
@@ -1721,6 +1736,46 @@ public class StageViz3DPanel extends JPanel {
     }
 
     /** Слушатель живой панели: текстуры и шрифты привязаны к её контексту и освобождаются в dispose. */
+    private void drawJointAngles(GL2 gl,StageVizCamera cam,List<Item> its,int w,int h,double scale,Ctx ctx) {
+        // The embedded preview can be short: keep angle labels readable instead of shrinking below 14 px.
+        scale=Math.max(1,scale);
+        List<java.awt.geom.Rectangle2D> occupied=new ArrayList<>();
+        var ghosts=its.stream().filter(it->it.ghost).map(it->it.screenId.replaceFirst("^ghost:","")).collect(java.util.stream.Collectors.toSet());
+        for(Item item:its){
+            if(!item.ghost&&ghosts.contains(item.screenId))continue;
+            double a=Math.toRadians(item.placement.getYawDeg()),cos=Math.cos(a),sin=Math.sin(a);
+            for(var joint:item.jointAngles){
+                double x=joint.x()-item.widthMm/2,z=joint.z();
+                double[] point={item.placement.getXMm()+cos*x+sin*z,item.placement.getYMm()+item.heightMm-joint.y(),item.placement.getZMm()-sin*x+cos*z};
+                double[] normal={cos*joint.normalX()+sin*joint.normalZ(),0,-sin*joint.normalX()+cos*joint.normalZ()};
+                double[] p=StageVizMath.project(cam,(double)w/h,point);
+                double[] q=StageVizMath.project(cam,(double)w/h,new double[]{point[0]+normal[0]*150,point[1],point[2]+normal[2]*150});
+                if(p==null||q==null||p[2]<NEAR_MM)continue;
+                double px=(p[0]+1)*w/2,py=(p[1]+1)*h/2;
+                if(px<0||px>w||py<0||py>h)continue;
+                double dx=(q[0]-p[0])*w,dy=(q[1]-p[1])*h,len=Math.hypot(dx,dy);
+                if(len<.1){dx=0;dy=1;len=1;}dx/=len;dy/=len;
+                String text=ScreenPathPlan.angleLabel(joint.angleDeg());int size=(int)Math.round(14*scale);
+                double bw=(text.length()*8+10)*scale,bh=20*scale,cx=px,cy=py;
+                java.awt.geom.Rectangle2D box=null;
+                for(int lane=0;lane<8;lane++){
+                    double offset=(24+lane*20)*scale;cx=Math.max(bw/2,Math.min(w-bw/2,px+dx*offset));cy=Math.max(bh/2,Math.min(h-bh/2,py+dy*offset));
+                    box=new java.awt.geom.Rectangle2D.Double(cx-bw/2,cy-bh/2,bw,bh);boolean collision=false;
+                    for(var previous:occupied)if(previous.intersects(box)){collision=true;break;}
+                    if(!collision)break;
+                }
+                occupied.add(box);
+                gl.glMatrixMode(GL2.GL_PROJECTION);gl.glPushMatrix();gl.glLoadIdentity();gl.glOrtho(0,w,0,h,-1,1);
+                gl.glMatrixMode(GL2.GL_MODELVIEW);gl.glPushMatrix();gl.glLoadIdentity();
+                gl.glColor4f(.55f,.65f,.75f,.85f);gl.glLineWidth(1);gl.glBegin(GL2.GL_LINES);gl.glVertex2d(px,py);gl.glVertex2d(cx,cy);gl.glEnd();
+                gl.glColor4f(.05f,.06f,.08f,.93f);gl.glBegin(GL2.GL_QUADS);
+                gl.glVertex2d(box.getMinX(),box.getMinY());gl.glVertex2d(box.getMaxX(),box.getMinY());gl.glVertex2d(box.getMaxX(),box.getMaxY());gl.glVertex2d(box.getMinX(),box.getMaxY());gl.glEnd();
+                gl.glPopMatrix();gl.glMatrixMode(GL2.GL_PROJECTION);gl.glPopMatrix();gl.glMatrixMode(GL2.GL_MODELVIEW);
+                ctx.labels.draw(text,size,true,w,h,cx,cy-size*.35,new Color(220,235,250));
+            }
+        }
+    }
+
     private final class LiveRenderer implements GLEventListener {
         private Ctx ctx;
 

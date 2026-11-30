@@ -30,6 +30,8 @@ public final class ScreenPathEditor extends JPanel {
     private final JSpinner angle=new JSpinner(new SpinnerNumberModel(.5,.001,180,.1));
     private final JSpinner radius=new JSpinner(new SpinnerNumberModel(150.0,.001,1000000,10.0));
     private final JButton addPoint=new JButton(t("path.addPoint")),removePoint=new JButton(t("path.removePoint"));
+    private final JButton split=new JButton(t("path.split")),remove=new JButton(t("path.remove"));
+    private final JCheckBox jointAngles=new JCheckBox(t("path.jointAngles"));
     private final JButton apply=new JButton(t("path.apply"));
     private final JLabel status=new JLabel(" ");
     private final ScreenPathPlan plan;
@@ -48,6 +50,7 @@ public final class ScreenPathEditor extends JPanel {
             public List<Point> points(int section){return displayedPoints(section);}
             public int selectedSegment(){return selected();}
             public int selectedPoint(){return points.getSelectedRow();}
+            public boolean showJointAngles(){return jointAngles.isSelected();}
             public void select(int section,int point){segments.setSelectedIndex(section);points.setRowSelectionInterval(point,point);}
             public void beginDrag(){commitCell();remember();}
             public void move(int section,int point,Point value){draft=ScreenPathEdits.move(draft,section,point,rounded(value));refresh(false);}
@@ -61,17 +64,22 @@ public final class ScreenPathEditor extends JPanel {
         JPanel planPanel=new JPanel(new BorderLayout(4,4));
         JPanel navigation=new JPanel(new FlowLayout(FlowLayout.LEADING,6,0));
         JButton frame=new JButton(t("view.fit"));frame.addActionListener(e->plan.frameAll());navigation.add(frame);
+        jointAngles.setName("showPathJointAngles");jointAngles.setToolTipText(t("path.jointAnglesHint"));
+        jointAngles.addActionListener(e->plan.repaint());navigation.add(jointAngles);
         navigation.add(new JLabel(t("path.frontLegend")));planPanel.add(navigation,BorderLayout.NORTH);
         planPanel.add(plan,BorderLayout.CENTER);planPanel.add(new JLabel(t("path.navigation")),BorderLayout.SOUTH);
         segments.setName("screenPathSegments");segments.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         JPanel sections=new JPanel(new BorderLayout(4,4));sections.setBorder(BorderFactory.createTitledBorder(t("path.sections")));
         sections.add(new JScrollPane(segments),BorderLayout.CENTER);
         JPanel sectionActions=new JPanel(new GridLayout(0,1,4,4));kind.setName("screenPathKind");sectionActions.add(kind);
-        JButton split=new JButton(t("path.split")),remove=new JButton(t("path.remove"));
         split.setName("splitPathSegment");remove.setName("removePathSegment");
         sectionActions.add(split);sectionActions.add(remove);sections.add(sectionActions,BorderLayout.SOUTH);
         points.setName("screenPathPoints");points.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         points.setRowHeight(Math.max(27,points.getRowHeight()));
+        points.getColumnModel().getColumn(3).setPreferredWidth(110);
+        points.getColumnModel().getColumn(3).setMaxWidth(150);
+        points.setToolTipText(t("path.pinHint"));
+        for(JComponent control:new JComponent[]{kind,split,remove,addPoint,removePoint})control.setToolTipText(t("path.unpinForTopology"));
         JPanel pointPanel=new JPanel(new BorderLayout(4,4));pointPanel.setBorder(BorderFactory.createTitledBorder(t("path.points")));
         pointPanel.add(new JScrollPane(points),BorderLayout.CENTER);
         JPanel pointActions=new JPanel(new GridLayout(1,2,4,4));pointActions.add(addPoint);pointActions.add(removePoint);
@@ -82,6 +90,7 @@ public final class ScreenPathEditor extends JPanel {
         splitView.setResizeWeight(.75);splitView.setDividerLocation(330);add(splitView,BorderLayout.CENTER);
         JPanel footer=new JPanel(new BorderLayout(4,4));footer.add(status,BorderLayout.CENTER);
         JPanel buttons=new JPanel(new FlowLayout(FlowLayout.TRAILING));
+        apply.setName("applyScreenPath");status.setName("screenPathStatus");
         JButton straight=new JButton(t("path.straight")),cancel=new JButton(t("cancel"));
         buttons.add(straight);buttons.add(apply);buttons.add(cancel);footer.add(buttons,BorderLayout.SOUTH);add(footer,BorderLayout.SOUTH);
         straight.addActionListener(e->{model.updateScreenCurveLive(currentScreen(),ScreenCurveType.FLAT,screen.getStructureCurveRadiusMm(),true,true);finished.run();});
@@ -159,40 +168,51 @@ public final class ScreenPathEditor extends JPanel {
     private void updatePointButtons(){
         if(draft==null||filling)return;
         boolean bezier=draft.segments().get(selected()).kind()==Kind.BEZIER;int count=ScreenPathEdits.points(draft,selected()).size(),row=points.getSelectedRow();
-        addPoint.setEnabled(bezier);removePoint.setEnabled(bezier&&count>3&&row>0&&row<count-1);
+        boolean pinnedControls=ScreenPathEdits.hasPinnedControls(draft,selected());
+        kind.setEnabled(!pinnedControls);split.setEnabled(!pinnedControls);
+        remove.setEnabled(ScreenPathEdits.canRemoveSegment(draft,selected()));
+        addPoint.setEnabled(bezier&&!pinnedControls);
+        removePoint.setEnabled(bezier&&count>3&&row>0&&row<count-1&&!ScreenPathEdits.anchored(draft,selected(),row));
     }
     private void showError(RuntimeException ex){apply.setEnabled(false);status.setText("<html>"+String.valueOf(ex.getMessage()).replace("&","&amp;").replace("<","&lt;")+"</html>");}
     private void updatePreview(){
         try{
             if(!columns.compatible())throw new IllegalArgumentException(t(columns.incompatibility()));
             fit=ScreenGeometry.fit(draft,columns.specs());if(fit.columns().isEmpty())throw new IllegalArgumentException(t("path.empty"));
-            Screen ghost=screen.copy();ghost.setScreenPath(draft.approved(fit.columns().getFirst().yawDeg(),fit.joints()));preview.accept(ghost);
+            if(fit.endpointsClosed()){
+                Screen ghost=screen.copy();ghost.setScreenPath(draft.approved(fit.columns().getFirst().yawDeg(),fit.joints()));preview.accept(ghost);
+            } else preview.accept(null);
             String message=t("path.edgeHint")+" · "+t("path.deviation")+" "+String.format(UiText.locale(),"%.1f",fit.maxDeviationMm())+" "+t("mm")
+                    +(fit.targetTooShort()?" · "+t("path.short"):"")
                     +((fit.unknownLimits()||columns.unknownLimits())?" · "+t("path.unknownLimits"):"");
-            status.setText("<html><body style='width:640px'>"+message+"</body></html>");apply.setEnabled(true);plan.repaint();
-        }catch(RuntimeException ex){showError(ex);}
+            if(!fit.endpointsClosed())message=t("path.endpointConflict").replace("{0}",String.format(UiText.locale(),"%.1f",fit.endpointDeviationMm()))+" · "+message;
+            status.setText("<html><body style='width:640px'>"+message+"</body></html>");apply.setEnabled(fit.endpointsClosed());plan.repaint();
+        }catch(RuntimeException ex){fit=null;preview.accept(null);showError(ex);plan.repaint();}
     }
     private List<Point> displayedPoints(int index){
-        var result=new ArrayList<>(ScreenPathEdits.points(draft,index));
-        if(fit!=null&&!fit.columns().isEmpty()){
-            if(index==0)result.set(0,fit.columns().getFirst().at(-columns.specs().getFirst().widthMm()/2));
-            if(index==draft.segments().size()-1)result.set(result.size()-1,fit.columns().getLast().at(columns.specs().getLast().widthMm()/2));
-        }
-        return result;
+        // Handles and numeric cells must edit the same requested coordinates. Fitted edges can differ.
+        return ScreenPathEdits.points(draft,index);
     }
     private final class PointTable extends AbstractTableModel {
         public int getRowCount(){return draft==null?0:ScreenPathEdits.points(draft,selected()).size();}
-        public int getColumnCount(){return 3;}
-        public String getColumnName(int c){return c==0?t("path.point"):c==1?"X, "+t("mm"):"Z, "+t("mm");}
+        public int getColumnCount(){return 4;}
+        public Class<?> getColumnClass(int c){return c==3?Boolean.class:String.class;}
+        public String getColumnName(int c){return c==0?t("path.point"):c==1?"X, "+t("mm"):c==2?"Z, "+t("mm"):t("path.pinned");}
         public Object getValueAt(int row,int col){
-            if(col==0)return (selected()+1)+"."+(row+1)+(ScreenPathEdits.anchored(draft,selected(),row)?" · "+t(row==0?"path.leftEdge":"path.rightEdge"):"");
+            if(col==0)return (selected()+1)+"."+(row+1)+(ScreenPathEdits.outerEdge(draft,selected(),row)?" · "+t(row==0?"path.leftEdge":"path.rightEdge"):"");
+            if(col==3)return ScreenPathEdits.anchored(draft,selected(),row);
             Point p=displayedPoints(selected()).get(row);return String.format(java.util.Locale.ROOT,"%.1f",col==1?p.x():p.z());
         }
-        public boolean isCellEditable(int row,int col){return col>0&&!ScreenPathEdits.anchored(draft,selected(),row);}
+        public boolean isCellEditable(int row,int col){return col==3||col>0&&!ScreenPathEdits.anchored(draft,selected(),row);}
         public void setValueAt(Object value,int row,int col){
             try{
-                double n=MathExpr.eval(String.valueOf(value));Point old=ScreenPathEdits.points(draft,selected()).get(row);
-                Point next=rounded(new Point(col==1?n:old.x(),col==2?n:old.z()));ScreenPath changed=ScreenPathEdits.move(draft,selected(),row,next);
+                ScreenPath changed;
+                if(col==3)changed=ScreenPathEdits.setPinned(draft,selected(),row,Boolean.TRUE.equals(value));
+                else {
+                    if(col!=1&&col!=2)return;
+                    double n=MathExpr.eval(String.valueOf(value));Point old=ScreenPathEdits.points(draft,selected()).get(row);
+                    Point next=rounded(new Point(col==1?n:old.x(),col==2?n:old.z()));changed=ScreenPathEdits.move(draft,selected(),row,next);
+                }
                 if(!changed.equals(draft)){remember();draft=changed;refresh(false);}
             }catch(RuntimeException ex){showError(ex);}
         }

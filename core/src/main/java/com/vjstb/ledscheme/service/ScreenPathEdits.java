@@ -5,7 +5,7 @@ import com.vjstb.ledscheme.model.ScreenPath.*;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Draft trajectory operations. Shared segment boundaries are stored once; outer anchors cannot be moved. */
+/** Draft trajectory operations. Shared boundaries are stored once; only explicitly pinned points resist editing. */
 public final class ScreenPathEdits {
     private ScreenPathEdits() { }
     public static ScreenPath withSegments(ScreenPath path,List<Segment> segments) {
@@ -26,22 +26,44 @@ public final class ScreenPathEdits {
         };
     }
     public static boolean anchored(ScreenPath path,int index,int point) {
+        return points(path,index).get(point).pinned();
+    }
+    public static boolean outerEdge(ScreenPath path,int index,int point) {
         return index==0&&point==0 || index==path.segments().size()-1&&point==points(path,index).size()-1;
     }
     public static ScreenPath move(ScreenPath path,int index,int point,Point position) {
         if(anchored(path,index,point))return path;
+        return replacePoint(path,index,point,new Point(position.x(),position.z()),false);
+    }
+    public static ScreenPath setPinned(ScreenPath path,int index,int point,boolean pinned) {
+        Point old=points(path,index).get(point);
+        if(old.pinned()==pinned)return path;
+        return replacePoint(path,index,point,new Point(old.x(),old.z(),pinned),true);
+    }
+    private static ScreenPath replacePoint(ScreenPath path,int index,int point,Point position,boolean keepApproval) {
         var segments=new ArrayList<>(path.segments());
-        if(point==0) {
+        Point start=path.start();
+        if(index==0&&point==0)start=position;
+        else if(point==0) {
             var previous=new ArrayList<>(points(path,index-1));previous.set(previous.size()-1,position);
             segments.set(index-1,segment(segments.get(index-1).kind(),previous));
         } else {
             var points=new ArrayList<>(points(path,index));points.set(point,position);
             segments.set(index,segment(segments.get(index).kind(),points));
         }
-        return withSegments(path,segments);
+        return new ScreenPath(start,segments,path.angleStepEnabled(),path.angleStepDeg(),path.radiusStepEnabled(),
+                path.radiusStepMm(),keepApproval?path.startYawDeg():0,keepApproval?path.jointAnglesDeg():List.of());
+    }
+    public static boolean hasPinnedControls(ScreenPath path,int index) {
+        return path.segments().get(index).controls().stream().anyMatch(Point::pinned);
+    }
+    public static boolean canRemoveSegment(ScreenPath path,int index) {
+        if(path.segments().size()==1)return false;
+        int join=index==0?0:index-1;
+        return !path.segments().get(join).end().pinned()&&!hasPinnedControls(path,join)&&!hasPinnedControls(path,join+1);
     }
     public static ScreenPath convert(ScreenPath path,int index,Kind kind) {
-        if(path.segments().get(index).kind()==kind)return path;
+        if(path.segments().get(index).kind()==kind||hasPinnedControls(path,index))return path;
         var points=points(path,index);Point a=points.getFirst(),b=points.getLast();
         Point middle=new Point((a.x()+b.x())/2,(a.z()+b.z())/2);
         if(kind==Kind.ARC) {
@@ -53,6 +75,7 @@ public final class ScreenPathEdits {
         return withSegments(path,segments);
     }
     public static ScreenPath split(ScreenPath path,int index) {
+        if(hasPinnedControls(path,index))return path;
         var old=path.segments().get(index);var points=points(path,index);
         var segments=new ArrayList<>(path.segments());segments.remove(index);
         if(old.kind()==Kind.BEZIER) {
@@ -79,7 +102,7 @@ public final class ScreenPathEdits {
         return withSegments(path,segments);
     }
     public static ScreenPath removeSegment(ScreenPath path,int index) {
-        if(path.segments().size()==1)return path;
+        if(!canRemoveSegment(path,index))return path;
         var segments=new ArrayList<>(path.segments());
         // Delete an internal boundary, retaining both outer edges and an explicit straight replacement.
         int join=index==0?0:index-1;
@@ -88,7 +111,7 @@ public final class ScreenPathEdits {
     }
     /** Degree elevation adds a control point without changing the Bezier curve. */
     public static ScreenPath addPoint(ScreenPath path,int index) {
-        if(path.segments().get(index).kind()!=Kind.BEZIER)return path;
+        if(path.segments().get(index).kind()!=Kind.BEZIER||hasPinnedControls(path,index))return path;
         var points=points(path,index);int degree=points.size()-1;
         var elevated=new ArrayList<Point>();elevated.add(points.getFirst());
         for(int i=1;i<=degree;i++) {
@@ -100,7 +123,7 @@ public final class ScreenPathEdits {
     }
     public static ScreenPath removePoint(ScreenPath path,int index,int point) {
         var points=new ArrayList<>(points(path,index));
-        if(path.segments().get(index).kind()!=Kind.BEZIER||points.size()<=3||point<=0||point>=points.size()-1)return path;
+        if(path.segments().get(index).kind()!=Kind.BEZIER||points.size()<=3||point<=0||point>=points.size()-1||points.get(point).pinned())return path;
         points.remove(point);var segments=new ArrayList<>(path.segments());segments.set(index,segment(Kind.BEZIER,points));
         return withSegments(path,segments);
     }

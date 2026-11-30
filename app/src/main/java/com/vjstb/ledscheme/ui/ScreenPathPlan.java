@@ -17,6 +17,7 @@ final class ScreenPathPlan extends JPanel {
         ScreenPath path(); ScreenGeometry.Result fit(); List<ScreenGeometry.Column> columns();
         List<Point> points(int section); int selectedSegment(); int selectedPoint();
         void select(int section,int point); void beginDrag(); void move(int section,int point,Point value);
+        default boolean showJointAngles(){return false;}
     }
     private final Host host;
     private double scale=1,ox,oz;
@@ -95,12 +96,31 @@ final class ScreenPathPlan extends JPanel {
             for(int i=1;i<controls.size();i++)line(g,controls.get(i-1),controls.get(i));
             g.setStroke(new BasicStroke(4));g.setColor(Palette.ACCENT);
             var poses=host.fit().columns();
+            if(!host.fit().endpointsClosed())g.setColor(new Color(220,135,55));
             for(int i=0;i<poses.size();i++){
                 var pose=poses.get(i);double w=host.columns().get(i).widthMm();line(g,pose.at(-w/2),pose.at(w/2));
                 if(i%Math.max(1,poses.size()/8)==0){
                     double a=Math.toRadians(pose.yawDeg());int x=sx(pose.x()),y=sz(pose.z());
                     arrow(g,x,y,x+Math.sin(a)*28,y-Math.cos(a)*28);
                 }
+            }
+            if(host.showJointAngles()){
+                for(int i=0;i<host.fit().joints().size();i++){
+                    var left=poses.get(i);var right=poses.get(i+1);
+                    Point seam=left.at(host.columns().get(i).widthMm()/2);
+                    double a=Math.toRadians(left.yawDeg()+ScreenGeometry.normalize(right.yawDeg()-left.yawDeg())/2);
+                    int offset=24+(i%2)*14;
+                    String text=angleLabel(host.fit().joints().get(i));
+                    int x=sx(seam.x())-(int)(Math.sin(a)*offset)-g.getFontMetrics().stringWidth(text)/2;
+                    int y=sz(seam.z())+(int)(Math.cos(a)*offset)+g.getFontMetrics().getAscent()/2;
+                    label(g,x,y,text,Palette.TEXT);
+                }
+            }
+            if(!host.fit().endpointsClosed()&&!poses.isEmpty()){
+                Point actual=poses.getLast().at(host.columns().getLast().widthMm()/2),wanted=host.path().segments().getLast().end();
+                g.setColor(new Color(220,135,55));g.setStroke(new BasicStroke(2,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND,1,new float[]{4,4},0));
+                line(g,actual,wanted);
+                label(g,sx(actual.x())+10,sz(actual.z())+20,ScreenPathEditor.t("path.endpointGap")+" "+String.format(com.vjstb.ledscheme.i18n.UiText.locale(),"%.1f",host.fit().endpointDeviationMm())+" "+ScreenPathEditor.t("mm"),g.getColor());
             }
             if(!poses.isEmpty()){
                 var p=poses.get(poses.size()/2);double a=Math.toRadians(p.yawDeg());
@@ -116,11 +136,18 @@ final class ScreenPathPlan extends JPanel {
                     boolean anchor=ScreenPathEdits.anchored(host.path(),s,p),selected=s==host.selectedSegment()&&p==host.selectedPoint();
                     int x=sx(pts.get(p).x()),y=sz(pts.get(p).z());g.setColor(selected?Palette.ACCENT:Palette.TEXT);
                     if(anchor)g.fillRect(x-5,y-5,10,10);else g.fillOval(x-5,y-5,10,10);
-                    String name=(s+1)+"."+(p+1)+(anchor?" · "+ScreenPathEditor.t(p==0?"path.leftEdge":"path.rightEdge"):"");
+                    String name=(s+1)+"."+(p+1)+(ScreenPathEdits.outerEdge(host.path(),s,p)?" · "+ScreenPathEditor.t(p==0?"path.leftEdge":"path.rightEdge"):"")
+                            +(anchor?" · "+ScreenPathEditor.t("path.pinned"):"");
                     label(g,x+9,y-9,name,selected?Palette.ACCENT:Palette.TEXT);
                 }
             }
         }finally{g.dispose();}
+    }
+    static String angleLabel(double value){
+        double rounded=Math.rint(value*1000)/1000;
+        var format=java.text.NumberFormat.getNumberInstance(com.vjstb.ledscheme.i18n.UiText.locale());
+        format.setGroupingUsed(false);format.setMaximumFractionDigits(3);
+        return (rounded>0?"+":"")+format.format(rounded==0?0:rounded)+"°";
     }
     private void line(Graphics2D g,Point a,Point b){g.drawLine(sx(a.x()),sz(a.z()),sx(b.x()),sz(b.z()));}
     private static void arrow(Graphics2D g,double x,double y,double ex,double ey){

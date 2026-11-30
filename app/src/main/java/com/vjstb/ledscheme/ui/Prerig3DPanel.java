@@ -20,6 +20,7 @@ public final class Prerig3DPanel extends JPanel {
     private final JComboBox<String> side=new JComboBox<>(new String[]{t("attach.right"),t("attach.left")});
     private final JSpinner joint=new JSpinner(new SpinnerNumberModel(180.0,1.0,180.0,.5));
     private final JCheckBox toward=new JCheckBox(t("attach.toward"),true);
+    private final JCheckBox jointAngles=new JCheckBox(t("path.jointAngles"));
     private final JButton snap=new JButton(t("attach.preview"));
     private final JLabel status=new JLabel(" ");
     private final AppModel.Listener listener=this::refresh;
@@ -56,7 +57,11 @@ public final class Prerig3DPanel extends JPanel {
         button(toolbar,"layout.arrange",()->model.arrangeStructureScreensInLine(screens(),0));
         button(toolbar,"view.fit",view::frameAll);
         button(toolbar,"view.top",this::frameTop);
-        add(toolbar,BorderLayout.NORTH);
+        JPanel header=new JPanel(new GridLayout(0,1));header.add(toolbar);
+        JPanel display=new JPanel(new FlowLayout(FlowLayout.LEADING,6,0));
+        jointAngles.setName("showPreviewJointAngles");jointAngles.setToolTipText(t("path.jointAnglesHint"));
+        jointAngles.addActionListener(e->view.setShowJointAngles(jointAngles.isSelected()));display.add(jointAngles);header.add(display);
+        add(header,BorderLayout.NORTH);
         JPanel controls=new JPanel(new GridLayout(0,2,6,5));
         controls.add(new JLabel(t("attach.to")));controls.add(reference);
         controls.add(new JLabel(t("attach.side")));controls.add(side);
@@ -138,7 +143,8 @@ public final class Prerig3DPanel extends JPanel {
         var placement=PrerigLayouts.placement(screen,type,model.getWorkspace());
         out.add(new StageViz3DPanel.Item((isGhost?"ghost:":"")+screen.getId(),screen.getName(),"",geometry.widthMm(),geometry.heightMm(),
             placement,boxes,geometry.maskRectMm(),List.of(),()->StageVizTextures.cabinets(screen,type,model.getWorkspace(),1024),
-            ()->StageVizTextures.mask(screen,type,model.getWorkspace(),1024),isGhost,geometry.solids()));
+            ()->StageVizTextures.mask(screen,type,model.getWorkspace(),1024),isGhost,geometry.solids(),
+            screen.getMountType()==ScreenMountType.FLOOR?List.of():com.vjstb.ledscheme.service.stageviz.StageVizJointAngles.of(geometry)));
     }
     private void cancelPreview(){
         if(filling)return;ghost=null;pending=null;snap.setText(t("attach.preview"));rebuildItems();

@@ -13,7 +13,8 @@ public final class ScreenPathOps {
     public static void register(ApiRegistry registry) {
         registry.register(ApiOperation.op("screen.path.get",ApiScope.READ).title("Форма экрана и ограничения кабинетов").description("Траектория, утверждённые углы, реальные края и ограничения каждого столбца кабинетов.")
                 .params(MaskEditOps.screenParams().build()).handler((c,p)->inspect(c.model(),screen(c.model(),p))));
-        var point=ApiJson.object().number("x","X, мм, точность 0.1",true).number("z","Z к зрителю, мм, точность 0.1",true).build();
+        var point=ApiJson.object().number("x","X, мм, точность 0.1",true).number("z","Z к зрителю, мм, точность 0.1",true)
+                .bool("pinned","Закрепление управляющей точки в редакторе",false).build();
         var segment=ApiJson.object().enumString("kind","Тип участка",true,"LINE","ARC","BEZIER")
                 .object("end","Конец целевого участка",true,point)
                 .array("controls","LINE: 0, ARC: 1 точка на дуге, BEZIER: 1..30 управляющих точек",false,point).build();
@@ -69,7 +70,7 @@ public final class ScreenPathOps {
     }
     private static ScreenPath.Point point(JsonNode p) {
         double x=MountOps.number(p,"x",0,-1_000_000,1_000_000),z=MountOps.number(p,"z",0,-1_000_000,1_000_000);
-        return new ScreenPath.Point(Math.rint(x*10)/10,Math.rint(z*10)/10);
+        return new ScreenPath.Point(Math.rint(x*10)/10,Math.rint(z*10)/10,p.path("pinned").asBoolean(false));
     }
     private static ScreenPath parse(JsonNode p) {
         var nodes=p.path("segments");ScreenEngineeringOps.arraySize(nodes,128);
@@ -93,6 +94,7 @@ public final class ScreenPathOps {
         var fit=ScreenGeometry.fit(path,columns.specs());
         if(fit.columns().isEmpty())throw ApiException.badRequest("Нет кабинетов");
         var out=ApiJson.MAPPER.createObjectNode();out.set("path",pathJson(path));out.set("fitted",ApiJson.MAPPER.valueToTree(fit));
+        out.put("canApprove",fit.endpointsClosed());
         edges(out,fit.columns(),columns.specs());return out;
     }
     private static ObjectNode inspect(AppModel m,Screen s) {

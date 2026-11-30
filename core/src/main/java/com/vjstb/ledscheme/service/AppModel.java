@@ -2977,6 +2977,7 @@ public class AppModel {
         if(!columns.compatible())throw new IllegalArgumentException(UiText.get("prerig",columns.incompatibility()));
         var fit=ScreenGeometry.fit(draft,columns.specs());
         if(fit.columns().isEmpty())throw new IllegalArgumentException(UiText.get("prerig","path.empty"));
+        if(!fit.endpointsClosed())throw new IllegalArgumentException(UiText.get("prerig","path.endpointConflict",String.format(UiText.locale(),"%.1f",fit.endpointDeviationMm())));
         var approved=draft.approved(fit.columns().getFirst().yawDeg(),fit.joints());
         runScreenAssemblyEdit(UiText.get("prerig","path.undo"),()->{
             screen.setScreenPath(approved);

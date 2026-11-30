@@ -37,8 +37,11 @@ class ManagerWorkplaceTest {
 
     @Test void managerCommandsIncludeTransportAndExcludeNova(@TempDir Path dir) {
         String old = System.getProperty("ave.product");
+        String oldAddons = System.getProperty("ave.addons.dir");
         try {
             System.setProperty("ave.product", "avm");
+            // The user's installed company addon must not affect this no-addon fixture.
+            System.setProperty("ave.addons.dir", dir.resolve("empty-addons").toString());
             var model = new AppModel(new WorkspaceStore(dir.resolve("ws.json").toFile()));
             var settings = new SettingsManager(new SettingsStore(dir.resolve("settings.json").toFile()));
             var commands = AppCommands.build(null, model, settings, s -> {}, List.of(StageSwitcher.SETUP));
@@ -48,6 +51,7 @@ class ManagerWorkplaceTest {
             assertFalse(commands.stream().anyMatch(c -> c.id().equals("addon.company_equipment")));
         } finally {
             if (old == null) System.clearProperty("ave.product"); else System.setProperty("ave.product", old);
+            if (oldAddons == null) System.clearProperty("ave.addons.dir"); else System.setProperty("ave.addons.dir", oldAddons);
             Modules.reload();
         }
     }

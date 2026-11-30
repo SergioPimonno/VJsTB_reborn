@@ -66,6 +66,27 @@ class ScreenPathEditingTest {
         target().setMountType(ScreenMountType.FLOOR);
         assertThrows(ApiException.class,()->call("screen.path.approve",p("path",path(true,true))));
     }
+    @Test void pinMetadataSurvivesApiReadPreviewApproveAndUndoWithoutChangingCabinetGeometry() {
+        var request=p("path",path(true,false));
+        var unpinned=call("screen.path.preview",request);
+        ((ObjectNode)request.path("path").path("start")).put("pinned",true);
+        ((ObjectNode)request.path("path").path("segments").get(0).path("end")).put("pinned",true);
+        var preview=call("screen.path.preview",request);
+        assertEquals(unpinned.path("fitted"),preview.path("fitted"));
+        var approved=call("screen.path.approve",request);
+        assertTrue(target().getScreenPath().start().pinned());
+        assertTrue(target().getScreenPath().segments().getLast().end().pinned());
+        assertEquals(preview.path("path"),approved.path("path"));
+        assertEquals(preview.path("path"),call("screen.path.preview",p("path",approved.path("path"))).path("path"));
+        undo();assertNull(target().getScreenPath());
+    }
+    @Test void endpointConflictCannotBeApprovedThroughApiAndDoesNotChangeProjectOrUndo(){
+        var before=call("screen.path.get",p());int depth=model.undoDepth();
+        var request=p("path",Map.of("start",point(0,0),"segments",List.of(Map.of("kind","LINE","end",point(2500,0)))));
+        var preview=call("screen.path.preview",request);assertEquals(500,preview.path("fitted").path("endpointDeviationMm").asDouble(),1e-8);
+        assertThrows(ApiException.class,()->call("screen.path.approve",request));
+        assertEquals(before,call("screen.path.get",p()));assertEquals(depth,model.undoDepth());
+    }
     @Test void circularAngleConversionAndPartialStructureEditsNeverReinterpretStoredRadius() {
         double expected=StructureCurveMath.radiusFromCabinetAngle(500,5);
         var result=call("screen.structure.update",p("curveType","CONCAVE","curveRadiusMm",5,"curveByAngle",true));
