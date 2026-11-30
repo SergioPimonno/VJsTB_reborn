@@ -838,6 +838,41 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         }
     }
 
+    /** После удаления возвращаемся к освободившемуся порту, а не оставляем
+     *  автопереход на следующий. Восстанавливаем также контроллер и карту:
+     *  номера портов в цепочках сквозные по сцене, а в сетке и хоткеях — локальные. */
+    private void deleteChainAndSelectFreedPort(String chainId) {
+        Scene scene = model.getCurrentScene();
+        if (scene == null) {
+            return;
+        }
+        SignalChain chain = scene.getSignalChains().stream()
+                .filter(c -> c.getId().equals(chainId)).findFirst().orElse(null);
+        if (chain == null) {
+            return;
+        }
+        Integer port = chain.getPortNumber();
+        // Закончить текущий жест до смены порта, чтобы его обработчик не продолжил
+        // писать в удалённую цепочку и не перезаписал новый выбор автопереходом.
+        chainCtrl.finish();
+        if (chainCtrl.isChainBuilding()) {
+            return; // Ошибка сохранения: пользователь должен иметь возможность исправить жест.
+        }
+        model.deleteSignalChain(chainId);
+        Screen scr = screens.get();
+        ControllerInstance owner = scr != null && port != null ? model.controllerForPort(scr, port) : null;
+        if (owner != null && model.signalChainByPort(scr, port, false) == null
+                && !model.isPortReservedAsBackup(scr, port)) {
+            int[] pool = owner.ethernetPoolLocalPort(port - model.portOffsetOf(scr, owner));
+            if (pool != null) {
+                selectedControllerId = owner.getId();
+                selectedCardPool = pool[0];
+                activePort = port;
+            }
+        }
+        refresh();
+    }
+
     /** Хоткей 1-9/0 (глобальный обработчик в MainFrame) — то же самое, что клик по
      *  кнопке порта в сетке портов контроллера. Цифра — номер порта В ПРЕДЕЛАХ
      *  Ethernet-пула ТЕКУЩЕЙ выбранной карты показанного контроллера (см.
@@ -1195,7 +1230,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                         + " · " + UiKit.fmt(status.loadPixels()) + " px";
                 AppModel.SignalChainLoadStatus warnStatus = trackLoad ? status : null;
                 chainListPanel.add(chainRow(label, com.vjstb.ledscheme.ui.SchemeRenderer.chainColor(c, i), warnStatus,
-                        () -> model.acknowledgeSignalChainOverload(scene, c), () -> model.deleteSignalChain(c.getId()),
+                        () -> model.acknowledgeSignalChainOverload(scene, c), () -> deleteChainAndSelectFreedPort(c.getId()),
                         c));
             }
         }

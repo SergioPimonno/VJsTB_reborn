@@ -61,8 +61,32 @@ jobs:
             mv "$deb" "dist/$product-$RELEASE_TAG-linux.deb"
           done
           (cd dist && sha256sum *.deb > SHA256-linux.txt)
+      - name: Check both packaged launchers
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          for product in AVE_ToolBox AVM_Toolbox; do
+            check="$RUNNER_TEMP/check-$product"
+            mkdir -p "$check/data"
+            dpkg-deb --extract "dist/$product-$RELEASE_TAG-linux.deb" "$check/image"
+            launcher=$(find "$check/image" -type f -path "*/bin/$product" -print -quit)
+            test -n "$launcher"
+            set +e
+            JAVA_TOOL_OPTIONS="-Dave.data=$check/data" timeout --signal=TERM 20s \
+              xvfb-run -a "$launcher" > "dist/$product-launch.log" 2>&1
+            status=$?
+            set -e
+            cat "dist/$product-launch.log"
+            test "$status" -eq 124
+            ! grep -E 'Exception in thread|Could not find or load main class|NoClassDefFoundError|UnsatisfiedLinkError' "dist/$product-launch.log"
+          done
       - name: Attach packages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ inputs.tag }}
         run: gh release upload "$RELEASE_TAG" dist/*.deb dist/SHA256-linux.txt --repo "$GITHUB_REPOSITORY" --clobber
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-launch-verification
+          path: dist/*-launch.log
