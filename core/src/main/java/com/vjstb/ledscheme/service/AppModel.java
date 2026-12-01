@@ -10397,7 +10397,13 @@ public class AppModel {
             return rows;
         }
         for (Screen scr : scene.getScreens()) {
-            List<SignalChain> touching = signalChainsTouchingScreen(scr);
+            // The legend is rebuilt during every canvas repaint. Reuse one cabinet index
+            // while checking all chains of this screen instead of scanning its cabinets
+            // again for every chain link.
+            List<SignalChain> touching;
+            try (ChainLinks.Scope ignored = ChainLinks.scope(scr)) {
+                touching = signalChainsTouchingScreen(scr);
+            }
             if (touching.isEmpty()) {
                 continue;
             }

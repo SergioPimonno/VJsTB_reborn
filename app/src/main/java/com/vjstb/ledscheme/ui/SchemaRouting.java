@@ -76,6 +76,10 @@ final class SchemaRouting {
      *  связи внутри своей пары (порядок не важен — важно, что каждая получает свой
      *  сдвиг) + их общее число в паре. */
     int[] edgeSlot(SchemaEdge edge) {
+        int[] painted = panel.edgeSlotForPaint(edge);
+        if (painted != null) {
+            return painted;
+        }
         String key = pairKey(edge.getFromNodeId(), edge.getToNodeId());
         int idx = 0, total = 0;
         for (SchemaEdge e : panel.edges()) {

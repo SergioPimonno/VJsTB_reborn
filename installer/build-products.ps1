@@ -1,6 +1,6 @@
 # Build two products from one verified JAR. Use a new output directory to preserve existing builds.
 param(
-  [string]$Version = "3.0",
+  [string]$Version = "3.0.1",
   [string]$OutputRoot = "",
   [string]$Compiler = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
   [string]$FfmpegSha256 = "",

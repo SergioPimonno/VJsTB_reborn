@@ -6,7 +6,7 @@
 ; базовый комплект обязателен, остальное — компоненты; портативный режим — задачей (portable.flag, данные в папке data).
 
 #ifndef AppVersion
-  #define AppVersion "3.0"
+  #define AppVersion "3.0.1"
 #endif
 #ifndef AppImageDir
   #define AppImageDir "..\dist\AVE_ToolBox"

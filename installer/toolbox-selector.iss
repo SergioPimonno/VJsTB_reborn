@@ -3,7 +3,7 @@
   #error PackagesDir is required
 #endif
 #ifndef AppVersion
-  #define AppVersion "3.0"
+  #define AppVersion "3.0.1"
 #endif
 #ifndef ChildSuffix
   #define ChildSuffix ""

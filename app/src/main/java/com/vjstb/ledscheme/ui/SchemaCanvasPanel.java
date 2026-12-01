@@ -348,6 +348,16 @@ public class SchemaCanvasPanel extends JPanel {
      *  пересчитывается заново в каждом paintComponent. */
     final java.util.Map<SchemaNode, java.awt.Rectangle> loadBadgeRects = new java.util.HashMap<>();
 
+    /** One filtered view per paint: routing, port layout and labels must not repeatedly
+     * migrate and scan the entire scene for every node and edge. */
+    private List<SchemaNode> paintingNodes;
+    private List<SchemaEdge> paintingEdges;
+    private Map<String, SchemaNode> paintingNodeById;
+    private Map<SchemaEdge, int[]> paintingEdgeSlots;
+    /** Routes from the last paint also serve hover hit testing until the next repaint.
+     * Dragging and model changes request repaint, which invalidates this snapshot. */
+    private Map<SchemaEdge, List<double[]>> paintedRoutes;
+
     /** Одна "шина" (пучок 2+ связей в одно гнездо, см. {@link #drawEdgeBundleMarkers})
      *  на ПОСЛЕДНЕЙ отрисовке — чип у точки РЕАЛЬНОГО расхождения маршрутов (см.
      *  {@link com.vjstb.ledscheme.service.schemalayout.EdgeBundles#divergencePoint}),
@@ -685,11 +695,11 @@ public class SchemaCanvasPanel extends JPanel {
     }
 
     List<SchemaNode> nodes() {
-        return model.schemaNodesForCurrentScene(mode);
+        return paintingNodes != null ? paintingNodes : model.schemaNodesForCurrentScene(mode);
     }
 
     List<SchemaEdge> edges() {
-        return model.schemaEdgesForCurrentScene(mode);
+        return paintingEdges != null ? paintingEdges : model.schemaEdgesForCurrentScene(mode);
     }
 
     /** Завершает протяжку прямоугольника-«резинки» (см. {@link #rubberBandStart}) —
@@ -751,6 +761,9 @@ public class SchemaCanvasPanel extends JPanel {
     }
 
     SchemaNode nodeById(String id) {
+        if (paintingNodeById != null) {
+            return paintingNodeById.get(id);
+        }
         for (SchemaNode n : nodes()) {
             if (n.getId().equals(id)) {
                 return n;
@@ -769,7 +782,14 @@ public class SchemaCanvasPanel extends JPanel {
     }
 
     List<double[]> routePoints(SchemaEdge edge) {
+        if (!exporting && paintedRoutes != null && paintedRoutes.containsKey(edge)) {
+            return paintedRoutes.get(edge);
+        }
         return routing.routePoints(edge);
+    }
+
+    int[] edgeSlotForPaint(SchemaEdge edge) {
+        return paintingEdgeSlots == null ? null : paintingEdgeSlots.get(edge);
     }
 
     static Map<SchemaEdge, List<double[]>> computeWireHops(
@@ -1858,6 +1878,7 @@ public class SchemaCanvasPanel extends JPanel {
     }
 
     @Override public void repaint(long tm, int x, int y, int width, int height) {
+        paintedRoutes = null;
         if (agentVisuals != null) agentVisuals.invalidate();
         super.repaint(tm, x, y, width, height);
     }
@@ -2009,6 +2030,38 @@ public class SchemaCanvasPanel extends JPanel {
     }
 
     void paint(Graphics2D g2, int width, int height, boolean renderScreenWiring) {
+        paintedRoutes = null;
+        layoutCache.clear();
+        paintingNodes = model.schemaNodesForCurrentScene(mode);
+        paintingEdges = model.schemaEdgesForCurrentScene(mode);
+        paintingNodeById = new java.util.HashMap<>();
+        for (SchemaNode node : paintingNodes) {
+            paintingNodeById.put(node.getId(), node);
+        }
+        paintingEdgeSlots = new IdentityHashMap<>();
+        Map<String, Integer> pairCounts = new java.util.HashMap<>();
+        for (SchemaEdge edge : paintingEdges) {
+            String pair = SchemaRouting.pairKey(edge.getFromNodeId(), edge.getToNodeId());
+            int ordinal = pairCounts.merge(pair, 1, Integer::sum) - 1;
+            paintingEdgeSlots.put(edge, new int[]{ordinal, 0});
+        }
+        for (SchemaEdge edge : paintingEdges) {
+            paintingEdgeSlots.get(edge)[1] = pairCounts.get(SchemaRouting.pairKey(edge.getFromNodeId(), edge.getToNodeId()));
+        }
+        try {
+            paintCurrent(g2, width, height, renderScreenWiring);
+        } finally {
+            paintingNodes = null;
+            paintingEdges = null;
+            paintingNodeById = null;
+            paintingEdgeSlots = null;
+            if (exporting) {
+                paintedRoutes = null;
+            }
+        }
+    }
+
+    private void paintCurrent(Graphics2D g2, int width, int height, boolean renderScreenWiring) {
         // При экспорте оформление выбирается в «Параметрах экспорта» (по умолчанию — то же, что в
         // Персонализации), на экране — всегда из Персонализации.
         style = SchemaStyle.forPreset(activePreset());
@@ -2043,8 +2096,9 @@ public class SchemaCanvasPanel extends JPanel {
         // пересечений («мостики», см. ниже) нужна одна и та же ломаная.
         Map<SchemaEdge, List<double[]>> routeCache = new IdentityHashMap<>();
         for (SchemaEdge edge : es) {
-            routeCache.put(edge, routePoints(edge));
+            routeCache.put(edge, routing.routePoints(edge));
         }
+        paintedRoutes = routeCache;
         WireHopStyle hopStyle = settings.activeProfile().getSchemaWireHopStyle();
         Map<SchemaEdge, List<double[]>> hopMap = hopStyle != WireHopStyle.NONE
                 ? computeWireHops(es, routeCache) : null;
@@ -2183,9 +2237,12 @@ public class SchemaCanvasPanel extends JPanel {
             }
         }
 
-        layoutCache.clear();
         loadBadgeRects.clear();
         bundleChipHits.clear();
+        Scene loadScene = model.getCurrentScene();
+        com.vjstb.ledscheme.service.SchemaLoadCalc.Evaluator loadEvaluator =
+                mode == SchemaMode.POWER && loadScene != null && settings.activeProfile().isLoadTrackingEnabled()
+                        ? new com.vjstb.ledscheme.service.SchemaLoadCalc.Evaluator(loadScene, model) : null;
         for (SchemaNode n : ns) {
             Font titleFont = nodeTitleFont(n);
             Font metaFont = nodeMetaFont(n);
@@ -2205,12 +2262,8 @@ public class SchemaCanvasPanel extends JPanel {
             // SchemaLoadCalc). Отдельный контур поверх обычной рамки + значок в углу —
             // не заменяет обычное выделение, а накладывается на него.
             com.vjstb.ledscheme.service.SchemaLoadCalc.NodeLoad nodeLoad = null;
-            if (mode == SchemaMode.POWER && n.getType() != SchemaNodeType.SCREEN
-                    && settings.activeProfile().isLoadTrackingEnabled()) {
-                Scene loadScene = model.getCurrentScene();
-                if (loadScene != null) {
-                    nodeLoad = com.vjstb.ledscheme.service.SchemaLoadCalc.evaluate(n, loadScene, model);
-                }
+            if (loadEvaluator != null && n.getType() != SchemaNodeType.SCREEN) {
+                nodeLoad = loadEvaluator.evaluate(n);
             }
             boolean overloaded = nodeLoad != null && nodeLoad.overloaded();
             if (overloaded) {

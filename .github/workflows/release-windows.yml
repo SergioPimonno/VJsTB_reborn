@@ -10,7 +10,7 @@ on:
       tag:
         description: 'Тег релиза, к которому прикладывать установщик (например v3.0)'
         required: true
-        default: 'v3.0'
+        default: 'v3.0.1'
 
 permissions:
   contents: write

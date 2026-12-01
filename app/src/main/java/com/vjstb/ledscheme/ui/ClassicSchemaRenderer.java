@@ -573,6 +573,11 @@ final class ClassicSchemaRenderer {
 
         boolean verticalConnectors = panel.settings.activeProfile().isConnectorsVertical(panel.mode);
         panel.loadBadgeRects.clear();
+        Scene loadScene = panel.model.getCurrentScene();
+        com.vjstb.ledscheme.service.SchemaLoadCalc.Evaluator loadEvaluator =
+                panel.mode == SchemaMode.POWER && loadScene != null
+                        && panel.settings.activeProfile().isLoadTrackingEnabled()
+                        ? new com.vjstb.ledscheme.service.SchemaLoadCalc.Evaluator(loadScene, panel.model) : null;
         for (SchemaNode n : ns) {
             Font titleFont = panel.nodeTitleFont(n);
             Font metaFont = panel.nodeMetaFont(n);
@@ -588,12 +593,8 @@ final class ClassicSchemaRenderer {
             panel.drawPositionLock(g2, n, nw);
 
             com.vjstb.ledscheme.service.SchemaLoadCalc.NodeLoad nodeLoad = null;
-            if (panel.mode == SchemaMode.POWER && n.getType() != SchemaNodeType.SCREEN
-                    && panel.settings.activeProfile().isLoadTrackingEnabled()) {
-                Scene loadScene = panel.model.getCurrentScene();
-                if (loadScene != null) {
-                    nodeLoad = com.vjstb.ledscheme.service.SchemaLoadCalc.evaluate(n, loadScene, panel.model);
-                }
+            if (loadEvaluator != null && n.getType() != SchemaNodeType.SCREEN) {
+                nodeLoad = loadEvaluator.evaluate(n);
             }
             boolean overloaded = nodeLoad != null && nodeLoad.overloaded();
             if (overloaded) {
