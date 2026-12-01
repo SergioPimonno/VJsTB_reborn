@@ -3,13 +3,18 @@
 # Keep both verified engineer apps in one image, so their update cannot select AVM or the wrong CPU.
 set -euo pipefail
 tag=${1:?release tag required}
+packages=${2:-}
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
 root=$(pwd)
 out="$root/dist/macos-legacy"
 test ! -e "$out"
 mkdir -p "$out/input" "$out/content"
 for arch in arm64 x64; do
-  gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "AVE_ToolBox-$tag-mac-$arch.dmg" --pattern "SHA256-mac-$arch.txt" --dir "$out/input"
+  if [[ -n "$packages" ]]; then
+    cp "$packages/AVE_ToolBox-$tag-mac-$arch.dmg" "$packages/SHA256-mac-$arch.txt" "$out/input/"
+  else
+    gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "AVE_ToolBox-$tag-mac-$arch.dmg" --pattern "SHA256-mac-$arch.txt" --dir "$out/input"
+  fi
   (cd "$out/input" && grep "  AVE_ToolBox-$tag-mac-$arch.dmg$" "SHA256-mac-$arch.txt" | shasum -a 256 --check)
   mount="$out/mount-$arch"
   hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$out/input/AVE_ToolBox-$tag-mac-$arch.dmg"
@@ -32,4 +37,6 @@ TEXT
 hdiutil create -volname "AVE Toolbox ${tag#v}" -srcfolder "$out/content" -ov -format UDZO "$out/LED-Scheme-Designer-$tag-mac.dmg"
 hdiutil verify "$out/LED-Scheme-Designer-$tag-mac.dmg"
 (cd "$out" && shasum -a 256 *.dmg > SHA256-mac-legacy.txt)
-gh release upload "$tag" "$out/LED-Scheme-Designer-$tag-mac.dmg" "$out/SHA256-mac-legacy.txt" --repo "$GITHUB_REPOSITORY" --clobber
+if [[ -z "$packages" ]]; then
+  gh release upload "$tag" "$out/LED-Scheme-Designer-$tag-mac.dmg" "$out/SHA256-mac-legacy.txt" --repo "$GITHUB_REPOSITORY" --clobber
+fi

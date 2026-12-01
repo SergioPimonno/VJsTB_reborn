@@ -52,14 +52,14 @@ public final class StageVizOps {
                         String id=ApiJson.requireText(row,"screenId");if(!seen.add(id))throw ApiException.badRequest("Повтор screenId");target(m,s,id);var old=l.placementFor(id);var next=old==null?new StageVizPlacement(id,0,0,0,0):old.copy();
                         next.setXMm(number(row,"xMm",next.getXMm(),-1e9,1e9));next.setYMm(number(row,"yMm",next.getYMm(),-1e9,1e9));next.setZMm(number(row,"zMm",next.getZMm(),-1e9,1e9));next.setYawDeg(StageVizMath.normalizeDeg(number(row,"yawDeg",next.getYawDeg(),-1e9,1e9)));if(row.has("visible"))next.setVisible(row.path("visible").asBoolean());edits.add(next);
                     }
-                    for(var next:edits){var old=l.placementFor(next.getScreenId());if(old==null)l.getPlacements().add(next);else {old.setXMm(next.getXMm());old.setYMm(next.getYMm());old.setZMm(next.getZMm());old.setYawDeg(next.getYawDeg());old.setVisible(next.isVisible());}}
+                    m.moveSceneScreens(l, edits.stream().collect(java.util.stream.Collectors.toMap(StageVizPlacement::getScreenId, e -> e)));
                     return info(m,s,l);
                 });
         write(r,"stage3d.arrangeRow","Расставить цели 3D в ряд","screenIds в нужном порядке, без списка — все размещения. Симметричный ряд по X с gapMm (по умолчанию 1000); "
                 + "Y/Z/yaw сбрасываются в 0, видимость сохраняется. Ширина по видимым кабинетам, один Ctrl+Z.",params().array("screenIds","Порядок целей",false,ScreenEngineeringOps.stringItem()).number("gapMm","Зазор 0..1000000 мм",false),(c,p)-> {
             var m=c.model();var s=m.getCurrentScene();var l=layout(m,p);var ids=p.has("screenIds")?ScreenEngineeringOps.ids(p.path("screenIds")):l.getPlacements().stream().map(StageVizPlacement::getScreenId).toList();var placements=new ArrayList<StageVizPlacement>();var widths=new ArrayList<Double>();
-            for(String id:ids){var screen=target(m,s,id);var placement=l.placementFor(id);if(placement==null)throw ApiException.notFound("Цель ещё не размещена: stage3d.sync");placements.add(placement);widths.add(geometry(m,screen).widthMm());}
-            StageVizMath.arrangeRow(placements,widths,number(p,"gapMm",1000,0,1e6));return info(m,s,l);
+            for(String id:ids){var screen=target(m,s,id);var placement=l.placementFor(id);if(placement==null)throw ApiException.notFound("Цель ещё не размещена: stage3d.sync");placements.add(placement.copy());widths.add(geometry(m,screen).widthMm());}
+            StageVizMath.arrangeRow(placements,widths,number(p,"gapMm",1000,0,1e6));m.moveSceneScreens(l, placements.stream().collect(java.util.stream.Collectors.toMap(StageVizPlacement::getScreenId, e -> e)));return info(m,s,l);
         });
         write(r,"stage3d.camera.create","Сохранить камеру 3D","Новый ракурс с независимым id; координаты мм, yaw вокруг Y, pitch положительный вверх. "
                 + "По умолчанию позиция 0/1700/15000, углы 0, FOV 60. Не активирует камеру окна; один Ctrl+Z.",cameraFields(params().string("name","Имя ракурса",true)),(c,p)-> {

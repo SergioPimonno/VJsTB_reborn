@@ -6,6 +6,10 @@ on:
         description: Existing release tag
         required: true
         default: v3.0.1
+      publish:
+        description: Publish to release (false builds the selected workflow branch as artifacts)
+        type: boolean
+        default: true
 permissions:
   contents: write
 jobs:
@@ -14,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ inputs.publish && inputs.tag || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -81,10 +85,18 @@ jobs:
             ! grep -E 'Exception in thread|Could not find or load main class|NoClassDefFoundError|UnsatisfiedLinkError|FATAL ERROR|Nativewindow X11 IOError' "dist/$product-launch.log"
           done
       - name: Attach packages
+        if: inputs.publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ inputs.tag }}
         run: gh release upload "$RELEASE_TAG" dist/*.deb dist/SHA256-linux.txt --repo "$GITHUB_REPOSITORY" --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages
+          path: |
+            dist/*.deb
+            dist/SHA256-linux.txt
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

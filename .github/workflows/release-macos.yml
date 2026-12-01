@@ -6,6 +6,10 @@ on:
         description: Existing release tag
         required: true
         default: v3.0.1
+      publish:
+        description: Publish to release (false builds the selected workflow branch as artifacts)
+        type: boolean
+        default: true
       architecture:
         description: Architectures to rebuild
         type: choice
@@ -28,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ inputs.publish && inputs.tag || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -51,11 +55,17 @@ jobs:
           RELEASE_ARCH: ${{ matrix.arch }}
         run: bash installer/build-macos.sh "$RELEASE_TAG" "$RELEASE_ARCH"
       - name: Attach packages
+        if: inputs.publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ inputs.tag }}
           RELEASE_ARCH: ${{ matrix.arch }}
         run: gh release upload "$RELEASE_TAG" dist/macos-"$RELEASE_ARCH"/installers/* --repo "$GITHUB_REPOSITORY" --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}-packages
+          path: dist/macos-${{ matrix.arch }}/installers/*
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -66,13 +76,33 @@ jobs:
             dist/macos-*/installers/SHA256-*.txt
   legacy-updater:
     needs: macos
+    if: inputs.publish || inputs.architecture == 'all'
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ inputs.publish && inputs.tag || github.sha }}
+      - uses: actions/download-artifact@v4
+        if: ${{ !inputs.publish }}
+        with:
+          pattern: macos-*-packages
+          merge-multiple: true
+          path: ${{ runner.temp }}/mac-packages
       - name: Package both engineer architectures for older updaters
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ inputs.tag }}
-        run: bash installer/build-macos-legacy.sh "$RELEASE_TAG"
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          if [[ "$PUBLISH" == true ]]; then
+            bash installer/build-macos-legacy.sh "$RELEASE_TAG"
+          else
+            bash installer/build-macos-legacy.sh "$RELEASE_TAG" "$RUNNER_TEMP/mac-packages"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-legacy-packages
+          path: |
+            dist/macos-legacy/*.dmg
+            dist/macos-legacy/SHA256-mac-legacy.txt
+          if-no-files-found: error

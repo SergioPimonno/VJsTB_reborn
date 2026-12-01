@@ -88,6 +88,8 @@ public class Scene {
     /** Раскладки 3D-сцены (этап «3D-сцена», см. {@link StageVizLayout}) — у каждой сцены свой список. Старые
      *  проекты без поля десериализуются с пустым списком. */
     private List<StageVizLayout> stageVizLayouts = new ArrayList<>();
+    /** One selected spatial variant for Setup, preview and engineering adapters. Null denotes a legacy project. */
+    private String activeStageVizLayoutId;
     /** Проекционные плоскости сцены (v3.0, см. {@link ProjectionSurface}). Старые проекты без поля — пустой список;
      *  старые версии приложения поле пропускают. */
     private List<ProjectionSurface> projectionSurfaces = new ArrayList<>();
@@ -519,6 +521,9 @@ public class Scene {
     public List<StageVizLayout> getStageVizLayouts() {
         return stageVizLayouts;
     }
+
+    public String getActiveStageVizLayoutId() { return activeStageVizLayoutId; }
+    public void setActiveStageVizLayoutId(String id) { activeStageVizLayoutId = id; }
 
     public void setStageVizLayouts(List<StageVizLayout> stageVizLayouts) {
         this.stageVizLayouts = stageVizLayouts != null ? stageVizLayouts : new ArrayList<>();

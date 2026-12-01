@@ -9,6 +9,9 @@ public final class PrerigLayouts {
     private PrerigLayouts() { }
     public static StageVizPlacement placement(Screen screen, CabinetType type, Workspace workspace) {
         var geometry=StageVizCabinetLayout.of(screen,type,workspace);
+        return placement(screen, type, geometry);
+    }
+    public static StageVizPlacement placement(Screen screen, CabinetType type, StageVizCabinetLayout.Layout geometry) {
         double center=-geometry.maskRectMm()[0]+geometry.widthMm()/2;
         double a=Math.toRadians(screen.getStructurePoseYawDeg());
         double bottom=screen.getRows()*type.getHeightMm()+geometry.maskRectMm()[1]-geometry.heightMm();
@@ -21,14 +24,32 @@ public final class PrerigLayouts {
                 screen.getStructureScreenElevationMm()+bottom,screen.getStructurePoseZMm()-Math.sin(a)*center,
                 screen.getStructurePoseYawDeg());
     }
+    /** Inverse of placement(), including hidden top/left cabinets and floor coordinates. */
+    public static void projectPlacement(Screen screen, StageVizPlacement target, CabinetType type, Workspace workspace) {
+        var geometry = StageVizCabinetLayout.of(screen, type, workspace);
+        double center = -geometry.maskRectMm()[0] + geometry.widthMm()/2;
+        double a = Math.toRadians(target.getYawDeg());
+        boolean floor = screen.getMountType() == ScreenMountType.FLOOR;
+        double bottom = floor ? 0 : screen.getRows()*type.getHeightMm()+geometry.maskRectMm()[1]-geometry.heightMm();
+        double floorZ = floor ? -geometry.maskRectMm()[1] : 0;
+        screen.setStructurePoseXMm(target.getXMm()-Math.cos(a)*center-Math.sin(a)*floorZ);
+        screen.setStructurePoseZMm(target.getZMm()+Math.sin(a)*center-Math.cos(a)*floorZ);
+        screen.setStructurePoseYawDeg(target.getYawDeg());
+        screen.setStructureScreenElevationMm(target.getYMm()-bottom);
+    }
+    private static List<StageVizLayout> editableLayouts(Scene scene) {
+        var active = SceneSpace.active(scene);
+        return active == null ? scene.getStageVizLayouts() : List.of(active);
+    }
     public static void apply(Scene scene,List<Screen> screens,java.util.function.Function<Screen,CabinetType> types,Workspace workspace) {
         for(Screen screen:screens) {
             CabinetType type=types.apply(screen);if(type==null)continue;
             screen.setPrerigPlaced(true);
-            for(StageVizLayout layout:scene.getStageVizLayouts()) {
+            for(StageVizLayout layout:editableLayouts(scene)) {
                 StageVizPlacement next=placement(screen,type,workspace),old=layout.placementFor(screen.getId());
                 if(old==null)layout.getPlacements().add(next);
                 else {old.setXMm(next.getXMm());old.setYMm(next.getYMm());old.setZMm(next.getZMm());old.setYawDeg(next.getYawDeg());}
+                SceneSpace.captureAttachments(layout, List.of(screen));
             }
         }
     }
@@ -38,7 +59,7 @@ public final class PrerigLayouts {
         CabinetType referenceType=types.apply(reference);if(referenceType==null)return;
         StageVizPlacement localReference=placement(reference,referenceType,workspace);
         for(Screen screen:screens)screen.setPrerigPlaced(true);
-        for(StageVizLayout layout:scene.getStageVizLayouts()){
+        for(StageVizLayout layout:editableLayouts(scene)){
             StageVizPlacement anchor=layout.placementFor(reference.getId());
             if(anchor==null)anchor=localReference;
             double yaw=anchor.getYawDeg()-localReference.getYawDeg(),a=Math.toRadians(yaw);
@@ -54,7 +75,10 @@ public final class PrerigLayouts {
                 target.setZMm(offsetZ-Math.sin(a)*local.getXMm()+Math.cos(a)*local.getZMm());
                 target.setYMm(offsetY+local.getYMm());target.setYawDeg(local.getYawDeg()+yaw);
             }
+            SceneSpace.captureAttachments(layout, screens);
         }
+        var active = SceneSpace.active(scene);
+        if (active != null) SceneSpace.projectToScreens(scene, active, types, workspace);
     }
 
 }

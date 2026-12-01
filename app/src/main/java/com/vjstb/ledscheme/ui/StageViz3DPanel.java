@@ -351,6 +351,11 @@ public class StageViz3DPanel extends JPanel {
         });
         rotateCommit.setRepeats(false);
         if (detached) return; // No GLJPanel, input listeners, timer starts or native window for API export.
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && !isShowing()) {
+                ticker.stop(); keys.clear(); flyTo = null;
+            }
+        });
         if (GraphicsEnvironment.isHeadless()) {
             add(unavailableLabel(null), BorderLayout.CENTER);
             return;
@@ -396,7 +401,8 @@ public class StageViz3DPanel extends JPanel {
      * вызывающий обязан позвать {@link #invalidateTextures()}.
      */
     public void reload() {
-        List<Item> fresh = new ArrayList<>(host.items() != null ? host.items() : List.of());
+        List<Item> supplied = host.items();
+        List<Item> fresh = new ArrayList<>(supplied != null ? supplied : List.of());
         StageVizLayout l = host.layout();
         items = fresh;
         layout = l != null ? l : new StageVizLayout();
@@ -425,6 +431,19 @@ public class StageViz3DPanel extends JPanel {
     public void invalidateTextures() {
         invalidateAll = true;
         repaintGl();
+    }
+
+    /** Copies of the current gesture, committed by the host through the shared model command. */
+    public Map<String, com.vjstb.ledscheme.model.StageVizPlacement> placementEdits() {
+        Map<String, com.vjstb.ledscheme.model.StageVizPlacement> result = new java.util.LinkedHashMap<>();
+        for (Item item : items) if (!item.ghost) result.put(item.screenId, item.placement.copy());
+        return result;
+    }
+
+    /** Movement alone does not invalidate cabinet/mask images. */
+    public void invalidateTextures(Set<String> ids) {
+        staleScreens.addAll(ids);
+        if (!ids.isEmpty()) repaintGl();
     }
 
     /** Выбор снаружи (из списка этапа); {@link Host#onSelected} при этом не вызывается. */

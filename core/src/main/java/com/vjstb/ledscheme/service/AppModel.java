@@ -472,6 +472,7 @@ public class AppModel {
     }
 
     private void libraryChanged() {
+        sceneGeometryCache.clear();
         libraryDirty = true;
         changed();
     }
@@ -480,6 +481,8 @@ public class AppModel {
         if (batchDepth > 0) {
             return; // внутри runBatch: одно сохранение и одно оповещение — на выходе из пакета
         }
+        var space = SceneSpace.active(currentScene);
+        if (space != null) SceneSpace.captureAttachments(space, currentScene.getScreens());
         persist();
         fireChanged();
     }
@@ -593,6 +596,95 @@ public class AppModel {
         return currentScene != null ? currentScene.getStageVizLayouts() : List.of();
     }
 
+    /** Upgrade only on entering an editor. Read-only API/export never migrates or saves a project. */
+    public com.vjstb.ledscheme.model.StageVizLayout ensureSceneSpace() {
+        String oldId = currentScene == null ? null : currentScene.getActiveStageVizLayoutId();
+        var before = SceneSpace.active(currentScene);
+        int count = before == null ? 0 : before.getPlacements().size();
+        var layout = SceneSpace.ensure(currentScene, this::typeOf, workspace);
+        if (layout != null && (!java.util.Objects.equals(oldId, layout.getId()) || count != layout.getPlacements().size()))
+            controlRoomLayoutEdited();
+        return layout;
+    }
+
+    public com.vjstb.ledscheme.model.StageVizLayout activeStageVizLayout() { return SceneSpace.active(currentScene); }
+
+    private final com.vjstb.ledscheme.service.stageviz.SceneGeometryCache sceneGeometryCache =
+            new com.vjstb.ledscheme.service.stageviz.SceneGeometryCache();
+
+    public com.vjstb.ledscheme.service.stageviz.StageVizCabinetLayout.Layout sceneGeometry(Screen screen) {
+        return sceneGeometryCache.get(screen, typeOf(screen), workspace);
+    }
+
+    /** Selection is shared by the two views and survives reopening the project. */
+    public void selectStageVizLayout(com.vjstb.ledscheme.model.StageVizLayout layout) {
+        if (currentScene == null || layout == null || !stageVizLayouts().contains(layout)) return;
+        ensureSceneSpace();
+        if (layout == activeStageVizLayout()) return;
+        currentScene.setActiveStageVizLayoutId(layout.getId());
+        // A newly created variant initially uses the current assembly, including its connections.
+        for (Screen s : currentScene.getScreens()) if (typeOf(s) != null && layout.placementFor(s.getId()) == null)
+            layout.getPlacements().add(PrerigLayouts.placement(s, typeOf(s), workspace));
+        if (layout.getAttachments().isEmpty()) SceneSpace.captureAttachments(layout, currentScene.getScreens());
+        SceneSpace.projectToScreens(currentScene, layout, this::typeOf, workspace);
+        changed();
+    }
+
+    /** Both editors commit through this command; renderers only mutate gesture-local placements. */
+    public void moveSceneScreens(com.vjstb.ledscheme.model.StageVizLayout layout,
+            java.util.Map<String, com.vjstb.ledscheme.model.StageVizPlacement> edits) {
+        if (layout == null || currentScene == null || !stageVizLayouts().contains(layout)) return;
+        if (edits.entrySet().stream().noneMatch(e -> placementDiffers(layout.placementFor(e.getKey()), e.getValue()))) return;
+        runScreenAssemblyEdit(UiText.get("prerig", "layout.undo"), () -> {
+            applyScenePlacements(layout, edits);
+            return null;
+        });
+    }
+
+    /** A gesture/spinner group already called stageVizBeforeEdit: do not add another undo entry. */
+    public void stageVizPlacementsEdited(com.vjstb.ledscheme.model.StageVizLayout layout,
+            java.util.Map<String, com.vjstb.ledscheme.model.StageVizPlacement> edits) {
+        if (layout == null || currentScene == null || !stageVizLayouts().contains(layout)) return;
+        applyScenePlacements(layout, edits);
+        changed();
+    }
+
+    private static boolean placementDiffers(com.vjstb.ledscheme.model.StageVizPlacement old,
+            com.vjstb.ledscheme.model.StageVizPlacement next) {
+        return !SceneSpace.samePose(old, next) || old.isVisible() != next.isVisible();
+    }
+
+    private void applyScenePlacements(com.vjstb.ledscheme.model.StageVizLayout layout,
+            java.util.Map<String, com.vjstb.ledscheme.model.StageVizPlacement> edits) {
+        // Validate the entire batch before modifying its first target.
+        for (var entry : edits.entrySet()) {
+            var p = entry.getValue();
+            if (p == null || !entry.getKey().equals(p.getScreenId()) || screenOrSurfaceById(currentScene, entry.getKey()) == null
+                    || !Double.isFinite(p.getXMm()) || !Double.isFinite(p.getYMm()) || !Double.isFinite(p.getZMm()) || !Double.isFinite(p.getYawDeg()))
+                throw new IllegalArgumentException("Invalid scene placement: " + entry.getKey());
+        }
+        java.util.Set<Screen> moved = new java.util.LinkedHashSet<>();
+        for (var entry : edits.entrySet()) {
+            var next = entry.getValue(); var old = layout.placementFor(entry.getKey());
+            if (!placementDiffers(old, next)) continue;
+            Screen screen = screenById(currentScene, entry.getKey());
+            if (layout == activeStageVizLayout() && screen != null && typeOf(screen) != null && !SceneSpace.samePose(old, next)) {
+                PrerigLayouts.projectPlacement(screen, next, typeOf(screen), workspace);
+                screen.setPrerigPlaced(true);
+                moved.add(screen);
+            }
+            if (old == null) layout.getPlacements().add(next.copy());
+            else { SceneSpace.copyPose(next, old); old.setVisible(next.isVisible()); }
+        }
+        var ids = moved.stream().map(Screen::getId).collect(java.util.stream.Collectors.toSet());
+        for (Screen screen : moved) if (!ids.contains(screen.getStructureAttachRefId())) screen.setStructureAttachRefId(null);
+        var visited = new java.util.HashSet<String>();
+        for (Screen screen : moved) if (!ids.contains(screen.getStructureAttachRefId())) propagateAttachments(screen, visited);
+        java.util.Set<Screen> affected = new java.util.LinkedHashSet<>(moved);
+        for (Screen screen : moved) affected.addAll(attachmentFamily(screen));
+        if (!affected.isEmpty()) PrerigLayouts.apply(currentScene, new ArrayList<>(affected), this::typeOf, workspace);
+    }
+
     public com.vjstb.ledscheme.model.StageVizLayout addStageVizLayout(String name) {
         requireSceneForLayouts();
         com.vjstb.ledscheme.model.StageVizLayout l =
@@ -621,6 +713,14 @@ public class AppModel {
     public void deleteStageVizLayout(com.vjstb.ledscheme.model.StageVizLayout layout) {
         requireSceneForLayouts();
         com.vjstb.ledscheme.service.stageviz.StageVizLayouts.delete(currentScene, layout);
+        if (java.util.Objects.equals(currentScene.getActiveStageVizLayoutId(), layout.getId())) {
+            currentScene.setActiveStageVizLayoutId(null);
+            if (!stageVizLayouts().isEmpty()) {
+                var next = stageVizLayouts().getFirst();
+                currentScene.setActiveStageVizLayoutId(next.getId());
+                SceneSpace.projectToScreens(currentScene, next, this::typeOf, workspace);
+            }
+        }
         changed();
     }
 
@@ -1135,6 +1235,8 @@ public class AppModel {
         }
         SchemaSheetMigration.ensure(s);
         currentScene = s;
+        var activeSpace = SceneSpace.active(s);
+        if (activeSpace != null) SceneSpace.projectToScreens(s, activeSpace, this::typeOf, workspace);
         currentScreen = null;
         undoStack.clear();
         fireChanged();
@@ -2987,6 +3089,7 @@ public class AppModel {
     }
 
     public void movePrerigScreens(java.util.Map<String,com.vjstb.ledscheme.model.StageVizPlacement> placements) {
+        if (activeStageVizLayout() != null) { moveSceneScreens(activeStageVizLayout(), placements); return; }
         var moved=currentScene.getScreens().stream().filter(screen->{
             var target=placements.get(screen.getId());if(target==null||typeOf(screen)==null)return false;
             var current=PrerigLayouts.placement(screen,typeOf(screen),getWorkspace());
@@ -10906,7 +11009,8 @@ public class AppModel {
         }
         undoStack.push(new UndoEntry(screenSnap, pc, sc, cv, sn, se, sh, actionLabel, screens, groups, meta,
                 maskProps, poses, extra, surf, vizPlacements, layersSnap, sgSnap, mapSnap, controllers,
-                captureFullStageVizUndo ? com.vjstb.ledscheme.service.stageviz.StageVizState.capture(currentScene) : null, screenSnapId));
+                captureFullStageVizUndo || currentScene.getActiveStageVizLayoutId() != null
+                        ? com.vjstb.ledscheme.service.stageviz.StageVizState.capture(currentScene) : null, screenSnapId));
         while (undoStack.size() > UNDO_LIMIT) {
             undoStack.removeLast();
         }
