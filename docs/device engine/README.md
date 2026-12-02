@@ -19,6 +19,11 @@
 
 Рабочий цикл: Graphify find → impact → tests_for → адресные тесты → ревью.
 Сверять commitSha с checkout; не выдавать старый граф за текущий.
+Для межрепозиторных связей доступен Graphify workspace
+`249aaba6-5909-48c9-b491-0be91944e40e`: VJsTB_reborn + ledscheme-model +
+ave-toolbox-components. Проверять commit конкретного member; fingerprint workspace
+не является Git HEAD. Локальные непушенные Device Engine коммиты в граф не входят.
+Отдельного Device Engine репозитория нет. Подробности — канонический GRAPHIFY_WORKFLOW.md.
 
 После организации пользователь 02.12.2026 разрешил постепенно выполнять план,
 включая реализацию и отдельные тестовые сборки. Стенда нет: работа по коду и
