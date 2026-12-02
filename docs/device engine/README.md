@@ -1,5 +1,8 @@
 # AVE_TB Device Engine — точка входа
 
+[Краткая HTML-сводка: инструменты и назначение](OVERVIEW.html).
+[Глобальное правило текстов интерфейса](../USER_INTERFACE_TEXT_POLICY.md).
+
 Задачи и приёмка: [AI Agent Efficiency Tracker](http://127.0.0.1:8946/),
 существующий проект **AVE_TB**, поиск **[Device Engine]**.
 Второй проект с тем же репозиторием не регистрируется.

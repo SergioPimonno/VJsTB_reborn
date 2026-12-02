@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVE_TB Device Engine — суть проекта</title>
+<style>
+:root{color-scheme:light;--ink:#17243a;--muted:#52647a;--blue:#2263ce;--line:#dce4ef;--paper:#fff;--bg:#edf2f8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",Arial,sans-serif}
+main{max-width:1120px;margin:36px auto;padding:0 24px}header{padding:32px 36px;background:var(--ink);color:#fff;border-radius:20px}
+.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#b9d1ff;font-weight:650}h1{font-size:36px;line-height:1.15;margin:10px 0 16px;letter-spacing:-.03em}
+.intro{font-size:18px;max-width:870px;margin:0;color:#e3eaf5}h2{font-size:22px;margin:28px 0 14px;letter-spacing:-.02em}
+.engine{display:grid;grid-template-columns:190px 1fr;gap:24px;padding:20px 24px;background:#dfeafa;border:1px solid #c6d9f3;border-radius:14px;margin:18px 0}
+.engine strong{font-size:20px}.engine p{margin:0}.engine small{display:block;color:var(--muted);font-size:13px;margin-top:3px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}article{padding:20px 18px;background:var(--paper);border:1px solid var(--line);border-radius:14px}
+.num{color:var(--blue);font:700 12px/1.4 Consolas,monospace}.tool{font-size:18px;line-height:1.2;margin:8px 0}.purpose{font-size:14px;line-height:1.5;margin:0;color:var(--muted)}
+.purpose b{color:var(--ink);font-weight:600}.workflow{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none;counter-reset:step}
+.workflow li{flex:1;min-width:170px;padding:14px 16px;background:#fff;border:1px solid var(--line);border-radius:12px;font-size:14px;counter-increment:step}
+.workflow li:before{content:counter(step) ". ";font-weight:700;color:var(--blue)}.modules{padding:18px 22px;margin-top:18px;border-left:4px solid var(--blue);background:#fff;border-radius:0 12px 12px 0}.modules p{margin:0}.modules strong{display:block;margin-bottom:4px}
+footer{margin:20px 0 30px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:16px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}h1{font-size:30px}.engine{grid-template-columns:1fr;gap:8px}}
+@media(max-width:520px){main{margin:16px auto;padding:0 14px}header{padding:24px}.grid{grid-template-columns:1fr}h1{font-size:27px}.intro{font-size:16px}footer{display:block}}
+@media print{body{background:#fff;font-size:11pt}main{margin:0;max-width:none;padding:0}header{padding:20px 24px;print-color-adjust:exact;-webkit-print-color-adjust:exact}h1{font-size:26px}.intro{font-size:14px}.grid{grid-template-columns:repeat(4,1fr)}article{padding:12px;break-inside:avoid}.purpose{font-size:11px}.tool{font-size:15px}h2{font-size:18px;margin-top:18px}.engine,.modules{padding:12px 16px}.workflow li{padding:10px;min-width:120px;font-size:11px}footer{margin-bottom:0}@page{size:A4 landscape;margin:12mm}
+</style>
+</head>
+<body><main>
+<header><div class="eyebrow">Что создаём · дополнения к AVE_ToolBox</div><h1>AVE_TB Device Engine</h1>
+<p class="intro">Набор инструментов для работы с оборудованием на площадке: проверить видеосигнал, подготовить тесты, следить за устройствами во время шоу и разобраться в причинах сбоя.</p></header>
+<section class="engine" aria-label="Основа проекта"><div><strong>Device Engine</strong><small>Общий движок</small></div><p>Подключает адаптеры оборудования, собирает состояния и телеметрию, связывает их с устройствами проекта. Все инструменты получают данные из одного места — без нескольких конкурирующих опросов одного прибора.</p></section>
+<h2>Инструменты и зачем они нужны</h2>
+<section class="grid" aria-label="Инструменты проекта">
+<article><span class="num">01 / ПОДКЛЮЧЕНИЕ</span><h3 class="tool">Device Manager</h3><p class="purpose"><b>Связать схему с реальным оборудованием.</b> Подключение устройства, IP, выбор адаптера, доступные функции и состояние связи.</p></article>
+<article><span class="num">02 / СИГНАЛ</span><h3 class="tool">Signal Inspector</h3><p class="purpose"><b>Проверить, проходит ли нужный режим по всему тракту.</b> Разрешение, частота, тайминги, цвет и ограничения входов, выходов и карт.</p></article>
+<article><span class="num">03 / EDID</span><h3 class="tool">EDID Manager</h3><p class="purpose"><b>Подготовить EDID под задачу.</b> Чтение и сравнение BIN/HEX, редактирование таймингов, личные и командные шаблоны с источниками.</p></article>
+<article><span class="num">04 / ТЕСТЫ</span><h3 class="tool">ATPG</h3><p class="purpose"><b>Быстро вывести нужный тестовый паттерн.</b> Цвет, сетка, геометрия, нумерация кабинетов и маски. Локальный вывод, экспорт и NDI.</p></article>
+<article><span class="num">05 / ВИДЕО ПО СЕТИ</span><h3 class="tool">NDI Inspector</h3><p class="purpose"><b>Понять, что происходит с NDI-потоком.</b> Поиск источников, выбранный preview, параметры видео и аудио, статистика и обрывы.</p></article>
+<article><span class="num">06 / ВО ВРЕМЯ ШОУ</span><h3 class="tool">Live System Monitor</h3><p class="purpose"><b>Видеть состояние системы в одном окне.</b> Устройства, сигналы, LED-порты, резервирование и актуальность поступающих данных.</p></article>
+<article><span class="num">07 / РАЗБОР СОБЫТИЙ</span><h3 class="tool">Show Black Box</h3><p class="purpose"><b>Восстановить картину сбоя.</b> Журнал событий и изменений состояний с временем; отчёт для диагностики после шоу.</p></article>
+<article><span class="num">08 / МЕДИАСЕРВЕР</span><h3 class="tool">AVE Server Agent</h3><p class="purpose"><b>Получать показатели самого медиасервера.</b> Отдельный агент собирает данные, которые нельзя получить через готовый интерфейс оборудования.</p></article>
+</section>
+<h2>Как это выглядит в работе</h2>
+<ol class="workflow"><li>Подключить устройства и связать со схемой</li><li>Проверить тракт, EDID и тестовые паттерны</li><li>Наблюдать за системой во время шоу</li><li>При сбое открыть журнал и найти причину</li></ol>
+<section class="modules"><strong>Каждый инструмент — отдельный докачиваемый модуль.</strong><p>Пользователь выбирает только нужное. Неустановленный модуль не добавляет меню, SDK и фоновые процессы. Зависимости и совместимость учитываются при установке; размеры базы и пакетов измеряются отдельно.</p></section>
+<footer><span>AVE_TB_Device_Engine · краткая карта проекта</span><span>02 декабря 2026</span></footer>
+</main></body></html>
