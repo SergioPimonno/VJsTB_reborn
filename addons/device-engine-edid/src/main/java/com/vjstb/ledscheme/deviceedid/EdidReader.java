@@ -6,7 +6,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 
-/** Offline EDID 1.3/1.4 base reader. No device I/O, repair, mode selection or compatibility claims. */
+/** Offline EDID base and bounded extension reader. No device I/O, repair, mode selection or compatibility claims. */
 public final class EdidReader {
     public static final int BLOCK_BYTES = 128;
     public static final int MAX_BYTES = BLOCK_BYTES * 256;
@@ -33,14 +33,16 @@ public final class EdidReader {
         private final List<Issue> issues;
         private final Identity identity;
         private final List<Timing> timings;
+        private final List<EdidExtensions.Extension> extensions;
 
         private Document(byte[] bytes, List<Block> blocks, List<Issue> issues,
-                         Identity identity, List<Timing> timings) {
+                         Identity identity, List<Timing> timings, List<EdidExtensions.Extension> extensions) {
             this.bytes = bytes;
             this.blocks = List.copyOf(blocks);
             this.issues = List.copyOf(issues);
             this.identity = identity;
             this.timings = List.copyOf(timings);
+            this.extensions = List.copyOf(extensions);
         }
         public byte[] bytes() { return bytes.clone(); }
         public String hex() {
@@ -54,6 +56,7 @@ public final class EdidReader {
         public List<Issue> issues() { return issues; }
         public Identity identity() { return identity; }
         public List<Timing> timings() { return timings; }
+        public List<EdidExtensions.Extension> extensions() { return extensions; }
         public int version() { return u(bytes, 18); }
         public int revision() { return u(bytes, 19); }
         public int declaredExtensions() { return u(bytes, 126); }
@@ -73,13 +76,13 @@ public final class EdidReader {
             for (int i = offset; i < offset + BLOCK_BYTES; i++) sum += u(bytes, i);
             int tag = u(bytes, offset), remainder = sum & 255;
             String interpretation = block == 0 ? "base" : switch (tag) {
-                case 0x02 -> "CTA: preserved, not decoded";
-                case 0x70 -> "DisplayID: preserved, not decoded";
+                case 0x02 -> "CTA: bounded partial interpretation; see extension checks";
+                case 0x70 -> "DisplayID: bounded partial interpretation; see extension checks";
                 default -> "unknown extension: preserved, not decoded";
             };
             blocks.add(new Block(block, tag, remainder, interpretation));
             if (remainder != 0) issues.add(new Issue(Severity.ERROR, "checksum", block, offset + 127));
-            if (block != 0) issues.add(new Issue(Severity.LIMITATION, "extension_not_decoded", block, offset));
+            if (block != 0 && tag != 0x02 && tag != 0x70) issues.add(new Issue(Severity.LIMITATION, "extension_not_decoded", block, offset));
         }
         boolean header = Arrays.equals(HEADER, Arrays.copyOf(bytes, HEADER.length));
         if (!header) issues.add(new Issue(Severity.ERROR, "header", 0, 0));
@@ -112,10 +115,16 @@ public final class EdidReader {
             }
             issues.add(new Issue(Severity.LIMITATION, "other_base_fields_not_decoded", 0, 20));
         }
-        return new Document(bytes, blocks, issues, identity, timings);
+        var extensions = EdidExtensions.read(bytes, blocks, issues);
+        for (var extension : extensions) {
+            var old = blocks.get(extension.block());
+            blocks.set(extension.block(), new Block(old.index(), old.tag(), old.checksumRemainder(), extension.type()
+                    + (extension.checksPassed() ? ": partial interpretation; see limits" : ": preserved, not decoded (unsupported or damaged)")));
+        }
+        return new Document(bytes, blocks, issues, identity, timings, extensions);
     }
 
-    private static Timing timing(byte[] b, int o, List<Issue> issues) {
+    static Timing timing(byte[] b, int o, List<Issue> issues) {
         long clock = little(b, o, 2) * 10_000L;
         int ha = u(b, o + 2) | ((u(b, o + 4) & 0xf0) << 4);
         int hb = u(b, o + 3) | ((u(b, o + 4) & 0x0f) << 8);
@@ -128,14 +137,14 @@ public final class EdidReader {
         int flags = u(b, o + 17);
         boolean geometry = ha > 0 && va > 0 && hb > 0 && vb > 0 && hsw > 0 && vsw > 0
                 && hso + hsw <= hb && vso + vsw <= vb;
-        if (!geometry) issues.add(new Issue(Severity.ERROR, "dtd_geometry", 0, o));
+        if (!geometry) issues.add(new Issue(Severity.ERROR, "dtd_geometry", o / 128, o));
         boolean progressive = (flags & 0x80) == 0;
         boolean separateSync = (flags & 0x18) == 0x18;
         boolean mono = (flags & 0x60) == 0;
         boolean borderless = u(b, o + 15) == 0 && u(b, o + 16) == 0;
-        if (!progressive) issues.add(new Issue(Severity.LIMITATION, "interlace_not_normalized", 0, o + 17));
-        if (!separateSync || !mono) issues.add(new Issue(Severity.LIMITATION, "sync_or_stereo_not_interpreted", 0, o + 17));
-        if (!borderless) issues.add(new Issue(Severity.LIMITATION, "border_not_interpreted", 0, o + 15));
+        if (!progressive) issues.add(new Issue(Severity.LIMITATION, "interlace_not_normalized", o / 128, o + 17));
+        if (!separateSync || !mono) issues.add(new Issue(Severity.LIMITATION, "sync_or_stereo_not_interpreted", o / 128, o + 17));
+        if (!borderless) issues.add(new Issue(Severity.LIMITATION, "border_not_interpreted", o / 128, o + 15));
         Double hz = geometry && progressive && separateSync && mono && borderless
                 ? (double) clock / ((long) (ha + hb) * (va + vb)) : null;
         return new Timing(o, clock, ha, hb, va, vb, hso, hsw, vso, vsw, flags, geometry, hz);

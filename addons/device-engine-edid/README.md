@@ -26,9 +26,12 @@ unsigned serial and the four DTD slots. Progressive mono separate-sync timings
 have a calculated frame rate. Interlace retains encoded vertical fields and
 leaves frame rate unknown. Invalid geometry is reported without clamping.
 
-CTA, DisplayID and other extensions are identified by tag, checksum checked,
-and preserved without semantic decoding. Standard/established modes, other
-monitor descriptors, stereo and sync semantics are outside this first slice.
+CTA rev3 has bounded data-block/DTD parsing, explicit flags, numeric VIC/native
+flags and vendor OUI. DisplayID 1.2/1.3/2.0 has bounded sections and its internal
+checksum, raw data-block inventory and Type I/VII timings for block revisions
+0/1. Unsupported revisions/fields remain opaque. Semantics from damaged
+extensions are suppressed. Standard/established modes, other monitor descriptors,
+stereo and sync semantics are outside this interpretation boundary.
 SPWG notebook-panel DTD layouts are preserved without timing interpretation.
 Non-zero DTD borders leave refresh unknown because their timing semantics are not handled.
 `Document.bytes()`/`hex()` preserve all bytes, including unknown or damaged
@@ -58,9 +61,19 @@ They are implementation references, not the normative VESA specification.
 This module uses independently written parsing and validation; no vendor SDK
 or copied Linux runtime is packaged.
 
-Next boundaries: extension semantics, editing/generation with provenance,
-optional package integration and UI. Real-device writes require a separately
-confirmed adapter and permission; hardware support has not been established.
+The optional UI and provenance store are in `../device-engine-edid-ui`.
+Remaining interpretation boundaries include VIC-to-mode tables, HDR/audio/vendor
+payloads, additional DisplayID timing types, preferred modes and cross-section
+consistency. Real-device writes require a separately confirmed adapter and
+permission; hardware support has not been established.
+
+Extension layouts were checked against Linux DRM
+[DisplayID framing](https://raw.githubusercontent.com/torvalds/linux/v6.18/drivers/gpu/drm/drm_displayid.c)
+and [structures](https://raw.githubusercontent.com/torvalds/linux/v6.18/drivers/gpu/drm/drm_displayid_internal.h),
+plus the maintained edid-decode [CTA parser](https://raw.githubusercontent.com/gjasny/v4l-utils/master/utils/edid-decode/parse-cta-block.cpp)
+and [DisplayID parser](https://raw.githubusercontent.com/gjasny/v4l-utils/master/utils/edid-decode/parse-displayid-block.cpp).
+These are implementation references, not a normative conformance suite. The
+extension reader is read-only and base DTD editing retains all extension bytes.
 
 ## Explicit DTD replacement
 

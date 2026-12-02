@@ -35,6 +35,7 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
     private final Map<String, JButton> buttons = new LinkedHashMap<>();
     private final JTextField path = new JTextField();
     private final JTextArea status = new JTextArea(2, 1), summary = new JTextArea(), limitations = new JTextArea(2, 1);
+    private final JTextArea extensionDetails = new JTextArea();
     private final JTabbedPane tabs = new JTabbedPane();
     private final JTable timings = new JTable(), blocks = new JTable(), differences = new JTable();
     private final EdidLibraryPanel library;
@@ -84,6 +85,10 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
         }
         editor = new EdidTimingPanel(this);
         tabs.addTab(text("timingEditor"), editor);
+        extensionDetails.setName("extensionDetails"); extensionDetails.setEditable(false);
+        extensionDetails.setLineWrap(true); extensionDetails.setWrapStyleWord(true); extensionDetails.setMargin(new java.awt.Insets(12, 12, 12, 12));
+        extensionDetails.getAccessibleContext().setAccessibleName(text("extensions"));
+        tabs.addTab(text("extensions"), new JScrollPane(extensionDetails)); tabs.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
         add(tabs, BorderLayout.CENTER);
         var bottom = new JPanel(new BorderLayout(0, 8));
         for (var area : List.of(status, limitations)) {
@@ -173,6 +178,7 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
         requireEdt(); if (busy || closed) return;
         document = null; sourceDocument = null; undo.clear(); loadedPath = null; path.setText(""); path.setToolTipText(null);
         editor.sourceChanged();
+        extensionDetails.setText(text("extensionEmpty"));
         summary.setText(text("emptyHelp")); timings.setModel(new Rows(List.of(text("timings")), List.of()));
         blocks.setModel(new Rows(List.of(text("blocks")), List.of())); differences.setModel(new Rows(List.of(text("compareHint")), List.of()));
         status.setText(text("empty")); tabs.setSelectedIndex(0); updateButtons();
@@ -199,9 +205,33 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
         timings.setModel(new Rows(List.of(text("offset"), text("active"), text("total"), text("clock"), text("refresh"), text("interlace"), text("geometry")), timingRows));
         List<Object[]> blockRows = new ArrayList<>();
         for (var b : d.blocks()) blockRows.add(new Object[]{b.index(), b.index() == 0 ? text("base") : b.tag() == 2 ? "CTA" : b.tag() == 0x70 ? "DisplayID" : "%02X".formatted(b.tag()),
-                text(b.checksumRemainder() == 0 ? "checksumPass" : "checksumFail"), text(b.index() == 0 && d.identity() != null ? "baseDecoded" : "notDecoded")});
+                text(b.checksumRemainder() == 0 ? "checksumPass" : "checksumFail"), text(b.index() == 0 && d.identity() != null ? "baseDecoded"
+                        : d.extensions().stream().anyMatch(e -> e.block() == b.index() && e.checksPassed()) ? "extensionPartial" : "notDecoded")});
         blocks.setModel(new Rows(List.of(text("block"), text("type"), text("checksum"), text("interpretation")), blockRows));
+        showExtensions();
         editor.sourceChanged();
+    }
+    private void showExtensions() {
+        var result = new StringBuilder(text("extensionLimits")).append("\n\n");
+        if (document.extensions().isEmpty()) result.append(text("extensionEmpty"));
+        for (var e : document.extensions()) {
+            result.append(text("extensionHeader", e.block(), e.type(), e.revision(), text(e.checksPassed() ? "extensionPartial" : "notDecoded"))).append('\n');
+            appendFields(result, e.fields());
+            for (var b : e.dataBlocks()) {
+                result.append(text("extensionData", b.offset(), b.tag(), b.revision() < 0 ? "—" : Integer.toString(b.revision()), b.payloadHex())).append('\n');
+                appendFields(result, b.fields());
+            }
+            for (var t : e.ctaTimings()) result.append(text("extensionTiming", "CTA DTD", t.offset(), t.horizontalActive(), t.verticalActiveEncoded(),
+                    t.pixelClockHz(), t.progressiveFrameHz() == null ? text("unknown") : String.format(Locale.ROOT, "%.6f", t.progressiveFrameHz()), t.flags())).append('\n');
+            for (var t : e.displayIdTimings()) result.append(text("extensionTiming", "DisplayID", t.offset(), t.horizontalActive(), t.verticalActiveEncoded(),
+                    t.pixelClockHz(), t.progressiveFrameHz() == null ? text("unknown") : String.format(Locale.ROOT, "%.6f", t.progressiveFrameHz()), t.flags())).append('\n');
+            result.append('\n');
+        }
+        extensionDetails.setText(result.toString()); extensionDetails.setCaretPosition(0);
+    }
+    private void appendFields(StringBuilder result, Map<String, String> fields) {
+        fields.forEach((key, value) -> result.append("  ").append(text("extensionField." + key)).append(": ")
+                .append(value.equals("true") ? text("yes") : value.equals("false") ? text("no") : value.equals("passed") ? text("checksumPass") : value).append('\n'));
     }
     <T> void start(String label, Callable<T> operation, Consumer<T> apply) {
         requireEdt(); if (closed) throw new IllegalStateException("EDID panel is closed"); if (busy) throw new IllegalStateException("EDID operation already running");

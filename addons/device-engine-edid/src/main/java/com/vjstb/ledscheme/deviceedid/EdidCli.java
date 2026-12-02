@@ -69,6 +69,7 @@ public final class EdidCli {
         if (document.identity() != null) out.println("Identity: " + document.identity());
         for (var block : document.blocks()) out.println("Block: " + block);
         for (var timing : document.timings()) out.println("DTD (vertical values as encoded): " + timing);
+        for (var extension : document.extensions()) out.println("Extension (partial): " + extension);
         for (var issue : document.issues()) out.println(issue.severity() + ": " + issue.code()
                 + " block=" + issue.block() + " offset=" + issue.offset());
     }

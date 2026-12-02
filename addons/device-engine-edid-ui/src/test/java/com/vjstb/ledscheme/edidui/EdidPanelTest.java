@@ -144,6 +144,16 @@ class EdidPanelTest {
             } return null; });
         }
     }
+    @Test void extensionDetailsUseParsedFieldsAndClearResetsThem() throws Exception {
+        byte[] source = EdidReader.readHex(Files.readString(fixture())).bytes(); byte[] bytes = java.util.Arrays.copyOf(source,256);
+        bytes[126]=1; EdidTimingPanelTest.checksum(bytes,0); bytes[128]=2; bytes[129]=3; bytes[130]=6; bytes[131]=0x40; bytes[132]=0x41; bytes[133]=(byte)0x90;
+        EdidTimingPanelTest.checksum(bytes,128); Path input=temp.resolve("cta.bin"); Files.write(input,bytes);
+        var panel=panel(Locale.ENGLISH,null); load(panel,input);
+        edt(() -> { var details=(JTextArea)find(panel,"extensionDetails"); assertTrue(details.getText().contains("16 (native)"));
+            assertTrue(details.getText().contains("Basic audio flag: Yes")); assertFalse(details.isEditable());
+            assertEquals("Partial interpretation",((JTable)find(panel,"blocks")).getValueAt(1,3));
+            mouse(panel,"clear"); assertFalse(details.getText().contains("16 (native)")); return null; });
+    }
     private record Dialogs(Path input, Path output) implements EdidPanel.FileDialogs {
         public Path open(Component owner, Path current) { assertTrue(SwingUtilities.isEventDispatchThread()); return input; }
         public Path save(Component owner, Path current, String extension) { assertTrue(SwingUtilities.isEventDispatchThread()); return output; }

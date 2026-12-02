@@ -88,7 +88,8 @@ class EdidReaderTest {
         var d = EdidReader.read(bytes);
         assertTrue(d.checksPassed()); assertEquals(tag, d.blocks().get(1).tag());
         assertTrue(d.blocks().get(1).interpretation().contains("not decoded"));
-        assertTrue(issue(d, "extension_not_decoded"));
+        assertTrue(issue(d, tag == 0xf0 ? "extension_not_decoded" : "extension_revision_not_decoded"));
+        if (tag != 0xf0) assertTrue(d.extensions().getFirst().dataBlocks().isEmpty());
         assertArrayEquals(bytes, EdidReader.readHex(d.hex()).bytes());
         bytes[137] ^= 1;
         var damaged = EdidReader.read(bytes);

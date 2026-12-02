@@ -50,7 +50,13 @@ public final class EdidTimingProbe {
             byte[] generated = Files.readAllBytes(run.resolve("calculated-1080p50.bin"));
             require(java.util.HexFormat.of().formatHex(Arrays.copyOfRange(generated, 54, 72)).equals("023a80d072382d40102c458000000000001e"), "Unexpected DTD encoding");
             require(Arrays.equals(fileBefore, Files.readAllBytes(source)), "Source file changed");
+            require(Arrays.equals(Arrays.copyOfRange(before,128,before.length),Arrays.copyOfRange(generated,128,generated.length)), "Extension bytes changed");
             edt(() -> { mouse(panel, "timingUndo"); require(Arrays.equals(before, panel.document().bytes()), "Undo failed"); return null; });
+            if (before.length > 128) {
+                edt(() -> { var details = find(panel,"extensionDetails"); var scroll = SwingUtilities.getAncestorOfClass(JScrollPane.class,details);
+                    ((JTabbedPane)scroll.getParent()).setSelectedComponent(scroll); return null; });
+                render(panel,960,720,run.resolve("extensions-ru-dark-960.png"));
+            }
         } finally { edt(() -> { panel.close(); return null; }); }
         require(Window.getWindows().length == 0, "Probe created a window");
         var report = Map.of("packagedMouseActions", true, "expressionInput", true, "previewPreservesDocument", true, "sourceFilePreserved", true,
