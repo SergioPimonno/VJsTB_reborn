@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-02",
+  "taskId": "AVE-DE-04-20261202",
+  "document": "C:\\Users\\serj-\\Desktop\\Личное\\Разработка\\Dev\\LED_Scheme\\device engine\\research\\RUNTIME_BASELINE_2026-12-02.md",
+  "documentSha256": "ccce847ae59616b9703ff6983d9273a5d5b9c2ce2040b107e7aeb025ec063566",
+  "measurements": "C:\\workspace\\outputs\\device-engine-execution-20261202\\runtime-baseline-02\\measurements.json",
+  "measurementsSha256": "cbe5db5f89f5ddab6c26d1928019ad504180621c14817e1c2705851aefd97e30",
+  "runs": 15,
+  "hostSha256": "5f3cae3010fefe7e5045dc2bcd2c7ada90761705df527efe19b8181e7e6bd8c5",
+  "harnessSha256": "f557e2d0fc3a01f45f7a386c39ad33808ff486608da7ec99915bddbc20caa6d0",
+  "runnerSha256": "71a15f6e6f12d9e6199494f43c998943d09f899afd679ff5bcbbbafe0601354f"
+}
