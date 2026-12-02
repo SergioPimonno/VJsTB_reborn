@@ -1,0 +1,56 @@
+# ATPG local patterns and PNG — DE-13
+
+Java 21 optional-module foundation, separate from the host reactor/classpath.
+Reuses the host's `StreamingPngWriter`; no copied PNG encoder, native library,
+NDI, GUI, worker, playback scheduler or output-device access. The provided host
+SDK is not embedded in this JAR. Local coordinate 0.0.0 is not a public release.
+
+Build here: `mvn verify -DargLine=-Djava.awt.headless=true`.
+The host defaults to `../../testbuild/device-engine/led-scheme-test.jar`;
+override with `-Dave.host.jar=<absolute path>` when needed.
+
+Windows CLI example (run from the repository root; the output folder must exist):
+
+```text
+java -Djava.awt.headless=true -cp "addons/device-engine-atpg/target/atpg-patterns.jar;testbuild/device-engine/led-scheme-test.jar" com.vjstb.ledscheme.deviceatpg.AtpgCli COLOR_BARS 1920 1080 output.png
+```
+
+Patterns: RED, GREEN, BLUE, WHITE, BLACK, COLOR_BARS, GRAYSCALE_H, GRAYSCALE_V,
+CHECKER, PIXEL_GRID, GEOMETRY, MOVING_BAR, FRAME_ID. Options: `--cell n`,
+`--bar n`, `--step n`, `--frame unsigned64`. Defaults: cell 32 px, bar min(16,width),
+step 1 px/frame, frame 0. CLI exit 0 means file written; exit 2 reports an error.
+
+- Colors are exact 8-bit RGB code values, full range 0..255. Bars are white,
+  yellow, cyan, green, magenta, red, blue, black; floor(x*8/width) assigns every
+  pixel. This is a simple 100% RGB pattern, not a standardized SMPTE/EBU chart.
+- Grayscale covers black through white by floor(position*255/(size-1)); a
+  single-pixel axis is black. It is a code-value ramp, not calibrated luminance
+  or a gamma measurement. No ICC/HDR/color-management claims.
+- Grid lines and geometry borders are exactly one pixel. Geometry's red centre
+  uses floor(width/2), floor(height/2), with white border precedence. No smoothing.
+- Moving bar wraps at the right edge, position=(unsigned frameId*step) mod width.
+  It samples a requested frame; it neither schedules FPS nor measures latency.
+- FRAME_ID encodes all 64 bits as an 8x8 cell grid, LSB at top left, row-major;
+  white=1, black=0. Outside that square is black. The image must fit 8*cell on
+  each axis. This binary fixture has no font-dependent human-readable label.
+
+PNG is RGB/8-bit, generated one row at a time through the existing writer.
+Row buffers use approximately 11 bytes per image-width pixel plus encoder buffers;
+memory is independent of frame height. There is no 16K-side limit. Default
+resource budgets: 268,435,456 pixels and width 1,000,000; the library accepts an
+explicit larger Budget within integer-buffer limits. These are resource guards,
+not supported-display limits. The CLI currently uses the default budget.
+
+Export uses a temporary sibling file, then a move without replacement. Existing
+targets, including a target appearing during export, are preserved. Cancellation
+or interruption removes the temporary file. The library never starts threads;
+the caller owns cancellation/scheduling and the returned frame needs no close.
+
+Tests cover exact pixels, odd sizes, all patterns through PNG decoding, unsigned
+64-bit frames, width 30,001 px, bounds, cancellation/interruption and file races.
+Existing `StreamingPngWriterTest` and `MaskStreamingExportTest` also pass.
+
+Future work: project masks/cabinet/port labels via existing MaskImage and
+PixelGridRenderer, human-readable frame labels, gamma-specific patterns, video/FPS,
+physical output, UI and installable package, optional NDI backend. No hardware
+verification or delivery-FPS promise is made by this static export slice.
