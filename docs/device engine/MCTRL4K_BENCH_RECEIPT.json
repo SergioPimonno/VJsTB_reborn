@@ -5,14 +5,15 @@
   "files": [
     {
       "path": "research/MCTRL4K_BENCH_2026-12-02.md",
-      "sha256": "4cf9547298b3308d5d6ca01399dcd2a4177a3486ac61731e7f7b099fa3ba19f6"
+      "sha256": "8e3c80dce42942c34dc204a94c5cb3fccd9c17f62a9c2ff75481196182774b47"
     },
     {
       "path": "research/CAPABILITY_MATRIX.md",
-      "sha256": "018fb71a1c5e01b13a64010698ff03d649999b1547afd231611011a86202e900"
+      "sha256": "b272d7d59a3a58798195a49b1c42443913b23521766e9d186864b0faca0461ed"
     }
   ],
   "verification": "C:\\workspace\\outputs\\device-engine-mctrl-20261202\\verification.json",
   "operatorObservations": "C:\\workspace\\outputs\\device-engine-mctrl-20261202\\operator-observations.json",
-  "nativeMonitoring": "Awaiting manual Monitoring click because NovaLCT has higher Windows integrity than Computer Use; no detailed receiver result claimed."
+  "nativeMonitoring": "Observed MonitorSite 84 topology cards, Fault 30/31/32 and sender/port/receiver tooltip. Dismantling confounds causal interpretation. See MCTRL4K_NATIVE_OBSERVATION.json.",
+  "nativeObservationSha256": "a9a601748079f4db256d5f21cb0db3c91e236ab5f5c1e26db0cb5d4bcc2bd6b4"
 }

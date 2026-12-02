@@ -51,3 +51,11 @@ python -m unittest discover -s tools/addons -p test_probe_mctrl4k_http.py -v
 указатель и контрольные суммы — `docs/device engine/MCTRL4K_BENCH_RECEIPT.json`.
 Публичный SDK-контракт и совместимость других прошивок/моделей из этой проверки
 не следуют. При следующем подключении сначала сверить модель, firmware и код панели.
+
+Штатная NovaLCT V5.9.2 / MonitorSite V2.6 показала топологию из 84 карт и
+счётчик Fault 30 → 31 → 32. Tooltip содержит sender/port/receiver и координаты
+карты; прочитан Port 12 / Receiving Card 4 / Fault. Это отдельное GUI-наблюдение,
+а не данные HTTP-probe и не готовый API Device Engine. Экран в конце опыта
+разбирали, поэтому изменения общего счётчика не доказывают локализацию
+конкретного разрыва. Подробнее — канонический протокол и
+`docs/device engine/MCTRL4K_NATIVE_OBSERVATION.json`.

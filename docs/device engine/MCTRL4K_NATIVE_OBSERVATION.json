@@ -1,0 +1,102 @@
+{
+  "date": "2026-12-02",
+  "taskId": "AVE-DE-07-20261202",
+  "model": "MCTRL4K",
+  "firmware": "V1.3.0.0",
+  "software": {
+    "NovaLCT": "5.9.2",
+    "MonitorSite": "2.6"
+  },
+  "source": "Observed native GUI; screen physical state reported by operator",
+  "snapshots": [
+    {
+      "uiLocalTime": "21:27:44",
+      "topologyCount": 84,
+      "faultCount": 30
+    },
+    {
+      "uiLocalTime": "21:31:39",
+      "topologyCount": 84,
+      "faultCount": 31,
+      "tooltip": {
+        "sender": 1,
+        "port": 12,
+        "receiver": 4,
+        "row": 1,
+        "column": 4,
+        "x": 576,
+        "y": 0,
+        "width": 192,
+        "height": 192,
+        "status": "Fault"
+      }
+    },
+    {
+      "uiLocalTime": "21:33:14",
+      "topologyCount": 84,
+      "faultCount": 32,
+      "newRedGridCell": {
+        "row": 3,
+        "column": 3,
+        "port": null
+      }
+    }
+  ],
+  "operatorConfirmed": {
+    "secondBreakIn9_16": true,
+    "darkCabinetsIn9_16": 1,
+    "screenActivelyBeingDismantled": true
+  },
+  "httpFollowup": {
+    "series": [
+      "series-08-native-31",
+      "series-09-isolated-cabinet"
+    ],
+    "activePorts": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      7,
+      8,
+      9,
+      10,
+      16
+    ],
+    "temperatureC": 47,
+    "voltageV": 4.7,
+    "successfulSamples": 2,
+    "controllerWriteRequests": 0
+  },
+  "limits": [
+    "Topology total is not an independent online count.",
+    "Fault is not equivalent to a dark cabinet or a proven cable cause.",
+    "Dismantling confounds fault count changes; new cell port not read.",
+    "No complete per-port online counts or API contract extracted.",
+    "No controlled standby-to-active transition observed in native GUI."
+  ],
+  "evidence": [
+    {
+      "path": "C:\\workspace\\outputs\\device-engine-mctrl-20261202\\native-monitor-84-30-maximized.png",
+      "sha256": "2ae1a5009e642b92a6fc29df81d8dab3747bbc8a14fe00eef8ddbef8d28f794d"
+    },
+    {
+      "path": "C:\\workspace\\outputs\\device-engine-mctrl-20261202\\native-monitor-84-30.png",
+      "sha256": "b77092236836a7bab7a0bdfc7acee57fbeb400ddbce093b543394b4b3b408f50"
+    },
+    {
+      "path": "C:\\workspace\\outputs\\device-engine-mctrl-20261202\\native-monitor-84-31-port12-card4.png",
+      "sha256": "e8ecd866b996774e704284174b32bf51f533db96345d95cb5d3e00f8ce0ba4fb"
+    },
+    {
+      "path": "C:\\workspace\\outputs\\device-engine-mctrl-20261202\\native-monitor-84-32-dismantling.png",
+      "sha256": "ad58ed83ab81ed600b80bb03ab3dba66da44e983b9b5bcf59c4707ae436b6f35"
+    }
+  ],
+  "reference": {
+    "url": "https://oss.novastar.tech/uploads/2025/12/NovaLCT-V5.8.1-Release-Notes.pdf",
+    "section": "5.4 Monitoring",
+    "documentedMeaning": "Standby backup blue; active green. Not a qualification result for this rig."
+  }
+}
