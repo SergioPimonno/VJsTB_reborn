@@ -37,3 +37,8 @@
 `testbuild/AVE_ToolBox_DeviceEngine_test/AVE_ToolBox_DeviceEngine_test.exe`.
 Каноническое описание проверок и ограничений — `research/IMPLEMENTATION_S0_2026-12-02.md`
 в Obsidian. Реализация симулятора не означает поддержку реального оборудования.
+
+Автономные библиотеки вне classpath базы: `addons/device-engine-novastar-coex`
+(декодирование fixtures), `addons/device-engine-snmp` (ограниченный GET transport),
+`addons/device-engine-edid` (чтение BIN/HEX). Их README описывают точные границы;
+наличие библиотеки не означает установленный пакет или проверенный прибор.
