@@ -1,0 +1,10 @@
+Dependency: SNMP4J 3.13.2 (unmodified)
+Maven coordinate: org.snmp4j:snmp4j:3.13.2
+Source: https://repo.maven.apache.org/maven2/org/snmp4j/snmp4j/3.13.2/
+Project: https://www.snmp4j.org/
+Copyright (C) 2003-2026 Frank Fock (SNMP4J.org)
+License: Apache License, Version 2.0; see SNMP4J-LICENSE.txt.
+
+This attribution was assembled for the AVE_TB local research bundle.
+No upstream NOTICE file was present in the resolved binary or source JAR.
+The upstream binary is not modified or shaded. No commercial SNMP4J extensions are included.
