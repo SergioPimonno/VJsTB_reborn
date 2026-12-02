@@ -33,5 +33,35 @@ class EdidCliTest {
         assertEquals(2, run(shortFile.toString()));
         Path largeFile = temp.resolve("large.hex"); Files.writeString(largeFile, " ".repeat(EdidReader.MAX_HEX_CHARS + 1));
         assertEquals(2, run(largeFile.toString()));
+        assertEquals(2, run(temp.getRoot().toString()));
+    }
+    @Test void convertsBinHexAndComparesWithoutChangingSource() throws Exception {
+        Path source = temp.resolve("source.bin"), hex = temp.resolve("out.hex"), back = temp.resolve("back.bin");
+        byte[] bytes = EdidReaderTest.fixture(); Files.write(source, bytes);
+        assertEquals(0, run("inspect", source.toString()));
+        assertEquals(0, run("convert", source.toString(), hex.toString()));
+        assertEquals(0, run("convert", hex.toString(), back.toString()));
+        assertArrayEquals(bytes, Files.readAllBytes(back)); assertArrayEquals(bytes, Files.readAllBytes(source));
+        assertEquals(0, run("diff", source.toString(), hex.toString()));
+        assertEquals(2, run("convert", source.toString(), source.toString()));
+        assertArrayEquals(bytes, Files.readAllBytes(source));
+    }
+    @Test void damagedConversionIsExplicitlyReportedAndNotRepaired() throws Exception {
+        Path source = temp.resolve("damaged.bin"), output = temp.resolve("damaged.hex");
+        byte[] bytes = EdidReaderTest.fixture(); bytes[127] ^= 1; Files.write(source, bytes);
+        assertEquals(1, run("convert", source.toString(), output.toString()));
+        assertArrayEquals(bytes, EdidFiles.read(output).bytes());
+        assertEquals(1, run("diff", source.toString(), output.toString()));
+    }
+    @Test void differenceOutputIsBoundedAndReportsAbsentBytes() throws Exception {
+        Path left = temp.resolve("before.bin"), right = temp.resolve("after.bin");
+        byte[] a = EdidReaderTest.fixture(), b = java.util.Arrays.copyOf(a, 256);
+        b[126] = 1; EdidReaderTest.checksum(b, 0); b[128] = 2; EdidReaderTest.checksum(b, 1);
+        Files.write(left, a); Files.write(right, b);
+        var output = new ByteArrayOutputStream(); var error = new ByteArrayOutputStream();
+        assertEquals(1, EdidCli.run(new String[]{"diff", left.toString(), right.toString()}, new PrintStream(output), new PrintStream(error)));
+        String text = output.toString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(text.contains("absent ->")); assertTrue(text.contains("Further changes omitted:"));
+        assertTrue(text.lines().count() <= 67); assertEquals(0, error.size());
     }
 }

@@ -1,6 +1,6 @@
 # EDID offline reader — DE-12
 
-Independent Java 21 library and read-only CLI. It is not in the host reactor,
+Independent Java 21 library and offline CLI. It is not in the host reactor,
 classpath or ServiceLoader. No runtime dependencies, UI, discovery, DDC access,
 background workers or device writes. `0.0.0` denotes a local research artifact.
 
@@ -9,12 +9,15 @@ Run `mvn verify -DargLine=-Djava.awt.headless=true` here, then:
 ```text
 java -jar target/edid-reader.jar src/test/resources/synthetic-1080p60.hex
 java -jar target/edid-reader.jar captured.bin
+java -jar target/edid-reader.jar convert captured.bin exported.hex
+java -jar target/edid-reader.jar convert exported.hex roundtrip.bin
+java -jar target/edid-reader.jar diff captured.bin roundtrip.bin
 ```
 
 The CLI checks the 8-byte header, 128-byte alignment, declared extension count
 and checksum of each block. It accepts at most 32 KiB BIN or 128 KiB ASCII HEX.
 HEX permits digits and ASCII spaces/tabs/newlines, not address prefixes/comments.
-Exit 0 means these implemented checks passed; 1 reports detected data errors;
+Exit 0 means these implemented checks passed (and `diff` is identical); 1 reports detected data errors or byte differences;
 2 reports malformed input or file I/O failure. A passing result is not EDID
 conformance or proof that a source/display/cable supports a mode.
 
@@ -28,7 +31,16 @@ and preserved without semantic decoding. Standard/established modes, other
 monitor descriptors, stereo and sync semantics are outside this first slice.
 `Document.bytes()`/`hex()` preserve all bytes, including unknown or damaged
 blocks; neither repairs nor edits the source. Returned arrays are copies and
-lists immutable. These are memory exports; the CLI does not write files.
+lists immutable. `convert` writes a new BIN/HEX file through a temporary sibling
+and a move without replacement; existing targets are preserved. The output folder
+must already exist. Damaged EDID can be copied byte-exactly, with issues printed
+and exit 1; export never repairs a checksum. The input file is unchanged.
+
+`diff` compares every byte, including unknown blocks, extension count and checksum.
+Absent bytes differ from zero bytes. Output includes block/local/absolute offsets,
+shows at most 64 changes and reports the total. Library `EdidDiff` retains the full
+bounded difference list. Identical bytes do not imply semantic completeness or
+device compatibility; two identical damaged files still produce CLI exit 1.
 
 ## Evidence and provenance
 
@@ -44,6 +56,6 @@ They are implementation references, not the normative VESA specification.
 This module uses independently written parsing and validation; no vendor SDK
 or copied Linux runtime is packaged.
 
-Next boundaries: extension semantics, diff/edit/generation with provenance,
+Next boundaries: extension semantics, editing/generation with provenance,
 optional package integration and UI. Real-device writes require a separately
 confirmed adapter and permission; hardware support has not been established.
