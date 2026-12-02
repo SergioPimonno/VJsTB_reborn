@@ -1,0 +1,24 @@
+# Synthetic decimal scalars, NOT device captures. Expected results entered independently.
+# name,count,counter64,port,expected
+zero-first,64,0,1,up
+zero-last,64,0,64,up
+low-first,2,1,1,down
+low-second,2,1,2,up
+bit31,64,2147483648,32,down
+bit32,64,4294967296,33,down
+above-double-low,64,9007199254740993,1,down
+above-double-high,64,9007199254740993,54,down
+above-double-neighbor,64,9007199254740993,53,up
+high64,64,9223372036854775808,64,down
+high64-first,64,9223372036854775808,1,up
+max64,64,18446744073709551615,64,down
+overflow,1,18446744073709551616,1,unknown
+negative,1,-1,1,unknown
+fraction,1,1.0,1,unknown
+exponent,1,1e3,1,unknown
+plus,1,+1,1,unknown
+whitespace,1,' 1 ',1,unknown
+non-ascii,1,１,1,unknown
+no-such-instance,1,noSuchInstance,1,unknown
+missing,1,<missing>,1,unknown
+empty,1,'',1,unknown
