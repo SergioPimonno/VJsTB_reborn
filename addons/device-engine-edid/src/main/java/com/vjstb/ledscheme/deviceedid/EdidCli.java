@@ -33,14 +33,32 @@ public final class EdidCli {
                 if (diff.changes().size() > 64) out.println("Further changes omitted: " + (diff.changes().size() - 64));
                 return diff.identical() && before.checksPassed() && after.checksPassed() ? 0 : 1;
             }
+            if (args.length == 15 && args[0].equals("set-dtd")) {
+                var source = EdidFiles.read(Path.of(args[1]));
+                var timing = new EdidTimingEditor.Timing(Long.parseLong(args[4]), Integer.parseInt(args[5]), Integer.parseInt(args[6]),
+                        Integer.parseInt(args[7]), Integer.parseInt(args[8]), Integer.parseInt(args[9]), Integer.parseInt(args[10]),
+                        Integer.parseInt(args[11]), Integer.parseInt(args[12]), positive(args[13]), positive(args[14]));
+                var result = EdidTimingEditor.replace(source, Integer.parseInt(args[3]), timing);
+                EdidFiles.writeNew(result.document(), Path.of(args[2]));
+                out.println("Saved calculated DTD; base checksum updated. Other modes/ranges/extensions were preserved, not reconciled.");
+                out.println("Changed byte offsets: " + result.diff().changes().stream().map(EdidDiff.Change::offset).toList());
+                result.limitations().forEach(out::println); inspect(result.document(), out);
+                return result.document().checksPassed() ? 0 : 1;
+            }
             error.println("Usage: java -jar edid-reader.jar [inspect] input.bin|input.hex");
             error.println("       java -jar edid-reader.jar convert input.bin|hex output.bin|hex");
             error.println("       java -jar edid-reader.jar diff before.bin|hex after.bin|hex");
+            error.println("       java -jar edid-reader.jar set-dtd input.bin|hex output.bin|hex slot clockHz hActive hBlank vActive vBlank hFront hSync vFront vSync hPolarity vPolarity");
+            error.println("       slot=0..3; polarity=+ or -; exact 10 kHz clock steps; existing progressive DTD required");
             return 2;
         } catch (IOException | IllegalArgumentException e) {
             error.println("Cannot process EDID: " + e.getMessage());
             return 2;
         }
+    }
+    private static boolean positive(String text) {
+        if (!text.equals("+") && !text.equals("-")) throw new IllegalArgumentException("Polarity must be + or -");
+        return text.equals("+");
     }
     private static String octet(Integer value) { return value == null ? "absent" : "%02X".formatted(value); }
     private static void inspect(EdidReader.Document document, PrintStream out) {

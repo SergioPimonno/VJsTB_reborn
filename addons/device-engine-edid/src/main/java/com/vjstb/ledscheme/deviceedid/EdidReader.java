@@ -101,7 +101,13 @@ public final class EdidReader {
             if (!manufacturerValid) issues.add(new Issue(Severity.ERROR, "manufacturer_code", 0, 8));
             identity = new Identity(manufacturerValid ? name.toString() : null,
                     little(bytes, 10, 2), Integer.toUnsignedLong(little(bytes, 12, 4)));
-            for (int offset = 54; offset <= 108; offset += 18) {
+            // SPWG notebook panels reinterpret the second descriptor's flags and later text blocks.
+            boolean spwg = (u(bytes, 54) != 0 || u(bytes, 55) != 0) && (u(bytes, 72) != 0 || u(bytes, 73) != 0)
+                    && u(bytes, 90) == 0 && u(bytes, 91) == 0 && u(bytes, 93) == 0xfe
+                    && u(bytes, 108) == 0 && u(bytes, 109) == 0 && u(bytes, 111) == 0xfe
+                    && (u(bytes, 121) == 1 || u(bytes, 121) == 2) && u(bytes, 122) <= 1;
+            if (spwg) issues.add(new Issue(Severity.LIMITATION, "spwg_not_decoded", 0, 54));
+            for (int offset = 54; !spwg && offset <= 108; offset += 18) {
                 if (little(bytes, offset, 2) != 0) timings.add(timing(bytes, offset, issues));
             }
             issues.add(new Issue(Severity.LIMITATION, "other_base_fields_not_decoded", 0, 20));
@@ -126,9 +132,11 @@ public final class EdidReader {
         boolean progressive = (flags & 0x80) == 0;
         boolean separateSync = (flags & 0x18) == 0x18;
         boolean mono = (flags & 0x60) == 0;
+        boolean borderless = u(b, o + 15) == 0 && u(b, o + 16) == 0;
         if (!progressive) issues.add(new Issue(Severity.LIMITATION, "interlace_not_normalized", 0, o + 17));
         if (!separateSync || !mono) issues.add(new Issue(Severity.LIMITATION, "sync_or_stereo_not_interpreted", 0, o + 17));
-        Double hz = geometry && progressive && separateSync && mono
+        if (!borderless) issues.add(new Issue(Severity.LIMITATION, "border_not_interpreted", 0, o + 15));
+        Double hz = geometry && progressive && separateSync && mono && borderless
                 ? (double) clock / ((long) (ha + hb) * (va + vb)) : null;
         return new Timing(o, clock, ha, hb, va, vb, hso, hsw, vso, vsw, flags, geometry, hz);
     }

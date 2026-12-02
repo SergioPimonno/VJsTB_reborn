@@ -29,6 +29,8 @@ leaves frame rate unknown. Invalid geometry is reported without clamping.
 CTA, DisplayID and other extensions are identified by tag, checksum checked,
 and preserved without semantic decoding. Standard/established modes, other
 monitor descriptors, stereo and sync semantics are outside this first slice.
+SPWG notebook-panel DTD layouts are preserved without timing interpretation.
+Non-zero DTD borders leave refresh unknown because their timing semantics are not handled.
 `Document.bytes()`/`hex()` preserve all bytes, including unknown or damaged
 blocks; neither repairs nor edits the source. Returned arrays are copies and
 lists immutable. `convert` writes a new BIN/HEX file through a temporary sibling
@@ -59,3 +61,36 @@ or copied Linux runtime is packaged.
 Next boundaries: extension semantics, editing/generation with provenance,
 optional package integration and UI. Real-device writes require a separately
 confirmed adapter and permission; hardware support has not been established.
+
+## Explicit DTD replacement
+
+`EdidTimingEditor` generates one replacement DTD from explicit timings in an
+existing EDID 1.3/1.4. The selected slot (0..3) must already be a decoded,
+borderless progressive mono separate-sync DTD. Base checks must pass. The API
+does not replace monitor descriptors, infer SPWG/interlace/borders, create a new
+EDID identity, or infer device capability. Physical image dimensions remain as
+in the template. The selected timing fields and base checksum are updated;
+all other bytes and every extension, including damaged extensions, are retained.
+
+Clock range is intentionally 10..655.35 MHz in exact 10 kHz steps, with no silent
+rounding. Active/blank fields fit 12 bits, horizontal porch/sync 10 bits, vertical
+porch/sync 6 bits; front/sync/back porches must be positive. The resulting mode
+is **calculated, not device-verified**. Other advertised modes/ranges/extensions
+are not reconciled, so full EDID conformance is not claimed.
+
+Example: change the synthetic 1080p60 fixture to a calculated 1080p50 DTD:
+
+```text
+java -jar target/edid-reader.jar set-dtd src/test/resources/synthetic-1080p60.hex calculated-1080p50.bin 0 148500000 1920 720 1080 45 528 44 4 5 + +
+```
+
+Arguments after the paths: slot, clockHz, hActive, hBlank, vActive, vBlank,
+hFront, hSync, vFront, vSync, hPolarity, vPolarity. Polarity must be `+` or `-`.
+Output must be new; no file overwrite or hardware write occurs. Exit 1 retains
+any extension errors, exit 2 rejects unsupported input or an existing target.
+
+The field packing was checked against the Linux DRM header linked above and
+[v4l-utils edid-decode, detailed_timings](https://raw.githubusercontent.com/gjasny/v4l-utils/master/utils/edid-decode/parse-base-block.cpp)
+(accessed 2026-12-02). These are implementation references, not a normative
+VESA conformance certificate. The independent decoder executable was unavailable;
+fixed expected-byte fixtures and byte-difference bounds are used in tests.
