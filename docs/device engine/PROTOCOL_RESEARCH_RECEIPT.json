@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-02",
+  "taskId": "AVE-DE-02-20261202",
+  "canonicalRoot": "C:\\Users\\serj-\\Desktop\\Личное\\Разработка\\Dev\\LED_Scheme\\device engine",
+  "files": [
+    {
+      "path": "research/PROTOCOL_RESEARCH_2026-12-02.md",
+      "bytes": 11776,
+      "sha256": "9e05b949aeea8dc368e74f4ef660bc4f820c82f8f662a008930d1c1ac29b0224"
+    },
+    {
+      "path": "research/PROTOCOL_ACCESS_2026-12-02.md",
+      "bytes": 13966,
+      "sha256": "d2a7b12e17fb0bf37f0e3d9b9f9361306121fd2778d13f8ccc42830d6fefcf0a"
+    },
+    {
+      "path": "research/CAPABILITY_MATRIX.md",
+      "bytes": 5798,
+      "sha256": "ae30f610a882fd5c8ebb5eb79227ba7235f25e57036c2f6c644ece1c43cbb3b7"
+    }
+  ],
+  "evidenceRoot": "C:\\workspace\\outputs\\device-engine-execution-20261202\\protocol-sources",
+  "scope": "Документарное исследование; без подключения к оборудованию и изменения клиентского кода"
+}

@@ -59,3 +59,5 @@ EDID Manager: `addons/device-engine-edid-ui/README.md`, сборщик `build_ed
 и `EdidManagerProbe.java` в `tools/addons/`. Отдельный UI/reader-пакет без зависимости
 от Engine; offline BIN/HEX, сравнение и точный export. Headless/packaged проверки
 и границы — `research/EDID_MANAGER_2026-12-02.md` в канонической документации.
+
+Протокольное исследование 02.12.2026: `research/PROTOCOL_ACCESS_2026-12-02.md` в канонической документации. Зафиксированы версии/доступы/лицензии 15 групп; контрольные суммы документов — [receipt](PROTOCOL_RESEARCH_RECEIPT.json).
