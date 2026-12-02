@@ -34,6 +34,8 @@ public final class EdidManagerAddon implements AveAddon {
             window.addWindowListener(new WindowAdapter() { public void windowClosed(WindowEvent e) { current.close(); } });
             window.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("ESCAPE"), "close");
             window.getRootPane().getActionMap().put("close", new AbstractAction() { public void actionPerformed(ActionEvent e) { current.close(); dialog.dispose(); } });
+            window.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("control Z"), "undoTiming");
+            window.getRootPane().getActionMap().put("undoTiming", current.getActionMap().get("undoTiming"));
         }
         window.setVisible(true); window.toFront();
     }

@@ -3,6 +3,7 @@ package com.vjstb.ledscheme.edidui;
 import com.vjstb.ledscheme.deviceedid.EdidDiff;
 import com.vjstb.ledscheme.deviceedid.EdidFiles;
 import com.vjstb.ledscheme.deviceedid.EdidReader;
+import com.vjstb.ledscheme.deviceedid.EdidTimingEditor;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -37,6 +38,9 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
     private final JTabbedPane tabs = new JTabbedPane();
     private final JTable timings = new JTable(), blocks = new JTable(), differences = new JTable();
     private final EdidLibraryPanel library;
+    private final EdidTimingPanel editor;
+    private final java.util.Deque<EdidReader.Document> undo = new java.util.ArrayDeque<>();
+    private EdidReader.Document sourceDocument;
     private Path loadedPath;
     private EdidReader.Document document;
     private volatile Thread worker;
@@ -78,6 +82,8 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
             tabs.addTab(text("library"), library);
             tabs.addChangeListener(e -> { if (tabs.getSelectedComponent() == library) library.onSelected(); });
         }
+        editor = new EdidTimingPanel(this);
+        tabs.addTab(text("timingEditor"), editor);
         add(tabs, BorderLayout.CENTER);
         var bottom = new JPanel(new BorderLayout(0, 8));
         for (var area : List.of(status, limitations)) {
@@ -87,8 +93,15 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
         status.setName("status"); status.getAccessibleContext().setAccessibleName(text("status"));
         limitations.setText(text("limitations")); limitations.getAccessibleContext().setAccessibleName(text("limitationsLabel"));
         bottom.add(status, BorderLayout.NORTH); bottom.add(limitations, BorderLayout.SOUTH); add(bottom, BorderLayout.SOUTH);
+        tabs.addChangeListener(e -> {
+            // The editor already displays its own limits; leave room for every timing field at minimum size.
+            boolean editing = tabs.getSelectedComponent() == editor;
+            limitations.setVisible(!editing); status.setRows(editing ? 1 : 2);
+        });
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_O, InputEvent.CTRL_DOWN_MASK), "open");
         getActionMap().put("open", new AbstractAction() { public void actionPerformed(ActionEvent e) { if (buttons.get("open").isEnabled()) buttons.get("open").doClick(); } });
+        getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK), "undoTiming");
+        getActionMap().put("undoTiming", new AbstractAction() { public void actionPerformed(ActionEvent e) { undoTiming(); } });
         clear();
     }
     private void addButton(JPanel parent, String key, Runnable action) {
@@ -122,7 +135,7 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
     public void load(Path file) {
         requireEdt();
         start(text("reading"), () -> EdidFiles.read(file), loaded -> {
-            document = loaded; loadedPath = file.toAbsolutePath().normalize(); path.setText(loadedPath.toString()); path.setCaretPosition(0);
+            document = loaded; sourceDocument = loaded; undo.clear(); loadedPath = file.toAbsolutePath().normalize(); path.setText(loadedPath.toString()); path.setCaretPosition(0);
             path.setToolTipText(loadedPath.toString()); showDocument(); differences.setModel(new Rows(List.of(text("compareHint")), List.of()));
             status.setText(text(loaded.checksPassed() ? "loaded" : "loadedIssues")); tabs.setSelectedIndex(0);
         });
@@ -158,7 +171,8 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
     }
     private void clear() {
         requireEdt(); if (busy || closed) return;
-        document = null; loadedPath = null; path.setText(""); path.setToolTipText(null);
+        document = null; sourceDocument = null; undo.clear(); loadedPath = null; path.setText(""); path.setToolTipText(null);
+        editor.sourceChanged();
         summary.setText(text("emptyHelp")); timings.setModel(new Rows(List.of(text("timings")), List.of()));
         blocks.setModel(new Rows(List.of(text("blocks")), List.of())); differences.setModel(new Rows(List.of(text("compareHint")), List.of()));
         status.setText(text("empty")); tabs.setSelectedIndex(0); updateButtons();
@@ -175,6 +189,7 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
                     .append(": ").append(strings.containsKey(key) ? text(key) : issue.code())
                     .append(" — ").append(text("issuePosition", issue.block(), issue.offset())).append('\n');
         }
+        if (modified()) info.insert(0, text("timingModified") + "\n\n");
         info.append('\n').append(text("emptyHelp")); summary.setText(info.toString()); summary.setCaretPosition(0);
         List<Object[]> timingRows = new ArrayList<>();
         for (var t : d.timings()) timingRows.add(new Object[]{t.offset(), t.horizontalActive() + " × " + t.verticalActiveEncoded(),
@@ -186,6 +201,7 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
         for (var b : d.blocks()) blockRows.add(new Object[]{b.index(), b.index() == 0 ? text("base") : b.tag() == 2 ? "CTA" : b.tag() == 0x70 ? "DisplayID" : "%02X".formatted(b.tag()),
                 text(b.checksumRemainder() == 0 ? "checksumPass" : "checksumFail"), text(b.index() == 0 && d.identity() != null ? "baseDecoded" : "notDecoded")});
         blocks.setModel(new Rows(List.of(text("block"), text("type"), text("checksum"), text("interpretation")), blockRows));
+        editor.sourceChanged();
     }
     <T> void start(String label, Callable<T> operation, Consumer<T> apply) {
         requireEdt(); if (closed) throw new IllegalStateException("EDID panel is closed"); if (busy) throw new IllegalStateException("EDID operation already running");
@@ -208,13 +224,29 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
     private void updateButtons() {
         buttons.forEach((key, button) -> button.setEnabled(!closed && !busy && (key.equals("open") || key.equals("help") || document != null)));
         if (library != null) library.updateActions(!closed && !busy, document != null);
+        if (editor != null) editor.updateActions(!closed && !busy, !undo.isEmpty());
     }
     void showStatus(String message) { requireEdt(); status.setText(message); }
     void useTemplate(EdidTemplateStore.Template template) {
-        requireEdt(); document = template.document(); loadedPath = null;
+        requireEdt(); document = template.document(); sourceDocument = document; undo.clear(); loadedPath = null;
         path.setText(text("templatePath", template.metadata().title())); path.setCaretPosition(0); path.setToolTipText(path.getText());
         showDocument(); differences.setModel(new Rows(List.of(text("compareHint")), List.of()));
         showStatus(text("templateLoaded")); tabs.setSelectedIndex(0);
+    }
+    boolean modified() { return document != null && sourceDocument != null && !java.util.Arrays.equals(document.bytes(), sourceDocument.bytes()); }
+    void applyTiming(EdidReader.Document expected, EdidTimingEditor.Result result) {
+        requireDocument();
+        if (busy || closed || document != expected) throw new IllegalStateException("EDID changed since preview");
+        if (result.diff().identical()) return;
+        if (undo.size() == 32) undo.removeLast();
+        undo.push(document); document = result.document();
+        showDocument(); differences.setModel(new Rows(List.of(text("compareHint")), List.of()));
+        showStatus(text("timingApplied")); updateButtons();
+    }
+    private void undoTiming() {
+        requireEdt(); if (closed || busy || undo.isEmpty()) return;
+        document = undo.pop(); showDocument(); differences.setModel(new Rows(List.of(text("compareHint")), List.of()));
+        showStatus(text("timingUndone")); updateButtons();
     }
     private String describeFailure(Exception error) {
         if (error instanceof java.nio.file.FileAlreadyExistsException) return text("fileExists");
