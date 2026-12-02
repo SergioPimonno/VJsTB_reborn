@@ -33,7 +33,8 @@ JAR="${TESTBUILD_JAR:-$TESTBUILD/led-scheme-test.jar}"
 # Isolate the app-image too: a custom jar must not replace another branch's exe payload.
 APPNAME="${TESTBUILD_APP_NAME:-AVE_ToolBox_test}"
 [[ "$APPNAME" =~ ^AVE_ToolBox(_[A-Za-z0-9]+)*_test$ ]] || { echo "Invalid test app name" >&2; exit 1; }
-PREV="$TESTBUILD/previous"
+# An isolated package experiment must not rotate another branch's rollback history.
+PREV="${TESTBUILD_PREVIOUS:-$TESTBUILD/previous}"
 mkdir -p "$PREV"
 
 # Delete only verified descendants of our build directory, including when a directory is a symlink/junction.
