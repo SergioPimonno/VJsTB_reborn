@@ -14,7 +14,7 @@ import javax.swing.SwingUtilities;
 
 /** Experimental local fixture slice. No adapter is connected by installation or API reads. */
 public final class DeviceEngineAddon implements AveAddon {
-    private final EngineRuntime engine = new EngineRuntime();
+    private final DeviceRegistry registry = new DeviceRegistry();
     private List<AddonHost.PackageResource> resources = List.of();
     private URLClassLoader adapterLoader;
     private DeviceAdapterFactory factory;
@@ -25,7 +25,11 @@ public final class DeviceEngineAddon implements AveAddon {
     public int apiVersion() { return API_VERSION; }
     public void initialize(AddonHost host) { resources = host.managedPackages(); }
     public boolean hasFixture() { return resources.stream().anyMatch(r -> r.id().equals("fixture-adapter")); }
-    public EngineRuntime engine() { return engine; }
+    public DeviceRegistry registry() { return registry; }
+    /** Each explicit consumer owns its lease; reading HTTP/MCP never starts one. */
+    public synchronized DeviceRegistry.Lease startSimulation() throws Exception {
+        return registry.acquire(new DeviceRegistry.Target("sim:fixture:controller-1", "fixture:controller-1", "anonymous"), fixture());
+    }
     public synchronized DeviceAdapterFactory fixture() throws Exception {
         if (closed) throw new IllegalStateException("Engine closed");
         if (factory != null) return factory;
@@ -50,10 +54,10 @@ public final class DeviceEngineAddon implements AveAddon {
     public List<AddonOperation> operations() {
         Map<String, Object> input = Map.of("type", "object", "properties", Map.of(), "additionalProperties", false);
         return List.of(
-                new AddonOperation("deviceEngine.status", "Состояние Device Engine", "Состояние локального симулятора, без запуска сбора", "read", input, p -> engine.status()),
+                new AddonOperation("deviceEngine.status", "Состояние Device Engine", "Состояние сессий мониторинга", "read", input, p -> registry.status()),
                 new AddonOperation("deviceEngine.devices", "Устройства симулятора", "Устройства только из общего кэша Engine", "read", input, p -> {
-                    var snapshot = engine.snapshot(); return Map.of("engineEpoch", snapshot.get("engineEpoch"), "revision", snapshot.get("revision"), "devices", snapshot.get("devices")); }),
-                new AddonOperation("deviceEngine.snapshot", "Снимок телеметрии", "Кэш с источником simulation, качеством и возрастом полей; без опроса оборудования", "read", input, p -> engine.snapshot()));
+                    var snapshot = registry.snapshot(); return Map.of("engineEpoch", snapshot.get("engineEpoch"), "revision", snapshot.get("revision"), "devices", snapshot.get("devices")); }),
+                new AddonOperation("deviceEngine.snapshot", "Снимок телеметрии", "Общий снимок с источником, качеством и возрастом полей", "read", input, p -> registry.snapshot()));
     }
     public void open(Window owner) {
         if (!SwingUtilities.isEventDispatchThread()) { SwingUtilities.invokeLater(() -> open(owner)); return; }
@@ -63,7 +67,7 @@ public final class DeviceEngineAddon implements AveAddon {
     }
     public void close() throws Exception {
         synchronized (this) { if (closed) return; closed = true; }
-        try { engine.close(); }
+        try { registry.close(); }
         finally {
             try {
                 Runnable dispose = () -> { if (window != null) { window.dispose(); window = null; } };

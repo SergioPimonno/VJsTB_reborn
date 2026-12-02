@@ -89,15 +89,11 @@ public final class DeviceEngineResourceProbe {
             require(manager.operations().size() == (installed ? 3 : 0), "Wrong operations count");
             require(manager.uiInstalled().size() == (installed ? 1 : 0), "Wrong UI registration count");
             require(engineThreads() == 0, "Idle Engine started threads");
-            Object engine = null;
             if (mode.equals("running") || mode.equals("stopped")) {
                 Object addon = manager.installed().getFirst().instance();
-                engine = addon.getClass().getMethod("engine").invoke(addon);
-                Object factory = addon.getClass().getMethod("fixture").invoke(addon);
-                Class<?> spi = Class.forName("com.vjstb.ledscheme.deviceengine.spi.DeviceAdapterFactory", false, addon.getClass().getClassLoader());
-                engine.getClass().getMethod("start", spi).invoke(engine, factory);
+                AutoCloseable lease = (AutoCloseable) addon.getClass().getMethod("startSimulation").invoke(addon);
                 awaitSample(manager);
-                if (mode.equals("stopped")) engine.getClass().getMethod("stop").invoke(engine);
+                if (mode.equals("stopped")) lease.close();
             }
             emit("ready", Map.of("mode", mode, "managerLoadMs", loadNanos / 1e6,
                     "javaVersion", System.getProperty("java.version"), "vmArgs", ManagementFactory.getRuntimeMXBean().getInputArguments(),

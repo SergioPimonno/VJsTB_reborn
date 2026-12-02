@@ -68,7 +68,6 @@ public final class DeviceEngineProbe {
             require(manager.operations().size() == 3 && manager.uiInstalled().size() == 1, "Unexpected contributions");
             require(threads() == 0, "Installed idle module starts threads");
             Object addon = manager.installed().getFirst().instance(); engineJar = manager.installed().getFirst().jar();
-            Object engine = addon.getClass().getMethod("engine").invoke(addon);
             Object factory = addon.getClass().getMethod("fixture").invoke(addon);
             Class<?> spi = Class.forName("com.vjstb.ledscheme.deviceengine.spi.DeviceAdapterFactory", false, addon.getClass().getClassLoader());
             require(factory.getClass().getClassLoader() != addon.getClass().getClassLoader(), "Adapter is not separate");
@@ -82,7 +81,8 @@ public final class DeviceEngineProbe {
                 require(post(http, base + "ops/deviceEngine.status", null, "{}").statusCode() == 401, "Anonymous request allowed");
                 for (int i = 0; i < 10; i++) require(post(http, base + "ops/deviceEngine.snapshot", token, "{}").statusCode() == 200, "Read API failed");
                 require(threads() == 0, "API starts collector");
-                engine.getClass().getMethod("start", spi).invoke(engine, factory);
+                AutoCloseable lease = (AutoCloseable) addon.getClass().getMethod("startSimulation").invoke(addon);
+                AutoCloseable secondLease = (AutoCloseable) addon.getClass().getMethod("startSimulation").invoke(addon);
                 await(() -> { try { return !((List<?>) call(manager, "deviceEngine.snapshot").get("devices")).isEmpty(); } catch (Exception e) { throw new RuntimeException(e); } });
                 long cpuBefore = ((com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean()).getProcessCpuTime();
                 long timeBefore = System.nanoTime();
@@ -102,7 +102,17 @@ public final class DeviceEngineProbe {
                         "processCpuPercentOneCore", 100.0 * cpuNanos / elapsed, "engineThreads", maxThreads,
                         "heapUsedBytes", ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed(), "heapUsedBeforeLoadBytes", heapBefore,
                         "includesHarnessAndHttp", true));
-                engine.getClass().getMethod("stop").invoke(engine); await(() -> threads() == 0);
+                lease.close();
+                require(((Number) call(manager, "deviceEngine.status").get("consumerCount")).intValue() == 1 && threads() == 2,
+                        "First consumer stopped the shared session");
+                var runningResponse = post(http, base + "ops/deviceEngine.snapshot", token, "{}");
+                JsonNode runningSnapshot = JSON.readTree(runningResponse.body()).path("result");
+                var fields = runningSnapshot.path("devices").path(0).path("fields");
+                require(fields.path("port.1.traffic").path("value").isNull(), "Unknown value was removed/coerced");
+                require(fields.path("port.1.backupReady").path("value").isBoolean()
+                        && !fields.path("port.1.backupReady").path("value").asBoolean(), "False was removed/coerced");
+                JSON.writerWithDefaultPrettyPrinter().writeValue(run.resolve("snapshot-running-http.json").toFile(), runningSnapshot);
+                secondLease.close(); await(() -> threads() == 0);
                 var response = post(http, base + "ops/deviceEngine.snapshot", token, "{\"params\":{}}"); require(response.statusCode() == 200, response.body());
                 JsonNode direct = JSON.valueToTree(call(manager, "deviceEngine.snapshot")); JsonNode httpSnapshot = JSON.readTree(response.body()).path("result");
                 require(direct.path("engineEpoch").equals(httpSnapshot.path("engineEpoch")) && direct.path("revision").asLong() == httpSnapshot.path("revision").asLong(), "UI/cache/API differ: " + httpSnapshot);
@@ -110,7 +120,7 @@ public final class DeviceEngineProbe {
                 JsonNode mcp = JSON.readTree(mcpResponse.body()).path("result"); require(!mcp.path("isError").asBoolean(), mcp.toString());
                 JsonNode mcpSnapshot = mcp.path("structuredContent").path("result");
                 require(httpSnapshot.path("revision").equals(mcpSnapshot.path("revision")), "MCP/cache revision differs");
-                require(mcpSnapshot.path("devices").path(0).path("fields").path("port.1.traffic").path("value").isNull(), "Unknown value was removed/coerced");
+                require(mcpSnapshot.path("devices").isEmpty(), "Last released session retained in registry");
                 JSON.writerWithDefaultPrettyPrinter().writeValue(run.resolve("snapshot-http.json").toFile(), httpSnapshot);
                 JSON.writerWithDefaultPrettyPrinter().writeValue(run.resolve("snapshot-mcp.json").toFile(), mcpSnapshot);
                 var retained = manager.operations().getFirst().operation(); require(manager.disable("device-engine"), "Stop failed");

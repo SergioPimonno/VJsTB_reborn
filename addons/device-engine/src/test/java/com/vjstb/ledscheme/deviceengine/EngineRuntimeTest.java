@@ -38,7 +38,7 @@ class EngineRuntimeTest {
         long before = engineThreads();
         try (var addon = new DeviceEngineAddon()) {
             for (int i = 0; i < 50; i++) for (var op : addon.operations()) op.handler().call(Map.of());
-            assertEquals("READY_IDLE", addon.engine().status().get("state")); assertEquals(before, engineThreads());
+            assertEquals("READY_IDLE", addon.registry().status().get("state")); assertEquals(before, engineThreads());
         }
     }
     @Test void twoReadersShareOneCollectorAndSnapshotsAreDeeplyImmutable() throws Exception {

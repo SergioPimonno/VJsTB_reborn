@@ -22,6 +22,7 @@ public final class EngineRuntime implements AutoCloseable {
     private final LongSupplier nanos;
     private final long intervalMs, timeoutMs;
     private final PollingDomain domain;
+    private final String expectedDeviceId;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private final java.util.concurrent.locks.ReentrantLock control = new java.util.concurrent.locks.ReentrantLock();
     private long revision, generation;
@@ -42,6 +43,8 @@ public final class EngineRuntime implements AutoCloseable {
 
     /** Check before publishing, so a changed device cannot overwrite the previous cache. */
     private void validateIdentity(DeviceAdapterFactory.Sample next) {
+        if (expectedDeviceId != null && !expectedDeviceId.equals(next.deviceId()))
+            throw new IdentityRejected("adapter_identity_mismatch");
         var id = next.identity();
         if (!profile.models().isEmpty() && (id.model() == null || !profile.models().contains(id.model()))
                 || !profile.firmwareVersions().isEmpty() && (id.firmware() == null || !profile.firmwareVersions().contains(id.firmware())))
@@ -88,8 +91,12 @@ public final class EngineRuntime implements AutoCloseable {
         this(clock, nanos, intervalMs, timeoutMs, null);
     }
     EngineRuntime(Clock clock, LongSupplier nanos, long intervalMs, long timeoutMs, PollingDomain domain) {
+        this(clock, nanos, intervalMs, timeoutMs, domain, null);
+    }
+    EngineRuntime(Clock clock, LongSupplier nanos, long intervalMs, long timeoutMs, PollingDomain domain, String expectedDeviceId) {
         if (intervalMs < 1 || timeoutMs < 1) throw new IllegalArgumentException("Positive polling policy required");
         this.clock = clock; this.nanos = nanos; this.intervalMs = intervalMs; this.timeoutMs = timeoutMs; this.domain = domain;
+        this.expectedDeviceId = expectedDeviceId;
     }
     /** Invalidation callbacks must be short; lifecycle commands belong on the consumer's worker. */
     public AutoCloseable subscribe(Runnable listener) { listeners.add(listener); return () -> listeners.remove(listener); }

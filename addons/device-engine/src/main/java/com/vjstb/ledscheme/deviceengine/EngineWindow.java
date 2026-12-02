@@ -24,6 +24,7 @@ final class EngineWindow extends JDialog {
     private final AutoCloseable subscription;
     private final Object windowControl = new Object();
     private volatile boolean disposed;
+    private volatile DeviceRegistry.Lease lease;
     private boolean working;
 
     EngineWindow(Window owner, DeviceEngineAddon addon) {
@@ -31,13 +32,13 @@ final class EngineWindow extends JDialog {
         setDefaultCloseOperation(DISPOSE_ON_CLOSE); setMinimumSize(new Dimension(690, 360)); setSize(790, 440); setLocationRelativeTo(owner);
         JPanel content = new JPanel(new BorderLayout(12, 12)); content.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
         JPanel header = new JPanel(new BorderLayout(0, 8));
-        header.add(new JLabel("<html><b>Симуляция</b><br>Оборудование не подключено. В цикле имитируются потеря связи и восстановление.</html>"), BorderLayout.NORTH);
+        header.add(new JLabel("Симуляция"), BorderLayout.NORTH);
         header.add(state, BorderLayout.CENTER); header.add(revision, BorderLayout.SOUTH); content.add(header, BorderLayout.NORTH);
         JTable table = new JTable(rows); table.setFillsViewportHeight(true); table.setRowHeight(26);
         table.getColumnModel().getColumn(0).setPreferredWidth(260); content.add(new JScrollPane(table), BorderLayout.CENTER);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 0)); buttons.add(start); buttons.add(stop); content.add(buttons, BorderLayout.SOUTH);
         setContentPane(content); start.addActionListener(e -> run(true)); stop.addActionListener(e -> run(false));
-        subscription = addon.engine().subscribe(() -> SwingUtilities.invokeLater(() -> { if (isDisplayable()) refresh(); }));
+        subscription = addon.registry().subscribe(() -> SwingUtilities.invokeLater(() -> { if (isDisplayable()) refresh(); }));
         refreshTimer = new Timer(250, e -> refresh()); refreshTimer.start();
         addWindowListener(new WindowAdapter() {
             @Override public void windowClosed(WindowEvent e) {
@@ -45,7 +46,7 @@ final class EngineWindow extends JDialog {
                 refreshTimer.stop(); try { subscription.close(); } catch (Exception ignored) { }
                 new SwingWorker<Void, Void>() {
                     protected Void doInBackground() {
-                        synchronized (windowControl) { addon.engine().stop(); } return null;
+                        synchronized (windowControl) { releaseLease(); } return null;
                     }
                     protected void done() {
                         try { get(); } catch (Exception failure) {
@@ -64,7 +65,7 @@ final class EngineWindow extends JDialog {
             protected Void doInBackground() throws Exception {
                 synchronized (windowControl) {
                     if (disposed) return null;
-                    if (begin) addon.engine().start(addon.fixture()); else addon.engine().stop();
+                    if (begin && lease == null) lease = addon.startSimulation(); else if (!begin) releaseLease();
                 }
                 return null;
             }
@@ -78,8 +79,12 @@ final class EngineWindow extends JDialog {
             }
         }.execute();
     }
+    private void releaseLease() {
+        var old = lease; lease = null;
+        if (old != null) old.close();
+    }
     @SuppressWarnings("unchecked") private void refresh() {
-        var status = addon.engine().status(); String phase = String.valueOf(status.get("state"));
+        var status = addon.registry().status(); String phase = String.valueOf(status.get("state"));
         String text = switch (phase) {
             case "MONITORING" -> "Симуляция работает";
             case "STOPPING" -> "Остановка";
@@ -87,11 +92,12 @@ final class EngineWindow extends JDialog {
             case "CLOSED" -> "Модуль закрыт";
             default -> addon.hasFixture() ? "Готов к запуску" : "Не установлен пакет симулятора fixture-adapter";
         };
-        var snapshot = addon.engine().snapshot();
+        var snapshot = addon.registry().snapshot();
         var devices = (List<Map<String, Object>>) snapshot.get("devices");
         if (!devices.isEmpty() && "offline".equals(devices.getFirst().get("connection"))) text += " · имитация потери связи";
         state.setText(text); revision.setText("Снимок " + snapshot.get("revision") + " · источник: симуляция");
-        start.setEnabled(!working && addon.hasFixture() && phase.equals("READY_IDLE")); stop.setEnabled(!working && phase.equals("MONITORING"));
+        start.setEnabled(!working && lease == null && addon.hasFixture() && !phase.equals("ERROR") && !phase.equals("CLOSED") && !phase.equals("STOPPING"));
+        stop.setEnabled(!working && lease != null);
         rows.setRowCount(0);
         for (var device : devices) {
             var fields = (Map<String, Map<String, Object>>) device.get("fields");
