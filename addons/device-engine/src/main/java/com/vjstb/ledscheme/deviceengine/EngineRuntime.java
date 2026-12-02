@@ -21,6 +21,7 @@ public final class EngineRuntime implements AutoCloseable {
     private final Clock clock;
     private final LongSupplier nanos;
     private final long intervalMs, timeoutMs;
+    private final PollingDomain domain;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private final java.util.concurrent.locks.ReentrantLock control = new java.util.concurrent.locks.ReentrantLock();
     private long revision, generation;
@@ -53,23 +54,42 @@ public final class EngineRuntime implements AutoCloseable {
 
     private static final class Session {
         final Cancellation cancellation = new Cancellation();
+        final Object submissions = new Object();
         final AtomicBoolean inFlight = new AtomicBoolean();
         final ScheduledThreadPoolExecutor scheduler;
-        final ThreadPoolExecutor worker;
+        final ExecutorService worker;
+        final PollingDomain.Scope shared;
         volatile DeviceAdapterFactory.Adapter adapter;
         volatile Future<?> request;
         volatile int failures;
-        Session() {
-            scheduler = new ScheduledThreadPoolExecutor(1, threads("AVE-DeviceEngine-scheduler"));
-            scheduler.setRemoveOnCancelPolicy(true);
-            worker = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(1), threads("AVE-DeviceEngine-io"));
+        Session(PollingDomain domain) {
+            shared = domain == null ? null : domain.acquireScope();
+            if (shared == null) {
+                scheduler = new ScheduledThreadPoolExecutor(1, threads("AVE-DeviceEngine-scheduler"));
+                scheduler.setRemoveOnCancelPolicy(true);
+                worker = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(1), threads("AVE-DeviceEngine-io"));
+            } else { scheduler = null; worker = shared.worker; }
         }
+        AutoCloseable enter() throws InterruptedException { return shared == null ? () -> { } : shared.enter(cancellation); }
+        boolean schedulerStopped() { return shared == null ? scheduler.isShutdown() : shared.isStopped(); }
+        ScheduledFuture<?> schedule(Runnable action, long delayMs) {
+            return shared == null ? scheduler.schedule(action, delayMs, TimeUnit.MILLISECONDS) : shared.schedule(action, delayMs);
+        }
+        void shutdownScheduler() { if (shared == null) scheduler.shutdownNow(); else shared.shutdownScheduler(); }
+        boolean awaitScheduler(long timeoutMs) throws InterruptedException {
+            return shared == null ? scheduler.awaitTermination(timeoutMs, TimeUnit.MILLISECONDS) : shared.awaitScheduler(timeoutMs);
+        }
+        void release(boolean clean) { if (shared != null) shared.release(clean); }
+        void clearQueued() { if (shared == null) ((ThreadPoolExecutor) worker).getQueue().clear(); else shared.worker.clearQueued(); }
     }
     private static ThreadFactory threads(String name) { return r -> { Thread t = new Thread(r, name); t.setDaemon(true); return t; }; }
     public EngineRuntime() { this(Clock.systemUTC(), System::nanoTime, 500, 2000); }
     public EngineRuntime(Clock clock, LongSupplier nanos, long intervalMs, long timeoutMs) {
+        this(clock, nanos, intervalMs, timeoutMs, null);
+    }
+    EngineRuntime(Clock clock, LongSupplier nanos, long intervalMs, long timeoutMs, PollingDomain domain) {
         if (intervalMs < 1 || timeoutMs < 1) throw new IllegalArgumentException("Positive polling policy required");
-        this.clock = clock; this.nanos = nanos; this.intervalMs = intervalMs; this.timeoutMs = timeoutMs;
+        this.clock = clock; this.nanos = nanos; this.intervalMs = intervalMs; this.timeoutMs = timeoutMs; this.domain = domain;
     }
     /** Invalidation callbacks must be short; lifecycle commands belong on the consumer's worker. */
     public AutoCloseable subscribe(Runnable listener) { listeners.add(listener); return () -> listeners.remove(listener); }
@@ -91,7 +111,7 @@ public final class EngineRuntime implements AutoCloseable {
                 throw new IllegalArgumentException("Invalid adapter metadata");
             var declaredProfile = java.util.Objects.requireNonNull(factory.profile(), "Adapter profile required");
             var declaredCapabilities = DeviceAdapterFactory.names(factory.capabilities(), 128);
-            created = new Session(); session = created; token = ++generation;
+            created = new Session(domain); session = created; token = ++generation;
             profile = declaredProfile; capabilities = declaredCapabilities;
             adapterId = declaredId; sourceKind = declaredSource; error = null;
             sample = null; receivedAt = null;
@@ -100,16 +120,17 @@ public final class EngineRuntime implements AutoCloseable {
         changed(); schedule(created, token, factory, 0);
     }
     private void schedule(Session s, long token, DeviceAdapterFactory factory, long delay) {
-        if (s.cancellation.cancelled() || s.scheduler.isShutdown()) return;
-        try { s.scheduler.schedule(() -> poll(s, token, factory), delay, TimeUnit.MILLISECONDS); }
+        if (s.cancellation.cancelled() || s.schedulerStopped()) return;
+        try { s.schedule(() -> poll(s, token, factory), delay); }
         catch (RejectedExecutionException ignored) { }
     }
     private void poll(Session s, long token, DeviceAdapterFactory factory) {
+        synchronized (s.submissions) {
         if (s.cancellation.cancelled() || !s.inFlight.compareAndSet(false, true)) return;
         var watchdog = new java.util.concurrent.atomic.AtomicReference<ScheduledFuture<?>>();
         try {
             s.request = s.worker.submit(() -> {
-                try {
+                try (var permit = s.enter()) {
                     s.cancellation.check();
                     if (s.adapter == null) s.adapter = factory.connect(s.cancellation);
                     s.cancellation.check(); var next = java.util.Objects.requireNonNull(s.adapter.poll(s.cancellation), "Adapter returned no sample"); s.cancellation.check();
@@ -143,7 +164,7 @@ public final class EngineRuntime implements AutoCloseable {
                 }
             });
             Future<?> request = s.request;
-            var timeout = s.scheduler.schedule(() -> {
+            var timeout = s.schedule(() -> {
                 if (!request.isDone()) {
                     // A non-cooperative SDK may remain blocked; never create a second poller for it.
                     s.cancellation.cancel(); request.cancel(true);
@@ -153,9 +174,10 @@ public final class EngineRuntime implements AutoCloseable {
                     }
                     changed();
                 }
-            }, timeoutMs, TimeUnit.MILLISECONDS);
+            }, timeoutMs);
             watchdog.set(timeout); if (request.isDone()) timeout.cancel(false);
         } catch (RejectedExecutionException stopped) { s.inFlight.set(false); }
+        }
     }
 
     public void stop() {
@@ -170,20 +192,26 @@ public final class EngineRuntime implements AutoCloseable {
             session = null; generation++; state = "STOPPING"; revision++;
         }
         changed(); old.cancellation.cancel();
-        old.scheduler.shutdownNow();
+        AtomicBoolean closeFailed = new AtomicBoolean(), closeStarted = new AtomicBoolean();
+        Future<?> cleanup = null;
+        synchronized (old.submissions) {
+        old.shutdownScheduler();
         if (old.request != null) old.request.cancel(true);
-        old.worker.getQueue().clear();
-        AtomicBoolean closeFailed = new AtomicBoolean();
-        try { old.worker.submit(() -> { if (old.adapter != null) try { old.adapter.close(); }
+        old.clearQueued();
+        try { cleanup = old.worker.submit(() -> { closeStarted.set(true); if (old.adapter != null) try { old.adapter.close(); }
             catch (Exception failure) { closeFailed.set(true); } }); }
         catch (RejectedExecutionException failure) { closeFailed.set(true); }
         old.worker.shutdown();
+        }
         boolean stopped;
         try { stopped = old.worker.awaitTermination(timeoutMs, TimeUnit.MILLISECONDS)
-                && old.scheduler.awaitTermination(timeoutMs, TimeUnit.MILLISECONDS); }
+                && old.awaitScheduler(timeoutMs); }
         catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); stopped = false; }
         stopped &= !closeFailed.get();
-        if (!stopped) old.worker.shutdownNow();
+        // The request is already interrupted. Preserve queued cleanup until its
+        // actual body returns, even if stop has to report failure meanwhile.
+        if (!stopped && closeStarted.get() && cleanup != null) cleanup.cancel(true);
+        old.release(stopped);
         synchronized (this) {
             state = stopped ? "READY_IDLE" : "ERROR"; connection = "disconnected";
             error = stopped ? null : "adapter_stop_failed_restart_required"; revision++;

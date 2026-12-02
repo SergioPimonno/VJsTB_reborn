@@ -110,12 +110,12 @@ class EngineRuntimeTest {
         } finally { exit.countDown(); }
     }
     @Test void nonCooperativeTimeoutNeverStartsSecondCollector() throws Exception {
-        CountDownLatch release = new CountDownLatch(1); AtomicInteger connections = new AtomicInteger();
+        CountDownLatch release = new CountDownLatch(1); AtomicInteger connections = new AtomicInteger(), closes = new AtomicInteger();
         Adapter adapter = new Adapter() {
             public Sample poll(Cancellation c) {
                 while (release.getCount() > 0) try { release.await(); } catch (InterruptedException ignored) { }
                 return sample(); }
-            public void close() { }
+            public void close() { closes.incrementAndGet(); }
         };
         var engine = new EngineRuntime(Clock.systemUTC(), System::nanoTime, 5, 50);
         try {
@@ -124,6 +124,7 @@ class EngineRuntimeTest {
             assertThrows(IllegalStateException.class, engine::stop);
             assertThrows(IllegalStateException.class, () -> engine.start(factory)); assertFalse(hasSample(engine));
         } finally { release.countDown(); engine.close(); await(() -> engineThreads() == 0); }
+        assertEquals(1, closes.get());
     }
     @Test void failingCloseRequiresRestartAndEpochChangesAcrossInstances() throws Exception {
         var engine = new EngineRuntime(Clock.systemUTC(), System::nanoTime, 30_000, 200);

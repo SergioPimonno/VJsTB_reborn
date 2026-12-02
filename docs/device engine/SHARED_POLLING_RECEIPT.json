@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-02",
+  "taskId": "AVE-DE-05-20261202",
+  "canonicalRoot": "C:\\Users\\serj-\\Desktop\\Личное\\Разработка\\Dev\\LED_Scheme\\device engine",
+  "files": [
+    {
+      "path": "research/SHARED_POLLING_2026-12-02.md",
+      "sha256": "1a74c95b8bf2e4c2d4175f516d52aaffee6e68b60a76d1332d3c2ad586c38914"
+    }
+  ],
+  "verification": "C:\\workspace\\outputs\\device-engine-execution-20261202\\engine-shared-50.json",
+  "packageMeasurements": "C:/Development/VJsTB_reborn/testbuild/device-engine/packages-20261202-07/measurements.json"
+}
