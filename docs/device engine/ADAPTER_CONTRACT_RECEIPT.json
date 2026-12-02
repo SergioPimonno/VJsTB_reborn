@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-02",
+  "taskId": "AVE-DE-05-20261202",
+  "canonicalRoot": "C:\\Users\\serj-\\Desktop\\Личное\\Разработка\\Dev\\LED_Scheme\\device engine",
+  "files": [
+    {
+      "path": "research/ADAPTER_CONTRACT_2026-12-02.md",
+      "sha256": "661c6808f9a22dc15d7e9b6b6353544627f6181772636d59abd75de702f15040"
+    },
+    {
+      "path": "contracts/snapshot.schema.json",
+      "sha256": "ff4e9fc71b1225cc67b6ff89f8626a3345e0a03a8f8ada05a7374ed04814144c"
+    },
+    {
+      "path": "contracts/ENGINE_HOST_CONTRACT.md",
+      "sha256": "126658ce60d9d7feff94307629b65b4956e5e78c425796f45bb4b0940aa2a441"
+    }
+  ],
+  "verification": "C:\\workspace\\outputs\\device-engine-execution-20261202\\engine-contract-verification.json",
+  "packageMeasurements": "C:/Development/VJsTB_reborn/testbuild/device-engine/packages-20261202-06/measurements.json"
+}

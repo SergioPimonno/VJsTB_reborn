@@ -26,11 +26,30 @@ public final class EngineRuntime implements AutoCloseable {
     private long revision, generation;
     private String state = "READY_IDLE", connection = "disconnected", sourceKind = "simulation", adapterId = "none";
     private String error;
+    private DeviceAdapterFactory.Profile profile = DeviceAdapterFactory.Profile.unspecified();
+    private Set<String> capabilities = Set.of();
     private DeviceAdapterFactory.Sample sample;
     private Instant receivedAt;
     private long receivedNanos;
     private Session session;
     private boolean closed;
+
+    private static final class IdentityRejected extends RuntimeException {
+        final String reason;
+        IdentityRejected(String reason) { super(reason); this.reason = reason; }
+    }
+
+    /** Check before publishing, so a changed device cannot overwrite the previous cache. */
+    private void validateIdentity(DeviceAdapterFactory.Sample next) {
+        var id = next.identity();
+        if (!profile.models().isEmpty() && (id.model() == null || !profile.models().contains(id.model()))
+                || !profile.firmwareVersions().isEmpty() && (id.firmware() == null || !profile.firmwareVersions().contains(id.firmware())))
+            throw new IdentityRejected("adapter_profile_mismatch");
+        if (sample != null && (!sample.deviceId().equals(next.deviceId())
+                || sample.identity().model() != null && !sample.identity().model().equals(id.model())
+                || sample.identity().firmware() != null && !sample.identity().firmware().equals(id.firmware())))
+            throw new IdentityRejected("adapter_identity_changed");
+    }
 
     private static final class Session {
         final Cancellation cancellation = new Cancellation();
@@ -66,10 +85,15 @@ public final class EngineRuntime implements AutoCloseable {
         synchronized (this) {
             if (closed) throw new IllegalStateException("Engine is closed");
             if (session != null) return;
-            if (!factory.id().matches("[a-z][a-z0-9_-]{0,63}") || !Set.of("simulation", "device").contains(factory.sourceKind()))
+            String declaredId = factory.id(), declaredSource = factory.sourceKind();
+            if (declaredId == null || !declaredId.matches("[a-z][a-z0-9_-]{0,63}")
+                    || declaredSource == null || !Set.of("simulation", "device").contains(declaredSource))
                 throw new IllegalArgumentException("Invalid adapter metadata");
+            var declaredProfile = java.util.Objects.requireNonNull(factory.profile(), "Adapter profile required");
+            var declaredCapabilities = DeviceAdapterFactory.names(factory.capabilities(), 128);
             created = new Session(); session = created; token = ++generation;
-            adapterId = factory.id(); sourceKind = factory.sourceKind(); error = null;
+            profile = declaredProfile; capabilities = declaredCapabilities;
+            adapterId = declaredId; sourceKind = declaredSource; error = null;
             sample = null; receivedAt = null;
             state = "MONITORING"; connection = "connecting"; revision++;
         }
@@ -91,13 +115,22 @@ public final class EngineRuntime implements AutoCloseable {
                     s.cancellation.check(); var next = java.util.Objects.requireNonNull(s.adapter.poll(s.cancellation), "Adapter returned no sample"); s.cancellation.check();
                     synchronized (this) {
                         if (session != s || generation != token) return;
+                        validateIdentity(next);
                         sample = next; receivedAt = clock.instant(); receivedNanos = nanos.getAsLong();
                         connection = "connected"; error = null; s.failures = 0; revision++;
                     }
                     changed();
+                } catch (IdentityRejected failure) {
+                    synchronized (this) {
+                        if (session != s || generation != token || s.cancellation.cancelled()) return;
+                        s.cancellation.cancel(); state = "ERROR"; connection = "offline";
+                        error = failure.reason; revision++;
+                    }
+                    changed();
                 } catch (Exception failure) {
                     synchronized (this) {
-                        if (session != s || generation != token) return;
+                        // Stop/timeout owns the final state; a late exception must not replace it.
+                        if (session != s || generation != token || s.cancellation.cancelled()) return;
                         connection = "offline"; error = "adapter_read_failed"; s.failures = Math.min(8, s.failures + 1); revision++;
                     }
                     changed();
@@ -174,12 +207,22 @@ public final class EngineRuntime implements AutoCloseable {
                 Map<String, Object> field = new LinkedHashMap<>(); field.put("value", value.value()); field.put("unit", value.unit());
                 field.put("quality", stale ? "stale" : value.quality());
                 Map<String, Object> source = new LinkedHashMap<>(); source.put("adapterId", adapterId);
-                source.put("sourceKind", sourceKind); source.put("firmware", null); field.put("source", java.util.Collections.unmodifiableMap(source));
+                source.put("sourceKind", sourceKind); source.put("firmware", sample.identity().firmware()); field.put("source", java.util.Collections.unmodifiableMap(source));
                 field.put("deviceTime", value.deviceTime() == null ? null : value.deviceTime().toString());
                 field.put("receivedAt", receivedAt.toString()); field.put("ageMs", age); field.put("ttlMs", value.ttlMs());
                 field.put("reasonCode", stale ? "sample_stale" : value.reasonCode()); fields.put(name, java.util.Collections.unmodifiableMap(field));
             });
-            devices.add(Map.of("deviceId", sample.deviceId(), "identityQuality", sample.identityQuality(), "connection", connection, "fields", java.util.Collections.unmodifiableMap(fields)));
+            var adapter = new LinkedHashMap<String, Object>(); adapter.put("id", adapterId);
+            adapter.put("protocol", profile.protocol()); adapter.put("version", profile.version()); adapter.put("evidence", profile.evidence());
+            adapter.put("models", profile.models().stream().sorted().toList());
+            adapter.put("firmwareVersions", profile.firmwareVersions().stream().sorted().toList());
+            adapter.put("capabilities", capabilities.stream().sorted().toList());
+            var device = new LinkedHashMap<String, Object>(); device.put("deviceId", sample.deviceId());
+            device.put("identityQuality", sample.identityQuality()); device.put("connection", connection);
+            device.put("model", sample.identity().model()); device.put("firmware", sample.identity().firmware());
+            device.put("adapter", java.util.Collections.unmodifiableMap(adapter));
+            device.put("fields", java.util.Collections.unmodifiableMap(fields));
+            devices.add(java.util.Collections.unmodifiableMap(device));
         }
         out.put("devices", List.copyOf(devices)); return java.util.Collections.unmodifiableMap(out);
     }
