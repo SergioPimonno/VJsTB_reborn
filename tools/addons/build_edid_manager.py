@@ -37,6 +37,7 @@ def main():
     files = {'package.json': encoded(descriptor), 'edid-manager.jar': ui.read_bytes(),
              'edid-reader.jar': reader.read_bytes(),
              'README.md': (ROOT / 'addons/device-engine-edid-ui/README.md').read_bytes(),
+             'TEMPLATE_FORMAT.md': (ROOT / 'addons/device-engine-edid-ui/TEMPLATE_FORMAT.md').read_bytes(),
              'LICENSE.txt': (ROOT / 'addons/device-engine/LOCAL_USE.txt').read_bytes()}
     inventory = [{'path': name, 'bytes': len(data), 'sha256': sha(data)} for name, data in files.items()]
     with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
