@@ -34,7 +34,8 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
     private final FileDialogs dialogs;
     private final Map<String, JButton> buttons = new LinkedHashMap<>();
     private final JTextField path = new JTextField();
-    private final JTextArea status = new JTextArea(2, 1), summary = new JTextArea(), limitations = new JTextArea(2, 1);
+    private final JTextArea status = new JTextArea(1, 1), summary = new JTextArea(), guide = new JTextArea();
+    private final JScrollPane guideScroll = new JScrollPane(guide);
     private final JTextArea extensionDetails = new JTextArea();
     private final JTabbedPane tabs = new JTabbedPane();
     private final JTable timings = new JTable(), blocks = new JTable(), differences = new JTable();
@@ -72,10 +73,18 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
         addButton(actions, "clear", this::clear);
         addButton(actions, "exportBin", () -> chooseExport("bin"));
         addButton(actions, "exportHex", () -> chooseExport("hex"));
-        addButton(actions, "help", () -> { tabs.setSelectedIndex(0); summary.requestFocusInWindow(); });
+        addButton(actions, "help", () -> {
+            // This tab is lazy: a theme change may have happened while it was outside the component tree.
+            SwingUtilities.updateComponentTreeUI(guideScroll);
+            if (tabs.indexOfComponent(guideScroll) < 0) tabs.addTab(text("help"), guideScroll);
+            tabs.setSelectedComponent(guideScroll);
+        });
         top.add(actions, BorderLayout.SOUTH); add(top, BorderLayout.NORTH);
         summary.setEditable(false); summary.setLineWrap(true); summary.setWrapStyleWord(true); summary.setMargin(new java.awt.Insets(12, 12, 12, 12));
         summary.getAccessibleContext().setAccessibleName(text("overview"));
+        guide.setEditable(false); guide.setLineWrap(true); guide.setWrapStyleWord(true); guide.setText(text("guideText"));
+        guide.setMargin(new java.awt.Insets(12, 12, 12, 12)); guide.setName("guide"); guide.setCaretPosition(0);
+        guide.getAccessibleContext().setAccessibleName(text("help"));
         tabs.addTab(text("overview"), new JScrollPane(summary));
         addTable(timings, "timings"); addTable(blocks, "blocks"); addTable(differences, "differences");
         library = templates == null ? null : new EdidLibraryPanel(this, new EdidTemplateStore(templates), libraryDialogs);
@@ -91,18 +100,10 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
         tabs.addTab(text("extensions"), new JScrollPane(extensionDetails)); tabs.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
         add(tabs, BorderLayout.CENTER);
         var bottom = new JPanel(new BorderLayout(0, 8));
-        for (var area : List.of(status, limitations)) {
-            area.setEditable(false); area.setLineWrap(true); area.setWrapStyleWord(true); area.setOpaque(false);
-            area.setForeground(UIManager.getColor("Label.foreground"));
-        }
+        status.setEditable(false); status.setLineWrap(true); status.setWrapStyleWord(true); status.setOpaque(false);
+        status.setForeground(UIManager.getColor("Label.foreground"));
         status.setName("status"); status.getAccessibleContext().setAccessibleName(text("status"));
-        limitations.setText(text("limitations")); limitations.getAccessibleContext().setAccessibleName(text("limitationsLabel"));
-        bottom.add(status, BorderLayout.NORTH); bottom.add(limitations, BorderLayout.SOUTH); add(bottom, BorderLayout.SOUTH);
-        tabs.addChangeListener(e -> {
-            // The editor already displays its own limits; leave room for every timing field at minimum size.
-            boolean editing = tabs.getSelectedComponent() == editor;
-            limitations.setVisible(!editing); status.setRows(editing ? 1 : 2);
-        });
+        bottom.add(status, BorderLayout.NORTH); add(bottom, BorderLayout.SOUTH);
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_O, InputEvent.CTRL_DOWN_MASK), "open");
         getActionMap().put("open", new AbstractAction() { public void actionPerformed(ActionEvent e) { if (buttons.get("open").isEnabled()) buttons.get("open").doClick(); } });
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK), "undoTiming");
@@ -171,8 +172,7 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
     }
     public void export(Path file) {
         requireDocument(); var original = document;
-        start(text("writing"), () -> { EdidFiles.writeNew(original, file); return file; }, saved ->
-                status.setText(text("exported", saved.toAbsolutePath()) + (original.checksPassed() ? "" : " " + text("exportIssues"))));
+        start(text("writing"), () -> { EdidFiles.writeNew(original, file); return file; }, saved -> status.setText(text("exported", saved.toAbsolutePath())));
     }
     private void clear() {
         requireEdt(); if (busy || closed) return;
@@ -189,14 +189,16 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
         if (identity == null) info.append(text("identityUnknown"));
         else info.append(text("identity", identity.manufacturer() == null ? text("unknown") : identity.manufacturer(), identity.productCode(), identity.serialNumber()));
         info.append("\n\n").append(text("checksTitle")).append('\n');
+        if (d.checksPassed()) info.append(text("structureOk")).append('\n');
         for (var issue : d.issues()) {
+            if (issue.severity() != EdidReader.Severity.ERROR) continue;
             String key = "issue." + issue.code();
-            info.append(issue.severity() == EdidReader.Severity.ERROR ? text("error") : text("limit"))
+            info.append(text("error"))
                     .append(": ").append(strings.containsKey(key) ? text(key) : issue.code())
                     .append(" — ").append(text("issuePosition", issue.block(), issue.offset())).append('\n');
         }
         if (modified()) info.insert(0, text("timingModified") + "\n\n");
-        info.append('\n').append(text("emptyHelp")); summary.setText(info.toString()); summary.setCaretPosition(0);
+        summary.setText(info.toString()); summary.setCaretPosition(0);
         List<Object[]> timingRows = new ArrayList<>();
         for (var t : d.timings()) timingRows.add(new Object[]{t.offset(), t.horizontalActive() + " × " + t.verticalActiveEncoded(),
                 (t.horizontalActive() + t.horizontalBlanking()) + " × " + (t.verticalActiveEncoded() + t.verticalBlankingEncoded()),
@@ -205,17 +207,16 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
         timings.setModel(new Rows(List.of(text("offset"), text("active"), text("total"), text("clock"), text("refresh"), text("interlace"), text("geometry")), timingRows));
         List<Object[]> blockRows = new ArrayList<>();
         for (var b : d.blocks()) blockRows.add(new Object[]{b.index(), b.index() == 0 ? text("base") : b.tag() == 2 ? "CTA" : b.tag() == 0x70 ? "DisplayID" : "%02X".formatted(b.tag()),
-                text(b.checksumRemainder() == 0 ? "checksumPass" : "checksumFail"), text(b.index() == 0 && d.identity() != null ? "baseDecoded"
-                        : d.extensions().stream().anyMatch(e -> e.block() == b.index() && e.checksPassed()) ? "extensionPartial" : "notDecoded")});
-        blocks.setModel(new Rows(List.of(text("block"), text("type"), text("checksum"), text("interpretation")), blockRows));
+                text(b.checksumRemainder() == 0 ? "checksumPass" : "checksumFail")});
+        blocks.setModel(new Rows(List.of(text("block"), text("type"), text("checksum")), blockRows));
         showExtensions();
         editor.sourceChanged();
     }
     private void showExtensions() {
-        var result = new StringBuilder(text("extensionLimits")).append("\n\n");
+        var result = new StringBuilder();
         if (document.extensions().isEmpty()) result.append(text("extensionEmpty"));
         for (var e : document.extensions()) {
-            result.append(text("extensionHeader", e.block(), e.type(), e.revision(), text(e.checksPassed() ? "extensionPartial" : "notDecoded"))).append('\n');
+            result.append(text("extensionHeader", e.block(), e.type(), e.revision())).append('\n');
             appendFields(result, e.fields());
             for (var b : e.dataBlocks()) {
                 result.append(text("extensionData", b.offset(), b.tag(), b.revision() < 0 ? "—" : Integer.toString(b.revision()), b.payloadHex())).append('\n');

@@ -21,10 +21,6 @@ final class TemplateForm extends JPanel {
         field("templateManufacturer", document.identity() != null && document.identity().manufacturer() != null ? document.identity().manufacturer() : "unknown");
         field("templateModel", "unknown"); field("templatePort", "unknown"); field("templateMode", "unknown"); field("templateVersion", "unknown");
         combo("templateOrigin", origin, "origin."); field("templateSource", "unknown"); combo("templateClaim", claim, "claim."); field("templateEvidence", "");
-        var note = new JTextArea(parent.text("templateTrust"), 3, 42); note.setEditable(false); note.setLineWrap(true); note.setWrapStyleWord(true);
-        note.setOpaque(false); note.setForeground(UIManager.getColor("Label.foreground"));
-        var constraints = new GridBagConstraints(); constraints.gridx = 0; constraints.gridy = row; constraints.gridwidth = 2;
-        constraints.fill = GridBagConstraints.HORIZONTAL; constraints.weightx = 1; constraints.insets = new Insets(10, 4, 4, 4); add(note, constraints);
     }
     private void field(String key, String value) { var field = new JTextField(value, 34); fields.put(key, field); addRow(key, field); }
     private <T extends Enum<T>> void combo(String key, JComboBox<T> combo, String prefix) {

@@ -37,7 +37,7 @@ class EdidLibraryPanelTest {
     @Test void constructionAndOpeningEmptyLibraryCreateNoDirectory() throws Exception {
         var panel = panel(new Dialogs(null, null, null)); assertFalse(Files.exists(temp.resolve("library"))); assertEquals(0, workers());
         edt(() -> { assertFalse(find(panel, "templateSave").isEnabled()); selectLibrary(panel); assertTrue(panel.busy()); return null; }); settle(panel);
-        assertFalse(Files.exists(temp.resolve("library"))); assertTrue(edt(panel::statusText).contains("Local templates: 0"));
+        assertFalse(Files.exists(temp.resolve("library"))); assertTrue(edt(panel::statusText).contains("Templates: 0"));
     }
     @Test void actualButtonsSaveOpenAndExportUsingOneParentWorker() throws Exception {
         var dialogs = new Dialogs(EdidTemplateStoreTest.metadata(), null, temp.resolve("copy" + EXTENSION)); var panel = panel(dialogs); load(panel);

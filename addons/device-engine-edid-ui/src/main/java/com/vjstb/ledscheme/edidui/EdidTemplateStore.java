@@ -63,6 +63,7 @@ public final class EdidTemplateStore {
     private record FileData(int schemaVersion, String id, String createdAt, Metadata metadata, String sha256, String edidBase64) {}
     private final Path directory;
     public EdidTemplateStore(Path directory) { this.directory = Objects.requireNonNull(directory).toAbsolutePath().normalize(); }
+    public Path directory() { return directory; }
 
     /** No directory or background work is created by construction or reading an absent library. */
     public Catalog list() throws IOException {
@@ -98,6 +99,10 @@ public final class EdidTemplateStore {
     }
     /** Import keeps the ID and declared provenance. A matching local ID is never overwritten, even for equal bytes. */
     public Template importFile(Path file) throws IOException { Template item = readFile(file); store(item); return item; }
+    /** Explicit immutable transfer; origin, ID, date and declared claim remain exactly as saved. */
+    public Template copyTo(String id, EdidTemplateStore destination) throws IOException {
+        Objects.requireNonNull(destination); Template item = load(id); destination.store(item); return item;
+    }
     public void exportFile(String id, Path target) throws IOException {
         extension(target); Template item = load(id); writeNew(target, encode(item));
     }

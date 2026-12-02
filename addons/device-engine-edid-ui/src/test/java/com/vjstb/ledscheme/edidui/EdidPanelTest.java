@@ -111,7 +111,7 @@ class EdidPanelTest {
         assertFalse(edt(() -> panel.document().checksPassed())); assertNull(edt(() -> panel.document().identity()));
         edt(() -> { mouse(panel, "exportHex"); return null; }); await(() -> edt(() -> !panel.busy()));
         assertArrayEquals(bytes, EdidReader.readHex(Files.readString(output)).bytes());
-        assertTrue(edt(panel::statusText).contains("not repaired"));
+        assertTrue(edt(panel::statusText).contains("Copy saved:"));
     }
     @Test void failedReadRetainsPriorDocumentAndRejectsConcurrentAction() throws Exception {
         Path input = fixture(), invalid = temp.resolve("invalid.hex"); Files.writeString(invalid, "GG");
@@ -151,7 +151,7 @@ class EdidPanelTest {
         var panel=panel(Locale.ENGLISH,null); load(panel,input);
         edt(() -> { var details=(JTextArea)find(panel,"extensionDetails"); assertTrue(details.getText().contains("16 (native)"));
             assertTrue(details.getText().contains("Basic audio flag: Yes")); assertFalse(details.isEditable());
-            assertEquals("Partial interpretation",((JTable)find(panel,"blocks")).getValueAt(1,3));
+            assertEquals(3,((JTable)find(panel,"blocks")).getColumnCount());
             mouse(panel,"clear"); assertFalse(details.getText().contains("16 (native)")); return null; });
     }
     private record Dialogs(Path input, Path output) implements EdidPanel.FileDialogs {
