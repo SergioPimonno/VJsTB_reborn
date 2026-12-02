@@ -1,0 +1,127 @@
+{
+  "date": "2026-12-02",
+  "taskId": "AVE-DE-07-20261202",
+  "stage": "mctrl-monitor-transport",
+  "hardware": "MCTRL4K V1.3.0.0",
+  "evidenceRoot": "C:\\workspace\\outputs\\device-engine-mctrl-20261202",
+  "capture": {
+    "filter": "host 192.168.1.12 and tcp port 5200",
+    "packets": 1870,
+    "dropped": 0,
+    "validCompleteProtocolFrames": 1805,
+    "readRequests": 907,
+    "readResponses": 898,
+    "writeRequests": 0,
+    "captureDurationLimitSeconds": 120
+  },
+  "directReadResults": {
+    "identityAck": 0,
+    "port9Receiver1MonitorAck": 0,
+    "parameterBlockAcks": [
+      {
+        "port": 9,
+        "receiver": 1,
+        "ack": 0
+      },
+      {
+        "port": 9,
+        "receiver": 5,
+        "ack": 1
+      },
+      {
+        "port": 16,
+        "receiver": 7,
+        "ack": 0
+      }
+    ],
+    "bulk": {
+      "observedTargets": 69,
+      "attempted": 33,
+      "validResponses": 32,
+      "successfulResponses": 28,
+      "ack1Responses": 4,
+      "stoppedOn": "TCP reset WinError10054"
+    }
+  },
+  "httpAdditional": {
+    "series10Success": 60,
+    "series11Success": 1,
+    "series10LatencyMs": {
+      "median": 16.4785,
+      "p95": 27.452,
+      "max": 27.755
+    },
+    "temperatureC": 47,
+    "voltageV": [
+      4.6,
+      4.7
+    ]
+  },
+  "incident": {
+    "recordedUtc": "2026-12-02T18:52:49.844587+00:00",
+    "source": "operator message in current chat",
+    "operatorReport": "Кабинет на порту 16 мигал несколько раз, как будто рвался сигнал.",
+    "exactPhysicalTimeKnown": false,
+    "potentiallyRelatedActions": {
+      "directTcpReceiver16_7": "2026-12-02T21:47:09.845891+03:00",
+      "longTcpSeries": "2026-12-02T21:48:09.131246+03:00 — 21:48:17.231366+03:00",
+      "lastHttpRead": "2026-12-02T21:48:35.861038+03:00"
+    },
+    "observedTransportIssue": "Long direct TCP connection reset (WinError10054) after 32 valid responses; native MarsServerProvider TCP source port changed from 47986 to 10488. Cause not isolated.",
+    "causality": "Possible side effect of active TCP polling/concurrent native polling; not proven. Dismantling is a concurrent confound.",
+    "actionsTaken": [
+      "No further device requests after report.",
+      "Local process inspection found no own HTTP/TCP probe, dumpcap or tshark still running.",
+      "No reset/reboot/configuration/firmware/backup-mode commands sent.",
+      "No claim that read-only protocol is harmless to the video path."
+    ],
+    "acceptance": "Active TCP monitoring not accepted for a working screen; investigate on isolated rig with exclusive management access.",
+    "recovery": "Asked operator whether flicker ceased; response pending."
+  },
+  "sources": [
+    {
+      "url": "https://github.com/sarakusha/novastar/blob/0d2930e7ac5cd1da7fc289c51c8ae1c0afc00167/wireshark/novastar.lua",
+      "purpose": "Independent reverse-engineered framing reference; validated against local checksums. Not vendor SDK."
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "C:\\workspace\\outputs\\device-engine-mctrl-20261202\\native-5200-dismantling.pcapng",
+      "sha256": "8df35a7092ac60d54791d9d541c73d16424405c0404081832bbd4cb3ee68deae"
+    },
+    {
+      "path": "C:\\workspace\\outputs\\device-engine-mctrl-20261202\\native-5200-payloads.tsv",
+      "sha256": "073d412cdf1d074a95cc4a764996f5b0845f56f00de73a0db930ccb6a7e574fb"
+    },
+    {
+      "path": "C:\\workspace\\outputs\\device-engine-mctrl-20261202\\native-5200-frames.json",
+      "sha256": "2b47bc4f92386404b17603faf3f1e4d01d10e382def410d01f28efcd78f0c316"
+    },
+    {
+      "path": "C:\\workspace\\outputs\\device-engine-mctrl-20261202\\direct-tcp-identity-read.json",
+      "sha256": "51bc0ebe2892e100b78f6eed8d41d13b7b69ea004054afac5a8c0c0c4c2cb6d1"
+    },
+    {
+      "path": "C:\\workspace\\outputs\\device-engine-mctrl-20261202\\direct-tcp-receiver-read.json",
+      "sha256": "c50418b84e731944e193b4f393012e6bc3793f457ddde8bb5a9b4319a97e04e0"
+    },
+    {
+      "path": "C:\\workspace\\outputs\\device-engine-mctrl-20261202\\direct-tcp-three-paths.json",
+      "sha256": "64c6aa3e0c30e24dad0a8b059213de24f2dc51b153a1f36b8c34f2d56116f6a2"
+    },
+    {
+      "path": "C:\\workspace\\outputs\\device-engine-mctrl-20261202\\direct-tcp-observed-receivers.json",
+      "sha256": "1cf41688490f1b9f164b302f490ec9fd391891ce22e71b641c97377faf9128f5"
+    },
+    {
+      "path": "C:\\workspace\\outputs\\device-engine-mctrl-20261202\\port16-flicker-incident.json",
+      "sha256": "e7266529000d7ae2faab4ad39a34e4ba0a58e84aedac8b00fffacca9cd58c3f2"
+    }
+  ],
+  "cautions": [
+    "ACK failure payload can contain nonzero bytes; never interpret it as valid telemetry.",
+    "Same physical receiver may be reachable over primary/backup paths; do not sum paths as unique cabinets.",
+    "Counts from captured or sequential addresses are not a synchronized complete census.",
+    "No autonomous production adapter or safety qualification claimed."
+  ]
+}

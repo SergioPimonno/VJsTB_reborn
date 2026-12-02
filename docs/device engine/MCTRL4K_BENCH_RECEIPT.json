@@ -5,15 +5,17 @@
   "files": [
     {
       "path": "research/MCTRL4K_BENCH_2026-12-02.md",
-      "sha256": "8e3c80dce42942c34dc204a94c5cb3fccd9c17f62a9c2ff75481196182774b47"
+      "sha256": "1f1bc4b0c0ef45ee574b7419dcefdb84a34ff6ac0f64bd5234f4266462ec9296"
     },
     {
       "path": "research/CAPABILITY_MATRIX.md",
-      "sha256": "b272d7d59a3a58798195a49b1c42443913b23521766e9d186864b0faca0461ed"
+      "sha256": "fa42b1829b25ef387ecc3a34db02d25c406882ff5ab9edd1c417e20be020ec12"
     }
   ],
   "verification": "C:\\workspace\\outputs\\device-engine-mctrl-20261202\\verification.json",
   "operatorObservations": "C:\\workspace\\outputs\\device-engine-mctrl-20261202\\operator-observations.json",
   "nativeMonitoring": "Observed MonitorSite 84 topology cards, Fault 30/31/32 and sender/port/receiver tooltip. Dismantling confounds causal interpretation. See MCTRL4K_NATIVE_OBSERVATION.json.",
-  "nativeObservationSha256": "a9a601748079f4db256d5f21cb0db3c91e236ab5f5c1e26db0cb5d4bcc2bd6b4"
+  "nativeObservationSha256": "a9a601748079f4db256d5f21cb0db3c91e236ab5f5c1e26db0cb5d4bcc2bd6b4",
+  "tcpResearchReceipt": "MCTRL4K_TCP_RESEARCH_RECEIPT.json",
+  "tcpResearchReceiptSha256": "7e3fa4305b7f06eca2580fff8cdb2da73a061eece9b95d9152b1c73cd3abc1b6"
 }
