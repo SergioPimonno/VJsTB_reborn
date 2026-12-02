@@ -24,6 +24,11 @@ public final class ApiRegistry {
     /** Also sees disabled operations: installed packages must never shadow built-in names. */
     public synchronized boolean contains(String name) { return ops.containsKey(name); }
 
+    /** A package lease may remove only the operation object it registered. */
+    public synchronized void unregister(String name, ApiOperation expected) {
+        if (ops.get(name) == expected) ops.remove(name);
+    }
+
     /** Операции, доступные сейчас (с учётом включённых модулей), в порядке регистрации. */
     public synchronized List<ApiOperation> available() {
         List<ApiOperation> out = new ArrayList<>();

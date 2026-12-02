@@ -1,0 +1,8 @@
+AVE_ToolBox Device Engine local development slice, 2026-12-02.
+
+Original project source and simulation fixtures prepared for the project owner.
+This package is for local development and testing within this project only.
+It contains no bundled host SDK, vendor SDK, native runtime or third-party library.
+Host dependencies retain their existing terms in the separately installed host.
+No public redistribution, vendor certification or production release is approved
+by this local-use notice. Asset "verified" applies to this local package scope.

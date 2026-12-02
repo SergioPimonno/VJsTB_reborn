@@ -79,8 +79,8 @@ public final class ExternalApi {
     /** Keep every built-in/app extension, then add operations from physically installed packages. */
     public static ApiRegistry defaultRegistry(AppModel model) {
         ApiRegistry registry = defaultRegistry();
-        com.vjstb.ledscheme.api.ops.AddonOps.register(registry,
-                com.vjstb.ledscheme.addon.AddonManager.forModel(model).operations());
+        com.vjstb.ledscheme.api.ops.AddonOps.bind(registry,
+                com.vjstb.ledscheme.addon.AddonManager.forModel(model));
         return registry;
     }
 

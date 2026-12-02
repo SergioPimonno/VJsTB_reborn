@@ -34,6 +34,23 @@ public final class AddonOps {
     private AddonOps() { }
 
     public static void register(ApiRegistry registry, List<AddonManager.RegisteredOperation> installed) {
+        registerOwned(registry, installed);
+    }
+
+    /** Own registrations as a group, so disable/close cannot leave MCP handlers retaining a stopped classloader. */
+    public static void bind(ApiRegistry registry, AddonManager manager) {
+        List<ApiOperation> owned = new ArrayList<>();
+        Runnable refresh = () -> {
+            synchronized (registry) {
+                for (ApiOperation op : owned) registry.unregister(op.name(), op);
+                owned.clear(); owned.addAll(registerOwned(registry, manager.operations()));
+            }
+        };
+        manager.onChange(refresh); refresh.run();
+    }
+
+    private static List<ApiOperation> registerOwned(ApiRegistry registry, List<AddonManager.RegisteredOperation> installed) {
+        List<ApiOperation> owned = new ArrayList<>();
         Map<String, List<AddonOperation>> groups = new LinkedHashMap<>();
         for (var entry : installed) {
             groups.computeIfAbsent(entry.addonId(), ignored -> new ArrayList<>()).add(entry.operation());
@@ -62,11 +79,12 @@ public final class AddonOps {
                                 }
                             }));
                 }
-                for (ApiOperation operation : prepared) registry.register(operation);
+                for (ApiOperation operation : prepared) { registry.register(operation); owned.add(operation); }
             } catch (RuntimeException failure) {
                 System.err.println("Addon API skipped [" + group.getKey() + "]: " + failure.getMessage());
             }
         }
+        return owned;
     }
 
     private static int status(String code) {

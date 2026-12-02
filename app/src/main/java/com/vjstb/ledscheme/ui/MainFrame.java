@@ -127,7 +127,8 @@ public class MainFrame extends JFrame {
 
         setJMenuBar(buildMenuBar());
         // выключили/включили модуль в окне «Модули» — меню и этапы обновляются сразу, без перезапуска
-        com.vjstb.ledscheme.service.Modules.addChangeListener(() -> SwingUtilities.invokeLater(() -> {
+        Runnable refreshModules = () -> SwingUtilities.invokeLater(() -> {
+            if (closingAfterSave || !isDisplayable()) return;
             setJMenuBar(buildMenuBar());
             filterThemeStages();
             if (uiShell != null) {
@@ -136,7 +137,9 @@ public class MainFrame extends JFrame {
             }
             revalidate();
             repaint();
-        }));
+        });
+        com.vjstb.ledscheme.service.Modules.addChangeListener(refreshModules);
+        com.vjstb.ledscheme.addon.AddonManager.forModel(model).onChange(refreshModules);
 
         JPanel top = new JPanel(new BorderLayout());
         UiShellKind shell = SetupVariant.onlySetup() ? UiShellKind.CLASSIC
@@ -325,7 +328,11 @@ public class MainFrame extends JFrame {
         getGlassPane().setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
         setEnabled(false);
         new javax.swing.SwingWorker<Void, Void>() {
-            @Override protected Void doInBackground() { model.awaitPendingSave(); return null; }
+            @Override protected Void doInBackground() {
+                model.awaitPendingSave();
+                if (!model.hasPendingSave()) com.vjstb.ledscheme.addon.AddonManager.closeForModel(model);
+                return null;
+            }
             @Override protected void done() {
                 try {
                     get();

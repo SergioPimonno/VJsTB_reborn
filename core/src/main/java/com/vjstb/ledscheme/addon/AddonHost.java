@@ -11,6 +11,12 @@ import java.util.List;
 public interface AddonHost {
     /** Private persistent directory for this addon, not the installation directory. */
     Path dataDirectory();
+    /** Verified optional payloads for this package only. Old API-1 addons/hosts remain compatible. */
+    default List<PackageResource> managedPackages() { return List.of(); }
+    record PackageResource(String id, String version, String kind, Path directory,
+                           String entryClass, List<Path> classpath) {
+        public PackageResource { classpath = List.copyOf(classpath); }
+    }
     /** Optional server questionnaire; old hosts/addons keep working through this default. */
     default String equipmentChecklistJson() { return null; }
     ProjectContext currentProject();

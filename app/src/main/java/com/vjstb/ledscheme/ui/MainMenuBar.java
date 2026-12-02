@@ -165,12 +165,12 @@ public class MainMenuBar extends JMenuBar {
         // Installed external packages contribute their own tools. A module flag
         // can hide a package, but cannot make an absent company addon appear.
         var addons = com.vjstb.ledscheme.addon.AddonManager.forModel(model);
-        for (var addon : addons.installed()) {
+        for (var addon : addons.uiInstalled()) {
             if (!com.vjstb.ledscheme.service.Modules.isEnabled(addon.id())) continue;
             JMenuItem addonItem = new JMenuItem(addon.title());
             addonItem.putClientProperty(ThemeControls.ID, "addon." + addon.id());
             addonItem.addActionListener(e -> {
-                try { addon.instance().open(owner); }
+                try { if (addons.isActive(addon.id())) addon.instance().open(owner); }
                 catch (RuntimeException | LinkageError failure) {
                     JOptionPane.showMessageDialog(owner, failure.getMessage(),
                             UiText.get("mainMenus", "addonOpenFailed"), JOptionPane.ERROR_MESSAGE);

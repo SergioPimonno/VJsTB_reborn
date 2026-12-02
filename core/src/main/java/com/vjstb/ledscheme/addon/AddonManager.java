@@ -39,6 +39,10 @@ public final class AddonManager implements AutoCloseable {
     private final List<RegisteredOperation> operations = new ArrayList<>();
     private final List<String> problems = new ArrayList<>();
     private final List<URLClassLoader> loaders = new ArrayList<>();
+    private final Map<String, URLClassLoader> packageLoaders = new java.util.HashMap<>();
+    private final Set<String> hiddenUi = new HashSet<>();
+    private final List<Runnable> changeListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private ManagedPackageSet managedPackages;
     private volatile boolean closed;
 
     private AddonManager() { }
@@ -56,6 +60,13 @@ public final class AddonManager implements AutoCloseable {
     }
 
     public static Path installationDirectory() { return configuredPath("ave.addons.dir", "addons"); }
+
+    /** Called before the host exits; also testable without relying on JVM termination. */
+    public static void closeForModel(AppModel model) {
+        AddonManager manager;
+        synchronized (AddonManager.class) { manager = BY_MODEL.remove(model); }
+        if (manager != null) manager.close();
+    }
 
     private static Path configuredPath(String property, String defaultDirectory) {
         String configured = System.getProperty(property);
@@ -92,7 +103,36 @@ public final class AddonManager implements AutoCloseable {
         } catch (IOException | SecurityException failure) {
             manager.problem(directory, failure.getMessage());
         }
+        manager.loadManaged(directory, hosts, disabled);
         return manager;
+    }
+
+    private void loadManaged(Path directory, Function<String, AddonHost> hosts, Set<String> disabled) {
+        managedPackages = ManagedPackageSet.load(directory, disabled);
+        problems.addAll(managedPackages.problems());
+        for (var item : managedPackages.ordered()) {
+            var descriptor = item.descriptor();
+            if (!descriptor.kind().equals("addon")) continue;
+            if (!com.vjstb.ledscheme.service.Modules.isEnabled(descriptor.id())) continue;
+            boolean missing = descriptor.dependencies().stream().filter(d -> !d.optional())
+                    .anyMatch(d -> managedPackages.ordered().stream().anyMatch(p -> p.descriptor().id().equals(d.id())
+                            && p.descriptor().kind().equals("addon"))
+                            && installed.stream().noneMatch(a -> a.id().equals(d.id())));
+            if (missing) { problem(item.payload(), "Required addon did not initialize"); continue; }
+            try {
+                AddonHost host = hosts.apply(descriptor.id());
+                List<AddonHost.PackageResource> resources = managedPackages.resourcesFor(descriptor.id());
+                AddonHost bridge = new AddonHost() {
+                    public Path dataDirectory() { return host.dataDirectory(); }
+                    public String equipmentChecklistJson() { return host.equipmentChecklistJson(); }
+                    public ProjectContext currentProject() { return host.currentProject(); }
+                    public List<DemandSource> demandSources() { return host.demandSources(); }
+                    public DemandSnapshot readDemand(String id) { return host.readDemand(id); }
+                    public List<PackageResource> managedPackages() { return resources; }
+                };
+                loadJar(item.payload().resolve(descriptor.entry().jar()), ignored -> bridge, disabled, item);
+            } catch (RuntimeException failure) { problem(item.payload(), failure.getMessage()); }
+        }
     }
 
     /** Windows can keep a running add-on locked across a second launch. The installer stages a
@@ -111,18 +151,31 @@ public final class AddonManager implements AutoCloseable {
     }
 
     private void loadJar(Path jar, Function<String, AddonHost> hosts, Set<String> disabled) {
+        loadJar(jar, hosts, disabled, null);
+    }
+
+    private void loadJar(Path jar, Function<String, AddonHost> hosts, Set<String> disabled,
+                         ManagedPackageSet.Loaded managed) {
         URLClassLoader loader = null;
         AveAddon addon = null;
         boolean retained = false;
         try {
-            loader = new ProviderClassLoader(jar.toUri().toURL());
+            java.net.URL[] urls = managed == null ? new java.net.URL[]{jar.toUri().toURL()}
+                    : managed.classpath().stream().map(p -> {
+                        try { return p.toUri().toURL(); } catch (java.net.MalformedURLException e) { throw new IllegalArgumentException(e); }
+                    }).toArray(java.net.URL[]::new);
+            loader = new ProviderClassLoader(urls);
             var providers = ServiceLoader.load(AveAddon.class, loader).stream().toList();
             if (providers.size() != 1) throw new IllegalArgumentException(UiText.get("addonUpdates", "addon.providerCount"));
             var provider = providers.getFirst();
+            if (managed != null && !provider.type().getName().equals(managed.descriptor().entry().className()))
+                throw new IllegalArgumentException("Provider does not match package metadata");
             if (provider.type().getClassLoader() != loader)
                 throw new IllegalArgumentException(UiText.get("addonUpdates", "addon.providerLocation"));
             addon = provider.get();
             String id = addon.id();
+            if (managed != null && !managed.descriptor().id().equals(id))
+                throw new IllegalArgumentException("Provider ID does not match package metadata");
             if (id == null || !id.matches("[a-z][a-z0-9_-]{0,63}"))
                 throw new IllegalArgumentException(UiText.get("addonUpdates", "addon.invalidId"));
             if (disabled.contains(id)) return;
@@ -142,8 +195,16 @@ public final class AddonManager implements AutoCloseable {
                         op.name()));
             }
             installed.add(new InstalledAddon(id, addon.title(), addon, jar));
-            offered.forEach(op -> operations.add(new RegisteredOperation(id, op)));
+            offered.forEach(op -> operations.add(new RegisteredOperation(id, new AddonOperation(op.name(),
+                    op.title(), op.description(), op.scope(), op.inputSchema(), params -> {
+                        if (!isActive(id)) throw new AddonException("module_disabled", "Addon is stopped");
+                        var result = op.handler().call(params);
+                        if (!isActive(id)) throw new AddonException("module_disabled", "Addon stopped during operation");
+                        return result;
+                    }))));
             loaders.add(loader);
+            packageLoaders.put(id, loader);
+            if (managed != null && !managed.descriptor().entry().uiEntry()) hiddenUi.add(id);
             retained = true;
         } catch (Exception | ServiceConfigurationError | LinkageError failure) {
             problem(jar, failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage());
@@ -161,26 +222,69 @@ public final class AddonManager implements AutoCloseable {
         LOG.warning(UiText.get("addonUpdates", "addon.loadFailed", message));
     }
 
-    public List<InstalledAddon> installed() { return closed ? List.of() : List.copyOf(installed); }
-    public List<RegisteredOperation> operations() { return closed ? List.of() : List.copyOf(operations); }
-    public List<String> problems() { return List.copyOf(problems); }
+    public synchronized List<InstalledAddon> installed() { return closed ? List.of() : List.copyOf(installed); }
+    public synchronized List<InstalledAddon> uiInstalled() { return installed().stream().filter(a -> !hiddenUi.contains(a.id())).toList(); }
+    public synchronized boolean isActive(String id) { return !closed && installed.stream().anyMatch(a -> a.id().equals(id)); }
+    public AutoCloseable onChange(Runnable listener) { changeListeners.add(listener); return () -> changeListeners.remove(listener); }
+    public synchronized List<RegisteredOperation> operations() { return closed ? List.of() : List.copyOf(operations); }
+    public synchronized List<String> problems() { return List.copyOf(problems); }
 
-    @Override public synchronized void close() {
-        if (closed) return;
-        closed = true;
-        installed.forEach(addon -> closeProvider(addon.instance()));
-        for (URLClassLoader loader : loaders) try { loader.close(); } catch (IOException ignored) { }
+    @Override public void close() {
+        List<InstalledAddon> reverse; List<URLClassLoader> closingLoaders;
+        synchronized (this) {
+            if (closed) return;
+            closed = true;
+            reverse = new ArrayList<>(installed); closingLoaders = new ArrayList<>(loaders);
+            installed.clear(); operations.clear(); loaders.clear(); packageLoaders.clear(); hiddenUi.clear();
+            managedPackages = null;
+        }
+        changed(); // Revoke handlers before providers release resources.
+        java.util.Collections.reverse(reverse);
+        reverse.forEach(addon -> closeProvider(addon.instance()));
+        for (URLClassLoader loader : closingLoaders) try { loader.close(); } catch (IOException ignored) { }
+        changeListeners.clear();
     }
 
-    private static void closeProvider(AveAddon addon) {
-        if (addon == null) return;
-        try { addon.close(); }
-        catch (Exception | LinkageError failure) { LOG.log(Level.WARNING, UiText.get("addonUpdates", "addon.closeFailed"), failure); }
+    /** Runtime stop; persistent selection is changed by the package installer on restart. */
+    public boolean disable(String id) {
+        List<InstalledAddon> reverse; List<URLClassLoader> closingLoaders = new ArrayList<>();
+        synchronized (this) {
+        if (closed) return true;
+        Set<String> stop = new HashSet<>(); stop.add(id);
+        if (managedPackages != null) {
+            boolean grew;
+            do { grew = false; for (var p : managedPackages.ordered())
+                if (!stop.contains(p.descriptor().id()) && p.descriptor().dependencies().stream()
+                        .anyMatch(d -> !d.optional() && stop.contains(d.id()))) grew |= stop.add(p.descriptor().id());
+            } while (grew);
+        }
+        var removed = installed.stream().filter(a -> stop.contains(a.id())).toList();
+        installed.removeIf(a -> stop.contains(a.id())); operations.removeIf(o -> stop.contains(o.addonId()));
+        reverse = new ArrayList<>(removed); java.util.Collections.reverse(reverse);
+        for (var addon : removed) {
+            URLClassLoader loader = packageLoaders.remove(addon.id());
+            if (loader != null) { loaders.remove(loader); closingLoaders.add(loader); }
+        }
+        }
+        // Never hold the manager lock while acquiring API/UI locks or awaiting addon work.
+        changed(); boolean success = true;
+        for (var addon : reverse) success &= closeProvider(addon.instance());
+        for (var loader : closingLoaders) try { loader.close(); } catch (IOException e) { success = false; }
+        if (!success) synchronized (this) { problems.add("Package stop failed; restart is required: " + id); }
+        return success;
+    }
+    private void changed() { for (Runnable listener : changeListeners) try { listener.run(); }
+        catch (RuntimeException failure) { LOG.log(Level.WARNING, "Addon change listener failed", failure); } }
+
+    private static boolean closeProvider(AveAddon addon) {
+        if (addon == null) return true;
+        try { addon.close(); return true; }
+        catch (Exception | LinkageError failure) { LOG.log(Level.WARNING, UiText.get("addonUpdates", "addon.closeFailed"), failure); return false; }
     }
 
     /** Only this installed JAR may declare a provider; parent SDK classes stay shared. */
     private static final class ProviderClassLoader extends URLClassLoader {
-        ProviderClassLoader(URL jar) { super(new URL[]{jar}, AveAddon.class.getClassLoader()); }
+        ProviderClassLoader(URL[] jars) { super(jars, AveAddon.class.getClassLoader()); }
         @Override public Enumeration<URL> getResources(String name) throws IOException {
             return SERVICE.equals(name) ? findResources(name) : super.getResources(name);
         }
