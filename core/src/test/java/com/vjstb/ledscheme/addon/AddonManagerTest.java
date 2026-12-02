@@ -101,6 +101,52 @@ class AddonManagerTest {
         }
     }
 
+    @Test void disableRevokesProjectViewsForgottenByProvider() throws Exception {
+        var opened = new java.util.concurrent.atomic.AtomicInteger(); var closed = new java.util.concurrent.atomic.AtomicInteger();
+        Path directory = temporary.resolve("view-provider");
+        makePackage(directory.resolve("fixture.jar"), "view-owner", 1, "view.read");
+        try (var manager = AddonManager.load(directory, id -> viewHost(id, opened, closed))) {
+            assertTrue(manager.problems().isEmpty(), manager.problems().toString());
+            assertEquals(1, opened.get()); assertEquals(0, closed.get());
+            assertTrue(manager.disable("view-owner")); assertEquals(1, closed.get());
+        }
+        assertEquals(1, closed.get());
+    }
+
+    @Test void rejectedProviderReleasesOnlyItsOwnProjectViews() throws Exception {
+        var opened = new java.util.concurrent.atomic.AtomicInteger(); var closed = new java.util.concurrent.atomic.AtomicInteger();
+        Path directory = temporary.resolve("rejected-view-provider");
+        makePackage(directory.resolve("a.jar"), "first", 1, "view.read");
+        makePackage(directory.resolve("b.jar"), "second", 1, "view.read");
+        try (var manager = AddonManager.load(directory, id -> viewHost(id, opened, closed))) {
+            assertEquals(1, manager.installed().size()); assertEquals(1, manager.problems().size());
+            assertEquals(2, opened.get()); assertEquals(1, closed.get());
+        }
+        assertEquals(2, closed.get());
+    }
+
+    private AddonHost viewHost(String id, java.util.concurrent.atomic.AtomicInteger opened,
+                               java.util.concurrent.atomic.AtomicInteger closed) {
+        var base = host(id);
+        return new AddonHost() {
+            public Path dataDirectory() { return base.dataDirectory(); }
+            public ProjectContext currentProject() { return base.currentProject(); }
+            public List<DemandSource> demandSources() { return base.demandSources(); }
+            public DemandSnapshot readDemand(String source) { return base.readDemand(source); }
+            public java.util.Optional<ProjectReadView> projectReadView() {
+                opened.incrementAndGet();
+                return java.util.Optional.of(new ProjectReadView() {
+                    public java.util.concurrent.CompletionStage<Snapshot> readSnapshot(Context expected) {
+                        return java.util.concurrent.CompletableFuture.completedFuture(new Snapshot(new Context("fixture", 1), 1,
+                                currentProject(), List.of()));
+                    }
+                    public AutoCloseable subscribeInvalidations(java.util.function.Consumer<Invalidation> callback) { return () -> { }; }
+                    public void close() { closed.incrementAndGet(); }
+                });
+            }
+        };
+    }
+
     private AddonHost host(String id) {
         return new AddonHost() {
             @Override public Path dataDirectory() { return temporary.resolve("data").resolve(id); }
@@ -127,6 +173,7 @@ class AddonManagerTest {
                     public int apiVersion() { return %d; }
                     public void initialize(AddonHost host) throws Exception {
                         this.host = host;
+                        host.projectReadView().ifPresent(view -> view.readSnapshot(null));
                         Files.createDirectories(host.dataDirectory());
                         Files.writeString(host.dataDirectory().resolve("initialized"), "yes");
                     }

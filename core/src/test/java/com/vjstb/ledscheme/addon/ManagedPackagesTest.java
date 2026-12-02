@@ -99,4 +99,16 @@ class ManagedPackagesTest {
     @Test void oldApiOneHostDoesNotNeedToImplementManagedResources() {
         assertTrue(host(temp).managedPackages().isEmpty());
     }
+    @Test void managedBridgeForwardsProjectViewAndRevokesItsModelListenerOnDisable() throws Exception {
+        var app = new com.vjstb.ledscheme.service.AppModel(new com.vjstb.ledscheme.store.WorkspaceStore(temp.resolve("workspace.json").toFile()));
+        int before = ProjectReadViewTest.listeners(app);
+        Path root = root(); var p = install(root, descriptor("context-owner", List.of())); select(root, p);
+        try (var manager = AddonManager.load(root, id -> new ModelAddonHost(app, temp.resolve(id)))) {
+            assertEquals(1, manager.installed().size(), manager.problems().toString());
+            assertEquals(true, manager.operations().getFirst().operation().handler().call(Map.of()).get("projectView"));
+            assertEquals(before + 1, ProjectReadViewTest.listeners(app));
+            assertTrue(manager.disable("context-owner"));
+            assertEquals(before, ProjectReadViewTest.listeners(app));
+        }
+    }
 }

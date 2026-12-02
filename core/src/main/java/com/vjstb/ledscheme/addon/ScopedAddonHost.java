@@ -1,0 +1,52 @@
+package com.vjstb.ledscheme.addon;
+
+import java.nio.file.Path;
+import java.util.*;
+import java.util.concurrent.CompletionStage;
+import java.util.function.Consumer;
+
+/** Revokes resources requested by this provider even if it forgets to close them
+ * or fails during initialize. Existing demand/checklist behavior is delegated. */
+final class ScopedAddonHost implements AddonHost, AutoCloseable {
+    private final AddonHost delegate;
+    private final Set<OwnedView> views = new HashSet<>();
+    private volatile boolean closed;
+    ScopedAddonHost(AddonHost delegate) { this.delegate = Objects.requireNonNull(delegate); }
+    public Path dataDirectory() { return delegate.dataDirectory(); }
+    public List<PackageResource> managedPackages() { return delegate.managedPackages(); }
+    public String equipmentChecklistJson() { return delegate.equipmentChecklistJson(); }
+    public ProjectContext currentProject() { return delegate.currentProject(); }
+    public List<DemandSource> demandSources() { return delegate.demandSources(); }
+    public DemandSnapshot readDemand(String id) { return delegate.readDemand(id); }
+    public synchronized Optional<ProjectReadView> projectReadView() {
+        if (closed) throw new AddonException("module_disabled", "Addon is stopped");
+        if (views.size() >= 32) throw new AddonException("resource_limit", "Too many project views");
+        return delegate.projectReadView().map(view -> { var owned = new OwnedView(view); views.add(owned); return owned; });
+    }
+    private final class OwnedView implements ProjectReadView {
+        private final ProjectReadView delegate;
+        private volatile boolean released;
+        OwnedView(ProjectReadView delegate) { this.delegate = delegate; }
+        private void check() { if (released || closed) throw new AddonException("module_disabled", "Addon is stopped"); }
+        public CompletionStage<Snapshot> readSnapshot(Context expected) {
+            try { check(); return delegate.readSnapshot(expected).thenApply(value -> { check(); return value; }); }
+            catch (RuntimeException failure) { return java.util.concurrent.CompletableFuture.failedFuture(failure); }
+        }
+        public AutoCloseable subscribeInvalidations(Consumer<Invalidation> callback) {
+            Objects.requireNonNull(callback); check();
+            return delegate.subscribeInvalidations(value -> { if (!released && !closed) callback.accept(value); });
+        }
+        public void close() {
+            synchronized (ScopedAddonHost.this) { if (released) return; released = true; views.remove(this); }
+            delegate.close();
+        }
+    }
+    public void close() {
+        List<OwnedView> remaining;
+        synchronized (this) { if (closed) return; closed = true; remaining = List.copyOf(views); }
+        RuntimeException failure = null;
+        for (var view : remaining) try { view.close(); }
+        catch (RuntimeException problem) { if (failure == null) failure = problem; else failure.addSuppressed(problem); }
+        if (failure != null) throw failure;
+    }
+}

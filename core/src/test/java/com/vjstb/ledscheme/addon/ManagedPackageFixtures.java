@@ -38,14 +38,18 @@ final class ManagedPackageFixtures {
                 public class Provider implements AveAddon {
                   static { System.setProperty("managed.loaded.%s", "yes"); }
                   private AddonHost host;
+                  private ProjectReadView view;
                   public String id() { return "%s"; }
                   public String title() { return "Managed fixture"; }
                   public int apiVersion() { return 1; }
-                  public void initialize(AddonHost host) { this.host=host; }
+                  public void initialize(AddonHost host) {
+                    this.host=host; view=host.projectReadView().orElse(null);
+                    if(view!=null) view.readSnapshot(null);
+                  }
                   public void open(java.awt.Window owner) { }
                   public List<AddonOperation> operations() { return List.of(new AddonOperation(
                     "fixture.%s", "Fixture", "Fixture read", "read", Map.of("type", "object"),
-                    p -> Map.of("value", 1, "resources", host.managedPackages().size()))); }
+                    p -> Map.of("value", 1, "resources", host.managedPackages().size(), "projectView", view!=null))); }
                   public void close() throws Exception {
                     Files.createDirectories(host.dataDirectory());
                     Files.writeString(host.dataDirectory().resolve("closed"), "yes");

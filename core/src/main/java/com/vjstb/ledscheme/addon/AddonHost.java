@@ -19,6 +19,9 @@ public interface AddonHost {
     }
     /** Optional server questionnaire; old hosts/addons keep working through this default. */
     default String equipmentChecklistJson() { return null; }
+    /** Optional asynchronous project context; the addon owns and closes each view.
+     * Old API-1 hosts remain usable without this capability. No polling starts here. */
+    default java.util.Optional<ProjectReadView> projectReadView() { return java.util.Optional.empty(); }
     ProjectContext currentProject();
     List<DemandSource> demandSources();
     DemandSnapshot readDemand(String sourceId);

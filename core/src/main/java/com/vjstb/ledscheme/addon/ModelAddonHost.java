@@ -28,6 +28,9 @@ final class ModelAddonHost implements AddonHost {
     @Override public String equipmentChecklistJson() { return onUiThread(() -> model().getWorkspace().getLibrary().getEquipmentChecklistJson()); }
 
     @Override public Path dataDirectory() { return dataDirectory; }
+    @Override public java.util.Optional<ProjectReadView> projectReadView() {
+        return java.util.Optional.of(new ModelProjectReadView(model()));
+    }
 
     private AppModel model() {
         AppModel result = model.get();
