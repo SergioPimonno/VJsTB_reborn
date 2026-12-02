@@ -42,3 +42,8 @@
 (декодирование fixtures), `addons/device-engine-snmp` (ограниченный GET transport),
 `addons/device-engine-edid` (чтение BIN/HEX). Их README описывают точные границы;
 наличие библиотеки не означает установленный пакет или проверенный прибор.
+
+EDID Manager: `addons/device-engine-edid-ui/README.md`, сборщик `build_edid_manager.py`
+и `EdidManagerProbe.java` в `tools/addons/`. Отдельный UI/reader-пакет без зависимости
+от Engine; offline BIN/HEX, сравнение и точный export. Headless/packaged проверки
+и границы — `research/EDID_MANAGER_2026-12-02.md` в канонической документации.
