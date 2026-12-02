@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-02",
+  "taskId": "AVE-DE-07-20261202",
+  "canonicalRoot": "C:\\Users\\serj-\\Desktop\\Личное\\Разработка\\Dev\\LED_Scheme\\device engine",
+  "files": [
+    {
+      "path": "research/MCTRL4K_BENCH_2026-12-02.md",
+      "sha256": "4cf9547298b3308d5d6ca01399dcd2a4177a3486ac61731e7f7b099fa3ba19f6"
+    },
+    {
+      "path": "research/CAPABILITY_MATRIX.md",
+      "sha256": "018fb71a1c5e01b13a64010698ff03d649999b1547afd231611011a86202e900"
+    }
+  ],
+  "verification": "C:\\workspace\\outputs\\device-engine-mctrl-20261202\\verification.json",
+  "operatorObservations": "C:\\workspace\\outputs\\device-engine-mctrl-20261202\\operator-observations.json",
+  "nativeMonitoring": "Awaiting manual Monitoring click because NovaLCT has higher Windows integrity than Computer Use; no detailed receiver result claimed."
+}
