@@ -58,7 +58,10 @@ public final class EdidManagerProbe {
             Class<?> type = Class.forName("com.vjstb.ledscheme.edidui.EdidPanel", true, loader);
             require(Class.forName("com.vjstb.ledscheme.deviceedid.EdidReader", false, loader).getClassLoader() == loader, "Reader escaped package classloader");
             edt(() -> { UIManager.setLookAndFeel("com.formdev.flatlaf.FlatLightLaf"); return null; });
-            JPanel panel = edt(() -> (JPanel) type.getConstructor(Locale.class).newInstance(Locale.forLanguageTag("ru")));
+            Class<?> fileDialogs = Class.forName("com.vjstb.ledscheme.edidui.EdidPanel$FileDialogs", false, loader);
+            Class<?> libraryDialogs = Class.forName("com.vjstb.ledscheme.edidui.EdidLibraryPanel$Dialogs", false, loader);
+            JPanel panel = edt(() -> (JPanel) type.getConstructor(Locale.class, fileDialogs, Path.class, libraryDialogs)
+                    .newInstance(Locale.forLanguageTag("ru"), null, run.resolve("templates"), null));
             try {
                 edt(() -> { type.getMethod("load", Path.class).invoke(panel, input); return null; }); settle(panel);
                 Object document = edt(() -> type.getMethod("document").invoke(panel)); require(document != null, "Packaged reader did not load input");
@@ -71,6 +74,8 @@ public final class EdidManagerProbe {
                 require(Arrays.equals(original, Files.readAllBytes(copy)), "Packaged export changed bytes");
                 edt(() -> { type.getMethod("compare", Path.class).invoke(panel, copy); return null; }); settle(panel);
                 require(edt(() -> (String) type.getMethod("statusText").invoke(panel)).contains("совпадают"), "Packaged comparison failed");
+                edt(() -> { tabs(panel).setSelectedIndex(4); return null; }); settle(panel);
+                require(!Files.exists(run.resolve("templates")), "Empty library read created directories");
             } finally { edt(() -> { ((AutoCloseable) panel).close(); return null; }); }
             JPanel english = edt(() -> (JPanel) type.getConstructor(Locale.class).newInstance(Locale.ENGLISH));
             try { render(english, 800, 560, 0, run.resolve("en-dark-empty.png")); }

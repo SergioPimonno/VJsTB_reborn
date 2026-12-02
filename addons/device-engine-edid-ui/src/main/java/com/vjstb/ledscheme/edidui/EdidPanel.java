@@ -36,6 +36,7 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
     private final JTextArea status = new JTextArea(2, 1), summary = new JTextArea(), limitations = new JTextArea(2, 1);
     private final JTabbedPane tabs = new JTabbedPane();
     private final JTable timings = new JTable(), blocks = new JTable(), differences = new JTable();
+    private final EdidLibraryPanel library;
     private Path loadedPath;
     private EdidReader.Document document;
     private volatile Thread worker;
@@ -44,6 +45,9 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
 
     public EdidPanel(Locale locale) { this(locale, null); }
     public EdidPanel(Locale locale, FileDialogs dialogs) {
+        this(locale, dialogs, null, null);
+    }
+    public EdidPanel(Locale locale, FileDialogs dialogs, Path templates, EdidLibraryPanel.Dialogs libraryDialogs) {
         requireEdt();
         strings = ResourceBundle.getBundle("com.vjstb.ledscheme.edidui.messages", locale,
                 EdidPanel.class.getClassLoader(), new LocalBundles());
@@ -69,6 +73,11 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
         summary.getAccessibleContext().setAccessibleName(text("overview"));
         tabs.addTab(text("overview"), new JScrollPane(summary));
         addTable(timings, "timings"); addTable(blocks, "blocks"); addTable(differences, "differences");
+        library = templates == null ? null : new EdidLibraryPanel(this, new EdidTemplateStore(templates), libraryDialogs);
+        if (library != null) {
+            tabs.addTab(text("library"), library);
+            tabs.addChangeListener(e -> { if (tabs.getSelectedComponent() == library) library.onSelected(); });
+        }
         add(tabs, BorderLayout.CENTER);
         var bottom = new JPanel(new BorderLayout(0, 8));
         for (var area : List.of(status, limitations)) {
@@ -106,7 +115,7 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
             column.setPreferredWidth(Math.max(80, Math.min(360, width + 24)));
         }
     }
-    private String text(String key, Object... args) { return String.format(strings.getLocale(), strings.getString(key), args); }
+    String text(String key, Object... args) { return String.format(strings.getLocale(), strings.getString(key), args); }
     public boolean busy() { requireEdt(); return busy; }
     public String statusText() { requireEdt(); return status.getText(); }
     public EdidReader.Document document() { requireEdt(); return document; }
@@ -178,7 +187,7 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
                 text(b.checksumRemainder() == 0 ? "checksumPass" : "checksumFail"), text(b.index() == 0 && d.identity() != null ? "baseDecoded" : "notDecoded")});
         blocks.setModel(new Rows(List.of(text("block"), text("type"), text("checksum"), text("interpretation")), blockRows));
     }
-    private <T> void start(String label, Callable<T> operation, Consumer<T> apply) {
+    <T> void start(String label, Callable<T> operation, Consumer<T> apply) {
         requireEdt(); if (closed) throw new IllegalStateException("EDID panel is closed"); if (busy) throw new IllegalStateException("EDID operation already running");
         busy = true; status.setText(label); updateButtons();
         Thread created = new Thread(() -> {
@@ -198,11 +207,24 @@ public final class EdidPanel extends JPanel implements AutoCloseable {
     }
     private void updateButtons() {
         buttons.forEach((key, button) -> button.setEnabled(!closed && !busy && (key.equals("open") || key.equals("help") || document != null)));
+        if (library != null) library.updateActions(!closed && !busy, document != null);
+    }
+    void showStatus(String message) { requireEdt(); status.setText(message); }
+    void useTemplate(EdidTemplateStore.Template template) {
+        requireEdt(); document = template.document(); loadedPath = null;
+        path.setText(text("templatePath", template.metadata().title())); path.setCaretPosition(0); path.setToolTipText(path.getText());
+        showDocument(); differences.setModel(new Rows(List.of(text("compareHint")), List.of()));
+        showStatus(text("templateLoaded")); tabs.setSelectedIndex(0);
     }
     private String describeFailure(Exception error) {
         if (error instanceof java.nio.file.FileAlreadyExistsException) return text("fileExists");
         if (error instanceof java.nio.file.AccessDeniedException) return text("accessDenied");
         if (error instanceof java.nio.file.NoSuchFileException) return text("fileMissing");
+        if (error instanceof com.fasterxml.jackson.core.JsonProcessingException
+                || String.valueOf(error.getMessage()).startsWith("Invalid template:")
+                || String.valueOf(error.getMessage()).startsWith("Template exceeds")) return text("templateInvalid");
+        if (String.valueOf(error.getMessage()).startsWith("Library")) return text("templateLibraryError");
+        if (String.valueOf(error.getMessage()).contains(EdidTemplateStore.EXTENSION)) return text("templateFormatError");
         if (error instanceof IllegalArgumentException) return text("invalidInput");
         return text("ioFailure") + " " + String.valueOf(error.getMessage());
     }
