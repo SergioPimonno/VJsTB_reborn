@@ -138,6 +138,14 @@ public final class DeviceEngineProbe {
         }
         PackageInstaller.rollback(addons);
         try (var restored = AddonManager.load(addons, id -> host(run.resolve(id)))) { require(restored.installed().size() == 1, "Rollback failed"); }
+        // Remove the closed test installation from the host's discovery directory,
+        // retaining immutable evidence rather than deleting user data or packages.
+        Path removed = run.resolve("removed-packages"); Files.move(addons, removed);
+        try (var uninstalled = AddonManager.load(addons, id -> host(run.resolve(id)))) {
+            require(uninstalled.installed().isEmpty() && uninstalled.operations().isEmpty()
+                    && uninstalled.uiInstalled().isEmpty() && threads() == 0, "Removed module retained contributions");
+        }
+        report.put("removedInstallationHasNoUiApiThreads", true);
         if (args.length > 2) {
             Path legacy = Files.createDirectories(run.resolve("legacy")); Files.copy(Path.of(args[2]), legacy.resolve("company-equipment.jar"));
             try (var old = AddonManager.load(legacy, id -> host(run.resolve("legacy-data")))) {

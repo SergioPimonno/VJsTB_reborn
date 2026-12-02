@@ -4,12 +4,13 @@
   "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
   "files": [
     {
-      "sha256": "0edbbd81785f2a481964e4caef52fee493bca39f90667eb37fe6ca37bfef0968",
+      "sha256": "571198d860de5656c1b3255206346af9d5afab5c9488127d096be99c0946927f",
       "path": "research/DEVICE_REGISTRY_2026-12-02.md"
     }
   ],
   "verification": "C:/workspace/outputs/device-engine-execution-20261202/engine-registry-50.json",
   "hostVerification": "C:/workspace/outputs/device-engine-execution-20261202/engine-registry-host-08/verification.json",
   "windowVerification": "C:/workspace/outputs/device-engine-execution-20261202/engine-registry-window-08/verification.json",
-  "packageMeasurements": "C:/Development/VJsTB_reborn/testbuild/device-engine/packages-20261202-08/measurements.json"
+  "packageMeasurements": "C:/Development/VJsTB_reborn/testbuild/device-engine/packages-20261202-08/measurements.json",
+  "coreAcceptance": "C:/workspace/outputs/device-engine-execution-20261202/engine-core-acceptance-08/verification.json"
 }
