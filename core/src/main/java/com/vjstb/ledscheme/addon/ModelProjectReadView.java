@@ -99,6 +99,22 @@ final class ModelProjectReadView implements ProjectReadView {
         });
         return result;
     }
+    public CompletionStage<SignalTopology> readSignalTopology(Context expected, long expectedRevision) {
+        var result = new CompletableFuture<SignalTopology>();
+        if (expected == null || expectedRevision < 1)
+            return CompletableFuture.failedFuture(new AddonException("invalid_context", "Read a project snapshot first"));
+        onEdt(() -> {
+            try {
+                var app = attach(); capture(app); Context actual = context();
+                if (!expected.equals(actual)) throw new AddonException("context_changed", "Project or scene changed");
+                if (expectedRevision != revision) throw new AddonException("revision_changed", "Project changed");
+                var topology = ModelSignalTopology.read(actual, revision, project, app.getCurrentScene());
+                if (closed.get()) throw new AddonException("host_closed", "Project view is closed");
+                result.complete(topology);
+            } catch (RuntimeException failure) { result.completeExceptionally(failure); }
+        });
+        return result;
+    }
     public AutoCloseable subscribeInvalidations(Consumer<Invalidation> callback) {
         Objects.requireNonNull(callback); liveModel();
         var subscription = new Subscription(callback); subscriptions.add(subscription);

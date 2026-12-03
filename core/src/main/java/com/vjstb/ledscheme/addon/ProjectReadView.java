@@ -42,6 +42,28 @@ public interface ProjectReadView extends AutoCloseable {
         }
     }
     record Invalidation(Context context, long revision) { }
+    /** Declared signal topology only. Missing/dangling IDs and legacy null sheet bindings stay raw;
+     * consumers must not silently repair them or treat this drawing as observed hardware. */
+    record SignalNode(DeviceReference reference, String screenId) {
+        public SignalNode { Objects.requireNonNull(reference); }
+    }
+    /** Port IDs identify CardPort groups, not a physical socket ordinal. Cabinet anchors are separate.
+     * from/to is the saved edge orientation; it is not proof of signal flow or processor passthrough. */
+    record SignalEdge(String id, String sheetId, String fromNodeId, String toNodeId,
+                      String fromPortId, String toPortId, String fromCabinetInstanceId, String toCabinetInstanceId,
+                      String label, Integer wireCount, String wireType, Double lengthM) { }
+    record SignalTopology(Context context, long revision, AddonHost.ProjectContext project,
+                          List<Sheet> sheets, List<SignalNode> nodes, List<SignalEdge> edges) {
+        public SignalTopology {
+            Objects.requireNonNull(context); Objects.requireNonNull(project);
+            sheets = List.copyOf(sheets); nodes = List.copyOf(nodes); edges = List.copyOf(edges);
+        }
+    }
+    /** Opt-in additive capability. Read a snapshot first; both context and revision must still match.
+     * Existing API-1 implementations remain source/binary compatible and report unavailable. */
+    default CompletionStage<SignalTopology> readSignalTopology(Context expected, long expectedRevision) {
+        return java.util.concurrent.CompletableFuture.failedFuture(new AddonException("signal_topology_unavailable", "Signal topology is unavailable"));
+    }
     /** Bounded raster of the existing host view, not an interactive model or SDK object. */
     record NetworkPreview(Context context, long revision, int width, int height, byte[] png) {
         public NetworkPreview {

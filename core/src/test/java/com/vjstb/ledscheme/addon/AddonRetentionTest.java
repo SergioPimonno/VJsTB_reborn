@@ -46,9 +46,19 @@ class AddonRetentionTest {
             var publication = directory.publish("engine", List.of(service(input -> closed::incrementAndGet)));
             var client = directory.client(); var first = client.open("engine", "monitor", 1);
             get(first.retain(Map.of())); client.close(); assertEquals(1, closed.get());
+            // Last-owner close starts executor shutdown. The directory deliberately refuses a new
+            // generation until those threads terminate (see AddonServiceDirectoryTest). Resource
+            // completion can wake this test before its factory's finally/FutureTask tail has exited.
+            long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            while (serviceThreads() > 0 && System.nanoTime() < end) Thread.sleep(2);
+            assertEquals(0, serviceThreads());
             var second = directory.client().open("engine", "monitor", 1); get(second.retain(Map.of()));
             publication.close(); assertEquals(2, closed.get()); fails("service_unavailable", second.retain(Map.of()));
         }
+    }
+    private static long serviceThreads() {
+        return Thread.getAllStackTraces().keySet().stream()
+                .filter(t -> t.isAlive() && t.getName().startsWith("AVE-AddonServices-")).count();
     }
     @Test void lateAcquisitionAfterTimeoutIsReleasedOnFactoryWorker() throws Exception { late(false); }
     @Test void lateAcquisitionAfterOwnerCloseIsReleasedOnFactoryWorker() throws Exception { late(true); }

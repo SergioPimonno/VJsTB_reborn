@@ -44,6 +44,10 @@ final class ScopedAddonHost implements AddonHost, AutoCloseable {
             try { check(); return delegate.renderNetwork(expected, maxWidth, maxHeight).thenApply(value -> { check(); return value; }); }
             catch (RuntimeException failure) { return java.util.concurrent.CompletableFuture.failedFuture(failure); }
         }
+        public CompletionStage<SignalTopology> readSignalTopology(Context expected, long expectedRevision) {
+            try { check(); return delegate.readSignalTopology(expected, expectedRevision).thenApply(value -> { check(); return value; }); }
+            catch (RuntimeException failure) { return java.util.concurrent.CompletableFuture.failedFuture(failure); }
+        }
         public AutoCloseable subscribeInvalidations(Consumer<Invalidation> callback) {
             Objects.requireNonNull(callback); check();
             return delegate.subscribeInvalidations(value -> { if (!released && !closed) callback.accept(value); });

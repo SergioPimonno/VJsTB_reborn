@@ -16,13 +16,7 @@ final class ModelDeviceReferences {
         if (scene == null || app.getCurrentProject() == null) return List.of();
         var result = new ArrayList<DeviceReference>();
         for (var node : scene.getSchemaNodes()) {
-            var ports = new ArrayList<PortGroup>();
-            for (var card : node.getCards()) for (var port : card.getPorts())
-                ports.add(port(port, card.getId(), card.getName()));
-            for (var port : node.getPowerConnectors()) ports.add(port(port, null, null));
-            result.add(new DeviceReference("schemaNode", node.getId(), node.getId(), node.getNetworkDeviceTypeId(),
-                    node.getControllerInstanceRefId(), node.getSheetId(), node.getLabel(),
-                    name(node.getType()), ports, List.of()));
+            result.add(schemaReference(node));
         }
         var plan = scene.getNetworkManagerPlan();
         if (plan != null) for (var placement : plan.getDevices()) {
@@ -44,6 +38,14 @@ final class ModelDeviceReferences {
                     placement.isAdminLaptop() ? "ADMIN_COMPUTER" : "NETWORK_DEVICE", ports, networks));
         }
         return List.copyOf(result);
+    }
+    static DeviceReference schemaReference(SchemaNode node) {
+        var ports = new ArrayList<PortGroup>();
+        for (var card : node.getCards()) for (var port : card.getPorts())
+            ports.add(port(port, card.getId(), card.getName()));
+        for (var port : node.getPowerConnectors()) ports.add(port(port, null, null));
+        return new DeviceReference("schemaNode", node.getId(), node.getId(), node.getNetworkDeviceTypeId(),
+                node.getControllerInstanceRefId(), node.getSheetId(), node.getLabel(), name(node.getType()), ports, List.of());
     }
     private static PortGroup port(CardPort port, String cardId, String label) {
         return new PortGroup(port.getId(), cardId, label, port.getConnectorType(), name(port.getDirection()), name(port.getRole()),

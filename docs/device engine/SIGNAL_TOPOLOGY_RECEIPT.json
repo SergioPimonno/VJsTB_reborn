@@ -1,0 +1,119 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-11-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/SIGNAL_TOPOLOGY_2026-12-03.md",
+      "sha256": "b12ff88a4bbdb5acd62e3c31322cb505b7dd9b3a52d2c75f36da5d153ecd360d"
+    }
+  ],
+  "capability": "project-signal-topology.v1",
+  "tests": 130,
+  "newTests": 8,
+  "failures": 0,
+  "host": {
+    "path": "C:/Development/VJsTB_reborn/testbuild/device-engine/led-scheme-test.jar",
+    "bytes": 47109143,
+    "sha256": "98b114a251a4b3a2a9a1f3152d416cd9bf9fc1af0fca9c088a3aefc96b0110c2",
+    "deltaBytes": 7476
+  },
+  "probe": {
+    "topology": {
+      "context": {
+        "hostSessionId": "baedb9aa-3ca2-4407-be10-c8691bba918a",
+        "generation": 1
+      },
+      "revision": 1,
+      "project": {
+        "projectId": "16bde6bd-ec79-4984-a9dd-4f1bfb796c3b",
+        "projectName": "Signal topology fixture",
+        "sceneId": "1154c982-c9ee-4fa6-92a5-235ee7163140",
+        "sceneName": "A"
+      },
+      "sheets": [],
+      "nodes": [
+        {
+          "reference": {
+            "sourceKind": "schemaNode",
+            "sourceId": "source",
+            "linkedSchemaNodeId": "source",
+            "deviceTypeId": null,
+            "controllerInstanceId": null,
+            "sheetId": null,
+            "label": "Source",
+            "kind": "CUSTOM",
+            "ports": [
+              {
+                "sourceId": "group",
+                "cardId": "0ee271a2-62e6-476e-aa26-b2d3957b8df7",
+                "label": "Card",
+                "connector": "SDI",
+                "direction": "OUT",
+                "role": "UNKNOWN",
+                "count": 16
+              }
+            ],
+            "networks": []
+          },
+          "screenId": null
+        },
+        {
+          "reference": {
+            "sourceKind": "schemaNode",
+            "sourceId": "sink",
+            "linkedSchemaNodeId": "sink",
+            "deviceTypeId": null,
+            "controllerInstanceId": null,
+            "sheetId": null,
+            "label": "Sink",
+            "kind": "CUSTOM",
+            "ports": [],
+            "networks": []
+          },
+          "screenId": "screen"
+        }
+      ],
+      "edges": [
+        {
+          "id": "810bdbcd-6a78-4ee2-b5ca-cd9788f62f68",
+          "sheetId": null,
+          "fromNodeId": "source",
+          "toNodeId": "sink",
+          "fromPortId": "group",
+          "toPortId": null,
+          "fromCabinetInstanceId": null,
+          "toCabinetInstanceId": "cabinet",
+          "label": "Signal",
+          "wireCount": null,
+          "wireType": null,
+          "lengthM": null
+        }
+      ]
+    },
+    "readOnlySnapshots": 100,
+    "projectJsonUnchanged": true,
+    "revisionAndAbaGuards": true,
+    "ownerDisableRevokesView": true,
+    "shownWindows": 0,
+    "hardwareRequests": 0
+  },
+  "existingUiPackageCompatibility": {
+    "headless": true,
+    "absentClassesUiWorkers": true,
+    "installedIdleWindowsAndWorkers": 0,
+    "packagedProfileAndCalculation": true,
+    "disableRollbackJarRelease": true,
+    "windowsCreated": 0,
+    "workerThreadsAfterClose": 0,
+    "liveWindowAcceptance": false,
+    "renderedPanels": [
+      "ru-light.png",
+      "ru-dark-limit.png",
+      "en-dark-empty.png"
+    ]
+  },
+  "rollback": "C:/Development/VJsTB_reborn/testbuild/device-engine/topology-previous/20261203-170059-d45e145/led-scheme-test.jar",
+  "baseInstallerRebuilt": false,
+  "publicInstallChanged": false
+}
