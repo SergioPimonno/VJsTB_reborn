@@ -118,6 +118,30 @@ public final class PatternFrame {
         };
     }
 
+    /** Full-resolution immutable-by-convention frame for display backends. Validate before allocation. */
+    public BufferedImage render(long maxPixels, BooleanSupplier cancelled) {
+        Objects.requireNonNull(cancelled);
+        long pixels = (long) spec.width() * spec.height();
+        if (maxPixels < 1 || pixels > maxPixels || pixels > Integer.MAX_VALUE - 8L)
+            throw new IllegalArgumentException("Frame exceeds the playback pixel budget");
+        checkRenderCancellation(cancelled);
+        var image = new BufferedImage(spec.width(), spec.height(), BufferedImage.TYPE_INT_RGB);
+        int[] rgb = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+        for (int y = 0; y < spec.height(); y++) {
+            checkRenderCancellation(cancelled);
+            int offset = y * spec.width();
+            if (y > 0 && identicalRows()) System.arraycopy(rgb, 0, rgb, offset, spec.width());
+            else if (spec.pattern() == Pattern.GAMMA_RAMP_V)
+                Arrays.fill(rgb, offset, offset + spec.width(), gammaGray(y, spec.height()));
+            else for (int x = 0; x < spec.width(); x++) rgb[offset + x] = pixel(x, y);
+        }
+        return image;
+    }
+    private static void checkRenderCancellation(BooleanSupplier cancelled) {
+        if (Thread.currentThread().isInterrupted() || cancelled.getAsBoolean())
+            throw new CancellationException("Pattern rendering cancelled");
+    }
+
     /** Packed RGB code values, one reusable row. Caller owns the stream; no flush/close or colour conversion. */
     public void writeRgb24(java.io.OutputStream destination, BooleanSupplier cancelled) throws IOException {
         Objects.requireNonNull(destination); Objects.requireNonNull(cancelled);

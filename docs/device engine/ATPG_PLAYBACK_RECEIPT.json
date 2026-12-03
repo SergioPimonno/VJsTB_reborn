@@ -1,0 +1,112 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-13-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/ATPG_PLAYBACK_2026-12-03.md",
+      "sha256": "bcee24095ab36f726145a2c437511e41d6542364f6708e517cb673451d931ec4"
+    }
+  ],
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/atpg-ui-packages-20261203-10",
+  "measurements": {
+    "host": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\led-scheme-test.jar",
+    "hostSha256": "843a8c28b0631ae31a16269fda6c623318a76b77e39eb08e4db617008c188e05",
+    "hostBytes": 47142480,
+    "applicationLabel": "3.0",
+    "localDevelopmentOnly": true,
+    "archive": {
+      "file": "atpg-0.0.0-any-any.zip",
+      "sha256": "764bcf7330fe2ebe7f8a99f369336ab32167cfbc10f6bd0ccc879c7d56d57ad7",
+      "downloadBytes": 130897,
+      "unpackedBytes": 148838,
+      "urls": []
+    },
+    "inventory": [
+      {
+        "path": "package.json",
+        "bytes": 852,
+        "sha256": "a8b90bbea3b17a58adc808189ab90b733c2e72af5517bd15e1125196a5d9d915"
+      },
+      {
+        "path": "atpg-ui.jar",
+        "bytes": 103504,
+        "sha256": "927c554f971a902fe78ad7a7fd1cc99e25e174fb127da75c74c0c03f25b78524"
+      },
+      {
+        "path": "atpg-patterns.jar",
+        "bytes": 29873,
+        "sha256": "80bbcc4d6a018d149231d4590569c7f84024fb60f11ed1e3e70f085a6625a95f"
+      },
+      {
+        "path": "README.md",
+        "bytes": 6903,
+        "sha256": "be7bcad36c362dfd3faa2f33f08215a1f616537b093359361093639a9883c798"
+      },
+      {
+        "path": "PATTERNS.md",
+        "bytes": 7161,
+        "sha256": "800bee3f0c0889a7b3e53807bf7e00dfd5449247d722f9c279b54b157f0c1bd5"
+      },
+      {
+        "path": "LICENSE.txt",
+        "bytes": 545,
+        "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+      }
+    ]
+  },
+  "tests": {
+    "core": 64,
+    "ui": 61,
+    "newCore": 6,
+    "newUi": 21,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "probe": {
+    "windowsCreated": 0,
+    "tabSwitchStops": true,
+    "physicalOutputAcceptance": false,
+    "jarRelease": true,
+    "workersAndChildrenAfterClose": 0,
+    "idleWorkersWindows": 0,
+    "independentFinalPixels": true,
+    "moduleDisableStops": true,
+    "hostOnlyClasspath": true
+  },
+  "patternRegression": {
+    "hostOnlyClasspath": true,
+    "absentClassesUiWorkers": true,
+    "idleWindowsWorkers": 0,
+    "previewAndExactExport": true,
+    "existingFilePreserved": true,
+    "fullUnsignedCounterUndo": true,
+    "disableRollbackJarRelease": true,
+    "windowsCreated": 0,
+    "workersAfterClose": 0,
+    "liveWindowAcceptance": false,
+    "renders": [
+      "ru-light-gamma.png",
+      "ru-dark-frame.png",
+      "en-dark-idle.png"
+    ]
+  },
+  "projectRegression": {
+    "disableClosesView": true,
+    "liveWindowAcceptance": false,
+    "jarRelease": true,
+    "hostOnlyClasspath": true,
+    "windowsAndWorkersAfterClose": 0,
+    "sourceSceneUnchanged": true,
+    "cropDeclineAndAccept": true,
+    "fullSizeAlphaAndNoOverwrite": true,
+    "actualHostProjectImages": true,
+    "sceneChangeClearsPreview": true,
+    "wiringScreenAndCanvas": true
+  },
+  "hostChanged": false,
+  "baseInstallerRebuilt": false,
+  "publicInstallChanged": false,
+  "previousWorkingBundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/atpg-ui-packages-20261203-09"
+}

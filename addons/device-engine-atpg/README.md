@@ -97,5 +97,10 @@ Actual exporter round trips retain RGB, odd127×63 dimensions, frame count and
 acceptance. FFV1/AVI currently serves as the exact lossless export backend; it
 does not establish Resolume/SMODE playback compatibility. Matroska's tested default
 timebase changed the rate, so requested input FPS alone is insufficient verification.
-Remaining work: video controls in the optional UI, playback and physical output;
+PlaybackTiming maps monotonic elapsed nanoseconds to the latest due frame, its
+next exact deadline and finite completion or loop. BigInteger prevents overflow
+at extreme rates; it owns no thread or actual clock. PatternFrame.render creates
+a full-resolution RGB image only after an explicit pixel-budget check and checks
+cancellation before allocation and between rows. Identical rows are copied;
+gamma-vertical rows are filled once. The optional UI owns rendering and output.
 NDI remains a separate optional backend.

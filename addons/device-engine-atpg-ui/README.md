@@ -2,7 +2,7 @@
 
 One lazy `AveAddon` entry (`atpg`), two small JARs (`atpg-ui.jar`,
 `atpg-patterns.jar`). No Engine dependency, NDI SDK, device connection,
-background playback, project mutation or automatic display output.
+idle playback, project mutation or automatic display output.
 
 Choose one of 16 patterns, enter dimensions and its enabled parameters, click
 Preview or Export PNG. Previous/next frame changes the exact unsigned64 index;
@@ -77,9 +77,28 @@ discarded. A completed publication remains saved after a late cancel. Source/for
 changes or close during the native chooser prevent stale export. Local undo/Ctrl+Z
 restores FPS/count edits. Ru/En guide describes the format and separate runtime.
 Package permissions
-declare host.project.read and native.runtime. FFmpeg is an external optional host
+declare host.project.read, native.runtime and display.output. FFmpeg is an external optional host
 component, not a fictional dependency in the managed-package graph; no binary is
 bundled or installed automatically.
 
-Further DE-13 work: playback/fullscreen, then optional NDI backend. No
-performance/compatibility claim is inferred from static files or screenshots.
+Playback uses the selected procedural pattern, exact nominal FPS, frames per pass
+and optional repeat. One explicit worker follows monotonic elapsed time and skips
+obsolete frames. One latest-frame mailbox coalesces EDT delivery, including the
+final frame/completion; no catch-up queue accumulates. Static patterns share one
+image. Render allocation is capped at16777216pixels/frame, independently of PNG
+and video budgets; cancellation is checked before allocation and between rows.
+Frame labels identify source images, never measured presentation FPS.
+
+Play preview stays in the panel. Full screen requires Refresh displays and an
+explicit selection (the first scan selects nothing). A borderless owned window
+does not change display modes or request exclusive access. Default centered1:1
+uses device pixels under HiDPI, with crop/black padding; optional Fit preserves
+aspect with nearest-neighbour scaling. Display configuration is checked at most
+once per second while frames arrive; a change stops output. Esc/window close,
+Stop, leaving the Playback tab, workspace close and package disable release the
+output and interrupt the owned worker. Idle activation does not enumerate
+displays or create a timer/thread/window/process.
+
+Next: common optional NDI backend (DE-14), including ATPG sender. Native-window,
+monitor/HiDPI and media-server acceptance remain separate from headless rendering
+and simulated-output checks. No compatibility or sync claim follows from them.
