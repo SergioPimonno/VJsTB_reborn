@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-09-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/PIXERA_WIRE_2026-12-03.md",
+      "sha256": "7d2caabcd86d681184a4f773744ea1db1b3c336ea3a81871b8de151c5eb8e155"
+    }
+  ],
+  "sources": [
+    "https://help.pixera.one/api/pixera-native-api-introduction-",
+    "https://help.pixera.one/api-commands",
+    "https://help.pixera.one/api-quick-start-guide?kb_language=en_US",
+    "https://help.pixera.one/en_US/api/poll-monitoring",
+    "https://help.pixera.one/control-workflows/monitoring-the-status-of-a-live-system-with-getstructurejson",
+    "https://help.pixera.one/en_US/control-workflows/performance-monitoring-with-getperformancemonitoringvaluesjsonex"
+  ],
+  "documentedVersion": "26.2 R1",
+  "observedVersion": null,
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/pixera-contract-20261203-01",
+  "inventory": [
+    {
+      "bytes": 14527,
+      "sha256": "3d3bd1204597527390156ac8ce050b864c27e30c5c4111a711a60dd68959052a",
+      "name": "pixera-contract.jar"
+    },
+    {
+      "bytes": 8024,
+      "sha256": "e5c3c6a48f84ff3aec09d2f4655a9220761b80d61ea44f1bf9c2e423414da4f3",
+      "name": "README.md"
+    }
+  ],
+  "payloadBytes": 22551,
+  "installable": false,
+  "tests": 24,
+  "failures": 0,
+  "probe": {
+    "packagedWirePassed": true,
+    "bytewiseFraming": true,
+    "exact53BitHandle": true,
+    "wrongIdRejected": true,
+    "networkRequests": 0
+  },
+  "hardwareRequests": 0,
+  "registeredProvider": false,
+  "unchangedHostSha256": "9bc5a2b533991f5040bc579de016b045d1f245626db04b59814e378a98c004db"
+}
