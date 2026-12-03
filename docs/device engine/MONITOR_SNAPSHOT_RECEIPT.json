@@ -1,0 +1,111 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-15-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/MONITOR_SNAPSHOT_2026-12-03.md",
+      "sha256": "6b62001f6c4263905c8a9a1b49651a80382ccc29b4cf47aecc18669f4aefa6fe"
+    }
+  ],
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/monitor-snapshot-20261203-01",
+  "measurements": {
+    "module": "device-monitor",
+    "version": "0.0.0",
+    "installable": false,
+    "nativeIncluded": false,
+    "inventory": [
+      {
+        "path": "device-monitor.jar",
+        "bytes": 15338,
+        "sha256": "42adae23d2abe76adf390e13d74c69132af895f27f2a352c8cf103230bc993bc"
+      },
+      {
+        "path": "LOCAL_USE.txt",
+        "bytes": 545,
+        "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+      },
+      {
+        "path": "README.md",
+        "bytes": 1869,
+        "sha256": "db65970a865ee8dbdf86aee69af8e3bd57727f17ebc118f3220bfc8fd5477e7f"
+      }
+    ],
+    "totalBytes": 17752,
+    "host": {
+      "bytes": 47142480,
+      "sha256": "843a8c28b0631ae31a16269fda6c623318a76b77e39eb08e4db617008c188e05",
+      "changed": false
+    },
+    "baseInstallerRebuilt": false
+  },
+  "tests": {
+    "total": 10,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "profile": {
+    "logicalProcessors": 20,
+    "hostAndDeviceAcceptance": false,
+    "javaVersion": "21.0.10",
+    "results": [
+      {
+        "devices": 30,
+        "consumersPerDevice": 2,
+        "fieldsPerDevice": 65,
+        "physicalPortsPerDevice": 16,
+        "pollIntervalMs": 250,
+        "simulatedReadDelayMs": 2,
+        "samples": 40,
+        "elapsedMs": 10202.2502,
+        "sourcePolls": 1200,
+        "connects": 30,
+        "closes": 30,
+        "snapshotAndBothProjectionsMs": {
+          "p95": 5.1682,
+          "p50": 2.8292,
+          "max": 34.943
+        },
+        "processCpuMs": 500,
+        "processCpuPercentOfOneCore": 4.9008796118330835,
+        "heapBeforeBytes": 0,
+        "peakSampledHeapBytes": 172625792,
+        "peakEngineThreads": 5,
+        "engineThreadsAfter": 0,
+        "simulationOnly": true,
+        "networkStarted": false,
+        "screensControlled": false
+      },
+      {
+        "devices": 50,
+        "consumersPerDevice": 2,
+        "fieldsPerDevice": 65,
+        "physicalPortsPerDevice": 16,
+        "pollIntervalMs": 250,
+        "simulatedReadDelayMs": 2,
+        "samples": 40,
+        "elapsedMs": 10235.6063,
+        "sourcePolls": 2000,
+        "connects": 50,
+        "closes": 50,
+        "snapshotAndBothProjectionsMs": {
+          "p95": 9.282,
+          "p50": 4.3502,
+          "max": 9.8136
+        },
+        "processCpuMs": 93.75,
+        "processCpuPercentOfOneCore": 0.9159203397653152,
+        "heapBeforeBytes": 80431936,
+        "peakSampledHeapBytes": 315312960,
+        "peakEngineThreads": 5,
+        "engineThreadsAfter": 0,
+        "simulationOnly": true,
+        "networkStarted": false,
+        "screensControlled": false
+      }
+    ],
+    "kind": "short-simulation-profile"
+  },
+  "hostChanged": false
+}
