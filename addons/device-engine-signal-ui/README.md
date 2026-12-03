@@ -62,3 +62,23 @@ window and does not constitute live keyboard/window acceptance.
 Sizes and SHA-256 are emitted per package; the base host is measured separately.
 Fresh bundle directories preserve prior test builds for rollback. Installation,
 publication and real hardware qualification are separate steps.
+
+## Project session for the next route UI
+
+`SignalProjectSession` is a lazy window-owned async controller over the existing
+ProjectReadView. Construction is idle. Explicit refresh acquires one view and
+subscription, then reads snapshot → topology with exact context/revision. No
+polling, executor, timer, Engine access or files. It requires the host's
+`project-signal-topology.v1` capability; the current manual window does not yet
+instantiate this controller, so its package requirements remain unchanged.
+
+Invalidation immediately removes the old READY topology. Bursts coalesce into
+one following read, stale completions cannot restore old data, and a mismatched
+host response fails. Errors expose bounded codes rather than provider messages.
+Close releases subscription and view, ignores late events/completions, and does
+not notify a closed window. A failed unsubscribe still closes the view.
+
+Consumers must clear old calculations on READING/FAILED and keep analytical
+profile bindings scoped to the exact context/revision. Session invalidations do
+not authorize silently rebasing a route onto another scene. Integration into
+the route window is the next slice, not a feature already exposed in this UI.
