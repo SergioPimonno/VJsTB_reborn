@@ -86,7 +86,7 @@ final class ModelProjectReadView implements ProjectReadView {
                         for (var sheet : com.vjstb.ledscheme.service.SchemaSheetMigration.sheetsOf(scene, mode))
                             sheets.add(new Sheet(sheet.getId(), sheet.getName(), mode.name()));
                 if (closed.get()) throw new AddonException("host_closed", "Project view is closed");
-                result.complete(new Snapshot(actual, revision, project, sheets));
+                result.complete(new Snapshot(actual, revision, project, sheets, ModelDeviceReferences.read(app, scene)));
             } catch (RuntimeException failure) { result.completeExceptionally(failure); }
         });
         return result;

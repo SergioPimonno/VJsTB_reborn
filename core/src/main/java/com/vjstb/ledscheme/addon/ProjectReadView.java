@@ -16,9 +16,29 @@ public interface ProjectReadView extends AutoCloseable {
         }
     }
     record Sheet(String id, String name, String kind) { }
-    record Snapshot(Context context, long revision, AddonHost.ProjectContext project, List<Sheet> sheets) {
+    /** A project reference is not a confirmed physical device identity. */
+    record DeviceReference(String sourceKind, String sourceId, String linkedSchemaNodeId,
+                           String deviceTypeId, String controllerInstanceId, String sheetId,
+                           String label, String kind, List<PortGroup> ports, List<NetworkBinding> networks) {
+        public DeviceReference { ports = List.copyOf(ports); networks = List.copyOf(networks); }
+    }
+    /** Declared groups stay grouped; counts do not allocate one entry per socket.
+     * UNKNOWN role is not inferred from a connector shape such as RJ45.
+     * null count means unavailable/invalid project data, not zero sockets. */
+    record PortGroup(String sourceId, String cardId, String label, String connector,
+                     String direction, String role, Integer count) { }
+    record NetworkBinding(String sourceId, String networkId, String address, String subnetMask,
+                          String gateway, List<Integer> ports, boolean allPorts) {
+        public NetworkBinding { ports = List.copyOf(ports); }
+    }
+    record Snapshot(Context context, long revision, AddonHost.ProjectContext project, List<Sheet> sheets,
+                    List<DeviceReference> devices) {
         public Snapshot {
-            Objects.requireNonNull(context); Objects.requireNonNull(project); sheets = List.copyOf(sheets);
+            Objects.requireNonNull(context); Objects.requireNonNull(project); sheets = List.copyOf(sheets); devices = List.copyOf(devices);
+        }
+        /** Preserve the first context-only SDK constructor for existing binaries. */
+        public Snapshot(Context context, long revision, AddonHost.ProjectContext project, List<Sheet> sheets) {
+            this(context, revision, project, sheets, List.of());
         }
     }
     record Invalidation(Context context, long revision) { }

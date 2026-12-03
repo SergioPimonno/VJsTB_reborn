@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-06-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/DEVICE_REFERENCES_2026-12-03.md",
+      "sha256": "1dc9637b62774996cd7f0af498f1ce088cb14736ce8ec14674f7fe11f6fcda12"
+    }
+  ],
+  "host": {
+    "rollback": "testbuild/device-engine/previous/20261203-123754-d45e145/led-scheme-test.jar",
+    "sha256": "a648dbd90ecb42a4f2421309d3b1b2bc169ff5cefb69f149be16cf409d619f72",
+    "artifact": "C:/workspace/outputs/device-engine-execution-20261203/device-references-host.jar",
+    "bytes": 47067481
+  },
+  "verification": "C:/workspace/outputs/device-engine-execution-20261203/device-references-packaged/verification.json",
+  "compatibility": "C:/workspace/outputs/device-engine-execution-20261203/device-references-engine-compat/verification.json",
+  "legacySnapshotAbi": {
+    "compiledAgainst": "C:/workspace/outputs/device-engine-execution-20261202/project-context-final-host.jar",
+    "classSha256": "6b1db7e9739a5cbd83ce0b1f8c8bd5e763e6d305372ef5e7542a35a1ede4c2b3",
+    "passed": true
+  }
+}
