@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-08-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/TESSERA_CONTRACT_2026-12-03.md",
+      "sha256": "fafd30b1ad2864e4e99d064858aa6f4d4512b150e1aa5b3787106eff0f81c569"
+    }
+  ],
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/tessera-contract-20261203-01",
+  "inventory": [
+    {
+      "name": "README.md",
+      "bytes": 6367,
+      "sha256": "5dc0ce8b9f3d94a6bfcfc2e6697c9fe5ed6615198f921c9879d08b3ab42b594d"
+    },
+    {
+      "name": "tessera-contract.jar",
+      "bytes": 17827,
+      "sha256": "ff16942566eafcaef3db1e533bd17c28c4ce9cb175a2cf621ff7bb5978a9183b"
+    }
+  ],
+  "payloadBytes": 24194,
+  "installable": false,
+  "tests": 57,
+  "failures": 0,
+  "probe": {
+    "packagedContractPassed": true,
+    "profile": "sx40/3.5.2",
+    "writeRejected": true,
+    "falsePreserved": true,
+    "accessDeniedPreserved": true,
+    "hardwareRequests": 0
+  },
+  "hardwareRequests": 0,
+  "registeredProvider": false,
+  "hostSha256": "9bc5a2b533991f5040bc579de016b045d1f245626db04b59814e378a98c004db"
+}
