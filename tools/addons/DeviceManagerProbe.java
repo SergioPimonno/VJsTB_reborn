@@ -82,6 +82,16 @@ public final class DeviceManagerProbe {
                     var window = holder.get();
                     try {
                         idle(window); require(!window.isVisible(), "Window shown");
+                        require(((Number) call(manager, "deviceEngine.status").get("consumerCount")).intValue() == 1, "Refresh started monitoring");
+                        edt(() -> { try { ((JButton) field(window, "startMonitor")).doClick(); } catch (Exception e) { throw new RuntimeException(e); } }); idle(window);
+                        require(((Number) call(manager, "deviceEngine.status").get("consumerCount")).intValue() == 2, "Manager did not retain shared collector");
+                        require(((List<?>) call(manager, "deviceEngine.status").get("sessions")).size() == 1, "Manager duplicated collector");
+                        if (cycle == 0) {
+                            render(window, root.resolve("manager-monitoring.png"));
+                            edt(() -> { try { ((JButton) field(window, "stopMonitor")).doClick(); } catch (Exception e) { throw new RuntimeException(e); } }); idle(window);
+                            require(((Number) call(manager, "deviceEngine.status").get("consumerCount")).intValue() == 1, "Stop released foreign owner");
+                            edt(() -> { try { ((JButton) field(window, "startMonitor")).doClick(); } catch (Exception e) { throw new RuntimeException(e); } }); idle(window);
+                        }
                         if (cycle == 0) {
                             var current = state(window); var session = field(window, "session");
                             var dataClass = loader.loadClass("com.vjstb.ledscheme.devicemanager.ManagerData");
@@ -130,6 +140,9 @@ public final class DeviceManagerProbe {
                 window.addNotify(); window.validate(); closingWindow.set(window);
             } catch (Exception failure) { throw new RuntimeException(failure); } });
             idle(closingWindow.get());
+            require(((Number) call(manager, "deviceEngine.status").get("consumerCount")).intValue() == 0, "Idle window started collector");
+            edt(() -> { try { ((JButton) field(closingWindow.get(), "startMonitor")).doClick(); } catch (Exception e) { throw new RuntimeException(e); } }); idle(closingWindow.get());
+            require(((Number) call(manager, "deviceEngine.status").get("consumerCount")).intValue() == 1, "Manager cannot start idle Engine");
             require(manager.disable("device-engine"), "Cascade disable failed");
             edt(() -> require(!closingWindow.get().isDisplayable(), "Cascade did not dispose Manager window"));
             require(!manager.isActive("device-manager") && manager.uiInstalled().isEmpty(), "Dependent Manager retained");

@@ -19,7 +19,7 @@ final class AddonServiceDirectory implements AutoCloseable {
     private static String key(String publisher, String name) { return publisher + "/" + name; }
     private static final class Registration {
         final AddonService service; final AddonServices.Descriptor descriptor;
-        boolean active = true;
+        boolean active = true, retentionFailed;
         Registration(String publisher, AddonService service, String generation) {
             this.service = service; descriptor = new AddonServices.Descriptor(publisher, service.name(), service.major(), generation, service.operations());
         }
@@ -43,7 +43,7 @@ final class AddonServiceDirectory implements AutoCloseable {
             for (var r : owned) { r.active = false; registrations.remove(key(r.descriptor.publisherId(), r.service.name()), r); }
             closing = clients.stream().flatMap(c -> c.leases.stream()).filter(l -> owned.contains(l.registration)).toList();
         }
-        closing.forEach(Lease::close);
+        closeAll(closing);
     }
     Client client() { synchronized (lock) { if (closed) throw error("service_unavailable"); var client = new Client(); clients.add(client); return client; } }
     final class Client implements AddonServices, AutoCloseable {
@@ -60,8 +60,8 @@ final class AddonServiceDirectory implements AutoCloseable {
         public void close() {
             List<Lease> closing;
             synchronized (lock) { if (stopped) return; stopped = true; closing = List.copyOf(leases); }
-            closing.forEach(Lease::close);
-            synchronized (lock) { clients.remove(this); idle(); }
+            try { closeAll(closing); }
+            finally { synchronized (lock) { clients.remove(this); idle(); } }
         }
     }
     private void executors() {
@@ -81,10 +81,29 @@ final class AddonServiceDirectory implements AutoCloseable {
     private final class Lease implements AddonServices.Handle {
         final Client owner; final Registration registration;
         final Set<Request> requests = new HashSet<>(); final Set<Subscription> subscriptions = new HashSet<>();
+        final Set<Retention> retained = new HashSet<>();
         boolean stopped;
         Lease(Client owner, Registration registration) { this.owner = owner; this.registration = registration; }
         private void check() { if (closed || stopped || owner.stopped || !registration.active) throw error("service_unavailable"); }
         public AddonServices.Descriptor descriptor() { return registration.descriptor; }
+        public CompletionStage<AutoCloseable> retain(Map<String,Object> input) {
+            try {
+                var copied = ServiceValues.copy(input);
+                synchronized (lock) {
+                    check(); if (registration.service.retainer() == null) throw error("service_read_only");
+                    if (registration.retentionFailed) throw error("service_restart_required");
+                    if (retained.size() >= 32) throw error("resource_limit"); executors();
+                    var retention = new Retention(this); retained.add(retention);
+                    retention.work = new FutureTask<>(() -> { retention.acquire(copied); return null; });
+                    try {
+                        workers.execute(retention.work);
+                        retention.deadline = timer.schedule(() -> retention.cancel("service_timeout", true), timeoutMs, TimeUnit.MILLISECONDS);
+                        if (retention.result.isDone()) retention.deadline.cancel(false);
+                    } catch (RejectedExecutionException full) { retention.cancel("service_busy"); }
+                    return retention.result.minimalCompletionStage();
+                }
+            } catch (RuntimeException failure) { return CompletableFuture.failedFuture(failure); }
+        }
         public CompletionStage<Map<String,Object>> read(String operation, Map<String,Object> input) {
             try {
                 var copied = ServiceValues.copy(input);
@@ -128,12 +147,65 @@ final class AddonServiceDirectory implements AutoCloseable {
             } catch (Exception failure) { subscription.close(); throw failure instanceof AddonException known ? known : error("service_failed"); }
         }
         public void close() {
-            List<Request> pending; List<Subscription> listeners;
+            List<Request> pending; List<Subscription> listeners; List<Retention> resources;
             synchronized (lock) { if (stopped) return; stopped = true; owner.leases.remove(this);
-                pending = List.copyOf(requests); listeners = List.copyOf(subscriptions); }
+                pending = List.copyOf(requests); listeners = List.copyOf(subscriptions); resources = List.copyOf(retained); }
             pending.forEach(r -> r.cancel("service_unavailable")); listeners.forEach(Subscription::close);
+            RuntimeException failure = null;
+            for (var resource : resources) try { resource.cancel("service_unavailable"); }
+            catch (RuntimeException problem) { failure = problem; }
             synchronized (lock) { idle(); }
+            if (failure != null) throw failure;
         }
+    }
+    /** Reserves its slot until a cancelled running factory actually returns.
+     * A late resource is closed on that worker and can never escape to a caller. */
+    private final class Retention implements AutoCloseable {
+        final Lease lease; final CompletableFuture<AutoCloseable> result = new CompletableFuture<>();
+        FutureTask<Void> work; volatile ScheduledFuture<?> deadline;
+        AutoCloseable resource; boolean started, stopped, delivered;
+        Retention(Lease lease) { this.lease = lease; }
+        void acquire(Map<String,Object> input) {
+            synchronized (lock) { if (stopped) return; started = true; }
+            AutoCloseable created = null;
+            try {
+                synchronized (lock) { lease.check(); }
+                created = Objects.requireNonNull(lease.registration.service.retainer().retain(input));
+                boolean accepted;
+                synchronized (lock) {
+                    accepted = !stopped && !closed && !lease.stopped && !lease.owner.stopped && lease.registration.active;
+                    if (accepted) { resource = created; created = null; delivered = true; }
+                }
+                if (accepted) result.complete(this);
+                else result.completeExceptionally(error("service_unavailable"));
+            } catch (Exception | LinkageError failure) { result.completeExceptionally(error("service_failed")); }
+            finally {
+                if (deadline != null) deadline.cancel(false);
+                try { if (created != null) created.close(); }
+                catch (Exception | LinkageError failure) { releaseFailed(); }
+                synchronized (lock) { if (resource == null) lease.retained.remove(this); }
+            }
+        }
+        void cancel(String reason) {
+            cancel(reason, false);
+        }
+        void cancel(String reason, boolean pendingOnly) {
+            AutoCloseable old;
+            synchronized (lock) {
+                if (stopped || pendingOnly && delivered) return; stopped = true; old = resource; resource = null;
+                if (!started || old != null) lease.retained.remove(this);
+            }
+            result.completeExceptionally(error(reason));
+            if (deadline != null) deadline.cancel(false);
+            // Do not cancel a running FutureTask: it still owns any late resource.
+            if (work != null) synchronized (lock) { if (!started && workers != null) { workers.remove(work); work.cancel(false); } }
+            if (old != null) try { old.close(); } catch (Exception | LinkageError failure) { releaseFailed(); throw error("service_release_failed"); }
+        }
+        private void releaseFailed() {
+            synchronized (lock) { lease.registration.retentionFailed = true; }
+            java.util.logging.Logger.getLogger(AddonServiceDirectory.class.getName()).warning("Addon resource cleanup failed; publisher restart required");
+        }
+        public void close() { cancel("service_unavailable"); }
     }
     private final class Request {
         final Lease lease; final CompletableFuture<Map<String,Object>> result = new CompletableFuture<>();
@@ -175,10 +247,15 @@ final class AddonServiceDirectory implements AutoCloseable {
         }
     }
     private static void closeQuietly(AutoCloseable resource) { if (resource != null) try { resource.close(); } catch (Exception ignored) { } }
+    private static void closeAll(Collection<? extends AutoCloseable> resources) {
+        RuntimeException failure = null;
+        for (var resource : resources) try { resource.close(); } catch (Exception problem) { failure = error("service_release_failed"); }
+        if (failure != null) throw failure;
+    }
     public void close() {
         List<Client> closing;
         synchronized (lock) { if (closed) return; closed = true; registrations.values().forEach(r -> r.active = false);
             registrations.clear(); closing = List.copyOf(clients); }
-        closing.forEach(Client::close); synchronized (lock) { idle(); }
+        try { closeAll(closing); } finally { synchronized (lock) { idle(); } }
     }
 }

@@ -16,7 +16,7 @@ import javax.swing.SwingUtilities;
 /** Experimental local fixture slice. No adapter is connected by installation or API reads. */
 public final class DeviceEngineAddon implements AveAddon {
     private final DeviceRegistry registry = new DeviceRegistry();
-    private List<AddonHost.PackageResource> resources = List.of();
+    private volatile List<AddonHost.PackageResource> resources = List.of();
     private URLClassLoader adapterLoader;
     private DeviceAdapterFactory factory;
     private EngineWindow window;
@@ -67,7 +67,16 @@ public final class DeviceEngineAddon implements AveAddon {
                 case "status" -> registry.status(); case "snapshot" -> registry.snapshot();
                 default -> throw new IllegalArgumentException("Unknown read operation");
             };
-        }, registry::subscribe));
+        }, registry::subscribe), new AddonService("monitoring", 1, java.util.Set.of("targets"), (operation, input) -> {
+            if (!input.isEmpty()) throw new IllegalArgumentException("No parameters expected");
+            return Map.of("targets", hasFixture() ? List.of(Map.of("id", "fixture:controller-1", "label", "Симулятор контроллера",
+                    "deviceId", "sim:fixture:controller-1", "adapterId", "fixture-adapter", "sourceKind", "simulation")) : List.of());
+        }, registry::subscribe, input -> {
+            // Only a fixed installed simulation target is supported. Never take
+            // an endpoint or credential from UI input or infer one from project IPs.
+            if (!input.equals(Map.of("targetId", "fixture:controller-1"))) throw new IllegalArgumentException("Unknown monitoring target");
+            return startSimulation();
+        }));
     }
     public void open(Window owner) {
         if (!SwingUtilities.isEventDispatchThread()) { SwingUtilities.invokeLater(() -> open(owner)); return; }

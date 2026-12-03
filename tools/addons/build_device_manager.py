@@ -26,7 +26,7 @@ def main():
     platform = {'os': 'any', 'arch': 'any'}
     descriptor = {'schemaVersion': 1, 'id': 'device-manager', 'version': '0.0.0', 'kind': 'addon',
                   'host': {'addonApi': {'minInclusive': 1, 'maxExclusive': 2}, 'javaRelease': 21,
-                           'requiredCapabilities': ['packages.v1', 'project-context.v1', 'project-devices.v1', 'addon-read-services.v1', 'project-network-preview.v1'],
+                           'requiredCapabilities': ['packages.v1', 'project-context.v1', 'project-devices.v1', 'addon-read-services.v1', 'project-network-preview.v1', 'addon-resource-leases.v1'],
                            'applicationLabels': [args.host_label], 'products': ['ave', 'custom']},
                   'platforms': [platform], 'entry': {'interface': 'ave-addon-v1',
                       'className': 'com.vjstb.ledscheme.devicemanager.DeviceManagerAddon', 'jar': 'device-manager.jar',

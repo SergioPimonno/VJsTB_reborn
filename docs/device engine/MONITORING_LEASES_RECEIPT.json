@@ -1,0 +1,117 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-06-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/MONITORING_LEASES_2026-12-03.md",
+      "sha256": "c9e9ca0b1405c061f9cda62968e3fb02984e256173c3f206d9d32867f395f2a0"
+    }
+  ],
+  "measurements": {
+    "host": "C:\\workspace\\outputs\\device-engine-execution-20261203\\monitoring-host.jar",
+    "hostSha256": "9bc5a2b533991f5040bc579de016b045d1f245626db04b59814e378a98c004db",
+    "hostBytes": 47101667,
+    "applicationLabel": "3.0",
+    "localDevelopmentOnly": true,
+    "archive": {
+      "file": "device-manager-0.0.0-any-any.zip",
+      "sha256": "043657331ef170dc0c8c13e507bf84ec8d0d80f648d7774ee500ff3d300d5bb9",
+      "downloadBytes": 59159,
+      "unpackedBytes": 68575,
+      "urls": []
+    },
+    "inventory": [
+      {
+        "path": "package.json",
+        "bytes": 1011,
+        "sha256": "6422fbfa8678b264c0a9b58176e652de216cb4beee90be59b9afe79190e2ad70"
+      },
+      {
+        "path": "device-manager.jar",
+        "bytes": 58106,
+        "sha256": "6ec7f8d446ca275fe55f26ed1880a9abb9eafcf2c2322699791e0ba874c94015"
+      },
+      {
+        "path": "README.md",
+        "bytes": 5826,
+        "sha256": "4c2d8e2bf32fa156d45c4b3c53eafd21b2d4e75331d83c570ed649f8c41bce54"
+      },
+      {
+        "path": "GUIDE.md",
+        "bytes": 3087,
+        "sha256": "63f69acb3191df02bf31659c06c8c41d23a6079783b0becbeb3795087d058343"
+      },
+      {
+        "path": "LICENSE.txt",
+        "bytes": 545,
+        "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+      }
+    ]
+  },
+  "engine": {
+    "localDevelopmentOnly": true,
+    "host": "C:\\workspace\\outputs\\device-engine-execution-20261203\\monitoring-host.jar",
+    "hostSha256": "9bc5a2b533991f5040bc579de016b045d1f245626db04b59814e378a98c004db",
+    "hostBytes": 47101667,
+    "applicationLabel": "3.0",
+    "packages": [
+      {
+        "id": "device-engine",
+        "archive": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\packages-20261203-02\\device-engine-0.0.0-any-any.zip",
+        "jarBytes": 61845,
+        "file": "device-engine-0.0.0-any-any.zip",
+        "sha256": "c0a54759660af18ea627460188c965fafdf289988e865693ecaaaa92d5c79b30",
+        "downloadBytes": 61837,
+        "unpackedBytes": 72963,
+        "urls": []
+      },
+      {
+        "id": "fixture-adapter",
+        "archive": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\packages-20261203-02\\fixture-adapter-0.0.0-any-any.zip",
+        "jarBytes": 4916,
+        "file": "fixture-adapter-0.0.0-any-any.zip",
+        "sha256": "b3f16cc262591a35aeb44dbf4566cd0dca96daa3f26e33f0fc9077b391a8a4d5",
+        "downloadBytes": 8309,
+        "unpackedBytes": 16144,
+        "urls": []
+      }
+    ],
+    "firstInstallPackageBytes": 70146,
+    "firstInstallPayloadBytes": 89107
+  },
+  "tests": {
+    "host": 48,
+    "engine": 33,
+    "manager": 27,
+    "failures": 0
+  },
+  "verification": "C:\\workspace\\outputs\\device-engine-execution-20261203/monitoring-packaged/verification.json",
+  "compatibility": "C:\\workspace\\outputs\\device-engine-execution-20261203/monitoring-old-engine-compat/verification.json",
+  "oldHostRejected": "C:\\workspace\\outputs\\device-engine-execution-20261203/monitoring-old-host-rejection.log",
+  "rollback": {
+    "host": "testbuild/device-engine/previous/20261203-135537-d45e145/led-scheme-test.jar",
+    "engine": "testbuild/device-engine/packages-20261203-01",
+    "manager": "testbuild/device-engine/manager-packages-20261203-07"
+  },
+  "shownWindows": 0,
+  "hardwareRequests": 0,
+  "trackerTextRepair": {
+    "revisionBefore": 135,
+    "revisionAfter": 136,
+    "repaired": [
+      {
+        "eventId": "5e4686ed-b819-4c44-8022-66243dca4107",
+        "taskId": "AVE-DE-09-20261202",
+        "field": "evidence"
+      },
+      {
+        "eventId": "5e9286ed-1f72-4dc7-85b8-1bd44148e1a9",
+        "taskId": "AVE-DE-07-20261202",
+        "field": "evidence"
+      }
+    ],
+    "allOtherFieldsPreserved": true,
+    "restoredFrom": "tracker-before-06.json"
+  }
+}

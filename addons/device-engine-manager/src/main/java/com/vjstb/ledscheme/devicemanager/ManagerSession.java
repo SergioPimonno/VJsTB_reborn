@@ -6,11 +6,18 @@ import java.util.concurrent.*;
 import static com.vjstb.ledscheme.devicemanager.DeviceBindings.*;
 
 /** One window owns one session. Host cache reads and local file IO use a bounded
- * worker, never EDT; there is no device polling or monitoring lease here. */
+ * worker, never EDT. Explicit monitoring retains the Engine's shared collector;
+ * cache reads and preview never start one. */
 public final class ManagerSession implements AutoCloseable {
+    public record Target(String id, String label, String deviceId, String adapterId, String sourceKind) {
+        @Override public String toString() { return label; }
+    }
+    public record Monitoring(List<Target> targets, Set<String> owned, String generation, String error) {
+        public Monitoring { targets = List.copyOf(targets); owned = Set.copyOf(owned); }
+    }
     public record State(ProjectReadView.Snapshot project, Document bindings, Resolution resolution,
                         Map<String,Object> telemetry, String engineError, boolean canUndo,
-                        java.awt.image.BufferedImage networkImage, String networkError) { }
+                        java.awt.image.BufferedImage networkImage, String networkError, Monitoring monitoring) { }
     private record Undo(ProjectReadView.Context context, Reference reference, Binding previous, long revision) { }
     private final ProjectReadView project;
     private final AddonServices services;
@@ -24,6 +31,9 @@ public final class ManagerSession implements AutoCloseable {
     private volatile boolean closed;
     private AddonServices.Handle telemetry;
     private AutoCloseable telemetrySubscription;
+    private AddonServices.Handle monitoring;
+    private final Map<String,AutoCloseable> monitors = new LinkedHashMap<>();
+    private ProjectReadView.Context monitorContext;
     private Undo undo;
     private ProjectReadView.Context previewContext;
     private long previewRevision = -1;
@@ -41,6 +51,7 @@ public final class ManagerSession implements AutoCloseable {
     public CompletionStage<State> refresh() { return refresh(false); }
     public CompletionStage<State> refresh(boolean forcePreview) { return submit(() -> {
         var snapshot = latest(null); Document document = null; Resolution resolution = new Resolution(List.of(), List.of());
+        if (monitorContext != null && !monitorContext.equals(snapshot.context())) releaseMonitoring();
         if (snapshot.project().projectId() != null && snapshot.project().sceneId() != null) {
             document = store.read(Scope.of(snapshot)); resolution = resolve(snapshot, document);
             if (forcePreview || !snapshot.context().equals(previewContext) || snapshot.revision() != previewRevision) {
@@ -60,7 +71,41 @@ public final class ManagerSession implements AutoCloseable {
         Map<String,Object> cache = Map.of(); String engineError = "";
         try { cache = cache(); } catch (Exception failure) { releaseTelemetry(); engineError = "Device Engine недоступен"; }
         return new State(snapshot, document, resolution, cache, engineError,
-                undo != null && undo.context().equals(snapshot.context()) && document != null && undo.revision() == document.revision(), previewImage, previewError);
+                undo != null && undo.context().equals(snapshot.context()) && document != null && undo.revision() == document.revision(), previewImage, previewError, monitoringState());
+    }); }
+    private Monitoring monitoringState() {
+        try { return new Monitoring(targets(), monitors.keySet(), monitoring.descriptor().generation(), ""); }
+        catch (Exception failure) { releaseMonitoring(); return new Monitoring(List.of(), Set.of(), "", "Мониторинг недоступен"); }
+    }
+    private List<Target> targets() throws Exception {
+        check(); if (monitoring == null) monitoring = services.open("device-engine", "monitoring", 1);
+        var response = monitoring.read("targets", Map.of()).toCompletableFuture().get(6, TimeUnit.SECONDS);
+        var result = new ArrayList<Target>(); var seen = new HashSet<String>();
+        if (response.get("targets") instanceof List<?> list) for (var item : list) if (item instanceof Map<?,?> target
+                && target.get("id") instanceof String id && !id.isBlank() && seen.add(id)
+                && target.get("label") instanceof String label && target.get("deviceId") instanceof String deviceId
+                && target.get("adapterId") instanceof String adapterId && target.get("sourceKind") instanceof String sourceKind) {
+            result.add(new Target(id, label, deviceId, adapterId, sourceKind));
+        }
+        return List.copyOf(result);
+    }
+    public CompletionStage<Void> startMonitoring(State state, Target target) { return submit(() -> {
+        latest(state.project().context()); var available = targets();
+        if (!Objects.equals(state.monitoring().generation(), monitoring.descriptor().generation()))
+            throw error("engine_changed", "Список устройств изменился: обновите окно");
+        if (!available.contains(target)) throw error("device_missing", "Устройство недоступно для мониторинга");
+        if (monitors.containsKey(target.id())) return null;
+        AutoCloseable acquired = null;
+        try {
+            acquired = monitoring.retain(Map.of("targetId", target.id())).toCompletableFuture().get(6, TimeUnit.SECONDS);
+            latest(state.project().context()); check();
+            monitors.put(target.id(), acquired); acquired = null; monitorContext = state.project().context();
+        } finally { if (acquired != null) acquired.close(); }
+        return null;
+    }); }
+    public CompletionStage<Void> stopMonitoring(String targetId) { return submit(() -> {
+        var retained = monitors.remove(targetId); if (retained != null) retained.close();
+        if (monitors.isEmpty()) monitorContext = null; return null;
     }); }
     public CompletionStage<Void> bind(State state, Reference reference, ManagerData.Device device) { return submit(() -> {
         var fresh = latest(state.project().context()); var cache = cache();
@@ -102,11 +147,11 @@ public final class ManagerSession implements AutoCloseable {
     private <T> CompletionStage<T> submit(Callable<T> action) {
         var result = new CompletableFuture<T>(); pending.add(result);
         try {
-            check(); worker.execute(() -> {
+            synchronized (this) { check(); worker.execute(() -> {
                 try { check(); T value = action.call(); check(); result.complete(value); }
                 catch (Exception failure) { result.completeExceptionally(closed ? error("manager_closed", "Окно закрыто") : failure); }
                 finally { pending.remove(result); }
-            });
+            }); }
         } catch (RuntimeException failure) { pending.remove(result); result.completeExceptionally(failure); }
         return result.minimalCompletionStage();
     }
@@ -114,10 +159,23 @@ public final class ManagerSession implements AutoCloseable {
         try { if (telemetrySubscription != null) telemetrySubscription.close(); } catch (Exception ignored) { }
         telemetrySubscription = null; if (telemetry != null) telemetry.close(); telemetry = null;
     }
+    private void releaseMonitoring() {
+        monitors.clear(); monitorContext = null;
+        var old = monitoring; monitoring = null; if (old != null) old.close();
+    }
     public void close() {
-        synchronized (this) { if (closed) return; closed = true; }
+        synchronized (this) {
+            if (closed) return; closed = true;
+            // A running bounded read/acquisition must finish before releasing its
+            // handle. Queued actions are already revoked; cleanup never blocks EDT.
+            worker.getQueue().clear();
+            worker.execute(() -> { try { releaseMonitoring(); } catch (RuntimeException failure) {
+                java.util.logging.Logger.getLogger(ManagerSession.class.getName()).warning("Monitoring cleanup failed; restart required");
+            } });
+            worker.shutdown();
+        }
         try { projectSubscription.close(); } catch (Exception ignored) { }
-        project.close(); releaseTelemetry(); worker.shutdownNow();
+        project.close(); releaseTelemetry();
         for (var future : pending) future.completeExceptionally(error("manager_closed", "Окно закрыто")); pending.clear();
     }
 }

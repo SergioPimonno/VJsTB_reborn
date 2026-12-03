@@ -253,7 +253,7 @@ public final class AddonManager implements AutoCloseable {
             managedPackages = null;
         }
         changed(); // Revoke handlers before providers release resources.
-        serviceDirectory.close();
+        closePublication(serviceDirectory);
         closingHosts.forEach(AddonManager::closeHost);
         java.util.Collections.reverse(reverse);
         reverse.forEach(addon -> closeProvider(addon.instance()));

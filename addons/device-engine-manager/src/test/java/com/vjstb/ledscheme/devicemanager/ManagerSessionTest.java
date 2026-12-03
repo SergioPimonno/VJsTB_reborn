@@ -28,6 +28,7 @@ class ManagerSessionTest {
         volatile Map<String,Object> cached = cache("engine-1");
         final AtomicInteger viewsClosed = new AtomicInteger(), handlesClosed = new AtomicInteger(), subscriptionsClosed = new AtomicInteger();
         final AtomicInteger previewCalls = new AtomicInteger();
+        final AtomicInteger retained = new AtomicInteger(), released = new AtomicInteger();
         volatile CompletableFuture<ProjectReadView.Snapshot> waiting;
         final CountDownLatch reading = new CountDownLatch(1);
         public Path dataDirectory() { return temporary.resolve("data"); }
@@ -53,12 +54,19 @@ class ManagerSessionTest {
             public void close() { viewsClosed.incrementAndGet(); }
         }); }
         public Optional<AddonServices> addonServices() { return Optional.of((publisher, name, major) -> new AddonServices.Handle() {
+            final Set<AutoCloseable> leases = ConcurrentHashMap.newKeySet();
             public AddonServices.Descriptor descriptor() { return new AddonServices.Descriptor(publisher, name, major, "service", Set.of("snapshot")); }
             public CompletionStage<Map<String,Object>> read(String op, Map<String,Object> input) {
-                assertFalse(SwingUtilities.isEventDispatchThread()); return CompletableFuture.completedFuture(cached);
+                assertFalse(SwingUtilities.isEventDispatchThread()); return CompletableFuture.completedFuture(name.equals("monitoring")
+                        ? Map.of("targets", List.of(Map.of("id", "fixture:1", "label", "Simulator", "deviceId", "sim:1", "adapterId", "fixture-adapter", "sourceKind", "simulation"))) : cached);
+            }
+            public CompletionStage<AutoCloseable> retain(Map<String,Object> input) {
+                assertFalse(SwingUtilities.isEventDispatchThread()); assertEquals(Map.of("targetId", "fixture:1"), input); retained.incrementAndGet();
+                var once = new AtomicBoolean(); AutoCloseable lease = () -> { if (once.compareAndSet(false, true)) released.incrementAndGet(); };
+                leases.add(lease); return CompletableFuture.completedFuture(lease);
             }
             public AutoCloseable subscribe(Runnable callback) { return subscriptionsClosed::incrementAndGet; }
-            public void close() { handlesClosed.incrementAndGet(); }
+            public void close() { handlesClosed.incrementAndGet(); for (var lease : leases) try { lease.close(); } catch (Exception failure) { throw new RuntimeException(failure); } }
         }); }
     }
     static <T> T get(CompletionStage<T> future) throws Exception { return future.toCompletableFuture().get(3, TimeUnit.SECONDS); }
@@ -75,7 +83,8 @@ class ManagerSessionTest {
             var state = get(result.get()); assertEquals(1, state.resolution().rows().size()); assertEquals(1, ManagerData.devices(state.telemetry()).size());
             assertFalse(Files.exists(host.dataDirectory()));
         }
-        assertEquals(1, host.viewsClosed.get()); assertEquals(1, host.handlesClosed.get()); assertEquals(2, host.subscriptionsClosed.get());
+        await(() -> host.handlesClosed.get() == 2);
+        assertEquals(1, host.viewsClosed.get()); assertEquals(2, host.subscriptionsClosed.get()); assertEquals(0, host.retained.get());
     }
     @Test void bindUnbindAndOneStepUndoPersistWithoutChangingProject() throws Exception {
         var host = new Host(); var before = host.current;
@@ -132,5 +141,32 @@ class ManagerSessionTest {
             assertNotSame(first.networkImage(), get(session.refresh(true)).networkImage()); assertEquals(2, host.previewCalls.get());
             host.current = project(3); get(session.refresh()); assertEquals(3, host.previewCalls.get());
         }
+    }
+    static void await(java.util.function.BooleanSupplier ready) throws Exception {
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+        while (!ready.getAsBoolean() && System.nanoTime() < end) Thread.sleep(10); assertTrue(ready.getAsBoolean());
+    }
+    @Test void onlyExplicitStartRetainsAndRepeatedStartIsIdempotent() throws Exception {
+        var host = new Host();
+        try (var session = new ManagerSession(host, () -> {})) {
+            var state = get(session.refresh()); var target = state.monitoring().targets().getFirst();
+            assertEquals(0, host.retained.get()); get(session.startMonitoring(state, target)); get(session.startMonitoring(state, target));
+            assertEquals(1, host.retained.get()); assertEquals(Set.of(target.id()), get(session.refresh()).monitoring().owned());
+            get(session.stopMonitoring(target.id())); get(session.stopMonitoring(target.id())); assertEquals(1, host.released.get());
+            assertTrue(get(session.refresh()).monitoring().owned().isEmpty());
+        }
+    }
+    @Test void sceneChangeReleasesOwnershipAndRejectsStaleStart() throws Exception {
+        var host = new Host();
+        try (var session = new ManagerSession(host, () -> {})) {
+            var state = get(session.refresh()); var target = state.monitoring().targets().getFirst(); get(session.startMonitoring(state, target));
+            host.current = project(3); fails("context_changed", session.startMonitoring(state, target));
+            assertTrue(get(session.refresh()).monitoring().owned().isEmpty()); assertEquals(1, host.released.get());
+        }
+    }
+    @Test void closeFromEdtEventuallyReleasesMonitorOnWorker() throws Exception {
+        var host = new Host(); var session = new ManagerSession(host, () -> {});
+        var state = get(session.refresh()); get(session.startMonitoring(state, state.monitoring().targets().getFirst()));
+        SwingUtilities.invokeAndWait(session::close); await(() -> host.released.get() == 1); assertEquals(1, host.retained.get());
     }
 }

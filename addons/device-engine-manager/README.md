@@ -28,14 +28,19 @@ DeviceManagerAddon добавляет одно окно через сущест�
 на одном ограниченном worker. Закрытие отзывает handles/подписки и pending futures.
 Таймер существует только в окне и перечитывает общий кэш; сборщик Engine не запускается.
 JAR не включён в host или Engine. Установочный пакет зависит от device-engine и
-capabilities project-context.v1/project-devices.v1/addon-read-services.v1.
+capabilities project-context.v1/project-devices.v1/addon-read-services.v1,
+project-network-preview.v1 и addon-resource-leases.v1.
 
 Порты проекта и показатели устройства отображаются раздельно: их нумерация не
 сопоставляется без подтверждённого mapping. Ready/active — отдельные значения;
 null/unknown/unsupported не превращаются в false/0. Локальная отмена привязки
 по Ctrl+Z не вызывает undo проекта и не перезаписывает правки другого окна.
-Операции открытия соединений отсутствуют. IP и учётные данные не копируются
-в привязки; соединения, доступные адаптеры и контролируемый lifecycle — отдельно.
+Явный start/stop использует Engine monitoring v1: список targets читается без
+соединений, retain создаёт только аренду конкретного доступного target. В этом
+срезе доступен установленный fixture-adapter, произвольных endpoint/IP/секретов
+запрос не принимает. Повторный start окна идемпотентен; закрытие и смена контекста
+освобождают только его ресурсы. Общий collector продолжает работать для остальных.
+Закрытие окна ставит bounded cleanup на его worker, не блокируя EDT.
 Сетевой NetworkCanvasPanel остаётся в host. ProjectReadView.renderNetwork() передаёт
 только bounded PNG, context/revision, а штатный renderer рисует изолированную копию
 сцены. Вкладка «Сетевой план» вписывает его изображение по содержимому. AppModel,

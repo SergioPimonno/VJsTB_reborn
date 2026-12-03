@@ -22,7 +22,7 @@ public record PackageDescriptor(int schemaVersion, String id, String version, St
             .disable(com.fasterxml.jackson.databind.MapperFeature.ALLOW_COERCION_OF_SCALARS)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .enable(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES);
-    public static final Set<String> HOST_CAPABILITIES = Set.of("packages.v1", "project-context.v1", "project-devices.v1", "addon-read-services.v1", "project-network-preview.v1");
+    public static final Set<String> HOST_CAPABILITIES = Set.of("packages.v1", "project-context.v1", "project-devices.v1", "addon-read-services.v1", "project-network-preview.v1", "addon-resource-leases.v1");
 
     public PackageDescriptor {
         require(schemaVersion == 1, "Unsupported package schema");
