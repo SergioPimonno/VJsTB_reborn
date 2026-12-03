@@ -13,16 +13,17 @@ public final class SignalInspectorAddon implements AveAddon {
     private volatile boolean closed;
     private JDialog window;
     private SignalPanel panel;
+    private AddonHost host;
     public String id() { return "signal-inspector"; }
     public String title() { return "Signal Inspector"; }
     public int apiVersion() { return API_VERSION; }
-    public void initialize(AddonHost host) { }
+    public void initialize(AddonHost host) { this.host = host; }
     public List<AddonOperation> operations() { return List.of(); }
     public void open(Window owner) {
         if (!SwingUtilities.isEventDispatchThread()) { SwingUtilities.invokeLater(() -> open(owner)); return; }
         if (closed) return;
         if (window == null || !window.isDisplayable()) {
-            panel = new SignalPanel(UiText.locale());
+            panel = new SignalPanel(UiText.locale(), null, host, null);
             window = new JDialog(owner, title()); window.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
             window.setContentPane(panel); window.setMinimumSize(new Dimension(900, 640)); window.pack(); window.setLocationRelativeTo(owner);
             SignalPanel current = panel; JDialog dialog = window;
@@ -36,7 +37,7 @@ public final class SignalInspectorAddon implements AveAddon {
     }
     public void close() throws Exception {
         closed = true;
-        Runnable dispose = () -> { if (panel != null) panel.close(); if (window != null) window.dispose(); panel = null; window = null; };
+        Runnable dispose = () -> { if (panel != null) panel.close(); if (window != null) window.dispose(); panel = null; window = null; host = null; };
         if (SwingUtilities.isEventDispatchThread()) dispose.run(); else SwingUtilities.invokeAndWait(dispose);
     }
 }

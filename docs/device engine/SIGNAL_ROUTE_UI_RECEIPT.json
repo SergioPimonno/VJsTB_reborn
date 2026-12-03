@@ -1,0 +1,123 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-11-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/SIGNAL_ROUTE_UI_2026-12-03.md",
+      "sha256": "e8bbeed68f9f4bb4f9e98a72567ef9e157dd59a385c255ebbcbdc1edb1f7383e"
+    }
+  ],
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/signal-ui-packages-20261203-06",
+  "measurements": {
+    "host": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\led-scheme-test.jar",
+    "hostSha256": "98b114a251a4b3a2a9a1f3152d416cd9bf9fc1af0fca9c088a3aefc96b0110c2",
+    "hostBytes": 47109143,
+    "applicationLabel": "3.0",
+    "localDevelopmentOnly": true,
+    "archive": {
+      "file": "signal-inspector-0.0.0-any-any.zip",
+      "sha256": "367477d7c0200cc7852d483f94386d40c9179dede05ac847284c7f50c99be535",
+      "downloadBytes": 124677,
+      "unpackedBytes": 142862,
+      "urls": []
+    },
+    "inventory": [
+      {
+        "path": "package.json",
+        "bytes": 796,
+        "sha256": "127fac49ef60332b6441b22551a63ccd873afb3da457868177667f04203a2b9a"
+      },
+      {
+        "path": "signal-inspector-ui.jar",
+        "bytes": 71653,
+        "sha256": "06e78321f9ddc3b81c79d9dd17f0cf9fa9d8ff9ef98742aed89b2032f9ef1812"
+      },
+      {
+        "path": "signal-inspector.jar",
+        "bytes": 55080,
+        "sha256": "78754717d3e3cc0db629afa18d300ad7ca0de01cafaa1a372ed6ab06a464cb32"
+      },
+      {
+        "path": "README.md",
+        "bytes": 6858,
+        "sha256": "5cb80b1b4f6e07043132a614137fb6af8b96ab1705063357bc68a16c56d5f4f7"
+      },
+      {
+        "path": "PROFILE_FORMAT.md",
+        "bytes": 7930,
+        "sha256": "1bc2f6f9e6bca3d3cd5edd1c7536c922a5fa25d7985a998a5705db9da2799efa"
+      },
+      {
+        "path": "LICENSE.txt",
+        "bytes": 545,
+        "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+      }
+    ]
+  },
+  "uiTests": 39,
+  "newRouteTests": 11,
+  "failures": 0,
+  "unchangedSignalTestsPreviouslyPassed": 58,
+  "probes": {
+    "signal-route-ui-final-probe": {
+      "hostOnlyClasspath": true,
+      "initialProjectReads": 0,
+      "threeOutcomes": true,
+      "explicitProcessorOutput": true,
+      "invalidationClearsDraft": true,
+      "viewsClosed": 2,
+      "subscriptionsClosed": 2,
+      "windowsCreated": 0,
+      "workersAfterClose": 0,
+      "jarRelease": true,
+      "liveWindowAcceptance": false,
+      "renders": [
+        "ru-light-route.png",
+        "ru-light-route-min.png",
+        "ru-light-results.png",
+        "ru-dark-limit.png",
+        "en-dark-route.png"
+      ]
+    },
+    "signal-route-manual-final-probe": {
+      "headless": true,
+      "absentClassesUiWorkers": true,
+      "installedIdleWindowsAndWorkers": 0,
+      "packagedProfileAndCalculation": true,
+      "disableRollbackJarRelease": true,
+      "windowsCreated": 0,
+      "workerThreadsAfterClose": 0,
+      "liveWindowAcceptance": false,
+      "renderedPanels": [
+        "ru-light.png",
+        "ru-dark-limit.png",
+        "en-dark-empty.png"
+      ]
+    },
+    "signal-route-session-final-probe": {
+      "idleListeners": 0,
+      "listenersAfterClose": 0,
+      "packagedClassloader": true,
+      "nativeWindows": 0,
+      "hardwareRequests": 0,
+      "actualSceneSwitch": true,
+      "lateNotifications": 0,
+      "actualProjectInvalidation": true
+    },
+    "signal-route-old-host": {
+      "missingCapabilityRejected": true,
+      "expected": true,
+      "installationChanged": false
+    },
+    "signal-route-current-host": {
+      "missingCapabilityRejected": false,
+      "expected": true,
+      "installationChanged": false
+    }
+  },
+  "hostChanged": false,
+  "baseInstallerRebuilt": false,
+  "publicInstallChanged": false,
+  "previousBundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/signal-ui-packages-20261203-04"
+}

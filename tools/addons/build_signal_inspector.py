@@ -15,6 +15,7 @@ def main():
     host = args.host_jar.resolve()
     check_jar(host, 'com/vjstb/ledscheme/addon/ManagedPackageSet.class',
               ['com/vjstb/ledscheme/signalui/', 'com/vjstb/ledscheme/devicesignal/'])
+    check_jar(host, 'com/vjstb/ledscheme/addon/ProjectReadView$SignalTopology.class', [])
     ui = ROOT / 'addons/device-engine-signal-ui/target/signal-inspector-ui.jar'
     core = ROOT / 'addons/device-engine-signal/target/signal-inspector.jar'
     check_jar(ui, 'com/vjstb/ledscheme/signalui/SignalInspectorAddon.class',
@@ -28,7 +29,7 @@ def main():
     platform = {'os': 'any', 'arch': 'any'}
     descriptor = {'schemaVersion': 1, 'id': 'signal-inspector', 'version': '0.0.0', 'kind': 'addon',
                   'host': {'addonApi': {'minInclusive': 1, 'maxExclusive': 2}, 'javaRelease': 21,
-                           'requiredCapabilities': ['packages.v1'], 'applicationLabels': [args.host_label],
+                           'requiredCapabilities': ['packages.v1', 'project-context.v1', 'project-signal-topology.v1'], 'applicationLabels': [args.host_label],
                            'products': ['ave', 'custom']},
                   'platforms': [platform], 'entry': {'interface': 'ave-addon-v1',
                       'className': 'com.vjstb.ledscheme.signalui.SignalInspectorAddon', 'jar': 'signal-inspector-ui.jar',

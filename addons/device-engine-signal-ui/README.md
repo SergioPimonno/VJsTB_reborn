@@ -22,10 +22,35 @@ No profile is selected automatically and no hardware presets are shipped.
    combo selection; a programmatic full-field replacement comprises two edits.
 4. **Guide / Руководство** contains operating instructions and interpretation.
 
-All result text concerns the selected profile. Imported provenance labels are
-author claims. No transport-specific 4:2:2/4:2:0 packing, interlace, DSC,
-physical connection qualification or project-path UI is added in this slice.
-Existing core path checks remain available to a future integration.
+All result text concerns explicitly selected profiles. Imported provenance labels
+are author claims. No transport-specific 4:2:2/4:2:0 packing, interlace, DSC or
+physical connection qualification is inferred.
+
+## Project route
+
+Open **Project route / Тракт проекта** to read the current scene's signal sheets.
+Choose a sheet and add connections in signal-flow order. Reverse explicitly
+changes traversal direction; start/end socket ordinals follow that direction.
+A group ID does not imply a physical socket. Missing, ambiguous, out-of-range
+or cabinet anchors remain unknown; a bundled connection is not a single link.
+
+Select each endpoint, open the appropriate profile and click **Assign profile**.
+Opening another file does not replace prior assignments. Set transfer to the
+next endpoint: **Pass through**, **Unknown**, or **Set output** for the step
+inside a device. The output editor uses the same timing form as the source;
+unchanged copied timings preserve their exact clock/frequency fingerprint.
+It cannot apply to a new scene if the host invalidates the project while open.
+
+**Check route** shows each endpoint/constraint and its source. A known output
+changes the downstream signal without erasing upstream violations or missing
+data. Undo route reverses route edits; source/socket Ctrl+Z reverses focused
+input. Removing the last connection clears the new sink's outgoing transfer.
+
+All assignments are local analytical choices, not discovered identities or
+certificates of connection health. Refresh, revision invalidation, sheet/scene
+change discards the draft, results and route undo. Nothing is written to the
+project and no route is silently rebound by label. The built-in Guide contains
+the full route tutorial; technical verification notes remain in development docs.
 
 ## Lifecycle and isolation
 
@@ -49,6 +74,8 @@ No shaded host/SDK and no dependency on the optional Device Engine runtime.
 
 `python tools/addons/build_signal_inspector.py --output <fresh-directory>`
 uses existing manifest/inventory helpers and the host `packages.v1` installer.
+Requires `project-context.v1` and `project-signal-topology.v1`; an older host
+without these capabilities must reject installation rather than load a partial UI.
 Local label `3.0`, addon API 1, Java 21, products `ave`/`custom`, version `0.0.0`.
 The exact label is an installation preflight, not a released compatibility list.
 The public installed app is not changed or qualified by this build.
@@ -63,14 +90,14 @@ Sizes and SHA-256 are emitted per package; the base host is measured separately.
 Fresh bundle directories preserve prior test builds for rollback. Installation,
 publication and real hardware qualification are separate steps.
 
-## Project session for the next route UI
+## Project session
 
 `SignalProjectSession` is a lazy window-owned async controller over the existing
 ProjectReadView. Construction is idle. Explicit refresh acquires one view and
 subscription, then reads snapshot → topology with exact context/revision. No
 polling, executor, timer, Engine access or files. It requires the host's
-`project-signal-topology.v1` capability; the current manual window does not yet
-instantiate this controller, so its package requirements remain unchanged.
+`project-signal-topology.v1` capability. The route tab owns one session but only
+starts reading when explicitly selected. Opening the single-profile tab is idle.
 
 Invalidation immediately removes the old READY topology. Bursts coalesce into
 one following read, stale completions cannot restore old data, and a mismatched
@@ -78,7 +105,11 @@ host response fails. Errors expose bounded codes rather than provider messages.
 Close releases subscription and view, ignores late events/completions, and does
 not notify a closed window. A failed unsubscribe still closes the view.
 
-Consumers must clear old calculations on READING/FAILED and keep analytical
-profile bindings scoped to the exact context/revision. Session invalidations do
-not authorize silently rebasing a route onto another scene. Integration into
-the route window is the next slice, not a feature already exposed in this UI.
+The route UI clears old calculations and bindings on READING/FAILED, keeping
+analytical assignments scoped to the exact context/revision. Session invalidations
+never silently rebase a route onto another scene.
+
+`SignalRoutePanelTest` exercises controls, three outcomes, output transforms,
+invalidation, undo, cancellation, socket expressions and modal-editor races.
+`tools/addons/SignalRouteUiProbe.java` checks the installed ZIP from a host-only
+classpath, rendering the actual route panels offscreen in Ru/En and light/dark.
