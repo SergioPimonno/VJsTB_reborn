@@ -73,3 +73,8 @@ EDID Manager: `addons/device-engine-edid-ui/README.md`, сборщик `build_ed
 и границы — `research/EDID_MANAGER_2026-12-02.md` в канонической документации.
 
 Протокольное исследование 02.12.2026: `research/PROTOCOL_ACCESS_2026-12-02.md` в канонической документации. Зафиксированы версии/доступы/лицензии 15 групп; контрольные суммы документов — [receipt](PROTOCOL_RESEARCH_RECEIPT.json).
+
+Signal Inspector: `addons/device-engine-signal-ui/README.md`, отдельный пакет
+UI + checker/codec, без Engine/SDK/сети. Локальный JSON-профиль и расчёт через
+VideoTimingCalc; источники ограничений в таблице. Проверки и размеры —
+`research/SIGNAL_UI_2026-12-03.md` в канонической документации и [receipt](SIGNAL_UI_RECEIPT.json).
