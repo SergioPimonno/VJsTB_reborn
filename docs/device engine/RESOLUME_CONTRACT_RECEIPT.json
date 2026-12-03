@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-09-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/RESOLUME_CONTRACT_2026-12-03.md",
+      "sha256": "8e9285aeb49ffb9ec9c49f2b150fd1fd2c41a52a8dee7739d7a14b885327b66c"
+    }
+  ],
+  "schema": {
+    "url": "https://resolume.com/docs/restapi/swagger.yaml",
+    "version": "0.0.1",
+    "sha256": "101477c0b54f61451732e7a4f7174b2f1314a81fbbd3f847c66621bff211b64a"
+  },
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/resolume-contract-20261203-01",
+  "inventory": [
+    {
+      "name": "README.md",
+      "bytes": 6585,
+      "sha256": "8d8fa3eedcff0c894ce7ffc9433387ab150871e2cedad754195ad23fd9fde134"
+    },
+    {
+      "name": "resolume-contract.jar",
+      "bytes": 18895,
+      "sha256": "bfea4adb0afb80c23b1302addcc16c2a6d37b948f0a5178cf60dfe5a3587ee0f"
+    }
+  ],
+  "payloadBytes": 25480,
+  "installable": false,
+  "tests": {
+    "contract": 4,
+    "decoder": 24
+  },
+  "failures": 0,
+  "probe": {
+    "packagedContractPassed": true,
+    "compositionFields": 10,
+    "exactInt64": true,
+    "falseAndZero": true,
+    "targetFps": 59.94,
+    "boundParameterUpdate": true,
+    "hardwareRequests": 0
+  },
+  "hardwareRequests": 0,
+  "registeredProvider": false
+}

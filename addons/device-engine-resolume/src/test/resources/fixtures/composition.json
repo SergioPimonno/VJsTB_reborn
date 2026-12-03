@@ -1,0 +1,16 @@
+{
+  "name":{"id":100,"valuetype":"ParamString","value":"Synthetic composition"},
+  "highdetail":{"id":101,"valuetype":"ParamBoolean","value":false},
+  "bypassed":{"id":102,"valuetype":"ParamBoolean","value":false},
+  "master":{"id":103,"valuetype":"ParamRange","value":0.5,"min":0,"max":1,"view":{"suffix":"%","multiplier":100,"display_units":"percent"}},
+  "speed":{"id":104,"valuetype":"ParamRange","value":-1,"min":-10,"max":10},
+  "framerate":{"id":105,"valuetype":"ParamRange","value":59.94,"min":0,"max":120},
+  "video":{
+    "width":{"id":106,"valuetype":"ParamRange","value":1920},
+    "height":{"id":107,"valuetype":"ParamRange","value":1080},
+    "opacity":{"id":108,"valuetype":"ParamRange","value":0}
+  },
+  "tempocontroller":{"tempo":{"id":109,"valuetype":"ParamRange","value":120}},
+  "layers":[{"id":200,"clips":[]}],"columns":[{"id":300}],"decks":[],
+  "futureExtension":{"gpu":100,"genlock":true}
+}
