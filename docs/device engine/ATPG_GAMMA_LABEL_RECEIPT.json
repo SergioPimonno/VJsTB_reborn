@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-13-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/ATPG_GAMMA_LABEL_2026-12-03.md",
+      "sha256": "5d5bbcadf91796b96020e3dfabb95a750d8cbebacf286c23a57f63277bbac4f2"
+    }
+  ],
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/atpg-patterns-20261203-02",
+  "verification": {
+    "ndiSdk": false,
+    "jarBytes": 13574,
+    "deviceRequests": 0,
+    "jarSha256": "403cf02b4d98a20d5c1bd66453e4c5ebe97ac2798d40be3bc3f4ec186cad909b",
+    "hostSha256": "98b114a251a4b3a2a9a1f3152d416cd9bf9fc1af0fca9c088a3aefc96b0110c2",
+    "tests": 36,
+    "failures": 0,
+    "bundle": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\atpg-patterns-20261203-02",
+    "decoder": "System.Drawing/GDI+",
+    "nativeWindows": 0,
+    "hostBytes": 47109143,
+    "checks": [
+      {
+        "height": 129,
+        "width": 641,
+        "file": "gamma2.png",
+        "knownSamples": 5
+      },
+      {
+        "height": 641,
+        "width": 129,
+        "file": "gamma2-vertical.png",
+        "knownSamples": 5
+      },
+      {
+        "height": 360,
+        "width": 640,
+        "file": "frame-max.png",
+        "fullUnsignedDecimal": true
+      }
+    ]
+  },
+  "baseInstallerRebuilt": false,
+  "publicInstallChanged": false,
+  "installablePackage": false
+}

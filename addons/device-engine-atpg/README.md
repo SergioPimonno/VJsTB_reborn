@@ -16,9 +16,11 @@ java -Djava.awt.headless=true -cp "addons/device-engine-atpg/target/atpg-pattern
 ```
 
 Patterns: RED, GREEN, BLUE, WHITE, BLACK, COLOR_BARS, GRAYSCALE_H, GRAYSCALE_V,
-CHECKER, PIXEL_GRID, GEOMETRY, MOVING_BAR, FRAME_ID. Options: `--cell n`,
-`--bar n`, `--step n`, `--frame unsigned64`. Defaults: cell 32 px, bar min(16,width),
-step 1 px/frame, frame 0. CLI exit 0 means file written; exit 2 reports an error.
+CHECKER, PIXEL_GRID, GEOMETRY, MOVING_BAR, FRAME_ID, GAMMA_RAMP_H, GAMMA_RAMP_V,
+FRAME_LABEL. Options: `--cell n`, `--bar n`, `--step n`, `--frame unsigned64`,
+`--gamma value`. Defaults: cell 32 px (FRAME_LABEL: 4 px), bar min(16,width),
+step 1 px/frame, frame 0, gamma 2.2. CLI exit 0 means file written; exit 2 reports
+an error. `--gamma` is accepted only for the two gamma-ramp patterns.
 
 - Colors are exact 8-bit RGB code values, full range 0..255. Bars are white,
   yellow, cyan, green, magenta, red, blue, black; floor(x*8/width) assigns every
@@ -33,10 +35,23 @@ step 1 px/frame, frame 0. CLI exit 0 means file written; exit 2 reports an error
 - FRAME_ID encodes all 64 bits as an 8x8 cell grid, LSB at top left, row-major;
   white=1, black=0. Outside that square is black. The image must fit 8*cell on
   each axis. This binary fixture has no font-dependent human-readable label.
+- FRAME_LABEL displays the same unsigned64 value in decimal, centred on black.
+  White 5×7 digits use integer scale `cell`, one scaled pixel between digits,
+  no system font or smoothing. All digits must fit: width >= (6*digits-1)*cell,
+  height >= 7*cell. The tool refuses truncation instead of hiding high digits.
+  A 20-digit maximum value requires 119*cell pixels of width.
+- GAMMA_RAMP_H/V use `round(255 * t^(1/gamma))` for normalized position `t`.
+  Gamma is positive and finite. Endpoints are exactly black/white; an axis of
+  one pixel is black. `StrictMath` gives reproducible power samples, including
+  extreme positive gamma values. This is a declared code-value transform,
+  not an sRGB transfer curve, display calibration or a measured gamma result.
+  Existing GRAYSCALE_H/V retain their original linear floor formula.
 
 PNG is RGB/8-bit, generated one row at a time through the existing writer.
 Row buffers use approximately 11 bytes per image-width pixel plus encoder buffers;
-memory is independent of frame height. There is no 16K-side limit. Default
+memory is independent of frame height. Horizontal invariant rows are reused;
+vertical gamma is calculated once per row. No frame-sized image or axis LUT is
+allocated. There is no 16K-side limit. Default
 resource budgets: 268,435,456 pixels and width 1,000,000; the library accepts an
 explicit larger Budget within integer-buffer limits. These are resource guards,
 not supported-display limits. The CLI currently uses the default budget.
@@ -47,10 +62,11 @@ or interruption removes the temporary file. The library never starts threads;
 the caller owns cancellation/scheduling and the returned frame needs no close.
 
 Tests cover exact pixels, odd sizes, all patterns through PNG decoding, unsigned
-64-bit frames, width 30,001 px, bounds, cancellation/interruption and file races.
+64-bit frames/decimal labels, known power samples, extreme gamma endpoints,
+width 30,001 px, bounds, cancellation/interruption and file races.
 Existing `StreamingPngWriterTest` and `MaskStreamingExportTest` also pass.
 
 Future work: project masks/cabinet/port labels via existing MaskImage and
-PixelGridRenderer, human-readable frame labels, gamma-specific patterns, video/FPS,
+PixelGridRenderer, UI for frame/gamma controls, video/FPS,
 physical output, UI and installable package, optional NDI backend. No hardware
 verification or delivery-FPS promise is made by this static export slice.

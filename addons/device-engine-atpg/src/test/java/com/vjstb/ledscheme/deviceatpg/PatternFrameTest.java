@@ -120,4 +120,46 @@ class PatternFrameTest {
         assertThrows(IndexOutOfBoundsException.class, () -> frame(Pattern.RED, 1, 1).rgbAt(1, 0));
         assertThrows(IndexOutOfBoundsException.class, () -> frame(Pattern.RED, 1, 1).rgbAt(0, -1));
     }
+    @Test void gammaHasIndependentKnownPowerSamplesAndBothOrientations() {
+        var horizontal = new PatternFrame(new Spec(Pattern.GAMMA_RAMP_H, 5, 5, 1, 1, 1, 0, 2), Budget.DEFAULT);
+        var vertical = new PatternFrame(new Spec(Pattern.GAMMA_RAMP_V, 5, 5, 1, 1, 1, 0, 2), Budget.DEFAULT);
+        int[] codes = {0, 128, 180, 221, 255};
+        for (int i = 0; i < 5; i++) { assertEquals(codes[i] * 0x010101, horizontal.rgbAt(i, 2)); assertEquals(codes[i] * 0x010101, vertical.rgbAt(2, i)); }
+        var linear = new PatternFrame(new Spec(Pattern.GAMMA_RAMP_H, 256, 1, 1, 1, 1, 0, 1), Budget.DEFAULT);
+        for (int i = 0; i < 256; i++) assertEquals(i * 0x010101, linear.rgbAt(i, 0));
+        var inverse = new PatternFrame(new Spec(Pattern.GAMMA_RAMP_H, 3, 1, 1, 1, 1, 0, 0.5), Budget.DEFAULT);
+        assertEquals(0x404040, inverse.rgbAt(1, 0));
+    }
+    @Test void gammaBoundariesAreFiniteAndMonotonicWithoutAllocatingAnAxisLut() {
+        for (double gamma : new double[]{Double.MIN_VALUE, 0.1, 1, 2.2, 100, Double.MAX_VALUE}) {
+            var f = new PatternFrame(new Spec(Pattern.GAMMA_RAMP_H, 257, 1, 1, 1, 1, 0, gamma), Budget.DEFAULT);
+            assertEquals(0, f.rgbAt(0, 0)); assertEquals(0xffffff, f.rgbAt(256, 0)); int before = 0;
+            for (int x = 0; x < 257; x++) { int rgb = f.rgbAt(x, 0); assertTrue(rgb >= before && rgb <= 0xffffff); before = rgb; }
+            assertEquals(0, new PatternFrame(new Spec(Pattern.GAMMA_RAMP_V, 2, 1, 1, 1, 1, 0, gamma), Budget.DEFAULT).rgbAt(1, 0));
+        }
+        for (double invalid : new double[]{0, -1, Double.NaN, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY})
+            assertThrows(IllegalArgumentException.class, () -> new Spec(Pattern.GAMMA_RAMP_H, 1, 1, 1, 1, 1, 0, invalid));
+    }
+    @Test void frameLabelHasKnownZeroGlyphAndIntegerScaleWithoutSmoothing() {
+        var f = frame(Pattern.FRAME_LABEL, 14, 18, 2, 1, 1, 0);
+        String[] zero = {".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."};
+        for (int y = 0; y < 18; y++) for (int x = 0; x < 14; x++) {
+            int expected = x >= 2 && x < 12 && y >= 2 && y < 16 && zero[(y - 2) / 2].charAt((x - 2) / 2) == '#' ? 0xffffff : 0;
+            assertEquals(expected, f.rgbAt(x, y), x + "," + y);
+        }
+    }
+    @Test void fullUnsignedLabelFitsAllTwentyDigitsAndNeverTruncates() {
+        var f = frame(Pattern.FRAME_LABEL, 119, 7, 1, 1, 1, -1L);
+        assertEquals(0xffffff, f.rgbAt(2, 0)); // first digit 1
+        assertEquals(0xffffff, f.rgbAt(114, 0)); assertEquals(0xffffff, f.rgbAt(118, 0)); // final digit 5
+        for (int d = 0; d < 19; d++) for (int y = 0; y < 7; y++) assertEquals(0, f.rgbAt(d * 6 + 5, y));
+        assertThrows(IllegalArgumentException.class, () -> frame(Pattern.FRAME_LABEL, 118, 7, 1, 1, 1, -1L));
+        assertThrows(IllegalArgumentException.class, () -> frame(Pattern.FRAME_LABEL, 119, 6, 1, 1, 1, -1L));
+        assertThrows(IllegalArgumentException.class, () -> new Spec(Pattern.FRAME_LABEL, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, 1, 1, -1L));
+    }
+    @Test void labelTenToElevenChangesTheNumberAndPreservesGeometry() {
+        var ten = frame(Pattern.FRAME_LABEL, 11, 7, 1, 1, 1, 10); var eleven = frame(Pattern.FRAME_LABEL, 11, 7, 1, 1, 1, 11);
+        for (int y = 0; y < 7; y++) for (int x = 0; x < 5; x++) assertEquals(ten.rgbAt(x, y), eleven.rgbAt(x, y));
+        assertEquals(0xffffff, ten.rgbAt(6, 1)); assertEquals(0, eleven.rgbAt(6, 1));
+    }
 }

@@ -9,13 +9,21 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Objects;
+import java.util.Arrays;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 
 /** Deterministic 8-bit RGB code-value patterns. No renderer loop, output device or color calibration. */
 public final class PatternFrame {
-    public enum Pattern { RED, GREEN, BLUE, WHITE, BLACK, COLOR_BARS, GRAYSCALE_H, GRAYSCALE_V, CHECKER, PIXEL_GRID, GEOMETRY, MOVING_BAR, FRAME_ID }
+    public enum Pattern { RED, GREEN, BLUE, WHITE, BLACK, COLOR_BARS, GRAYSCALE_H, GRAYSCALE_V, CHECKER, PIXEL_GRID, GEOMETRY, MOVING_BAR, FRAME_ID,
+        GAMMA_RAMP_H, GAMMA_RAMP_V, FRAME_LABEL }
     private static final int[] BARS = {0xffffff, 0xffff00, 0x00ffff, 0x00ff00, 0xff00ff, 0xff0000, 0x0000ff, 0x000000};
+    // Five-bit rows, top to bottom. Small deterministic digits; no platform font or smoothing.
+    private static final int[][] DIGITS = {
+        {14,17,19,21,25,17,14}, {4,12,4,4,4,4,14}, {14,17,1,2,4,8,31},
+        {30,1,1,14,1,1,30}, {2,6,10,18,31,2,2}, {31,16,16,30,1,1,30},
+        {14,16,16,30,17,17,14}, {31,1,2,4,8,8,8}, {14,17,17,14,17,17,14}, {14,17,17,15,1,1,14}
+    };
 
     /** Resource budgets, not display limits; callers can explicitly choose larger budgets. */
     public record Budget(long maxPixels, int maxRowPixels) {
@@ -26,24 +34,36 @@ public final class PatternFrame {
         }
     }
     /** frameId is an unsigned 64-bit bit pattern; movement wraps modulo width. */
-    public record Spec(Pattern pattern, int width, int height, int cell, int barWidth, int step, long frameId) {
+    public record Spec(Pattern pattern, int width, int height, int cell, int barWidth, int step, long frameId, double gamma) {
+        /** Preserve the original constructor for callers of the static pattern core. */
+        public Spec(Pattern pattern, int width, int height, int cell, int barWidth, int step, long frameId) {
+            this(pattern, width, height, cell, barWidth, step, frameId, 2.2);
+        }
         public Spec {
             Objects.requireNonNull(pattern);
             if (width <= 0 || height <= 0 || cell <= 0 || barWidth <= 0 || barWidth > width || step <= 0)
                 throw new IllegalArgumentException("Dimensions, cell, bar and step must be positive; bar <= width");
             if (pattern == Pattern.FRAME_ID && ((long) cell * 8 > width || (long) cell * 8 > height))
                 throw new IllegalArgumentException("FRAME_ID needs an 8x8 cell area");
+            if (!Double.isFinite(gamma) || gamma <= 0) throw new IllegalArgumentException("Gamma must be positive and finite");
+            if (pattern == Pattern.FRAME_LABEL && ((long) (Long.toUnsignedString(frameId).length() * 6 - 1) * cell > width || (long) cell * 7 > height))
+                throw new IllegalArgumentException("FRAME_LABEL must fit all digits: reduce cell size or increase frame dimensions");
         }
     }
 
     private final Spec spec;
     private final int barPosition;
+    private final String frameLabel;
+    private final int labelX, labelY;
 
     public PatternFrame(Spec spec, Budget budget) {
         this.spec = Objects.requireNonNull(spec); Objects.requireNonNull(budget);
         if (spec.width() > budget.maxRowPixels() || (long) spec.width() * spec.height() > budget.maxPixels())
             throw new IllegalArgumentException("Frame exceeds the supplied resource budget");
         barPosition = (int) ((Long.remainderUnsigned(spec.frameId(), spec.width()) * (spec.step() % (long) spec.width())) % spec.width());
+        frameLabel = Long.toUnsignedString(spec.frameId());
+        labelX = spec.pattern() == Pattern.FRAME_LABEL ? (spec.width() - (frameLabel.length() * 6 - 1) * spec.cell()) / 2 : 0;
+        labelY = spec.pattern() == Pattern.FRAME_LABEL ? (spec.height() - 7 * spec.cell()) / 2 : 0;
     }
     public Spec spec() { return spec; }
     public int rgbAt(int x, int y) {
@@ -63,6 +83,9 @@ public final class PatternFrame {
                     : x == spec.width() / 2 || y == spec.height() / 2 ? 0xff0000 : 0;
             case MOVING_BAR -> Math.floorMod(x - barPosition, spec.width()) < spec.barWidth() ? 0xffffff : 0;
             case FRAME_ID -> frameBit(x, y);
+            case FRAME_LABEL -> labelPixel(x, y);
+            case GAMMA_RAMP_H -> gammaGray(x, spec.width());
+            case GAMMA_RAMP_V -> gammaGray(y, spec.height());
         };
     }
     private int frameBit(int x, int y) {
@@ -74,6 +97,25 @@ public final class PatternFrame {
     private static int gray(int position, int size) {
         int code = size == 1 ? 0 : (int) ((long) position * 255 / (size - 1));
         return code * 0x010101;
+    }
+    private int gammaGray(int position, int size) {
+        if (size == 1 || position == 0) return 0;
+        if (position == size - 1) return 0xffffff;
+        double normalized = size == 1 ? 0 : position / (double) (size - 1);
+        int code = (int) StrictMath.round(255 * StrictMath.pow(normalized, 1 / spec.gamma()));
+        return code * 0x010101;
+    }
+    private int labelPixel(int x, int y) {
+        if (x < labelX || y < labelY) return 0;
+        int cx = (x - labelX) / spec.cell(), cy = (y - labelY) / spec.cell(), digit = cx / 6, column = cx % 6;
+        if (digit >= frameLabel.length() || column >= 5 || cy >= 7) return 0;
+        return (DIGITS[frameLabel.charAt(digit) - '0'][cy] & (1 << (4 - column))) == 0 ? 0 : 0xffffff;
+    }
+    private boolean identicalRows() {
+        return switch (spec.pattern()) {
+            case RED, GREEN, BLUE, WHITE, BLACK, COLOR_BARS, GRAYSCALE_H, GAMMA_RAMP_H, MOVING_BAR -> true;
+            default -> false;
+        };
     }
 
     /** Streams rows through the existing host writer. Never replaces an existing target. */
@@ -92,7 +134,8 @@ public final class PatternFrame {
                 for (int y = 0; y < spec.height(); y++) {
                     if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Pattern export interrupted");
                     if (cancelled.getAsBoolean()) throw new CancellationException("Pattern export cancelled");
-                    for (int x = 0; x < spec.width(); x++) rgb[x] = pixel(x, y);
+                    if (spec.pattern() == Pattern.GAMMA_RAMP_V) Arrays.fill(rgb, gammaGray(y, spec.height()));
+                    else if (y == 0 || !identicalRows()) for (int x = 0; x < spec.width(); x++) rgb[x] = pixel(x, y);
                     writer.writeRows(row, 1);
                 }
             }

@@ -33,4 +33,21 @@ class AtpgCliTest {
         assertEquals(2, run("red", "10", "10", temp.getRoot().toString()));
         assertFalse(Files.exists(Path.of(path)));
     }
+    @Test void exportsGammaAndRejectsIrrelevantOrInvalidGamma() throws Exception {
+        Path png = temp.resolve("gamma.png");
+        assertEquals(0, run("gamma_ramp_h", "5", "2", png.toString(), "--gamma", "2"));
+        var image = ImageIO.read(png.toFile()); assertEquals(0x808080, image.getRGB(1, 1) & 0xffffff);
+        String missing = temp.resolve("missing.png").toString();
+        for (String gamma : new String[]{"0", "NaN", "Infinity", "-2", "bad"})
+            assertEquals(2, run("gamma_ramp_v", "5", "5", missing, "--gamma", gamma));
+        assertEquals(2, run("red", "5", "5", missing, "--gamma", "2.2")); assertFalse(Files.exists(Path.of(missing)));
+    }
+    @Test void decimalUnsignedLabelIsExportedAndTooSmallFrameRefused() throws Exception {
+        Path png = temp.resolve("label.png");
+        assertEquals(0, run("frame_label", "238", "14", png.toString(), "--cell", "2", "--frame", "18446744073709551615"));
+        var image = ImageIO.read(png.toFile()); assertEquals(0xffffff, image.getRGB(237, 0) & 0xffffff);
+        Path shortFile = temp.resolve("short.png");
+        assertEquals(2, run("frame_label", "237", "14", shortFile.toString(), "--cell", "2", "--frame", "18446744073709551615"));
+        assertFalse(Files.exists(shortFile));
+    }
 }
