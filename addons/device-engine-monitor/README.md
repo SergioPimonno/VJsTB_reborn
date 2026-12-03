@@ -15,9 +15,18 @@ process or video output. In particular, Resolume does not require its webserver:
 system/process data may come independently from the future AVE Server Agent.
 See canonical ADR-003; no API probes, enablement, capture or render hooks here.
 
-This first artifact is a projection library, without an installed provider,
-menu, polling thread, socket or native SDK. The next consumer layer will use
-the existing AddonServices telemetry/monitoring leases, not a second poller.
+MonitorSession uses existing AddonServices telemetry/monitoring leases.
+Opening or refreshing only reads the cache; start explicitly acquires one
+target, and repeated start is idempotent. Each consumer owns its own lease.
+Start revalidates the target and Engine generation. Refresh requests coalesce;
+commands have a bounded serial queue. Closing rejects queued work immediately,
+then releases resources off EDT. termination() reports cleanup failures.
+The host revokes late acquisitions; a release failure requires Engine restart.
+Cache failure preserves old values as stale without inventing process failure.
+
+The artifact still has no installed provider, menu, socket or native SDK.
+Constructing a session creates no thread; its first explicit read starts one
+bounded I/O worker. Closing ends it. No hardware poller is created here.
 
 ## Verification
 
@@ -31,3 +40,8 @@ JARs to simulate 30 and 50 devices with two consumers each. It asserts shared
 collectors and final resource cleanup and records local JVM timing/CPU/heap.
 This is a short fixture workload, not hardware acceptance or a production
 capacity limit. No NDI, real endpoint or screen is used.
+
+tools/addons/MonitorSessionProbe.java combines the compiled host service
+directory, Engine and Monitor. It checks two consumers/one collector,
+publisher revocation, stale data and a real late acquisition after timeout,
+then verifies all owned service/Engine/Monitor threads have ended.

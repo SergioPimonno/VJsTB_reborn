@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-15-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/MONITOR_SESSION_2026-12-03.md",
+      "sha256": "1b9798ccad601d0c56e3ecce184f9145ad5e67281c6967f3fdad11d2d139301b"
+    }
+  ],
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/monitor-session-20261203-01",
+  "measurements": {
+    "module": "device-monitor",
+    "version": "0.0.0",
+    "installable": false,
+    "nativeIncluded": false,
+    "inventory": [
+      {
+        "path": "device-monitor.jar",
+        "bytes": 26427,
+        "sha256": "96414967153c6698eb45e29666217dbb5e043b375b2b90f5edbc64f2a515d9b2"
+      },
+      {
+        "path": "LOCAL_USE.txt",
+        "bytes": 545,
+        "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+      },
+      {
+        "path": "README.md",
+        "bytes": 2762,
+        "sha256": "5f3b2fac266229205d76967d90e8822ace60fd058452679a6b952dec6c955eca"
+      }
+    ],
+    "totalBytes": 29734,
+    "host": {
+      "bytes": 47142480,
+      "sha256": "843a8c28b0631ae31a16269fda6c623318a76b77e39eb08e4db617008c188e05",
+      "changed": false
+    },
+    "baseInstallerRebuilt": false
+  },
+  "tests": {
+    "total": 23,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "probe": {
+    "realEngineRegistry": true,
+    "collectorConnects": 1,
+    "threadsAfter": 0,
+    "hostChanged": false,
+    "separateConsumers": 2,
+    "networkStarted": false,
+    "collectorCloses": 1,
+    "screensControlled": false,
+    "realHostServiceDirectory": true,
+    "lateAcquisitionReleases": 1
+  },
+  "hostChanged": false
+}
