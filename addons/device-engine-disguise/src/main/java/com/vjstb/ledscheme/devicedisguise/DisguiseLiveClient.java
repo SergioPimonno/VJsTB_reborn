@@ -75,6 +75,11 @@ public final class DisguiseLiveClient implements AutoCloseable {
         }
     }
     public Map<Preset,Reading> snapshot() { return state.snapshot(); }
+    public record View(boolean connected,String error,Map<Preset,Reading> readings) {
+        public View {readings=Map.copyOf(readings);}
+    }
+    /** One coherent local view for an Engine collector; does not send anything. */
+    public View view() {synchronized(lock){return new View(state.connected(),failure.get(),state.snapshot());}}
     public String error() { return failure.get(); }
     public boolean connected() { return state.connected(); }
     private static Thread thread(Runnable action,String suffix) { var thread=new Thread(action,"AVE-Disguise-live-"+suffix);thread.setDaemon(true);return thread; }

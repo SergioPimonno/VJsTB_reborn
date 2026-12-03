@@ -108,3 +108,10 @@ unfinished fragment, malformed payload, remote close, redirect, endpoint/empty p
 close before ACK, global proxy. После каждого сценария проверяется отсутствие owned IO/watchdog/selector threads.
 `tools/addons/DisguiseWebSocketProbe.java` использует собранный JAR и небольшой RFC6455 fixture из тестов,
 без JUnit/test classes production-кода; проверяет тот же wire/cache/close путь после упаковки.
+
+## Engine bridge
+
+`view()` читает connected/error/readings согласованно, без I/O. Отдельный модуль
+`../device-engine-disguise-adapter/` передаёт этот кэш в существующий Engine SPI.
+Привязка явная, model/firmware неизвестны; относительные source timestamps
+отделены от времени локального сбора. Полный контракт — README адаптера.

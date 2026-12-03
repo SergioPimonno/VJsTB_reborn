@@ -1,0 +1,65 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-09-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/DISGUISE_BRIDGE_2026-12-03.md",
+      "sha256": "786ec1f3cb2cfddd2fef9c38e3cf1196b34d2827bd5cfe5cf5a222d1e53dd625"
+    }
+  ],
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/disguise-bridge-20261203-01",
+  "inventory": [
+    {
+      "name": "device-engine.jar",
+      "bytes": 64712,
+      "sha256": "32b22228d9d1ab36e6676fd310b3bd2ca9564cdd3f011ed0850542381f7e6605"
+    },
+    {
+      "name": "disguise-adapter.jar",
+      "bytes": 11429,
+      "sha256": "29542aad0d887d4baa6bdd01e3bac02868a8242d77901103366d1faf843224ee"
+    },
+    {
+      "name": "disguise-contract.jar",
+      "bytes": 52309,
+      "sha256": "4f1aacd7a6795f7a7e03b78a2f7ae2d239878d8d41ccc29ddb22812a1e524302"
+    },
+    {
+      "name": "README.md",
+      "bytes": 6669,
+      "sha256": "129117db20f318563a10ab83be1eb685152cdc8cbc952e61abb566dd54f4f303"
+    },
+    {
+      "name": "SOURCE_README.md",
+      "bytes": 12228,
+      "sha256": "b3844249d8a29da0586518b625ec39a4e044b60f1b479f7fc0754ded5ebefde4"
+    }
+  ],
+  "payloadBytes": 147347,
+  "installable": false,
+  "tests": {
+    "source": 68,
+    "adapter": 12
+  },
+  "failures": 0,
+  "probe": {
+    "packagedBridgePassed": true,
+    "sharedCollectors": 1,
+    "consumerLeases": 2,
+    "fragmentedZero": true,
+    "updatedValue": 59.94,
+    "relativeTimestamps": true,
+    "managerProjection": true,
+    "cacheReadsWithoutMessages": 50,
+    "lastReleaseUnsubscribed": true,
+    "remainingClientEngineThreads": 0,
+    "hardwareRequests": 0
+  },
+  "hardwareRequests": 0,
+  "registeredProvider": false,
+  "unchangedHost": {
+    "bytes": 47101667,
+    "sha256": "9bc5a2b533991f5040bc579de016b045d1f245626db04b59814e378a98c004db"
+  }
+}
