@@ -1,0 +1,56 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-09-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/LIGHTACT_CONTRACT_2026-12-03.md",
+      "sha256": "bfebca33febd37e7e44bb6849cdc436a89f9482508f0972385e3ce5783f85737"
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://docs.lightact.com/api/lightact-api.md",
+      "sha256": "a6687566da9a9de3b63447871ea7faae93cd50df9fe944c8638fed8a51ed0737"
+    },
+    {
+      "url": "https://docs.lightact.com/node-reference/node-reference/layout-nodes/miscellaneous-node-category/get-performance.md",
+      "sha256": "b2577a8db48d1a2ae8ce62e38d8fa3aac58d9c0212cd4ce8ed8c98eb58d59d01"
+    },
+    {
+      "url": "https://docs.lightact.com/osc-and-midi/sending-osc"
+    }
+  ],
+  "documentedApi": 1,
+  "documentedMinimumVersion": "4.18",
+  "observedVersion": null,
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/lightact-contract-20261203-01",
+  "inventory": [
+    {
+      "name": "lightact-contract.jar",
+      "sha256": "086f741db702edbef965b6adb7f82086fa43b6112c4457835ff4ec1a8aecd12e",
+      "bytes": 13538
+    },
+    {
+      "name": "README.md",
+      "sha256": "56cf94113d7f954d0de8a77de6dd0c0f9322737cde96a8ccc465d99a434eaf4c",
+      "bytes": 7011
+    }
+  ],
+  "payloadBytes": 20549,
+  "installable": false,
+  "tests": 16,
+  "failures": 0,
+  "probe": {
+    "packagedSystemPassed": true,
+    "apiVersion": 1,
+    "fps": 59.94,
+    "frameTimeMs": 17,
+    "missingIsUnknown": true,
+    "ramNotConvertedToBytes": true,
+    "networkRequests": 0
+  },
+  "hardwareRequests": 0,
+  "registeredProvider": false,
+  "unchangedHostSha256": "9bc5a2b533991f5040bc579de016b045d1f245626db04b59814e378a98c004db"
+}
