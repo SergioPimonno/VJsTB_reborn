@@ -1,0 +1,72 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-07-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/COEX_METADATA_2026-12-03.md",
+      "sha256": "452bd2dbd2d70e870f5ecd3b5f406c6dda61557c2c39b5e24aa8a4a1ffb4cb9d"
+    }
+  ],
+  "measurements": {
+    "bundle": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\coex-bridge-20261203-02",
+    "inventory": [
+      {
+        "name": "ATTRIBUTION.txt",
+        "bytes": 533,
+        "sha256": "0a0fc6c844b6dc0147052ff1de7c001c0dcbf003a574046d8d107e09c91d15b6"
+      },
+      {
+        "name": "coex-adapter.jar",
+        "bytes": 16653,
+        "sha256": "0e436cfc2301fda01d00ea672043299d78c625ef88ed2131791f5faa1c0a4132"
+      },
+      {
+        "name": "coex-decoder.jar",
+        "bytes": 7572,
+        "sha256": "dfeecf02d57ddfe31e3f7e4368850692b057bbd35461d9f92a85c70c8dc1d409"
+      },
+      {
+        "name": "device-engine.jar",
+        "bytes": 64712,
+        "sha256": "32b22228d9d1ab36e6676fd310b3bd2ca9564cdd3f011ed0850542381f7e6605"
+      },
+      {
+        "name": "README.md",
+        "bytes": 4682,
+        "sha256": "05ae53bc316d15ab7d72a36956f50956ecdfa24974941a8cbdada09dfa7bb7dd"
+      },
+      {
+        "name": "SNMP-LICENSE.txt",
+        "bytes": 11357,
+        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+      },
+      {
+        "name": "snmp-readonly.jar",
+        "bytes": 11116,
+        "sha256": "bda15a708dc0ee5b9140b5c33b7889040d11f04d1e320ca8d1ae18ea5fd79316"
+      },
+      {
+        "name": "snmp4j-3.13.2.jar",
+        "bytes": 690727,
+        "sha256": "6d09985150871e4e8af10792e46ef9cb4b639341198601a55f85a7d3e473847a"
+      }
+    ],
+    "payloadBytes": 807352,
+    "installable": false,
+    "tests": 28,
+    "hardwareRequests": 0
+  },
+  "tests": 28,
+  "failures": 0,
+  "probe": {
+    "packagedBridgePassed": true,
+    "identityGate": true,
+    "unsigned64": true,
+    "managerProjection": true,
+    "hardwareVerified": false
+  },
+  "hardwareRequests": 0,
+  "registeredProvider": false,
+  "rollback": "testbuild/device-engine/coex-bridge-20261202-01"
+}

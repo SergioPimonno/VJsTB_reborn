@@ -78,6 +78,13 @@ class CoexAdapterFactoryTest {
             assertEquals("unknown", sample.fields().get("slot.1.port.1.backupReady").quality());
             assertNull(sample.fields().get("slot.1.port.1.backupReady").value());
             assertEquals("undocumented_enum", sample.fields().get("slot.1.port.1.backupLink").reasonCode());
+            assertEquals("MX40 Pro", sample.identity().model()); assertEquals("V1.5.0", sample.identity().firmware());
+            assertEquals(2, adapter.ports().size()); var port = adapter.ports().getFirst();
+            assertEquals("LED_DATA", port.role()); assertEquals("slot.1.port.1.receivingCards", port.metrics().get("receiverCount"));
+            assertEquals("unknown", sample.fields().get(port.metrics().get("backupActive")).quality());
+            assertEquals("unknown", sample.fields().get(port.metrics().get("backupRole")).quality());
+            int calls = fake.requests.size(); for (int i = 0; i < 50; i++) adapter.ports(); assertEquals(calls, fake.requests.size());
+            assertThrows(UnsupportedOperationException.class, () -> adapter.ports().clear());
         }
     }
     @ParameterizedTest @ValueSource(ints = {0, 1, 2, 3})
@@ -99,6 +106,7 @@ class CoexAdapterFactoryTest {
             var blocked = adapter.poll(new Cancellation()); assertEquals(1, fake.requests.size());
             assertFalse(blocked.fields().containsKey("slot.1.port.1.link"));
             assertEquals("identity.firmware_mismatch", blocked.fields().get("qualification.reason").value());
+            assertTrue(adapter.ports().isEmpty()); assertEquals("V1.6.0", blocked.identity().firmware());
         }
     }
     @Test void missingOrWrongTypedIdentityCannotQualify() throws Exception {
@@ -182,6 +190,10 @@ class CoexAdapterFactoryTest {
             int calls = fake.requests.size();
             for (int i = 0; i < 50; i++) engine.snapshot();
             assertEquals(calls, fake.requests.size()); assertEquals("simulation", engine.status().get("sourceKind"));
+            var device = (Map<?,?>) ((List<?>) engine.snapshot().get("devices")).getFirst();
+            assertEquals("V1.5.0", device.get("firmware")); assertEquals(2, ((List<?>) device.get("ports")).size());
+            var field = (Map<?,?>) ((Map<?,?>) device.get("fields")).get("slot.1.port.1.link");
+            assertEquals("V1.5.0", ((Map<?,?>) field.get("source")).get("firmware"));
             engine.stop(); assertEquals(1, fake.closes.get()); assertEquals("READY_IDLE", engine.status().get("state"));
         }
     }
@@ -190,5 +202,37 @@ class CoexAdapterFactoryTest {
         assertThrows(IllegalArgumentException.class, () -> new Configuration("x", "MX6000 Pro", "V1.5.0", "oid", "serial", true));
         assertThrows(IllegalArgumentException.class, () -> new Configuration("x", "MX40 Pro", "V1.6.0", "oid", "serial", true));
         assertThrows(IllegalArgumentException.class, () -> new Configuration("x", "MX40 Pro", "V1.5.0", "", "serial", true));
+    }
+    @Test void profilePinsExpectedIdentityWithoutClaimingHardwareEvidence() {
+        var fake = new Fake(1); var profile = factory(fake).profile();
+        assertEquals("fixture", profile.evidence()); assertEquals(java.util.Set.of("MX40 Pro"), profile.models());
+        assertEquals(java.util.Set.of("V1.5.0"), profile.firmwareVersions()); assertTrue(fake.requests.isEmpty());
+        var config = new Configuration("real:logical", "MX40 Pro", "V1.5.0", "explicit", "explicit", false);
+        var factory = new CoexAdapterFactory(config, allowed -> { throw new AssertionError("No connection expected"); });
+        assertEquals("documented", factory.profile().evidence());
+    }
+    @Test void missingOrMalformedReportedIdentityIsNeverReplacedByConfiguredText() throws Exception {
+        for (String value : List.of("x".repeat(129), "bad\nversion")) {
+            var fake = new Fake(1); fake.values.put(FIRMWARE, string(value));
+            try (var adapter = factory(fake).connect(new Cancellation())) {
+                var sample = adapter.poll(new Cancellation()); assertNull(sample.identity().firmware()); assertTrue(adapter.ports().isEmpty());
+            }
+        }
+    }
+    @Test void engineRejectsChangedFirmwareAndKeepsPreviousValuesStale() throws Exception {
+        var fake = new Fake(1); var change = new java.util.concurrent.atomic.AtomicBoolean();
+        fake.beforeRead = () -> { if (change.get()) fake.values.put(FIRMWARE, string("V1.6.0")); };
+        var ready = new CountDownLatch(1); var rejected = new CountDownLatch(1);
+        try (var engine = new EngineRuntime(Clock.systemUTC(), System::nanoTime, 20, 2000)) {
+            engine.subscribe(() -> {
+                if (!((List<?>) engine.snapshot().get("devices")).isEmpty()) ready.countDown();
+                if ("adapter_profile_mismatch".equals(engine.status().get("error"))) rejected.countDown();
+            });
+            engine.start(factory(fake)); assertTrue(ready.await(2, TimeUnit.SECONDS)); change.set(true); assertTrue(rejected.await(2, TimeUnit.SECONDS));
+            var device = (Map<?,?>) ((List<?>) engine.snapshot().get("devices")).getFirst();
+            assertEquals("V1.5.0", device.get("firmware")); assertEquals("offline", device.get("connection"));
+            var link = (Map<?,?>) ((Map<?,?>) device.get("fields")).get("slot.1.port.1.link"); assertEquals("stale", link.get("quality"));
+            assertEquals(1, ((List<?>) device.get("ports")).size());
+        }
     }
 }

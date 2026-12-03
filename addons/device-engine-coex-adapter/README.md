@@ -41,11 +41,21 @@ inside the adapter; Engine owns backoff, stale values and the cache. Readings ar
 collected over a cycle, not claimed as an atomic device snapshot. Device time is
 unknown. Closing cancels the transport and releases the UDP socket.
 
-The current SPI has adapter/sourceKind provenance and a null source.firmware.
-Actual observed firmware is exposed separately as `identity.firmware`; this
-bridge does not silently change the SPI or claim richer per-field provenance.
-OID mapping remains in the decoder and this adapter. A future SPI/package change
-must negotiate that metadata before connecting production UI/clients.
+The current Engine SPI receives observed Sample.Identity model/firmware, never
+configured values substituted for missing replies. Profile pins the configured
+model/firmware and declares fixture/documented evidence, never hardware evidence.
+Engine now supplies source.firmware from that sample and stops on identity/profile
+change; previously cached values stay stale rather than moving to another device.
+Per-field OID mapping remains in the decoder and this adapter.
+
+Cached Adapter.ports() exposes validated single-slot LED descriptors and explicit
+semantic-to-field references. Port count comes only from the qualified decoded
+sample; blocked identity/topology removes descriptors. receiverCount maps to
+receivingCards, never cabinetCount. Backup raw index and operating state remain
+separate diagnostic fields: backupRole/backupFor/backupActive are unknown, because
+their meaning is not established by those raw values. Metadata/Manager projection
+do not issue extra GETs. Requires the Engine SPI with Adapter.ports/Profile/Identity;
+the standalone library is still not an installed provider.
 
 Protocol basis: [NovaStar COEX SNMP V1.5.0](https://oss.novastar.tech/uploads/2025/09/SNMP-Protocol-Instructions-V1.5.0.pdf),
 printed pp. 1, 10, 12–14. Identity OIDs and slot status are read-only entries;

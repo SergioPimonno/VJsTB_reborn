@@ -71,6 +71,8 @@ public final class CoexAdapterFactory implements DeviceAdapterFactory {
     }
     public String id() { return "coex-snmp"; }
     public String sourceKind() { return configuration.simulation() ? "simulation" : "device"; }
+    public Profile profile() { return new Profile("novastar-coex-snmp", "1.5.0", configuration.simulation() ? "fixture" : "documented",
+            Set.of(configuration.model()), Set.of(configuration.firmware())); }
     public Set<String> capabilities() { return Set.of("telemetry.port.link", "telemetry.receivingCards", "telemetry.backup.operatingState"); }
     public static Set<String> allowedOids() {
         var oids = new LinkedHashSet<>(IDENTITY); oids.add(SLOT_COUNT); oids.add(SLOT_LINK);
@@ -91,10 +93,12 @@ public final class CoexAdapterFactory implements DeviceAdapterFactory {
     private final class Connected implements Adapter {
         private final Client client;
         private final AtomicBoolean closed = new AtomicBoolean(), busy = new AtomicBoolean();
+        private volatile List<Port> ports = List.of();
         Connected(Client client) { this.client = Objects.requireNonNull(client); }
         public Sample poll(Cancellation cancellation) throws Exception {
             if (!busy.compareAndSet(false, true)) throw new IllegalStateException("COEX poll already in progress");
             try {
+                ports = List.of();
                 long started = nanoTime.getAsLong();
                 var fields = new LinkedHashMap<String, Field>();
                 var identity = read(IDENTITY, cancellation, started);
@@ -137,7 +141,21 @@ public final class CoexAdapterFactory implements DeviceAdapterFactory {
                     fields.put(entry.getKey(), value.quality() == CoexDecoder.Quality.OBSERVED
                             ? observed(value.value(), entry.getKey().endsWith("Mbps") ? "Mbps" : null) : unknown(reason));
                 }
-                return sample(fields);
+                var descriptors = new ArrayList<Port>();
+                if (count.quality() == CoexDecoder.Quality.OBSERVED) for (int port = 1; port <= (Integer) count.value(); port++) {
+                    String prefix = "slot.1.port." + port;
+                    // Raw backup index/state are diagnostic facts, not a proven
+                    // role/pair/activation signal. Preserve that distinction.
+                    fields.put(prefix + ".backupRole", unknown("role_not_reported"));
+                    fields.put(prefix + ".backupFor", unknown("pair_not_qualified"));
+                    fields.put(prefix + ".backupActive", unknown("active_not_derivable"));
+                    descriptors.add(new Port(prefix, "LED " + port, "LED_DATA", Map.of(
+                            "link", prefix + ".link", "receiverCount", prefix + ".receivingCards",
+                            "backupReady", prefix + ".backupReady", "backupActive", prefix + ".backupActive",
+                            "backupRole", prefix + ".backupRole", "backupFor", prefix + ".backupFor",
+                            "backupOperatingState", prefix + ".backupOperatingState", "backupPortIndex", prefix + ".backupPortIndex")));
+                }
+                var sample = sample(fields); ports = DeviceAdapterFactory.validatePorts(descriptors, fields); return sample;
             } finally { busy.set(false); }
         }
         private Map<String, SnmpGetClient.Value> read(List<String> oids, Cancellation c, long started) throws Exception {
@@ -151,7 +169,8 @@ public final class CoexAdapterFactory implements DeviceAdapterFactory {
             c.check(); if (closed.get()) throw new IOException("coex_closed");
             if (nanoTime.getAsLong() - started > CYCLE_BUDGET_NANOS) throw new IOException("coex_cycle_deadline");
         }
-        public void close() throws Exception { if (closed.compareAndSet(false, true)) client.close(); }
+        public List<Port> ports() { return ports; }
+        public void close() throws Exception { if (closed.compareAndSet(false, true)) { ports = List.of(); client.close(); } }
     }
     private static String typed(SnmpGetClient.Value value, int syntax) {
         return value != null && value.available() && value.syntax() == syntax ? value.text() : null;
@@ -171,7 +190,13 @@ public final class CoexAdapterFactory implements DeviceAdapterFactory {
         return sample(fields);
     }
     private Sample sample(Map<String, Field> fields) {
-        return new Sample(configuration.deviceId(), configuration.simulation() ? "fixture" : "provisional", fields);
+        return new Sample(configuration.deviceId(), configuration.simulation() ? "fixture" : "provisional", fields,
+                new Identity(identityText(fields.get("identity.model")), identityText(fields.get("identity.firmware"))));
+    }
+    private static String identityText(Field field) {
+        if (field == null || !field.quality().equals("observed") || !(field.value() instanceof String value)
+                || value.isBlank() || value.length() > 128 || value.chars().anyMatch(Character::isISOControl)) return null;
+        return value;
     }
     private static Field observed(Object value, String unit) { return new Field(value, unit, "observed", 1000, null, null); }
     private static Field unknown(String reason) { return new Field(null, null, "unknown", 1000, reason == null || reason.isBlank() ? "unavailable" : reason, null); }

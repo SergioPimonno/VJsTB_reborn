@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.snmp4j.smi.SMIConstants;
+import com.vjstb.ledscheme.deviceengine.EngineRuntime;
+import com.vjstb.ledscheme.devicemanager.ManagerData;
 
 /** Packaged-classpath probe with synthetic data only. Real UDP coverage belongs to CoexLoopbackTest. */
 public class CoexAdapterProbe {
@@ -35,6 +37,7 @@ public class CoexAdapterProbe {
         if (gets.get() != 0) throw new AssertionError("Eager request");
         try (var adapter = factory.connect(new Cancellation())) {
             var sample = adapter.poll(new Cancellation());
+            if (!"V1.5.0".equals(sample.identity().firmware()) || adapter.ports().size() != 1) throw new AssertionError("Missing identity/port metadata");
             if (!"down".equals(sample.fields().get("slot.1.port.1.link").value())
                     || !"unknown".equals(sample.fields().get("slot.1.port.1.backupReady").quality())) throw new AssertionError("Incorrect decode");
             int before = gets.get(); responses.put(CoexAdapterFactory.FIRMWARE, string("other-version"));
@@ -43,7 +46,19 @@ public class CoexAdapterProbe {
                     || gets.get() != before + 1 || gated.fields().containsKey("slot.1.port.1.link")) throw new AssertionError("Identity gate bypassed");
         }
         if (closes.get() != 1) throw new AssertionError("Client not closed");
-        System.out.println("{\"packagedBridgePassed\":true,\"identityGate\":true,\"unsigned64\":true,\"hardwareVerified\":false}");
+        responses.put(CoexAdapterFactory.FIRMWARE, string("V1.5.0"));
+        try (var engine = new EngineRuntime(java.time.Clock.systemUTC(), System::nanoTime, 60_000, 2000)) {
+            engine.start(factory); long end = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
+            while (((List<?>) engine.snapshot().get("devices")).isEmpty() && System.nanoTime() < end) Thread.sleep(10);
+            var device = ManagerData.devices(engine.snapshot()).getFirst(); var port = device.ports().getFirst();
+            if (!"LED_DATA".equals(port.role()) || !"12".equals(ManagerData.portValue(device, port, "receiverCount"))
+                    || !"Нет данных".equals(ManagerData.portValue(device, port, "backupActive"))
+                    || !"Нет данных".equals(ManagerData.portValue(device, port, "backupRole"))) throw new AssertionError("Incorrect Manager projection");
+            int before = gets.get(); for (int i = 0; i < 50; i++) ManagerData.devices(engine.snapshot());
+            if (gets.get() != before) throw new AssertionError("Projection caused another GET");
+        }
+        if (closes.get() != 2) throw new AssertionError("Engine did not close client");
+        System.out.println("{\"packagedBridgePassed\":true,\"identityGate\":true,\"unsigned64\":true,\"managerProjection\":true,\"hardwareVerified\":false}");
     }
     static SnmpGetClient.Value string(String value) { return new SnmpGetClient.Value(SMIConstants.SYNTAX_OCTET_STRING, value, ""); }
     static SnmpGetClient.Value number(String value, boolean counter) { return new SnmpGetClient.Value(counter ? SMIConstants.SYNTAX_COUNTER64 : SMIConstants.SYNTAX_INTEGER, value, ""); }
