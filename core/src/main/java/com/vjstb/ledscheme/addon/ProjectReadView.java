@@ -64,6 +64,18 @@ public interface ProjectReadView extends AutoCloseable {
     default CompletionStage<SignalTopology> readSignalTopology(Context expected, long expectedRevision) {
         return java.util.concurrent.CompletableFuture.failedFuture(new AddonException("signal_topology_unavailable", "Signal topology is unavailable"));
     }
+    /** Explicit image operations, captured from this exact scene revision. Old API-1 hosts report unavailable. */
+    default CompletionStage<ProjectImages.Catalog> readImageCatalog(Context expected, long expectedRevision) {
+        return java.util.concurrent.CompletableFuture.failedFuture(new AddonException("project_images_unavailable", "Project images are unavailable"));
+    }
+    default CompletionStage<ProjectImages.Preview> renderImage(Context expected, long expectedRevision, ProjectImages.Key key, int maxWidth, int maxHeight) {
+        return java.util.concurrent.CompletableFuture.failedFuture(new AddonException("project_images_unavailable", "Project images are unavailable"));
+    }
+    /** Writes only a new user-selected PNG, never project data. Cancellation is cooperative; a published file remains a completed export. */
+    default CompletionStage<ProjectImages.Export> exportImage(Context expected, long expectedRevision, ProjectImages.Key key,
+            java.nio.file.Path target, boolean allowCrop, java.util.function.BooleanSupplier cancelled) {
+        return java.util.concurrent.CompletableFuture.failedFuture(new AddonException("project_images_unavailable", "Project images are unavailable"));
+    }
     /** Bounded raster of the existing host view, not an interactive model or SDK object. */
     record NetworkPreview(Context context, long revision, int width, int height, byte[] png) {
         public NetworkPreview {

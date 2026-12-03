@@ -48,6 +48,19 @@ final class ScopedAddonHost implements AddonHost, AutoCloseable {
             try { check(); return delegate.readSignalTopology(expected, expectedRevision).thenApply(value -> { check(); return value; }); }
             catch (RuntimeException failure) { return java.util.concurrent.CompletableFuture.failedFuture(failure); }
         }
+        public CompletionStage<ProjectImages.Catalog> readImageCatalog(Context expected, long expectedRevision) {
+            try { check(); return delegate.readImageCatalog(expected, expectedRevision).thenApply(value -> { check(); return value; }); }
+            catch (RuntimeException failure) { return java.util.concurrent.CompletableFuture.failedFuture(failure); }
+        }
+        public CompletionStage<ProjectImages.Preview> renderImage(Context expected, long expectedRevision, ProjectImages.Key key, int maxWidth, int maxHeight) {
+            try { check(); return delegate.renderImage(expected, expectedRevision, key, maxWidth, maxHeight).thenApply(value -> { check(); return value; }); }
+            catch (RuntimeException failure) { return java.util.concurrent.CompletableFuture.failedFuture(failure); }
+        }
+        public CompletionStage<ProjectImages.Export> exportImage(Context expected, long expectedRevision, ProjectImages.Key key, Path target,
+                boolean allowCrop, java.util.function.BooleanSupplier cancelled) {
+            try { check(); return delegate.exportImage(expected, expectedRevision, key, target, allowCrop, cancelled).thenApply(value -> { check(); return value; }); }
+            catch (RuntimeException failure) { return java.util.concurrent.CompletableFuture.failedFuture(failure); }
+        }
         public AutoCloseable subscribeInvalidations(Consumer<Invalidation> callback) {
             Objects.requireNonNull(callback); check();
             return delegate.subscribeInvalidations(value -> { if (!released && !closed) callback.accept(value); });

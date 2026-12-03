@@ -1,0 +1,117 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-13-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/PROJECT_IMAGES_2026-12-03.md",
+      "sha256": "2f6dde4303703a6242f61632e0b9fd93a0a04f46822374c200c98e64e679210b"
+    }
+  ],
+  "host": "C:\\workspace\\outputs\\device-engine-execution-20261203/project-images-host-final.jar",
+  "hostBytes": 47139248,
+  "hostSha256": "785b33b896128e521fe8fd679f7db5a98b44f09df4b9d8de0dc46c8acd0a6610",
+  "previousHostBytes": 47109143,
+  "jarGrowthBytes": 30105,
+  "sourceHashes": [
+    {
+      "path": "core/src/main/java/com/vjstb/ledscheme/addon/ProjectReadView.java",
+      "sha256": "af7dd64a7cb2b0facb7ae05ac45c31f76d03f0a0f4a42f76e3950254bc5bd0af"
+    },
+    {
+      "path": "core/src/main/java/com/vjstb/ledscheme/addon/ModelProjectReadView.java",
+      "sha256": "258cbc313730e9a6bb626495909943536153045163beeb6872e056e9e4341a40"
+    },
+    {
+      "path": "core/src/main/java/com/vjstb/ledscheme/addon/ScopedAddonHost.java",
+      "sha256": "7c03381e60b76c1153f1f98a7e3c4936028d8857805f85532ab6552ce050005c"
+    },
+    {
+      "path": "core/src/main/java/com/vjstb/ledscheme/addon/PackageDescriptor.java",
+      "sha256": "e86ec98cfda27b80a9a12e2b1d8eef5e8316158e4a1a74fc6eae9863bdef40e1"
+    },
+    {
+      "path": "core/src/main/java/com/vjstb/ledscheme/addon/ProjectImages.java",
+      "sha256": "dc674f00b7171d392feab61d0ee12e87ccd8e70d5f8efb46fa2a11100b7ef45d"
+    },
+    {
+      "path": "core/src/main/java/com/vjstb/ledscheme/addon/ProjectImageRenderer.java",
+      "sha256": "3139307b534d3920b64e2c1506db33ffe08e71a9c4ea157bc5d2f779670c24f9"
+    },
+    {
+      "path": "core/src/main/java/com/vjstb/ledscheme/addon/ModelProjectImages.java",
+      "sha256": "7642fd301b2656819ba254c7ade5b29573747796644c3f6d674c9e0ae294fa3c"
+    },
+    {
+      "path": "core/src/test/java/com/vjstb/ledscheme/addon/ProjectImagesTest.java",
+      "sha256": "0ec493c0b521f87a9daaab7e9113677d14d97dd7cddae2a7ebf49f657ea3ed47"
+    },
+    {
+      "path": "app/src/main/java/com/vjstb/ledscheme/addon/MaskProjectImageRenderer.java",
+      "sha256": "cdbfed338a1400432bb3046ab1c1a60eb3ced86424b2be8260b2e738c1b67fbf"
+    },
+    {
+      "path": "app/src/main/resources/META-INF/services/com.vjstb.ledscheme.addon.ProjectImageRenderer",
+      "sha256": "665f516cb78ffe5b88366b99bdbb769df0dd308bd672d31293131f4439813cd3"
+    },
+    {
+      "path": "app/src/test/java/com/vjstb/ledscheme/addon/MaskProjectImageRendererTest.java",
+      "sha256": "07bac51bad6781a4efdffe190b1c8750625b6b7c2b3843a4c150c135e5876939"
+    }
+  ],
+  "tests": {
+    "coreAddon": 86,
+    "appFocused": 40,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "probe": {
+    "actualHostServiceLoader": true,
+    "sourceSceneUnchanged": true,
+    "cropGateAndNoOverwrite": true,
+    "images": [
+      {
+        "kind": "SCREEN_MASK",
+        "width": 256,
+        "height": 256,
+        "cropped": false,
+        "bytes": 5256,
+        "alpha": false
+      },
+      {
+        "kind": "CANVAS_MASK",
+        "width": 320,
+        "height": 240,
+        "cropped": true,
+        "bytes": 5758,
+        "alpha": false
+      },
+      {
+        "kind": "CANVAS_GAPS",
+        "width": 320,
+        "height": 240,
+        "cropped": true,
+        "bytes": 1843,
+        "alpha": true
+      },
+      {
+        "kind": "CANVAS_OVERLAY",
+        "width": 320,
+        "height": 240,
+        "cropped": true,
+        "bytes": 4937,
+        "alpha": true
+      }
+    ],
+    "staleSceneRejected": true,
+    "ownerDisableRejected": true,
+    "listenersAfterClose": 0,
+    "workersAfterClose": 0,
+    "windowsCreated": 0,
+    "deviceRequests": 0
+  },
+  "baseInstallerRebuilt": false,
+  "publicInstallChanged": false,
+  "rollback": "C:/Development/VJsTB_reborn/testbuild/device-engine/project-images-previous/20261203-183137-d45e145/led-scheme-test.jar"
+}

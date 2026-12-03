@@ -25,6 +25,7 @@ final class ModelProjectReadView implements ProjectReadView {
     private final Set<CompletableFuture<NetworkPreview>> previews = ConcurrentHashMap.newKeySet();
     private ThreadPoolExecutor previewWorker;
     private final ProjectPreviewRenderer testRenderer;
+    private final ModelProjectImages images;
 
     private final class Subscription implements AutoCloseable {
         final Consumer<Invalidation> callback;
@@ -32,9 +33,26 @@ final class ModelProjectReadView implements ProjectReadView {
         Subscription(Consumer<Invalidation> callback) { this.callback = callback; }
         public void close() { cancelled.set(true); subscriptions.remove(this); }
     }
-    ModelProjectReadView(AppModel model) { this(model, null); }
+    ModelProjectReadView(AppModel model) { this(model, null, null); }
     ModelProjectReadView(AppModel model, ProjectPreviewRenderer testRenderer) {
+        this(model, testRenderer, null);
+    }
+    ModelProjectReadView(AppModel model, ProjectPreviewRenderer testRenderer, ProjectImageRenderer imageRenderer) {
         this.model = new WeakReference<>(Objects.requireNonNull(model)); this.testRenderer = testRenderer;
+        images = new ModelProjectImages(new ModelProjectImages.Owner() {
+            public ModelProjectImages.Capture capture(Context expected, long expectedRevision) {
+                check(expected, expectedRevision); var app = liveModel(); var scene = app.getCurrentScene();
+                if (app.getCurrentProject() == null || scene == null) throw new AddonException("project_required", "Choose a project and scene");
+                long entries = (long) scene.getScreens().size() + scene.getProjectionSurfaces().size() + 3L * scene.getCanvases().size();
+                if (entries > 4096) throw new AddonException("image_catalog_limit", "Too many project image sources");
+                return new ModelProjectImages.Capture(project, app.snapshotForScene(scene));
+            }
+            public void check(Context expected, long expectedRevision) {
+                var app = attach(); ModelProjectReadView.this.capture(app);
+                if (!expected.equals(context())) throw new AddonException("context_changed", "Project or scene changed");
+                if (expectedRevision != revision) throw new AddonException("revision_changed", "Project changed");
+            }
+        }, imageRenderer);
     }
     private static void onEdt(Runnable work) {
         if (SwingUtilities.isEventDispatchThread()) work.run(); else SwingUtilities.invokeLater(work);
@@ -126,6 +144,14 @@ final class ModelProjectReadView implements ProjectReadView {
         });
         return subscription;
     }
+    public CompletionStage<ProjectImages.Catalog> readImageCatalog(Context expected, long expectedRevision) { return images.catalog(expected, expectedRevision); }
+    public CompletionStage<ProjectImages.Preview> renderImage(Context expected, long expectedRevision, ProjectImages.Key key, int maxWidth, int maxHeight) {
+        return images.preview(expected, expectedRevision, key, maxWidth, maxHeight);
+    }
+    public CompletionStage<ProjectImages.Export> exportImage(Context expected, long expectedRevision, ProjectImages.Key key,
+            java.nio.file.Path target, boolean allowCrop, java.util.function.BooleanSupplier cancelled) {
+        return images.export(expected, expectedRevision, key, target, allowCrop, cancelled);
+    }
     public CompletionStage<NetworkPreview> renderNetwork(Context expected, int maxWidth, int maxHeight) {
         if (expected == null || maxWidth < 32 || maxHeight < 32 || maxWidth > 2048 || maxHeight > 2048)
             return CompletableFuture.failedFuture(new AddonException("invalid_preview", "Некорректный размер сетевого вида"));
@@ -176,6 +202,7 @@ final class ModelProjectReadView implements ProjectReadView {
     }
     public void close() {
         if (!closed.compareAndSet(false, true)) return;
+        images.close();
         synchronized (previewLock) { if (previewWorker != null) previewWorker.shutdownNow(); }
         for (var preview : previews) preview.completeExceptionally(new AddonException("host_closed", "Project view is closed"));
         for (var subscription : subscriptions) subscription.close();
