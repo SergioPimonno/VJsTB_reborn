@@ -1,0 +1,206 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-13-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/ATPG_WIRING_IMAGES_2026-12-03.md",
+      "sha256": "e47c21cc057dca4c0c0ed5e2292bb47d8db2fdf974a29197fcb2b677cfdacd2a"
+    }
+  ],
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/atpg-ui-packages-20261203-05",
+  "measurements": {
+    "host": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\led-scheme-test.jar",
+    "hostSha256": "843a8c28b0631ae31a16269fda6c623318a76b77e39eb08e4db617008c188e05",
+    "hostBytes": 47142480,
+    "applicationLabel": "3.0",
+    "localDevelopmentOnly": true,
+    "archive": {
+      "file": "atpg-0.0.0-any-any.zip",
+      "sha256": "5b2e26ed3225eb54b40623d7989257f08e0bd4b0fb528a77693d93736270033e",
+      "downloadBytes": 66496,
+      "unpackedBytes": 76820,
+      "urls": []
+    },
+    "inventory": [
+      {
+        "path": "package.json",
+        "bytes": 781,
+        "sha256": "64abcca57260d9906da766388d960aeec527ce945cc1bb7da25df1904be4d631"
+      },
+      {
+        "path": "atpg-ui.jar",
+        "bytes": 52556,
+        "sha256": "7b311686e1b8574fafa508f62e03d009aee34b7159331034aad5919ca4870247"
+      },
+      {
+        "path": "atpg-patterns.jar",
+        "bytes": 13574,
+        "sha256": "403cf02b4d98a20d5c1bd66453e4c5ebe97ac2798d40be3bc3f4ec186cad909b"
+      },
+      {
+        "path": "README.md",
+        "bytes": 4688,
+        "sha256": "754883762810d7e09e5193a68169708fb570acaf042096f556af06d0c57be291"
+      },
+      {
+        "path": "PATTERNS.md",
+        "bytes": 4676,
+        "sha256": "b8b4dfc138f8e2971211cd3cd135cf6091aae74dd083b948ccbadc457f51beae"
+      },
+      {
+        "path": "LICENSE.txt",
+        "bytes": 545,
+        "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+      }
+    ]
+  },
+  "sourceHashes": [
+    {
+      "path": "core/src/main/java/com/vjstb/ledscheme/addon/ProjectImages.java",
+      "sha256": "79c7c840222d178c99150853c0ae60d4c2350cfc9b968a19508c948d3b88619e"
+    },
+    {
+      "path": "core/src/main/java/com/vjstb/ledscheme/addon/ProjectReadView.java",
+      "sha256": "7c39ebc31d73f1a7f2780df5f402f5fd0864c05744b219b74836f5db3030a6c0"
+    },
+    {
+      "path": "core/src/main/java/com/vjstb/ledscheme/addon/ModelProjectReadView.java",
+      "sha256": "8225d433f1d29874472d3c079f8eaaffe58da90eb75ba9e4a89c928318fa286d"
+    },
+    {
+      "path": "core/src/main/java/com/vjstb/ledscheme/addon/ModelProjectImages.java",
+      "sha256": "4058159adc3ca2140608caa24741deda2d8c24ebb5f8522d855c865417ff6b08"
+    },
+    {
+      "path": "core/src/main/java/com/vjstb/ledscheme/addon/ScopedAddonHost.java",
+      "sha256": "9f4aa5a6a318993e3708a8b5860f98324f47811edb12c32c93e32141076d59b7"
+    },
+    {
+      "path": "core/src/main/java/com/vjstb/ledscheme/addon/PackageDescriptor.java",
+      "sha256": "0e9aa599e9c4fae9e3c6313875a932f468f984f8793da8297d6bc177b8220f07"
+    },
+    {
+      "path": "core/src/test/java/com/vjstb/ledscheme/addon/ProjectImagesTest.java",
+      "sha256": "4b979eadcafcdbb1e1cba57dbc1ac3dd3c94905fd7b3b182ff54736e21035fbc"
+    },
+    {
+      "path": "app/src/main/java/com/vjstb/ledscheme/addon/MaskProjectImageRenderer.java",
+      "sha256": "19c8fe73392489f9900fd5b1bf8728bb7e3608f9f32c8f45970d82a2cdb61ebb"
+    },
+    {
+      "path": "app/src/test/java/com/vjstb/ledscheme/addon/MaskProjectImageRendererTest.java",
+      "sha256": "2a31852faa528a27acbadf479e565bdf54e04d5e5a22158d7e9cd6a590cf4fe1"
+    }
+  ],
+  "tests": {
+    "coreAddon": 87,
+    "appFocused": 52,
+    "ui": 30,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "probe": {
+    "sourceSceneUnchanged": true,
+    "cropDeclineAndAccept": true,
+    "fullSizeAlphaAndNoOverwrite": true,
+    "actualHostProjectImages": true,
+    "sceneChangeClearsPreview": true,
+    "disableClosesView": true,
+    "liveWindowAcceptance": false,
+    "jarRelease": true,
+    "hostOnlyClasspath": true,
+    "windowsAndWorkersAfterClose": 0,
+    "wiringScreenAndCanvas": true
+  },
+  "legacyCatalog": {
+    "actualHostServiceLoader": true,
+    "sourceSceneUnchanged": true,
+    "cropGateAndNoOverwrite": true,
+    "images": [
+      {
+        "width": 256,
+        "height": 256,
+        "cropped": false,
+        "bytes": 5256,
+        "alpha": false,
+        "kind": "SCREEN_MASK"
+      },
+      {
+        "width": 320,
+        "height": 240,
+        "cropped": true,
+        "bytes": 5758,
+        "alpha": false,
+        "kind": "CANVAS_MASK"
+      },
+      {
+        "width": 320,
+        "height": 240,
+        "cropped": true,
+        "bytes": 1843,
+        "alpha": true,
+        "kind": "CANVAS_GAPS"
+      },
+      {
+        "width": 320,
+        "height": 240,
+        "cropped": true,
+        "bytes": 4937,
+        "alpha": true,
+        "kind": "CANVAS_OVERLAY"
+      }
+    ],
+    "staleSceneRejected": true,
+    "ownerDisableRejected": true,
+    "listenersAfterClose": 0,
+    "workersAfterClose": 0,
+    "windowsCreated": 0,
+    "deviceRequests": 0
+  },
+  "previousPackage": {
+    "sourceSceneUnchanged": true,
+    "windowsAndWorkersAfterClose": 0,
+    "hostOnlyClasspath": true,
+    "jarRelease": true,
+    "liveWindowAcceptance": false,
+    "disableClosesView": true,
+    "sceneChangeClearsPreview": true,
+    "actualHostProjectImages": true,
+    "fullSizeAlphaAndNoOverwrite": true,
+    "cropDeclineAndAccept": true
+  },
+  "patternRegression": {
+    "hostOnlyClasspath": true,
+    "absentClassesUiWorkers": true,
+    "idleWindowsWorkers": 0,
+    "previewAndExactExport": true,
+    "existingFilePreserved": true,
+    "fullUnsignedCounterUndo": true,
+    "disableRollbackJarRelease": true,
+    "windowsCreated": 0,
+    "workersAfterClose": 0,
+    "liveWindowAcceptance": false,
+    "renders": [
+      "ru-light-gamma.png",
+      "ru-dark-frame.png",
+      "en-dark-idle.png"
+    ]
+  },
+  "oldHost": {
+    "missingCapabilityRejected": true,
+    "expected": true,
+    "installationChanged": false
+  },
+  "currentHost": {
+    "missingCapabilityRejected": false,
+    "expected": true,
+    "installationChanged": false
+  },
+  "hostGrowthBytes": 3232,
+  "baseInstallerRebuilt": false,
+  "publicInstallChanged": false,
+  "previousWorkingBundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/atpg-ui-packages-20261203-04",
+  "rollbackHost": "C:/Development/VJsTB_reborn/testbuild/device-engine/wiring-images-previous/20261203-185451-d45e145/led-scheme-test.jar"
+}

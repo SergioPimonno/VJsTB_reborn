@@ -45,6 +45,7 @@ class AtpgProjectPanelTest {
         CompletableFuture<Preview> delayed;Function<BooleanSupplier,Export> exportWork;
         public CompletionStage<Snapshot>readSnapshot(Context expected){return CompletableFuture.completedFuture(new Snapshot(context,1,project,List.of(),List.of()));}
         public CompletionStage<Catalog>readImageCatalog(Context expected,long revision){return CompletableFuture.completedFuture(new Catalog(context,1,project,List.of(source)));}
+        public CompletionStage<Catalog>readWiringImageCatalog(Context expected,long revision){return CompletableFuture.completedFuture(new Catalog(context,1,project,List.of()));}
         Preview preview(){try{var bytes=new ByteArrayOutputStream();var image=new BufferedImage(10,6,BufferedImage.TYPE_INT_ARGB);image.setRGB(1,1,0xffff0000);ImageIO.write(image,"png",bytes);
             return new Preview(context,1,source,100,60,true,cropped,10,6,bytes.toByteArray());}catch(IOException e){throw new UncheckedIOException(e);}}
         public CompletionStage<Preview>renderImage(Context expected,long revision,Key key,int w,int h){previews++;return delayed!=null?delayed:CompletableFuture.completedFuture(preview());}

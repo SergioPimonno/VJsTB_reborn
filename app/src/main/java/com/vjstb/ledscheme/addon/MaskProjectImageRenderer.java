@@ -7,6 +7,9 @@ import com.vjstb.ledscheme.service.*;
 import com.vjstb.ledscheme.settings.*;
 import com.vjstb.ledscheme.ui.MaskImage;
 import com.vjstb.ledscheme.ui.PixelGridRenderer;
+import com.vjstb.ledscheme.ui.SchemeRenderer;
+import java.awt.Color;
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.*;
@@ -23,6 +26,8 @@ public final class MaskProjectImageRenderer implements ProjectImageRenderer {
         for (Screen screen : snapshot.screensWithSurfaces(scene)) sources.add(new Source(new Key(Kind.SCREEN_MASK, screen.getId()), screen.getName()));
         for (ContentCanvas canvas : scene.getCanvases()) for (Kind kind : List.of(Kind.CANVAS_MASK, Kind.CANVAS_GAPS, Kind.CANVAS_OVERLAY))
             sources.add(new Source(new Key(kind, canvas.getId()), canvas.getName()));
+        for (Screen screen : scene.getScreens()) sources.add(new Source(new Key(Kind.SCREEN_WIRING, screen.getId()), screen.getName()));
+        for (ContentCanvas canvas : scene.getCanvases()) sources.add(new Source(new Key(Kind.CANVAS_WIRING, canvas.getId()), canvas.getName()));
         return List.copyOf(sources);
     }
     private static Scene scene(AppModel snapshot) {
@@ -44,9 +49,10 @@ public final class MaskProjectImageRenderer implements ProjectImageRenderer {
         Objects.requireNonNull(key); Scene scene = scene(snapshot); MaskImage mask; Source source; boolean cropped = false;
         // Same saved-preference convention as VisualApiExtension; no settings/GUI object goes to the addon.
         SettingsManager preferences = settings.get();
-        if (key.kind() == Kind.SCREEN_MASK) {
+        if (key.kind() == Kind.SCREEN_MASK || key.kind() == Kind.SCREEN_WIRING) {
             Screen screen = screen(snapshot, key.id()); source = new Source(key, screen.getName());
-            mask = MaskImage.screen(screen, snapshot.typeOf(screen), snapshot.getWorkspace(), PixelGridRenderer.GridRenderOptions.defaultForScreen(screen));
+            mask = key.kind() == Kind.SCREEN_WIRING ? wiring(snapshot, screen)
+                    : MaskImage.screen(screen, snapshot.typeOf(screen), snapshot.getWorkspace(), PixelGridRenderer.GridRenderOptions.defaultForScreen(screen));
         } else {
             var matches = scene.getCanvases().stream().filter(c -> Objects.equals(c.getId(), key.id())).toList();
             if (matches.size() != 1) throw new AddonException("image_source_missing", "Missing or ambiguous canvas");
@@ -67,6 +73,7 @@ public final class MaskProjectImageRenderer implements ProjectImageRenderer {
                 case CANVAS_MASK -> MaskImage.canvas(canvas, scene, snapshot, preferences);
                 case CANVAS_GAPS -> MaskImage.canvasGap(canvas, scene, snapshot);
                 case CANVAS_OVERLAY -> MaskImage.canvasOverlay(canvas, scene, snapshot);
+                case CANVAS_WIRING -> canvasWiring(snapshot, canvas);
                 default -> throw new AddonException("invalid_image", "Unknown mask kind");
             };
         }
@@ -93,5 +100,29 @@ public final class MaskProjectImageRenderer implements ProjectImageRenderer {
                 });
             }
         };
+    }
+    private static MaskImage wiring(AppModel snapshot, Screen screen) {
+        var type = snapshot.typeOf(screen); var geometry = MaskGeometry.of(screen, type, snapshot.getWorkspace());
+        var chains = List.copyOf(snapshot.signalChainsTouchingScreen(screen));
+        var controllers = List.copyOf(snapshot.controllersInScene(scene(snapshot)));
+        return new MaskImage(geometry.width(), geometry.height(), false, graphics -> {
+            var g = (Graphics2D) graphics.create();
+            try {
+                g.clipRect(0, 0, geometry.width(), geometry.height()); g.setColor(Color.BLACK); g.fillRect(0, 0, geometry.width(), geometry.height());
+                SchemeRenderer.paintWiringDiagram(g, screen, type, false, geometry.cellW(), geometry.cellH(), 0, 0,
+                        snapshot.getWorkspace(), List.of(), chains, controllers, false);
+            } finally { g.dispose(); }
+        });
+    }
+    private static MaskImage canvasWiring(AppModel snapshot, ContentCanvas canvas) {
+        record Placed(int x, int y, MaskImage image) { }
+        var placed = canvas.getPlacements().stream().map(p -> new Placed(p.getX(), p.getY(), wiring(snapshot, screen(snapshot, p.getScreenId())))).toList();
+        return new MaskImage(canvas.getWidthPx(), canvas.getHeightPx(), false, graphics -> {
+            graphics.setColor(Color.BLACK); graphics.fillRect(0, 0, canvas.getWidthPx(), canvas.getHeightPx());
+            for (var entry : placed) {
+                var g = (Graphics2D) graphics.create();
+                try { g.translate(entry.x(), entry.y()); entry.image().paint(g); } finally { g.dispose(); }
+            }
+        });
     }
 }

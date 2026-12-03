@@ -68,6 +68,10 @@ public interface ProjectReadView extends AutoCloseable {
     default CompletionStage<ProjectImages.Catalog> readImageCatalog(Context expected, long expectedRevision) {
         return java.util.concurrent.CompletableFuture.failedFuture(new AddonException("project_images_unavailable", "Project images are unavailable"));
     }
+    /** Separate opt-in catalog: existing mask clients never receive unfamiliar wiring kinds. */
+    default CompletionStage<ProjectImages.Catalog> readWiringImageCatalog(Context expected, long expectedRevision) {
+        return java.util.concurrent.CompletableFuture.failedFuture(new AddonException("project_wiring_images_unavailable", "Project wiring images are unavailable"));
+    }
     default CompletionStage<ProjectImages.Preview> renderImage(Context expected, long expectedRevision, ProjectImages.Key key, int maxWidth, int maxHeight) {
         return java.util.concurrent.CompletableFuture.failedFuture(new AddonException("project_images_unavailable", "Project images are unavailable"));
     }

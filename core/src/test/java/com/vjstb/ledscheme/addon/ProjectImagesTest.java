@@ -136,7 +136,21 @@ class ProjectImagesTest {
         ProjectReadView old=new ProjectReadView(){public CompletionStage<Snapshot>readSnapshot(Context expected){throw new AssertionError();}
             public AutoCloseable subscribeInvalidations(java.util.function.Consumer<Invalidation> callback){throw new AssertionError();}public void close(){}};
         fails("project_images_unavailable",old.readImageCatalog(new ProjectReadView.Context("old",1),1));
+        fails("project_wiring_images_unavailable",old.readWiringImageCatalog(new ProjectReadView.Context("old",1),1));
         fails("project_images_unavailable",old.renderImage(new ProjectReadView.Context("old",1),1,KEY,100,100));
         fails("project_images_unavailable",old.exportImage(new ProjectReadView.Context("old",1),1,KEY,temp.resolve("old.png"),false,()->false));
+    }
+    @Test void wiringKindsAreOptInAndOwnedWithoutChangingLegacyCatalog() throws Exception {
+        var app=model();var wiring=new Source(new Key(Kind.SCREEN_WIRING,"screen"),"Signal");
+        var renderer=new Renderer(){public List<Source> catalog(AppModel snapshot){return List.of(SOURCE,wiring);}};
+        var raw=new ModelProjectReadView(app,null,renderer);
+        AddonHost delegate=new AddonHost(){public Optional<ProjectReadView>projectReadView(){return Optional.of(raw);}public Path dataDirectory(){return temp;}
+            public ProjectContext currentProject(){throw new AssertionError();}public List<DemandSource>demandSources(){throw new AssertionError();}public DemandSnapshot readDemand(String id){throw new AssertionError();}};
+        try(var owner=new ScopedAddonHost(delegate)){
+            var view=owner.projectReadView().orElseThrow();var s=get(view.readSnapshot(null));
+            assertEquals(List.of(SOURCE),get(view.readImageCatalog(s.context(),s.revision())).sources());
+            assertEquals(List.of(wiring),get(view.readWiringImageCatalog(s.context(),s.revision())).sources());
+            owner.close();fails("module_disabled",view.readWiringImageCatalog(s.context(),s.revision()));
+        }
     }
 }

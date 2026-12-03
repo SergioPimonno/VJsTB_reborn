@@ -69,7 +69,12 @@ final class ModelProjectImages implements AutoCloseable {
         return result.minimalCompletionStage();
     }
     CompletionStage<ProjectImages.Catalog> catalog(ProjectReadView.Context context, long revision) {
-        return submit(context, revision, true, (capture, renderer) -> new ProjectImages.Catalog(context, revision, capture.project(), renderer.catalog(capture.snapshot())));
+        return catalog(context, revision, false);
+    }
+    CompletionStage<ProjectImages.Catalog> wiringCatalog(ProjectReadView.Context context, long revision) { return catalog(context, revision, true); }
+    private CompletionStage<ProjectImages.Catalog> catalog(ProjectReadView.Context context, long revision, boolean wiring) {
+        return submit(context, revision, true, (capture, renderer) -> new ProjectImages.Catalog(context, revision, capture.project(), renderer.catalog(capture.snapshot()).stream()
+                .filter(s -> (s.key().kind() == ProjectImages.Kind.SCREEN_WIRING || s.key().kind() == ProjectImages.Kind.CANVAS_WIRING) == wiring).toList()));
     }
     private static ProjectImageRenderer.Prepared prepare(ProjectImageRenderer renderer, Capture capture, ProjectImages.Key key) {
         var image = renderer.prepare(capture.snapshot(), key);

@@ -83,7 +83,10 @@ public final class AtpgProjectPanel extends JPanel implements AutoCloseable {
                     }));return null;});
                 SwingUtilities.invokeLater(attach);attach.get();
                 var c=await(watched.readImageCatalog(s.context(),s.revision()));
-                if(!c.context().equals(s.context())||c.revision()!=s.revision()||!c.project().equals(s.project()))throw new IOException("Mismatched catalog");return c;},c->{
+                if(!c.context().equals(s.context())||c.revision()!=s.revision()||!c.project().equals(s.project()))throw new IOException("Mismatched catalog");
+                var wiring=await(watched.readWiringImageCatalog(s.context(),s.revision()));
+                if(!wiring.context().equals(s.context())||wiring.revision()!=s.revision()||!wiring.project().equals(s.project()))throw new IOException("Mismatched wiring catalog");
+                var all=new ArrayList<>(c.sources());all.addAll(wiring.sources());return new Catalog(c.context(),c.revision(),c.project(),all);},c->{
                 catalog=c;sources.setModel(new DefaultComboBoxModel<>(c.sources().toArray(Source[]::new)));status.setText(c.sources().isEmpty()?text("empty"):"");
             },false);
         }catch(RuntimeException failure){release();status.setText(error(failure));update();}
@@ -139,7 +142,7 @@ public final class AtpgProjectPanel extends JPanel implements AutoCloseable {
         for(AutoCloseable resource:new AutoCloseable[]{oldSubscription,oldView})if(resource!=null)try{resource.close();}catch(Exception failure){java.util.logging.Logger.getLogger(getClass().getName()).warning("Project image cleanup failed");}}
     private void update(){boolean active=!closed&&!busy;sources.setEnabled(active&&catalog!=null);buttons.get("refresh").setEnabled(active);
         buttons.get("preview").setEnabled(active&&catalog!=null&&sources.getSelectedItem()!=null);buttons.get("export").setEnabled(active&&rendered!=null);buttons.get("cancel").setEnabled(!closed&&busy);}
-    private void guide(){var help=area(15);help.setText(text("guideText"));help.setCaretPosition(0);var scroll=new JScrollPane(help);scroll.setPreferredSize(new Dimension(620,380));JOptionPane.showMessageDialog(this,scroll,text("guide"),JOptionPane.PLAIN_MESSAGE);}
+    private void guide(){var help=area(15);help.setText(text("guideText")+"\n\n"+text("wiringGuide"));help.setCaretPosition(0);var scroll=new JScrollPane(help);scroll.setPreferredSize(new Dimension(620,380));JOptionPane.showMessageDialog(this,scroll,text("guide"),JOptionPane.PLAIN_MESSAGE);}
     public void close(){closed=true;onEdt(()->{projectChanged();status.setText("");});}
     private static void requireEdt(){if(!SwingUtilities.isEventDispatchThread())throw new IllegalStateException("Swing EDT required");}
     private static void onEdt(Runnable action){if(SwingUtilities.isEventDispatchThread())action.run();else SwingUtilities.invokeLater(action);}

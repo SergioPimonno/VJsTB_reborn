@@ -6,7 +6,7 @@ import java.util.Objects;
 
 /** Image-only project boundary. No mutable scene, renderer or settings object crosses into an addon. */
 public final class ProjectImages {
-    public enum Kind { SCREEN_MASK, CANVAS_MASK, CANVAS_GAPS, CANVAS_OVERLAY }
+    public enum Kind { SCREEN_MASK, CANVAS_MASK, CANVAS_GAPS, CANVAS_OVERLAY, SCREEN_WIRING, CANVAS_WIRING }
     public record Key(Kind kind, String id) {
         public Key { Objects.requireNonNull(kind); if (id == null || id.isBlank() || id.length() > 1024) throw new IllegalArgumentException("Invalid image source"); }
     }

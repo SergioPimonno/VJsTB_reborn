@@ -40,7 +40,7 @@ The host provides MathExpr, StreamingPngWriter and addon API; no host classes ar
 shaded. `python tools/addons/build_atpg.py --output <fresh-directory>` creates the
 ZIP/inventory/measurements using existing package helpers. Local version0.0.0,
 label3.0, addon API1, Java21, products ave/custom, capabilities packages.v1,
-project-context.v1 and project-images.v1. Old hosts reject this package before loading.
+project-context.v1, project-images.v1 and project-wiring-images.v1. Old hosts reject this package before loading.
 
 Tests cover controls, full-size PNG, exact frame IDs/wrap/undo, invalid fields,
 fit/resource guards, cancellation/published-file race, modal close and worker
@@ -60,5 +60,13 @@ PNG off EDT; no polling. Cancel is cooperative; a published export remains saved
 View/subscription/worker close with the window or package owner. Ru/En guide
 contains operating details; the work panel shows actions, images and real errors.
 
-Further DE-13 work: cabinet/port wiring labels, video/FPS/fullscreen, then optional NDI backend. No
+The separate wiring catalog adds Screen signal wiring and Canvas signal wiring.
+The host reuses SchemeRenderer.paintWiringDiagram, scene-wide controller/port
+resolution, chain ordering/direction and configured backup labels. Original mask
+clients still receive only their four kinds. Wiring is project intent, not live
+telemetry; no controller state is inferred. Canvas placement/clipping and mesh
+height use the same native geometry. Small-cell labels follow existing renderer
+visibility rules. Model data and the drawing code stay in the host.
+
+Further DE-13 work: video/FPS/fullscreen, then optional NDI backend. No
 performance/compatibility claim is inferred from static files or screenshots.

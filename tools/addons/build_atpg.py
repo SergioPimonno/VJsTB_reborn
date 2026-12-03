@@ -28,7 +28,7 @@ def main():
     platform = {'os': 'any', 'arch': 'any'}
     descriptor = {'schemaVersion': 1, 'id': 'atpg', 'version': '0.0.0', 'kind': 'addon',
                   'host': {'addonApi': {'minInclusive': 1, 'maxExclusive': 2}, 'javaRelease': 21,
-                           'requiredCapabilities': ['packages.v1', 'project-context.v1', 'project-images.v1'], 'applicationLabels': [args.host_label],
+                           'requiredCapabilities': ['packages.v1', 'project-context.v1', 'project-images.v1', 'project-wiring-images.v1'], 'applicationLabels': [args.host_label],
                            'products': ['ave', 'custom']},
                   'platforms': [platform], 'entry': {'interface': 'ave-addon-v1',
                       'className': 'com.vjstb.ledscheme.atpgui.AtpgAddon', 'jar': 'atpg-ui.jar',

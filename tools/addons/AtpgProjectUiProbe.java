@@ -2,6 +2,8 @@ package com.vjstb.ledscheme.addon;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vjstb.ledscheme.model.CabinetType;
+import com.vjstb.ledscheme.model.ControllerInstance;
+import com.vjstb.ledscheme.model.SignalChain;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.store.WorkspaceStore;
 import java.awt.*;
@@ -30,7 +32,9 @@ public final class AtpgProjectUiProbe {
         Path bundle=Path.of(args[0]),run=Path.of(args[1]);Files.createDirectory(run);System.setProperty("ave.app",run.resolve("app").toString());System.setProperty("ave.data",run.resolve("data").toString());
         var app=new AppModel(new WorkspaceStore(run.resolve("workspace.json").toFile()));
         edt(()->{var type=new CabinetType();type.setName("Fixture");type.setResolutionWidth(128);type.setResolutionHeight(128);app.addCabinetType(type);app.selectProject(app.addProject("ATPG fixture"));app.selectScene(app.addScene("A"));
-            var screen=app.addScreen("Экран сцены",type.getId(),3,2,0,0);var canvas=app.addCanvas("Основной канвас",420,300);app.addScreenToCanvas(canvas,screen.getId(),80,70);return null;});
+            var screen=app.addScreen("Экран сцены",type.getId(),3,2,0,0);var canvas=app.addCanvas("Основной канвас",420,300);app.addScreenToCanvas(canvas,screen.getId(),80,70);
+            var controller=new ControllerInstance(null,"Controller");controller.setPortCount(16);screen.getControllers().add(controller);
+            var chain=new SignalChain(9,false,screen.getCabinets().stream().map(c->c.getId()).toList());chain.setBackupPortNumber(16);app.getCurrentScene().getSignalChains().add(chain);return null;});
         var mapper=new ObjectMapper();String original=edt(()->mapper.writeValueAsString(app.getCurrentScene()));int baseline=listeners(app);Path addons=run.resolve("addons");
         PackageInstaller.install(addons,List.of(new PackageInstaller.Input(bundle.resolve("atpg-0.0.0-any-any.zip"),bundle.resolve("atpg.asset.json"))));Path jar;
         try(var manager=AddonManager.load(addons,id->new ModelAddonHost(app,run.resolve("private")))){
@@ -56,7 +60,7 @@ public final class AtpgProjectUiProbe {
             JPanel panel=edt(()->(JPanel)type.getConstructor(Locale.class,AddonHost.class,saveType,cropType).newInstance(Locale.forLanguageTag("ru"),owner,save,crop));
             try{
                 require(workers()==0&&listeners(app)==baseline,"Construction read project");edt(()->{type.getMethod("activate").invoke(panel);return null;});settle(panel);
-                edt(()->{var source=(JComboBox<?>)find(panel,"projectSource");require(source.getItemCount()==4,"Catalog mismatch: "+source.getItemCount()+" / "+((JTextArea)find(panel,"projectStatus")).getText());source.setSelectedIndex(1);click(panel,"Preview");return null;});settle(panel);
+                edt(()->{var source=(JComboBox<?>)find(panel,"projectSource");require(source.getItemCount()==6,"Catalog mismatch: "+source.getItemCount()+" / "+((JTextArea)find(panel,"projectStatus")).getText());source.setSelectedIndex(1);click(panel,"Preview");return null;});settle(panel);
                 var preview=edt(()->(ProjectImages.Preview)type.getMethod("preview").invoke(panel));require(preview.cropped()&&preview.sourceWidth()==420&&preview.sourceHeight()==300,"Preview mismatch");
                 render(panel,run.resolve("ru-light-project.png"));
                 edt(()->{click(panel,"Export");return null;});require(saves.get()==0&&crops.get()==1&&!Files.exists(target.get()),"Declined crop wrote file");allow.set(true);
@@ -64,6 +68,10 @@ public final class AtpgProjectUiProbe {
                 byte[] originalFile=Files.readAllBytes(target.get());edt(()->{click(panel,"Export");return null;});settle(panel);require(Arrays.equals(originalFile,Files.readAllBytes(target.get())),"Existing file replaced");
                 edt(()->{UIManager.setLookAndFeel("com.formdev.flatlaf.FlatDarkLaf");SwingUtilities.updateComponentTreeUI(panel);((JComboBox<?>)find(panel,"projectSource")).setSelectedIndex(3);click(panel,"Preview");return null;});settle(panel);
                 render(panel,run.resolve("ru-dark-overlay.png"));target.set(run.resolve("overlay.png"));edt(()->{click(panel,"Export");return null;});settle(panel);require(ImageIO.read(target.get().toFile()).getColorModel().hasAlpha(),"Alpha lost");
+                edt(()->{((JComboBox<?>)find(panel,"projectSource")).setSelectedIndex(4);click(panel,"Preview");return null;});settle(panel);render(panel,run.resolve("ru-dark-screen-wiring.png"));
+                target.set(run.resolve("screen-wiring.png"));edt(()->{click(panel,"Export");return null;});settle(panel);var wiring=ImageIO.read(target.get().toFile());require(wiring.getWidth()==256&&wiring.getHeight()==384,"Wiring dimensions changed");
+                edt(()->{((JComboBox<?>)find(panel,"projectSource")).setSelectedIndex(5);click(panel,"Preview");return null;});settle(panel);target.set(run.resolve("canvas-wiring.png"));edt(()->{click(panel,"Export");return null;});settle(panel);
+                require(ImageIO.read(target.get().toFile()).getWidth()==420,"Canvas wiring dimensions changed");
                 require(original.equals(edt(()->mapper.writeValueAsString(app.getCurrentScene()))),"Source scene mutated");
                 edt(()->{app.selectScene(app.addScene("Empty"));return null;});edt(()->null);require(edt(()->type.getMethod("preview").invoke(panel))==null&&listeners(app)==baseline,"Stale scene retained");
                 edt(()->{click(panel,"Refresh");return null;});settle(panel);require(manager.disable("atpg"),"Disable failed");edt(()->null);require(listeners(app)==baseline,"Disabled owner listener leak");
@@ -71,7 +79,7 @@ public final class AtpgProjectUiProbe {
         }
         long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(3);while(workers()>0&&System.nanoTime()<end)Thread.sleep(5);require(workers()==0&&listeners(app)==baseline&&Window.getWindows().length==0,"Final resource leak");
         for(Path source:List.of(jar,jar.resolveSibling("atpg-patterns.jar"))){Path moved=source.resolveSibling(source.getFileName()+".closed");Files.move(source,moved);Files.move(moved,source);}
-        var report=Map.of("hostOnlyClasspath",true,"actualHostProjectImages",true,"cropDeclineAndAccept",true,"fullSizeAlphaAndNoOverwrite",true,"sourceSceneUnchanged",true,"sceneChangeClearsPreview",true,"disableClosesView",true,"jarRelease",true,"windowsAndWorkersAfterClose",0,"liveWindowAcceptance",false);
+        var report=new LinkedHashMap<String,Object>(Map.of("hostOnlyClasspath",true,"actualHostProjectImages",true,"cropDeclineAndAccept",true,"fullSizeAlphaAndNoOverwrite",true,"sourceSceneUnchanged",true,"sceneChangeClearsPreview",true,"disableClosesView",true,"jarRelease",true,"windowsAndWorkersAfterClose",0,"liveWindowAcceptance",false));report.put("wiringScreenAndCanvas",true);
         mapper.writerWithDefaultPrettyPrinter().writeValue(run.resolve("verification.json").toFile(),report);System.out.println(mapper.writeValueAsString(report));
     }
 }

@@ -43,7 +43,7 @@ final class ModelProjectReadView implements ProjectReadView {
             public ModelProjectImages.Capture capture(Context expected, long expectedRevision) {
                 check(expected, expectedRevision); var app = liveModel(); var scene = app.getCurrentScene();
                 if (app.getCurrentProject() == null || scene == null) throw new AddonException("project_required", "Choose a project and scene");
-                long entries = (long) scene.getScreens().size() + scene.getProjectionSurfaces().size() + 3L * scene.getCanvases().size();
+                long entries = 2L * scene.getScreens().size() + scene.getProjectionSurfaces().size() + 4L * scene.getCanvases().size();
                 if (entries > 4096) throw new AddonException("image_catalog_limit", "Too many project image sources");
                 return new ModelProjectImages.Capture(project, app.snapshotForScene(scene));
             }
@@ -145,6 +145,7 @@ final class ModelProjectReadView implements ProjectReadView {
         return subscription;
     }
     public CompletionStage<ProjectImages.Catalog> readImageCatalog(Context expected, long expectedRevision) { return images.catalog(expected, expectedRevision); }
+    public CompletionStage<ProjectImages.Catalog> readWiringImageCatalog(Context expected, long expectedRevision) { return images.wiringCatalog(expected, expectedRevision); }
     public CompletionStage<ProjectImages.Preview> renderImage(Context expected, long expectedRevision, ProjectImages.Key key, int maxWidth, int maxHeight) {
         return images.preview(expected, expectedRevision, key, maxWidth, maxHeight);
     }
