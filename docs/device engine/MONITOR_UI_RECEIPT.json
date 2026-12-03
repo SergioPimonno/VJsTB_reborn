@@ -5,7 +5,7 @@
   "files": [
     {
       "path": "research/MONITOR_UI_2026-12-03.md",
-      "sha256": "c0521c7d3c235e4c56317a9214279fd5ee5acf44a79e109da3424001258fc932"
+      "sha256": "131d45fbbee28e3ec3382dcbb995d1d5ecfeba6aaf8a36f527316367289d2211"
     }
   ],
   "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/monitor-ui-packages-20261203-04",
@@ -71,5 +71,11 @@
   "testedBundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/monitor-ui-packages-20261203-03",
   "finalDifference": "GUIDE menu path only; identical tested JAR/manifest/README/license",
   "hostChanged": false,
-  "hardwareAcceptance": false
+  "hardwareAcceptance": false,
+  "scope": "Telemetry overview only; full DE-15 scope remains",
+  "remainingSoftware": [
+    "project filters by screen/route/status",
+    "live overlay using existing topology",
+    "shared confirmed bindings with Device Manager and network view"
+  ]
 }
