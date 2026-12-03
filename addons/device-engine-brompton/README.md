@@ -1,7 +1,8 @@
 # Brompton Tessera: контракт чтения
 
 Исследовательская библиотека DE-08. Отдельный модуль вне Maven reactor и базового установщика.
-Не регистрирует provider, UI, HTTP/MCP-операции, службы или потоки. Не открывает соединений.
+Не регистрирует provider, UI, HTTP/MCP-операции или службы. Неиспользуемый модуль не создаёт ресурсов.
+Явно созданный `TesseraHttpClient` владеет HTTP client/executor, запрос отправляется только вызовом read; обязателен close.
 Локальная версия 0.0.0 не является релизом AVE_ToolBox.
 
 Источник: [официальный Tessera IP Control API 3.5.2 r2](https://dl.bromptontech.com/tessera/docs/TesseraIPControlAPI3_5_2_r2.pdf),
@@ -32,6 +33,7 @@ branch listing/help, нормализованные/percent-encoded пути и 
 Предел — 16 KiB, строгий UTF-8/JSON, depth 4, number length 64, ровно один ключ,
 без повторов, trailing tokens и приведения строк к числам/boolean. Числа проверяются как BigDecimal;
 строки ограничены 128 Unicode code points, управляющие символы и непарные surrogates отклоняются.
+Абсолютный scale BigDecimal не выше 1024, чтобы очень малая экспонента не обходила предел скаляра Engine.
 Это наши ограничения обработки, не обещания производителя.
 
 `OBSERVED` сохраняет `false` и `0`; пропуск, null, неправильный тип, неизвестный enum остаются `UNKNOWN`.
@@ -53,11 +55,21 @@ Runtime требует JDK 21 и совместимый host Jackson; JUnit test
 SHA-256 `9bc5a2b533991f5040bc579de016b045d1f245626db04b59814e378a98c004db`.
 `target/tessera-contract.jar` — research library, не устанавливаемый пакет. Не копировать в пользовательский addons.
 
-57 проверок: семантический read allowlist, профиль моделей/firmware, точные числовые границы,
+66 проверок: семантический read allowlist, профиль моделей/firmware, точные числовые границы,
 false/zero/null, ошибки протокола, UTF-8/Unicode, ресурсные пределы и неоднозначный JSON.
+В том числе 8 проверок реального HTTP client на loopback: query/body boundary, redirect, размер chunked body,
+полный timeout тела, close/cancellation, запрет content encoding, неразрешённого endpoint и глобального proxy.
 Все файлы `src/test/resources/synthetic/` и inline-примеры составлены вручную, это не захват ответов прибора.
 `tools/addons/TesseraContractProbe.java` проверяет уже собранный JAR с host classpath.
 
-Дальше: ограниченный HTTP transport и Engine bridge с identity gate, затем отдельная аппаратная квалификация.
+`TesseraHttpClient` принимает явный разрешённый IPv4 endpoint, использует прямой HTTP/1.1 без redirects,
+auth/cookies/global proxy. Полный timeout запроса 1..1000 ms, включая body. Тело ограничено во время чтения,
+нет распаковки Content-Encoding и собственных retry. Внутренние reconnect JDK ограничиваются deadline запроса.
+Close отменяет запрос и ждёт завершение HTTP/executor с пределом; ошибка завершения не скрывается.
+HTTP endpoint/auth UI, discovery и производственная частота polling не определены этим классом.
+Правила lifecycle сверены с [Java 21 HttpClient](https://docs.oracle.com/en/java/javase/21/docs/api/java.net.http/java/net/http/HttpClient.html).
+
+Engine bridge находится в отдельном `addons/device-engine-tessera-adapter`; identity проверяется до датчиков.
+Дальше нужны qualification/profile setup, поля динамических входов и отдельная аппаратная квалификация.
 Частота опроса не объявляется безопасной по одному API-документу. HELIOS не включён:
 доступного официального wire-контракта нет; форму запроса API-документов не отправляли.

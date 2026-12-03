@@ -1,0 +1,58 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-08-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/TESSERA_BRIDGE_2026-12-03.md",
+      "sha256": "1f12195666a6aff336f28024eec0e4691851bc303b10f672b3202f660bd80fa3"
+    }
+  ],
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/tessera-bridge-20261203-01",
+  "inventory": [
+    {
+      "name": "CONTRACT.md",
+      "bytes": 8134,
+      "sha256": "b264e3b47416d7fdcea0aad42e5b7f261101772cfcb456137731ae1baf7deac3"
+    },
+    {
+      "name": "device-engine.jar",
+      "bytes": 64712,
+      "sha256": "32b22228d9d1ab36e6676fd310b3bd2ca9564cdd3f011ed0850542381f7e6605"
+    },
+    {
+      "name": "README.md",
+      "bytes": 4703,
+      "sha256": "d04756c9e4f2ab42e67eb2bed6372251c7610adb9e26a34260d2dfa022586106"
+    },
+    {
+      "name": "tessera-adapter.jar",
+      "bytes": 14806,
+      "sha256": "d1e20ccb58a120ae70a2abe47c368d71afe392e1cffffc5e39bb6c57b02d02df"
+    },
+    {
+      "name": "tessera-contract.jar",
+      "bytes": 24904,
+      "sha256": "48909843122742eee6036837491f7048ee90374e31fe95775821821aefd25c1f"
+    }
+  ],
+  "payloadBytes": 117259,
+  "installable": false,
+  "tests": {
+    "contractAndHttp": 66,
+    "bridge": 12
+  },
+  "failures": 0,
+  "probe": {
+    "packagedBridgePassed": true,
+    "loopbackRequests": 9,
+    "identityLatch": true,
+    "managerProjection": true,
+    "cacheReadsWithoutRequests": 50,
+    "remainingClientEngineThreads": 0,
+    "hardwareRequests": 0
+  },
+  "hardwareRequests": 0,
+  "registeredProvider": false,
+  "hostSha256": "9bc5a2b533991f5040bc579de016b045d1f245626db04b59814e378a98c004db"
+}

@@ -59,7 +59,10 @@ class TesseraDecoderTest {
         unknown(read(Field.CPU_C, "{\"cpu\":200.000000000000000001}"), "out_of_range");
         unknown(read(Field.CPU_C, "{\"cpu\":-0.01}"), "out_of_range");
         unknown(read(Field.CASE_ONE_RPM, "{\"speed\":5000.001}"), "out_of_range");
-        unknown(read(Field.CASE_ONE_RPM, "{\"speed\":1e1000000}"), "out_of_range");
+        unknown(read(Field.CASE_ONE_RPM, "{\"speed\":1e1000000}"), "number_precision");
+    }
+    @Test void tinyNumbersCannotBypassTheDownstreamEngineScalarLimit() {
+        unknown(read(Field.CPU_C, "{\"cpu\":1e-1000000}"), "number_precision");
     }
     @ParameterizedTest @ValueSource(strings = {"\"false\"", "0", "1", "[]", "{}"})
     void rejectsCoercionIntoBoolean(String value) { unknown(read(Field.CASE_ONE_ACTIVE, "{\"status\":" + value + "}"), "invalid_type"); }

@@ -75,6 +75,7 @@ public final class TesseraDecoder {
             case RPM, TEMPERATURE -> {
                 if (!node.isNumber()) return unknown(field, httpStatus, "invalid_type");
                 var number = node.decimalValue();
+                if (Math.abs((long) number.scale()) > 1024) return unknown(field, httpStatus, "number_precision");
                 int max = field.type() == Type.RPM ? 5000 : 200;
                 if (number.signum() < 0 || number.compareTo(BigDecimal.valueOf(max)) > 0)
                     return unknown(field, httpStatus, "out_of_range");
