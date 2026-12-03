@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-11-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/SIGNAL_PROFILE_2026-12-03.md",
+      "sha256": "913f3fc801900e3a866302c1eb99c58491819d1566bbb687663b8f5dca2af048"
+    }
+  ],
+  "schema": "ave.device-capability-profile",
+  "schemaVersion": 1,
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/signal-inspector-20261203-01",
+  "inventory": [
+    {
+      "sha256": "8482551aa683315305d3a49ab7ad24b12f3735b578dd235b1b33b6ee634379e6",
+      "name": "README.md",
+      "bytes": 5868
+    },
+    {
+      "sha256": "4edb1b278808c0fdfe10c87d1a353ce5dfb66880bae5c0f380a836257b1bc39f",
+      "name": "signal-inspector.jar",
+      "bytes": 39842
+    },
+    {
+      "sha256": "f4e52863286e56685e92917681635791bbbf99e3e369b7b8979099ff0ec804c9",
+      "name": "synthetic-capability-profile.json",
+      "bytes": 2712
+    }
+  ],
+  "payloadBytes": 48422,
+  "installable": false,
+  "tests": 45,
+  "profileTests": 16,
+  "failures": 0,
+  "probe": {
+    "packagedProfilePassed": true,
+    "fileRoundTrip": true,
+    "knownLimitPreserved": true,
+    "firmwareMismatchUnknown": true,
+    "networkRequests": 0
+  },
+  "hardwareRequests": 0,
+  "registeredProvider": false,
+  "unchangedHostSha256": "9bc5a2b533991f5040bc579de016b045d1f245626db04b59814e378a98c004db"
+}

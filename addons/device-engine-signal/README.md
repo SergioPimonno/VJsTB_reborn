@@ -54,3 +54,37 @@ Tests/probe use synthetic profiles, not MCTRL4K/E2/Q8 certification. Real model
 profiles, mode-specific transport packing, scheme extraction, calculator UI and
 installable package wiring remain separate work. There are no hardware presets
 in this artifact. Local coordinate 0.0.0 is not a public release.
+
+## Portable profile format (03.12.2026)
+
+`CapabilityProfileJson` imports/exports one data-only JSON profile with
+`schema: "ave.device-capability-profile"`, integer `version: 1`, exact `scope`,
+boolean `formatsExhaustive`, `formatEvidence`, and a `formats` array. Each entry
+has `color` (ColorFormat enum name), integral `bitsPerComponent`, `scan`, `limits`.
+Limits contain `ranges` keyed by Metric enum names, explicit nullable
+`timingPolicy` and `payloadBudget`. A range has minimum/maximum/evidence; policy
+has policy/modes/evidence; payload has bitsPerSecond/model/evidence. Evidence has
+reference/revision/provenance. A mode has width/height/hTotal/vTotal/pixelClockHz.
+
+Absent range keys and null policy/budget retain insufficient data. Coupled formats,
+scope, exact mode values and evidence survive round trips; export order is stable.
+Unknown keys/schema versions/enums, duplicate keys/formats/modes, invalid scope,
+boolean/numeric coercion and lossy numeric conversions are rejected. Imported
+OFFICIAL/BENCH provenance is a claim in a file, not newly verified evidence.
+References are text: no download, URL opening, script, class loading or callbacks.
+
+Limits: 512 KiB per JSON file, 128 formats, 512 modes per format, 2048 total modes,
+depth12, strings2048, numeric length/precision64 and |scale|<=1024. Numeric values
+must round trip through the existing double model without changing their decimal
+value; overflow/underflow and excess precision cannot quietly change a constraint.
+Export validates the resulting profile, including exact equality with the input.
+Callers reading files must bound their input to MAX_BYTES+1 before decode.
+
+45 tests (29 existing checker +16 profile tests) and packaged SignalProfileProbe:
+write/read a real synthetic profile file, retain all three checker outcomes,
+known width rejection and exact firmware mismatch. No host code or network changed.
+The probe-generated JSON in `testbuild/device-engine/signal-inspector-20261203-01`
+is a fixture, not a hardware preset. Measurements and report are in
+SIGNAL_PROFILE_RECEIPT.json and canonical research/SIGNAL_PROFILE_2026-12-03.md.
+Next: optional UI/package using these profiles; manufacturer profiles still need
+version-specific evidence, and hardware qualification remains separate.
