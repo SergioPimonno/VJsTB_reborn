@@ -86,5 +86,39 @@ known width rejection and exact firmware mismatch. No host code or network chang
 The probe-generated JSON in `testbuild/device-engine/signal-inspector-20261203-01`
 is a fixture, not a hardware preset. Measurements and report are in
 SIGNAL_PROFILE_RECEIPT.json and canonical research/SIGNAL_PROFILE_2026-12-03.md.
-Next: optional UI/package using these profiles; manufacturer profiles still need
-version-specific evidence, and hardware qualification remains separate.
+The optional UI/package now lives in `../device-engine-signal-ui` (manual profile
+analysis). Manufacturer profiles still need version-specific evidence and
+hardware qualification remains separate.
+
+## Explicit route over a drawing
+
+`SignalRoute` consumes the host's immutable `ProjectReadView.SignalTopology`
+(`project-signal-topology.v1` capability; old hosts do not supply this type/API).
+The existing profile checker/codec and manual UI retain their earlier APIs.
+Consumers must gate route access by host capability and invalidate results on
+context/revision changes; the pure checker has no host listener or I/O of its own.
+
+Select a `Plan` of 1..256 ordered `Hop`s: edge ID, explicit traversal orientation,
+and start/end socket ordinals. `resolve` requires the exact context+revision,
+one signal sheet, unique selected node/edge IDs, connected endpoints, no repeated
+edge/cycle and matching node/edge sheet bindings. It does not repair legacy
+null sheets or infer paths from labels. Structure errors are `RouteException`
+codes, not device rejections.
+
+The resolved route has two endpoints per cable and a separate processor link
+between adjacent cables. CardPort IDs are groups, not physical port numbers.
+Missing/duplicate groups, missing cards, null/out-of-range ordinals and cabinet
+anchors remain unknown. Unknown or bundled wire counts do not become a single
+qualified signal connection. No group expansion or connector-based role inference.
+
+For `check`, supply one `Selection` per exact resolved endpoint: analytical
+scope/profile association and its evidence, plus an explicit `Transfer` toward
+the next endpoint. Unknown transfer remains unknown. Cable and processor links
+never acquire passthrough automatically. An explicit processor output can change
+downstream timing, but cannot erase an earlier failure or unknown. Each device
+output is checked before its outgoing cable. Association evidence is a supplied
+claim, not new physical identity verification. No mapping is saved to AppModel.
+
+This is the route model for the next UI slice; the current optional window still
+analyzes one profile. Detailed evidence: canonical research/SIGNAL_ROUTE_2026-12-03.md
+and tracked SIGNAL_ROUTE_RECEIPT.json.
