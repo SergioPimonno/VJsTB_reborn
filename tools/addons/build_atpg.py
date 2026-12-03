@@ -33,7 +33,7 @@ def main():
                   'platforms': [platform], 'entry': {'interface': 'ave-addon-v1',
                       'className': 'com.vjstb.ledscheme.atpgui.AtpgAddon', 'jar': 'atpg-ui.jar',
                       'classpath': ['atpg-patterns.jar'], 'uiEntry': True},
-                  'dependencies': [], 'conflicts': [], 'permissions': []}
+                  'dependencies': [], 'conflicts': [], 'permissions': ['host.project.read', 'native.runtime']}
     files = {'package.json': encoded(descriptor), 'atpg-ui.jar': ui.read_bytes(), 'atpg-patterns.jar': core.read_bytes(),
              'README.md': (ROOT / 'addons/device-engine-atpg-ui/README.md').read_bytes(),
              'PATTERNS.md': (ROOT / 'addons/device-engine-atpg/README.md').read_bytes(),

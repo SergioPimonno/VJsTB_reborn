@@ -1,0 +1,148 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-13-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/ATPG_VIDEO_EXPORT_2026-12-03.md",
+      "sha256": "9b3b8ba1cfb91e4045b9f3d05fd7e1414ba37d7192b01207db95ce03b42130ef"
+    }
+  ],
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/atpg-ui-packages-20261203-08",
+  "measurements": {
+    "host": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\led-scheme-test.jar",
+    "hostSha256": "843a8c28b0631ae31a16269fda6c623318a76b77e39eb08e4db617008c188e05",
+    "hostBytes": 47142480,
+    "applicationLabel": "3.0",
+    "localDevelopmentOnly": true,
+    "archive": {
+      "file": "atpg-0.0.0-any-any.zip",
+      "sha256": "4e2667c9ecd60927a739b0451eb5eee9d26a7c143f9e092cb73e40e75a4327f4",
+      "downloadBytes": 80291,
+      "unpackedBytes": 92820,
+      "urls": []
+    },
+    "inventory": [
+      {
+        "path": "package.json",
+        "bytes": 830,
+        "sha256": "4cc8e31c107dcf74dd9eaa85421067508a006e7091d9eabe40d94d2f804645a3"
+      },
+      {
+        "path": "atpg-ui.jar",
+        "bytes": 52556,
+        "sha256": "7b311686e1b8574fafa508f62e03d009aee34b7159331034aad5919ca4870247"
+      },
+      {
+        "path": "atpg-patterns.jar",
+        "bytes": 27063,
+        "sha256": "4ec4464c4cbe40ed1c17d5190051273c8f90c22767d88e827fd63447f2f83e38"
+      },
+      {
+        "path": "README.md",
+        "bytes": 5061,
+        "sha256": "f2a5dc0998c0ca0efa79a034a8c73f7ab43a9ae1afb179e708578d9c06670bc6"
+      },
+      {
+        "path": "PATTERNS.md",
+        "bytes": 6765,
+        "sha256": "821c190aed7dcfca8b3a437e661834e6a4a22fdfc335b52ce550722f84378761"
+      },
+      {
+        "path": "LICENSE.txt",
+        "bytes": 545,
+        "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+      }
+    ]
+  },
+  "tests": {
+    "core": 58,
+    "ui": 30,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "probe": {
+    "installedFfmpegLocator": true,
+    "actualExporter": true,
+    "files": 2,
+    "existingFilesPreserved": true,
+    "temporaryFilesAfterClose": 0,
+    "workersAfterClose": 0,
+    "childProcessesAfterClose": 0,
+    "deviceRequests": 0,
+    "physicalOutput": false
+  },
+  "decoded": {
+    "actualExporterFiles": [
+      {
+        "file": "moving with spaces.avi",
+        "bytes": 6548,
+        "metadata": {
+          "codec_name": "ffv1",
+          "width": 127,
+          "height": 63,
+          "pix_fmt": "bgr0",
+          "r_frame_rate": "60000/1001",
+          "avg_frame_rate": "60000/1001",
+          "time_base": "1001/60000",
+          "nb_read_frames": "5"
+        },
+        "exactDecodedRgb": true,
+        "rawSha256": "1f6a75e8e344ff672a0e5f59dc6aecdb0ae6a53bc7f435b789f04427dfc8310c"
+      },
+      {
+        "file": "bars with spaces.avi",
+        "bytes": 7992,
+        "metadata": {
+          "codec_name": "ffv1",
+          "width": 127,
+          "height": 63,
+          "pix_fmt": "bgr0",
+          "r_frame_rate": "60000/1001",
+          "avg_frame_rate": "60000/1001",
+          "time_base": "1001/60000",
+          "nb_read_frames": "5"
+        },
+        "exactDecodedRgb": true,
+        "rawSha256": "74ab6f394a3450fd0bb229ce1d897a2915824ce5cd4592ff2632aee693adc925"
+      }
+    ],
+    "rendererPlaybackTested": false
+  },
+  "runtime": [
+    {
+      "name": "ffmpeg",
+      "path": "C:\\Users\\serj-\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\\ffmpeg-8.0-full_build\\bin\\ffmpeg.exe",
+      "bytes": 194235904,
+      "sha256": "81b5832f6c548d64feba0ec7d643397e2351d9f3460a65c6c296956045eebaea"
+    },
+    {
+      "name": "ffprobe",
+      "path": "C:\\Users\\serj-\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\\ffmpeg-8.0-full_build\\bin\\ffprobe.exe",
+      "bytes": 194038784,
+      "sha256": "421dbc81a3d758dfe114534ff48ef47a61ef91896eb4b9e819609a8752ab8272"
+    }
+  ],
+  "packageProbe": {
+    "hostOnlyClasspath": true,
+    "absentClassesUiWorkers": true,
+    "idleWindowsWorkers": 0,
+    "previewAndExactExport": true,
+    "existingFilePreserved": true,
+    "fullUnsignedCounterUndo": true,
+    "disableRollbackJarRelease": true,
+    "windowsCreated": 0,
+    "workersAfterClose": 0,
+    "liveWindowAcceptance": false,
+    "renders": [
+      "ru-light-gamma.png",
+      "ru-dark-frame.png",
+      "en-dark-idle.png"
+    ]
+  },
+  "hostChanged": false,
+  "baseInstallerRebuilt": false,
+  "publicInstallChanged": false,
+  "previousWorkingBundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/atpg-ui-packages-20261203-07"
+}

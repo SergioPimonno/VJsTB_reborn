@@ -81,8 +81,21 @@ callback. Only completed frames are reported. Working raster memory is one row.
 
 Optional UI/package, project masks and wiring already exist in
 `../device-engine-atpg-ui/` through host MaskImage/PixelGridRenderer/SchemeRenderer.
-Remaining work: connect sequences to video export/playback and physical output;
-NDI remains a separate optional backend. The independent FFV1/AVI fixture round
-trip preserves RGB and60000/1001 timing; it is not a packaged video exporter or
-an acceptance result for Resolume/SMODE. Matroska's tested default timebase changed
-the rate, so requested input FPS alone is insufficient verification of a video.
+`AtpgVideoExporter.exportInstalled` uses the existing host FfmpegTool locator only
+after an explicit request; it never downloads FFmpeg. The external runtime remains
+optional, outside the package. Export streams RGB24 to one owned FFmpeg process,
+encodes FFV1/bgr0 AVI with one encoder thread and preserves rational frame rate.
+The caller supplies the finite sequence, raw-byte budget, cancellation and progress.
+Only a completed nonempty temporary AVI is published, without replacing a target.
+Stderr is drained into an8KiB tail; stdout is discarded. A short-lived watcher
+destroys only this child on cancellation/interruption, including a blocked input
+pipe. Finally removes temporary files and closes streams/watchers. No background
+locator, process, SDK or polling runs during idle use of the pattern library.
+
+Actual exporter round trips retain RGB, odd127×63 dimensions, frame count and
+60000/1001 timing on installed FFmpeg8.0. Other player/runtime versions require
+acceptance. FFV1/AVI currently serves as the exact lossless export backend; it
+does not establish Resolume/SMODE playback compatibility. Matroska's tested default
+timebase changed the rate, so requested input FPS alone is insufficient verification.
+Remaining work: video controls in the optional UI, playback and physical output;
+NDI remains a separate optional backend.
