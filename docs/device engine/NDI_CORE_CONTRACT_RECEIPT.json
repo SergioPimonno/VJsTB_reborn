@@ -1,0 +1,63 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-14-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/NDI_CORE_CONTRACT_2026-12-03.md",
+      "sha256": "0611e85296eee61b68385866e9895a8cb3dc3ed414750c7ffcc8b5499bbfce32"
+    }
+  ],
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/ndi-contract-20261203-02",
+  "measurements": {
+    "module": "ndi-core",
+    "version": "0.0.0",
+    "installable": false,
+    "nativeIncluded": false,
+    "inventory": [
+      {
+        "path": "LOCAL_USE.txt",
+        "bytes": 545,
+        "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+      },
+      {
+        "path": "ndi-core.jar",
+        "bytes": 21133,
+        "sha256": "b5f1d83118df17204bb4dc5fddbecbe5e890fad9ab39a83b258423ffc3bbf173"
+      },
+      {
+        "path": "README.md",
+        "bytes": 4013,
+        "sha256": "bfde2166cca507f755cb58bab4098ac957affc8d246e2e97b0b8323e9cc09394"
+      }
+    ],
+    "totalBytes": 25691,
+    "host": {
+      "bytes": 47142480,
+      "sha256": "843a8c28b0631ae31a16269fda6c623318a76b77e39eb08e4db617008c188e05",
+      "changed": false
+    },
+    "baseInstallerRebuilt": false
+  },
+  "tests": {
+    "total": 20,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "probe": {
+    "mode": "simulation",
+    "realAtpgPixels": true,
+    "independentPixels": true,
+    "senderInstances": 1,
+    "framesSent": 2,
+    "framesReleased": 5,
+    "applicationSkipped": 3,
+    "receiverPerformance": null,
+    "nativeRuntimeLoaded": false,
+    "networkStarted": false,
+    "helperProcesses": 0
+  },
+  "nativeImplemented": false,
+  "hostChanged": false
+}
