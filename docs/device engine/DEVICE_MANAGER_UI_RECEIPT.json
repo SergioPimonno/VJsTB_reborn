@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-06-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "sha256": "fa39f21c46181628d1735bcd0c8161fe308d8352c03e32f1b74bfd221f8fb1f6",
+      "path": "research/DEVICE_MANAGER_UI_2026-12-03.md"
+    }
+  ],
+  "packageDirectory": "C:/Development/VJsTB_reborn/testbuild/device-engine/manager-packages-20261203-05",
+  "measurements": {
+    "host": "C:\\workspace\\outputs\\device-engine-execution-20261203\\read-services-host.jar",
+    "hostSha256": "fbe8bf8eaf06f0d010ae7a84cd8c0e40a13a057f9ba1d3d6d5cb73e0b060df84",
+    "hostBytes": 47089953,
+    "applicationLabel": "3.0",
+    "localDevelopmentOnly": true,
+    "archive": {
+      "file": "device-manager-0.0.0-any-any.zip",
+      "sha256": "e76e876d6c3599768e3dcec70cebc4938933d0f4db2f7c5e4bb1056b7044250f",
+      "downloadBytes": 50073,
+      "unpackedBytes": 57767,
+      "urls": []
+    },
+    "inventory": [
+      {
+        "path": "package.json",
+        "bytes": 941,
+        "sha256": "c6cc3e604b7fac687adeca3af9b0cbadd038929509e24a8a3b2a2866e860253a"
+      },
+      {
+        "path": "device-manager.jar",
+        "bytes": 49357,
+        "sha256": "6a04918a9a3cb20e19eb44e99ee0792166b2d1a7e3fc10514dbe7ba1ceb749d0"
+      },
+      {
+        "path": "README.md",
+        "bytes": 4913,
+        "sha256": "79b08c1626cec67840880c8b8956cd4d796e4c337d9ad833cfac148011677720"
+      },
+      {
+        "path": "GUIDE.md",
+        "bytes": 2011,
+        "sha256": "01124d13c0f857359d3aacdd93452f6158d38dcfa3356112871869133becfc0c"
+      },
+      {
+        "path": "LICENSE.txt",
+        "bytes": 545,
+        "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+      }
+    ]
+  },
+  "tests": 23,
+  "verification": "C:/workspace/outputs/device-engine-execution-20261203/manager-ui-packaged-05/verification.json",
+  "hiddenWindowCycles": 13,
+  "shownWindows": 0,
+  "hostUnchanged": true,
+  "hardwareRequests": false
+}

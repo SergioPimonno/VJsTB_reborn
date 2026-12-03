@@ -22,10 +22,26 @@ deviceId; новый локальный ID создаётся только по 
 повторять сохранение с новой revision автоматически. Повреждённые или более новые
 форматы не заменяются пустыми данными.
 
-Этот исходный модуль пока содержит логику привязок; AveAddon/UI и установочный
-manifest добавляются при интеграции окна. JAR не включён в host или Engine.
+DeviceManagerAddon добавляет одно окно через существующий AddonManager.
+До открытия окна не создаются listeners/workers/UI. ManagerSession получает
+асинхронный project snapshot и Engine telemetry v1, а локальные файлы читает/пишет
+на одном ограниченном worker. Закрытие отзывает handles/подписки и pending futures.
+Таймер существует только в окне и перечитывает общий кэш; сборщик Engine не запускается.
+JAR не включён в host или Engine. Установочный пакет зависит от device-engine и
+capabilities project-context.v1/project-devices.v1/addon-read-services.v1.
+
+Порты проекта и показатели устройства отображаются раздельно: их нумерация не
+сопоставляется без подтверждённого mapping. Ready/active — отдельные значения;
+null/unknown/unsupported не превращаются в false/0. Локальная отмена привязки
+по Ctrl+Z не вызывает undo проекта и не перезаписывает правки другого окна.
 Операции открытия соединений отсутствуют. IP и учётные данные не копируются
 в привязки; соединения, доступные адаптеры и контролируемый lifecycle — отдельно.
+Сетевой NetworkCanvasPanel остаётся в host: он зависит от AppModel и редактирования
+проекта. Переиспользование его отображения требует отдельного узкого UI-контракта,
+а не передачи AppModel между пакетами. Существующий ping этим модулем не изменяется.
+
+Руководство по окну: [GUIDE.md](GUIDE.md). Сборка ZIP после Maven verify:
+`python tools/addons/build_device_manager.py --output testbuild/device-engine/manager-packages-NEW`.
 
 Проверка: `mvn -Dave.host.jar=<путь к host JAR> verify` в этом каталоге.
 `tools/addons/DeviceBindingsProbe.java` проверяет логику с настоящим AppModel
