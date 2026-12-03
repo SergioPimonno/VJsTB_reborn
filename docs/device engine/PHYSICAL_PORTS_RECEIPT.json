@@ -1,0 +1,97 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-06-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/PHYSICAL_PORTS_2026-12-03.md",
+      "sha256": "27de0b50fd5b9e379e9b751c4331f1b4c1a4dee8761da738d40e10a2da52c748"
+    }
+  ],
+  "engine": {
+    "localDevelopmentOnly": true,
+    "host": "C:\\workspace\\outputs\\device-engine-execution-20261203\\monitoring-host.jar",
+    "hostSha256": "9bc5a2b533991f5040bc579de016b045d1f245626db04b59814e378a98c004db",
+    "hostBytes": 47101667,
+    "applicationLabel": "3.0",
+    "packages": [
+      {
+        "id": "device-engine",
+        "archive": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\packages-20261203-03\\device-engine-0.0.0-any-any.zip",
+        "jarBytes": 64712,
+        "file": "device-engine-0.0.0-any-any.zip",
+        "sha256": "0b769f4f57f1be932c4ae80dc32571a018db8a8b9a4c12b0d6fb815a3525c124",
+        "downloadBytes": 64892,
+        "unpackedBytes": 76788,
+        "urls": []
+      },
+      {
+        "id": "fixture-adapter",
+        "archive": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\packages-20261203-03\\fixture-adapter-0.0.0-any-any.zip",
+        "jarBytes": 5445,
+        "file": "fixture-adapter-0.0.0-any-any.zip",
+        "sha256": "48ff201e9c6f4bfe28260f5d838fc6c722f92b4caf8443bd3d143e4a23134e01",
+        "downloadBytes": 9220,
+        "unpackedBytes": 17631,
+        "urls": []
+      }
+    ],
+    "firstInstallPackageBytes": 74112,
+    "firstInstallPayloadBytes": 94419
+  },
+  "manager": {
+    "host": "C:\\workspace\\outputs\\device-engine-execution-20261203\\monitoring-host.jar",
+    "hostSha256": "9bc5a2b533991f5040bc579de016b045d1f245626db04b59814e378a98c004db",
+    "hostBytes": 47101667,
+    "applicationLabel": "3.0",
+    "localDevelopmentOnly": true,
+    "archive": {
+      "file": "device-manager-0.0.0-any-any.zip",
+      "sha256": "b38c9211b90b2037eb93a28bf562b9f889f99b7e4d14e64aa274d2f61ff56db6",
+      "downloadBytes": 74903,
+      "unpackedBytes": 86583,
+      "urls": []
+    },
+    "inventory": [
+      {
+        "path": "package.json",
+        "bytes": 1011,
+        "sha256": "6422fbfa8678b264c0a9b58176e652de216cb4beee90be59b9afe79190e2ad70"
+      },
+      {
+        "path": "device-manager.jar",
+        "bytes": 73742,
+        "sha256": "6cef26ca82a77c8ea47964457c72a31dae1c7a9f81aa73074496bbf576a1b984"
+      },
+      {
+        "path": "README.md",
+        "bytes": 7115,
+        "sha256": "414882f75f0c7782c4d2691d7d4c45054f8808128f9d2b8718021638ba98cc6c"
+      },
+      {
+        "path": "GUIDE.md",
+        "bytes": 4170,
+        "sha256": "3a541e8b87837932e4731fd02a13d7f0a3f4581a156ebcb850ef52af374d64ed"
+      },
+      {
+        "path": "LICENSE.txt",
+        "bytes": 545,
+        "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+      }
+    ]
+  },
+  "tests": {
+    "engine": 37,
+    "manager": 36,
+    "failures": 0
+  },
+  "verification": "C:\\workspace\\outputs\\device-engine-execution-20261203/ports-packaged/verification.json",
+  "binaryCompatibility": "C:\\workspace\\outputs\\device-engine-execution-20261203/ports-binary-compatibility/verification.json",
+  "rollback": {
+    "engine": "testbuild/device-engine/packages-20261203-02",
+    "manager": "testbuild/device-engine/manager-packages-20261203-08",
+    "data": "Restore matching .v1-<revision>-<SHA>.bak for old Manager; V2 is intentionally rejected by it"
+  },
+  "shownWindows": 0,
+  "hardwareRequests": 0
+}

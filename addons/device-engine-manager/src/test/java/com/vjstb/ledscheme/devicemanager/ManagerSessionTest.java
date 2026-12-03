@@ -14,14 +14,16 @@ import static org.junit.jupiter.api.Assertions.*;
 class ManagerSessionTest {
     @TempDir Path temporary;
     static final ProjectReadView.DeviceReference SOURCE = new ProjectReadView.DeviceReference("schemaNode", "n", null, null, null, null,
-            "Controller", "CONTROLLER", List.of(), List.of());
+            "Controller", "CONTROLLER", List.of(new ProjectReadView.PortGroup("led", null, "LED", "RJ45", "OUT", "LED_DATA", 16)), List.of());
     static ProjectReadView.Snapshot project(long generation) {
         return new ProjectReadView.Snapshot(new ProjectReadView.Context("session", generation), generation,
                 new AddonHost.ProjectContext("p", "Project", "s", "Scene"), List.of(), List.of(SOURCE));
     }
     static Map<String,Object> cache(String epoch) {
         return Map.of("engineEpoch", epoch, "devices", List.of(Map.of("deviceId", "sim:1", "adapter", Map.of("id", "fixture-adapter", "sourceKind", "simulation"),
-                "connection", "connected", "fields", Map.of())));
+                "connection", "connected", "fields", Map.of(), "ports", List.of(
+                        Map.of("id", "led-1", "label", "LED 1", "role", "LED_DATA", "metrics", Map.of()),
+                        Map.of("id", "control", "label", "Control", "role", "CONTROL", "metrics", Map.of())))));
     }
     class Host implements AddonHost {
         volatile ProjectReadView.Snapshot current = project(1);
@@ -168,5 +170,26 @@ class ManagerSessionTest {
         var host = new Host(); var session = new ManagerSession(host, () -> {});
         var state = get(session.refresh()); get(session.startMonitoring(state, state.monitoring().targets().getFirst()));
         SwingUtilities.invokeAndWait(session::close); await(() -> host.released.get() == 1); assertEquals(1, host.retained.get());
+    }
+    @Test void portMappingAndUndoShareDeviceBindingRevisionAndPersistExplicitIds() throws Exception {
+        var host = new Host();
+        try (var session = new ManagerSession(host, () -> {})) {
+            var state = get(session.refresh()); var device = ManagerData.devices(state.telemetry()).getFirst();
+            get(session.bind(state, DeviceBindings.Reference.of(SOURCE), device)); state = get(session.refresh());
+            get(session.bindPort(state, DeviceBindings.Reference.of(SOURCE), "led", 9, device.ports().getFirst())); state = get(session.refresh());
+            var link = state.bindings().bindings().getFirst().ports().getFirst(); assertEquals(9, link.index()); assertEquals("led-1", link.physicalPortId());
+            get(session.unbindPort(state, DeviceBindings.Reference.of(SOURCE), "led-1")); assertTrue(get(session.refresh()).bindings().bindings().getFirst().ports().isEmpty());
+            get(session.undo()); assertEquals(link, get(session.refresh()).bindings().bindings().getFirst().ports().getFirst());
+        }
+    }
+    @Test void portMappingRejectsControlToLedAndStaleEngine() throws Exception {
+        var host = new Host();
+        try (var session = new ManagerSession(host, () -> {})) {
+            var state = get(session.refresh()); var device = ManagerData.devices(state.telemetry()).getFirst();
+            get(session.bind(state, DeviceBindings.Reference.of(SOURCE), device)); state = get(session.refresh());
+            fails("port_role_mismatch", session.bindPort(state, DeviceBindings.Reference.of(SOURCE), "led", 1, device.ports().get(1)));
+            host.cached = cache("new-engine"); fails("engine_changed", session.bindPort(state, DeviceBindings.Reference.of(SOURCE), "led", 1, device.ports().getFirst()));
+            assertTrue(get(session.refresh()).bindings().bindings().getFirst().ports().isEmpty());
+        }
     }
 }

@@ -14,7 +14,7 @@ class BindingStoreTest {
     @TempDir Path temporary;
     private static ProjectReadView.DeviceReference ref(String kind, String id) {
         return new ProjectReadView.DeviceReference(kind, id, "same-linked-node", "controller", null, "sheet", "Same name", "CONTROLLER",
-                List.of(new ProjectReadView.PortGroup("led", null, null, "RJ45", "OUT", "LED", 16)),
+                List.of(new ProjectReadView.PortGroup("led", null, null, "RJ45", "OUT", "LED_DATA", 16)),
                 List.of(new ProjectReadView.NetworkBinding("nic", "management", "192.168.1.12", null, null, List.of(), true)));
     }
     private static ProjectReadView.Snapshot snapshot(String project, String scene, long generation, ProjectReadView.DeviceReference... refs) {
@@ -81,7 +81,7 @@ class BindingStoreTest {
     @Test void missingAndDuplicateSourceIdsCannotBeBound() throws Exception {
         var source = ref("schemaNode", "same"); var current = snapshot("p", "s", 1, source, source); var store = new BindingStore(temporary);
         assertEquals("ambiguous_reference", assertThrows(AddonException.class, () -> bind(store, current, 0, binding(source, "device"))).code());
-        var resolution = resolve(current, new Document(1, new Scope("p", "s"), 1, List.of(binding(source, "old-device"))));
+        var resolution = resolve(current, new Document(2, new Scope("p", "s"), 1, List.of(binding(source, "old-device"))));
         assertTrue(resolution.rows().stream().allMatch(row -> row.ambiguous() && row.binding() == null));
         assertEquals("reference_missing", assertThrows(AddonException.class,
                 () -> bind(store, snapshot("p", "s", 1), 0, binding(source, "device"))).code());
@@ -106,7 +106,7 @@ class BindingStoreTest {
     @Test void corruptUnknownAndDuplicateJsonArePreservedOnAttemptedWrite() throws Exception {
         var source = ref("schemaNode", "n"); var current = snapshot("p", "s", 1, source); var store = new BindingStore(temporary);
         bind(store, current, 0, binding(source, "first")); Path path = file(temporary); String valid = Files.readString(path);
-        for (String invalid : List.of("{bad", valid.replace("\"schemaVersion\" : 1", "\"schemaVersion\" : 2"),
+        for (String invalid : List.of("{bad", valid.replace("\"schemaVersion\" : 2", "\"schemaVersion\" : 3"),
                 valid.replaceFirst("\\{", "{\"unexpected\":true,"), valid.replaceFirst("\\{", "{\"schemaVersion\":1,"),
                 valid.replace("\"revision\" : 1,", ""), valid.replace("\"revision\" : 1", "\"revision\" : null"),
                 valid + "{}", " ".repeat(2_000_001))) {
@@ -136,5 +136,35 @@ class BindingStoreTest {
         assertThrows(AddonException.class, () -> new Binding(new Reference("schemaNode", "n"), "", "fixture-adapter"));
         assertThrows(AddonException.class, () -> new Binding(new Reference("schemaNode", "n"), "device", "../adapter"));
         var a = newLocalDeviceId(); var b = newLocalDeviceId(); assertNotEquals(a, b); assertTrue(a.startsWith("local:"));
+    }
+    @Test void legacyVersionOneIsReadWithoutRewritingAndOnlyExplicitWriteUpgrades() throws Exception {
+        var source = ref("schemaNode", "n"); var current = snapshot("p", "s", 1, source); var store = new BindingStore(temporary);
+        bind(store, current, 0, binding(source, "device")); var path = file(temporary);
+        String old = "{\"schemaVersion\":1,\"scope\":{\"projectId\":\"p\",\"sceneId\":\"s\"},\"revision\":7,\"bindings\":[{\"reference\":{\"sourceKind\":\"schemaNode\",\"sourceId\":\"n\"},\"deviceId\":\"device\",\"adapterId\":\"fixture-adapter\"}]}";
+        Files.writeString(path, old); var loaded = store.read(new Scope("p", "s"));
+        assertEquals(2, loaded.schemaVersion()); assertEquals(7, loaded.revision()); assertTrue(loaded.bindings().getFirst().ports().isEmpty());
+        assertEquals(old, Files.readString(path));
+        bind(store, current, 7, loaded.bindings().getFirst()); assertEquals(8, store.read(new Scope("p", "s")).revision());
+        assertTrue(Files.readString(path).contains("\"schemaVersion\" : 2"));
+        try (var files = Files.list(temporary)) { assertEquals(old, Files.readString(files.filter(p -> p.toString().endsWith(".bak")).findFirst().orElseThrow())); }
+    }
+    @Test void explicitPortMappingPersistsAndRejectsDuplicateSlotsAndRoles() throws Exception {
+        var source = ref("schemaNode", "n"); var current = snapshot("p", "s", 1, source); var store = new BindingStore(temporary);
+        var link = new PortLink("led", 1, "led-1", "LED_DATA", "LED_DATA");
+        var mapped = new Binding(Reference.of(source), "device", "fixture-adapter", List.of(link));
+        bind(store, current, 0, mapped); assertEquals(mapped, store.read(new Scope("p", "s")).bindings().getFirst());
+        assertThrows(AddonException.class, () -> new Binding(Reference.of(source), "device", "fixture-adapter", List.of(link, new PortLink("led", 1, "other", "LED_DATA", "LED_DATA"))));
+        var wrong = new Binding(Reference.of(source), "device", "fixture-adapter", List.of(new PortLink("led", 1, "control", "LED_DATA", "CONTROL")));
+        assertEquals("port_role_mismatch", assertThrows(AddonException.class, () -> bind(store, current, 1, wrong)).code());
+        assertEquals(mapped, store.read(new Scope("p", "s")).bindings().getFirst());
+    }
+    @Test void removedRenumberedOrChangedGroupsDoNotAcceptOldMappings() throws Exception {
+        var source = ref("schemaNode", "n"); var current = snapshot("p", "s", 1, source); var store = new BindingStore(temporary);
+        for (var link : List.of(new PortLink("missing", 1, "led-1", "LED_DATA", "LED_DATA"), new PortLink("led", 17, "led-1", "LED_DATA", "LED_DATA"),
+                new PortLink("led", 1, "led-1", "CONTROL", "CONTROL"))) {
+            var bad = new Binding(Reference.of(source), "device", "fixture-adapter", List.of(link));
+            assertEquals("port_changed", assertThrows(AddonException.class, () -> bind(store, current, 0, bad)).code());
+        }
+        assertEquals(0, store.read(new Scope("p", "s")).revision());
     }
 }

@@ -2,6 +2,7 @@ package com.vjstb.ledscheme.deviceengine.spi;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -42,6 +43,9 @@ public interface DeviceAdapterFactory {
 
     interface Adapter extends AutoCloseable {
         Sample poll(Cancellation cancellation) throws Exception;
+        /** Cached descriptors for the latest sample; no extra I/O. Old Engine
+         * binaries ignore this method, old adapters inherit an empty list. */
+        default List<Port> ports() { return List.of(); }
         @Override void close() throws Exception;
     }
     final class Cancellation {
@@ -70,6 +74,27 @@ public interface DeviceAdapterFactory {
             if (missing && (value != null || reasonCode == null || reasonCode.isBlank()) || !missing && value == null)
                 throw new IllegalArgumentException("Unknown/unsupported must be null with a reason; observed must have a value");
         }
+    }
+    /** Explicit physical port semantics. Metric names point to sample field IDs;
+     * connector spelling, numeric order and ready bits do not imply a role. */
+    record Port(String id, String label, String role, Map<String,String> metrics) {
+        public Port {
+            text(id, 128, false); text(label, 128, false);
+            if (!Set.of("LED_DATA", "CONTROL", "NETWORK", "VIDEO", "POWER", "UNKNOWN").contains(role))
+                throw new IllegalArgumentException("Invalid port role");
+            metrics = Map.copyOf(metrics);
+            if (metrics.size() > 32) throw new IllegalArgumentException("Too many port metrics");
+            metrics.forEach((key, field) -> { text(key, 128, false); text(field, 128, false); });
+        }
+    }
+    static List<Port> validatePorts(List<Port> ports, Map<String,Field> fields) {
+        ports = List.copyOf(ports); if (ports.size() > 256) throw new IllegalArgumentException("Too many ports");
+        var ids = new java.util.HashSet<String>();
+        for (var port : ports) {
+            if (!ids.add(port.id()) || !fields.keySet().containsAll(port.metrics().values()))
+                throw new IllegalArgumentException("Duplicate port or missing metric field");
+        }
+        return ports;
     }
     record Sample(String deviceId, String identityQuality, Map<String, Field> fields, Identity identity) {
         /** Preserve the original constructor descriptor for independently packaged adapters. */

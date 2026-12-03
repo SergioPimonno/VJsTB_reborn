@@ -32,7 +32,10 @@ capabilities project-context.v1/project-devices.v1/addon-read-services.v1,
 project-network-preview.v1 и addon-resource-leases.v1.
 
 Порты проекта и показатели устройства отображаются раздельно: их нумерация не
-сопоставляется без подтверждённого mapping. Ready/active — отдельные значения;
+сопоставляется без явного mapping. Вкладка физических портов использует только
+Engine descriptors, semantic→field ID. Назначение, primary/backup role, backupFor,
+ready/active и receiverCount независимы; по имени поля/разъёма ничего не выводится.
+Ready/active — отдельные значения;
 null/unknown/unsupported не превращаются в false/0. Локальная отмена привязки
 по Ctrl+Z не вызывает undo проекта и не перезаписывает правки другого окна.
 Явный start/stop использует Engine monitoring v1: список targets читается без
@@ -47,6 +50,15 @@ null/unknown/unsupported не превращаются в false/0. Локаль�
 JPanel и команды редактирования между пакетами не передаются. Изображение обновляется
 при изменении проекта или явном «Обновить», не на каждом cache tick. Capability:
 project-network-preview.v1. Существующий ping этим модулем не изменяется и не дублируется.
+
+Формат BindingStore v2: device binding содержит PortLink(groupId, 1-based index,
+physicalPortId, projectRole, physicalRole). Старый v1 читается без записи; при первой
+явной правке сохраняется исходная immutable .v1-<revision>-<SHA>.bak и записывается v2.
+Прежний Manager отклоняет v2: для отката данных восстановить соответствующую v1 backup
+вместе с прежним пакетом. Изменённые роли/группа/количество делают mapping неактивным;
+дубли слота или физического ID отвергаются. Запись/Undo используют общую revision
+device binding, expected project context и свежий Engine epoch. Новый выбор другого
+устройства начинает без соответствий прежнего устройства.
 
 Руководство по окну: [GUIDE.md](GUIDE.md). Сборка ZIP после Maven verify:
 `python tools/addons/build_device_manager.py --output testbuild/device-engine/manager-packages-NEW`.

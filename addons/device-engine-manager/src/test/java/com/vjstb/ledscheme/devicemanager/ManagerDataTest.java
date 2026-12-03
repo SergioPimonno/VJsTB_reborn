@@ -33,4 +33,35 @@ class ManagerDataTest {
         var device = Map.of("deviceId", "same", "adapter", Map.of("id", "fixture-adapter"), "fields", Map.of("port.1.backupReady", field));
         assertEquals("simulation", ManagerData.devices(Map.of("devices", List.of(device))).getFirst().source());
     }
+    @Test void physicalPortsRequireExplicitMetadataAndDoNotInferNumberedFieldRoles() {
+        var raw = Map.of("deviceId", "d", "adapter", Map.of("id", "a"), "fields", Map.of("port.1.link", field("up", "observed")));
+        assertTrue(ManagerData.devices(Map.of("devices", List.of(raw))).getFirst().ports().isEmpty());
+        var withPorts = new HashMap<String,Object>(raw);
+        withPorts.put("ports", List.of(Map.of("id", "management", "label", "RJ45", "role", "CONTROL", "metrics", Map.of("link", "port.1.link"))));
+        var device = ManagerData.devices(Map.of("devices", List.of(withPorts))).getFirst();
+        assertEquals("CONTROL", device.ports().getFirst().role()); assertEquals("Есть", ManagerData.portValue(device, device.ports().getFirst(), "link"));
+        assertEquals("Нет данных", ManagerData.portValue(device, device.ports().getFirst(), "backupActive"));
+    }
+    @Test void physicalReadyActiveAndReceiverCountKeepSeparateQualityAndZero() {
+        var port = new ManagerData.Port("p", "Port", "LED_DATA", Map.of("backupReady", "r", "backupActive", "a", "receiverCount", "c"));
+        var device = new ManagerData.Device("d", "a", "D", "device", "connected", Map.of("r", field(true, "stale"), "a", field(null, "unknown"), "c", field(0, "observed")), List.of(port));
+        assertEquals("Да · Устарело", ManagerData.portValue(device, port, "backupReady"));
+        assertEquals("Нет данных", ManagerData.portValue(device, port, "backupActive")); assertEquals("0", ManagerData.portValue(device, port, "receiverCount"));
+    }
+    @Test void changedPhysicalRoleOrProjectGroupMakesPersistedMappingInactive() {
+        var group = new com.vjstb.ledscheme.addon.ProjectReadView.PortGroup("g", null, "LED", "RJ45", "OUT", "LED_DATA", 16);
+        var source = new com.vjstb.ledscheme.addon.ProjectReadView.DeviceReference("schemaNode", "n", null, null, null, null, "D", "CONTROLLER", List.of(group), List.of());
+        var link = new DeviceBindings.PortLink("g", 9, "physical-nine", "LED_DATA", "LED_DATA");
+        var binding = new DeviceBindings.Binding(DeviceBindings.Reference.of(source), "d", "a", List.of(link));
+        assertEquals("LED · 9", ManagerData.portMapping(source, binding, new ManagerData.Port("physical-nine", "9", "LED_DATA", Map.of())));
+        assertEquals("Привязка устарела", ManagerData.portMapping(source, binding, new ManagerData.Port("physical-nine", "9", "CONTROL", Map.of())));
+        assertEquals("—", ManagerData.portMapping(source, binding, new ManagerData.Port("other", "9", "LED_DATA", Map.of())));
+    }
+    @Test void backupRoleAndPairAreReportedIndependentlyOfReadiness() {
+        var primary = new ManagerData.Port("p1", "LED 1", "LED_DATA", Map.of());
+        var reserve = new ManagerData.Port("p2", "LED 2", "LED_DATA", Map.of("backupRole", "role", "backupFor", "pair", "backupReady", "ready"));
+        var device = new ManagerData.Device("d", "a", "D", "device", "connected", Map.of("role", field("backup", "observed"), "pair", field("p1", "observed"), "ready", field(false, "observed")), List.of(primary, reserve));
+        assertEquals("Резервный", ManagerData.portValue(device, reserve, "backupRole")); assertEquals("LED 1", ManagerData.portValue(device, reserve, "backupFor"));
+        assertEquals("Нет", ManagerData.portValue(device, reserve, "backupReady")); assertEquals("Нет данных", ManagerData.portValue(device, reserve, "backupActive"));
+    }
 }

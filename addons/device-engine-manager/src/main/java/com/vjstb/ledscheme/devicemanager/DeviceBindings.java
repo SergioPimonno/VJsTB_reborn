@@ -24,16 +24,27 @@ public final class DeviceBindings {
         }
         public static Reference of(ProjectReadView.DeviceReference source) { return new Reference(source.sourceKind(), source.sourceId()); }
     }
-    public record Binding(Reference reference, String deviceId, String adapterId) {
+    public record PortLink(String groupId, int index, String physicalPortId, String projectRole, String physicalRole) {
+        public PortLink {
+            groupId = id(groupId); physicalPortId = id(physicalPortId); projectRole = id(projectRole); physicalRole = id(physicalRole);
+            if (index < 1 || index > 4096) throw error("invalid_port", "Номер порта вне диапазона");
+        }
+    }
+    public record Binding(Reference reference, String deviceId, String adapterId, List<PortLink> ports) {
+        public Binding(Reference reference, String deviceId, String adapterId) { this(reference, deviceId, adapterId, List.of()); }
         public Binding {
             Objects.requireNonNull(reference); deviceId = id(deviceId);
             if (adapterId == null || !adapterId.matches("[a-z][a-z0-9_-]{0,63}"))
                 throw error("invalid_adapter", "Некорректный идентификатор адаптера");
+            ports = List.copyOf(ports); if (ports.size() > 256) throw error("binding_limit", "Слишком много привязок портов");
+            var projectPorts = new HashSet<String>(); var physicalPorts = new HashSet<String>();
+            for (var port : ports) if (!projectPorts.add(port.groupId() + "\u0000" + port.index()) || !physicalPorts.add(port.physicalPortId()))
+                throw error("duplicate_port", "Порт уже связан");
         }
     }
     public record Document(int schemaVersion, Scope scope, long revision, List<Binding> bindings) {
         public Document {
-            if (schemaVersion != 1 || revision < 0 || revision == Long.MAX_VALUE)
+            if (schemaVersion != 2 || revision < 0 || revision == Long.MAX_VALUE)
                 throw error("invalid_bindings", "Неподдерживаемый формат привязок");
             Objects.requireNonNull(scope); bindings = List.copyOf(bindings);
             if (bindings.size() > 4096) throw error("binding_limit", "Слишком много привязок в сцене");
@@ -45,7 +56,7 @@ public final class DeviceBindings {
                     throw error("adapter_conflict", "Устройство уже связано с другим адаптером");
             }
         }
-        public static Document empty(Scope scope) { return new Document(1, scope, 0, List.of()); }
+        public static Document empty(Scope scope) { return new Document(2, scope, 0, List.of()); }
     }
     public record Row(ProjectReadView.DeviceReference source, Binding binding, boolean ambiguous) { }
     public record Resolution(List<Row> rows, List<Binding> missingReferences) {

@@ -105,6 +105,27 @@ public final class DeviceManagerProbe {
                             edt(() -> { try { ((JButton) field(window, "refresh")).doClick(); } catch (Exception e) { throw new RuntimeException(e); } }); idle(window);
                             edt(() -> { try { ((JTable) field(window, "deviceTable")).setRowSelectionInterval(0, 0); } catch (Exception e) { throw new RuntimeException(e); } });
                             require(((JTable) field(window, "portTable")).getRowCount() == 3, "Declared ports lost");
+                            require(((JTable) field(window, "physicalPortTable")).getRowCount() == 3, "Physical descriptors missing");
+                            current = state(window); cached = (Map<?,?>) invoke(current, "telemetry");
+                            choices = (List<?>) dataClass.getMethod("devices", Map.class).invoke(null, cached);
+                            var physical = ((List<?>) invoke(choices.getFirst(), "ports")).getFirst();
+                            var project = (ProjectReadView.Snapshot) invoke(current, "project");
+                            var source = project.devices().stream().filter(d -> d.sourceId().equals("screen-controller")).findFirst().orElseThrow();
+                            var mapped = (CompletionStage<?>) session.getClass().getMethod("bindPort", current.getClass(), keyClass, String.class, int.class, physical.getClass())
+                                    .invoke(session, current, reference, source.ports().getFirst().sourceId(), 9, physical);
+                            mapped.toCompletableFuture().get(3, TimeUnit.SECONDS);
+                            edt(() -> { try { ((JButton) field(window, "refresh")).doClick(); } catch (Exception e) { throw new RuntimeException(e); } }); idle(window);
+                            edt(() -> { try {
+                                var split = (JSplitPane) ((JPanel) window.getContentPane()).getComponent(1);
+                                var tabs = (JTabbedPane) ((JPanel) split.getBottomComponent()).getComponent(1); tabs.setSelectedIndex(3);
+                                ((JTable) field(window, "physicalPortTable")).setRowSelectionInterval(0, 0);
+                            } catch (Exception e) { throw new RuntimeException(e); } });
+                            render(window, root.resolve("manager-physical-ports.png"));
+                            require(((JTable) field(window, "physicalPortTable")).getValueAt(0, 2).toString().endsWith(" · 9"), "Physical port not mapped");
+                            edt(() -> { try { ((JButton) field(window, "unbindPort")).doClick(); } catch (Exception e) { throw new RuntimeException(e); } }); idle(window);
+                            require(((JTable) field(window, "physicalPortTable")).getValueAt(0, 2).equals("—"), "Port unlink failed");
+                            edt(() -> window.getRootPane().getActionMap().get("binding-undo").actionPerformed(new java.awt.event.ActionEvent(window, 0, "binding-undo"))); idle(window);
+                            require(((JTable) field(window, "physicalPortTable")).getValueAt(0, 2).toString().endsWith(" · 9"), "Port undo failed");
                             render(window, root.resolve("manager-ports.png"));
                             edt(() -> {
                                 var split = (JSplitPane) ((JPanel) window.getContentPane()).getComponent(1);

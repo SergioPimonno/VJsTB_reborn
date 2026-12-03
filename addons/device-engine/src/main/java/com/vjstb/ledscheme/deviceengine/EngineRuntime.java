@@ -31,6 +31,7 @@ public final class EngineRuntime implements AutoCloseable {
     private DeviceAdapterFactory.Profile profile = DeviceAdapterFactory.Profile.unspecified();
     private Set<String> capabilities = Set.of();
     private DeviceAdapterFactory.Sample sample;
+    private List<DeviceAdapterFactory.Port> ports = List.of();
     private Instant receivedAt;
     private long receivedNanos;
     private Session session;
@@ -121,7 +122,7 @@ public final class EngineRuntime implements AutoCloseable {
             created = new Session(domain); session = created; token = ++generation;
             profile = declaredProfile; capabilities = declaredCapabilities;
             adapterId = declaredId; sourceKind = declaredSource; error = null;
-            sample = null; receivedAt = null;
+            sample = null; ports = List.of(); receivedAt = null;
             state = "MONITORING"; connection = "connecting"; revision++;
         }
         changed(); schedule(created, token, factory, 0);
@@ -141,10 +142,11 @@ public final class EngineRuntime implements AutoCloseable {
                     s.cancellation.check();
                     if (s.adapter == null) s.adapter = factory.connect(s.cancellation);
                     s.cancellation.check(); var next = java.util.Objects.requireNonNull(s.adapter.poll(s.cancellation), "Adapter returned no sample"); s.cancellation.check();
+                    var nextPorts = DeviceAdapterFactory.validatePorts(s.adapter.ports(), next.fields());
                     synchronized (this) {
                         if (session != s || generation != token) return;
                         validateIdentity(next);
-                        sample = next; receivedAt = clock.instant(); receivedNanos = nanos.getAsLong();
+                        sample = next; ports = nextPorts; receivedAt = clock.instant(); receivedNanos = nanos.getAsLong();
                         connection = "connected"; error = null; s.failures = 0; revision++;
                     }
                     changed();
@@ -257,6 +259,8 @@ public final class EngineRuntime implements AutoCloseable {
             device.put("model", sample.identity().model()); device.put("firmware", sample.identity().firmware());
             device.put("adapter", java.util.Collections.unmodifiableMap(adapter));
             device.put("fields", java.util.Collections.unmodifiableMap(fields));
+            device.put("ports", ports.stream().map(port -> Map.<String,Object>of(
+                    "id", port.id(), "label", port.label(), "role", port.role(), "metrics", port.metrics())).toList());
             devices.add(java.util.Collections.unmodifiableMap(device));
         }
         out.put("devices", List.copyOf(devices)); return java.util.Collections.unmodifiableMap(out);

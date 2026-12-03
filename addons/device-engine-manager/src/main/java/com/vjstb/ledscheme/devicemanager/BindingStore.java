@@ -24,6 +24,8 @@ public final class BindingStore {
                     DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
             .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT);
     private final Path directory;
+    private record LegacyBinding(Reference reference, String deviceId, String adapterId) { }
+    private record LegacyDocument(int schemaVersion, Scope scope, long revision, List<LegacyBinding> bindings) { }
     public BindingStore(Path directory) { this.directory = Objects.requireNonNull(directory).toAbsolutePath().normalize(); }
     public Document read(Scope scope) throws IOException {
         checkRoot(false); Path target = path(scope);
@@ -33,7 +35,13 @@ public final class BindingStore {
         try (var input = Files.newInputStream(target, NOFOLLOW_LINKS)) { bytes = input.readNBytes(MAX_BYTES + 1); }
         if (bytes.length > MAX_BYTES) throw new IOException("Файл привязок слишком велик");
         try {
-            var result = JSON.readValue(bytes, Document.class);
+            var tree = JSON.readTree(bytes);
+            Document result;
+            if (tree != null && tree.path("schemaVersion").isIntegralNumber() && tree.path("schemaVersion").intValue() == 1) {
+                var legacy = JSON.treeToValue(tree, LegacyDocument.class);
+                result = new Document(2, legacy.scope(), legacy.revision(), legacy.bindings().stream()
+                        .map(b -> new Binding(b.reference(), b.deviceId(), b.adapterId())).toList());
+            } else result = JSON.treeToValue(tree, Document.class);
             if (result == null || !scope.equals(result.scope())) throw new IllegalArgumentException("Scope mismatch");
             return result;
         } catch (RuntimeException | JsonProcessingException invalid) { throw new IOException("Не удалось прочитать привязки устройств", invalid); }
@@ -44,16 +52,25 @@ public final class BindingStore {
                          long expectedRevision, Binding binding) throws IOException {
         requireContext(snapshot, expectedContext);
         requireReference(snapshot, binding.reference());
+        var source = snapshot.devices().stream().filter(d -> Reference.of(d).equals(binding.reference())).findFirst().orElseThrow();
+        for (var port : binding.ports()) requirePort(source, port);
         return update(Scope.of(snapshot), expectedRevision, before -> {
             var next = new ArrayList<>(before.bindings()); next.removeIf(old -> old.reference().equals(binding.reference())); next.add(binding);
-            return new Document(1, before.scope(), before.revision() + 1, next);
+            return new Document(2, before.scope(), before.revision() + 1, next);
         });
     }
     public Document unbind(ProjectReadView.Snapshot snapshot, ProjectReadView.Context expectedContext,
                            long expectedRevision, Reference reference) throws IOException {
         requireContext(snapshot, expectedContext); Scope scope = Scope.of(snapshot); Objects.requireNonNull(reference);
-        return update(scope, expectedRevision, before -> new Document(1, scope, before.revision() + 1,
+        return update(scope, expectedRevision, before -> new Document(2, scope, before.revision() + 1,
                 before.bindings().stream().filter(binding -> !binding.reference().equals(reference)).toList()));
+    }
+    static void requirePort(ProjectReadView.DeviceReference source, PortLink port) {
+        var groups = source.ports().stream().filter(p -> p.sourceId().equals(port.groupId())).toList();
+        if (groups.size() != 1 || groups.getFirst().count() == null || groups.getFirst().count() < port.index()
+                || !Objects.equals(groups.getFirst().role(), port.projectRole())) throw error("port_changed", "Порт проекта изменился: обновите привязку");
+        if (!port.projectRole().equals("UNKNOWN") && !port.physicalRole().equals("UNKNOWN") && !port.projectRole().equals(port.physicalRole()))
+            throw error("port_role_mismatch", "Назначения портов не совпадают");
     }
     private static void requireContext(ProjectReadView.Snapshot snapshot, ProjectReadView.Context expected) {
         if (expected == null || !expected.equals(snapshot.context())) throw error("context_changed", "Проект или сцена изменились");
@@ -71,6 +88,7 @@ public final class BindingStore {
                 var after = change.apply(before);
                 byte[] bytes = JSON.writerWithDefaultPrettyPrinter().writeValueAsBytes(after);
                 if (bytes.length > MAX_BYTES) throw error("binding_limit", "Слишком много данных привязок");
+                backupLegacy(scope, before.revision());
                 Path temporary = Files.createTempFile(directory, ".binding-", ".tmp");
                 try {
                     try (var output = FileChannel.open(temporary, StandardOpenOption.WRITE)) {
@@ -80,6 +98,19 @@ public final class BindingStore {
                 } finally { Files.deleteIfExists(temporary); }
                 return after;
             }
+        }
+    }
+    private void backupLegacy(Scope scope, long revision) throws IOException {
+        Path target = path(scope); if (!Files.exists(target, NOFOLLOW_LINKS)) return;
+        byte[] previous = Files.readAllBytes(target);
+        if (JSON.readTree(previous).path("schemaVersion").asInt() != 1) return;
+        String digest;
+        try { digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(previous)); }
+        catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+        Path backup = directory.resolve(target.getFileName() + ".v1-" + revision + "-" + digest + ".bak");
+        try { Files.write(backup, previous, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE); }
+        catch (FileAlreadyExistsException exists) {
+            if (!Files.isRegularFile(backup, NOFOLLOW_LINKS) || !Arrays.equals(previous, Files.readAllBytes(backup))) throw new IOException("Резервная копия привязок повреждена");
         }
     }
     private void checkRoot(boolean create) throws IOException {

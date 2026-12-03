@@ -122,6 +122,30 @@ public final class ManagerSession implements AutoCloseable {
         var after = store.unbind(fresh, state.project().context(), state.bindings().revision(), reference);
         undo = new Undo(fresh.context(), reference, before, after.revision()); return null;
     }); }
+    public CompletionStage<Void> bindPort(State state, Reference reference, String groupId, int index, ManagerData.Port port) { return submit(() -> {
+        var fresh = latest(state.project().context()); var before = state.bindings().bindings().stream()
+                .filter(b -> b.reference().equals(reference)).findFirst().orElseThrow(() -> error("binding_missing", "Сначала свяжите устройство"));
+        var cache = cache();
+        if (!Objects.equals(cache.get("engineEpoch"), state.telemetry().get("engineEpoch"))) throw error("engine_changed", "Список устройств изменился: обновите окно");
+        var device = ManagerData.devices(cache).stream().filter(d -> d.id().equals(before.deviceId()) && d.adapterId().equals(before.adapterId()))
+                .findFirst().orElseThrow(() -> error("device_missing", "Устройство недоступно"));
+        if (!device.ports().contains(port)) throw error("port_changed", "Описание порта изменилось: обновите окно");
+        var source = fresh.devices().stream().filter(d -> Reference.of(d).equals(reference)).findFirst().orElseThrow(() -> error("reference_missing", "Устройства больше нет в сцене"));
+        var groups = source.ports().stream().filter(g -> g.sourceId().equals(groupId)).toList();
+        if (groups.size() != 1) throw error("port_changed", "Группа портов изменилась");
+        var group = groups.getFirst(); var links = new ArrayList<>(before.ports());
+        links.removeIf(p -> p.physicalPortId().equals(port.id()));
+        links.add(new PortLink(groupId, index, port.id(), group.role(), port.role()));
+        var after = store.bind(fresh, state.project().context(), state.bindings().revision(), new Binding(reference, before.deviceId(), before.adapterId(), links));
+        undo = new Undo(fresh.context(), reference, before, after.revision()); return null;
+    }); }
+    public CompletionStage<Void> unbindPort(State state, Reference reference, String physicalPortId) { return submit(() -> {
+        var fresh = latest(state.project().context()); var before = state.bindings().bindings().stream().filter(b -> b.reference().equals(reference)).findFirst()
+                .orElseThrow(() -> error("binding_missing", "Устройство не связано"));
+        var links = before.ports().stream().filter(p -> !p.physicalPortId().equals(physicalPortId)).toList();
+        var after = store.bind(fresh, state.project().context(), state.bindings().revision(), new Binding(reference, before.deviceId(), before.adapterId(), links));
+        undo = new Undo(fresh.context(), reference, before, after.revision()); return null;
+    }); }
     public CompletionStage<Void> undo() { return submit(() -> {
         var action = undo; if (action == null) return null;
         var fresh = latest(action.context());

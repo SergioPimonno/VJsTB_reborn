@@ -7,7 +7,15 @@ import java.util.*;
  * active. Project port roles are not inferred from physical connector labels. */
 public final class ManagerData {
     private ManagerData() { }
-    public record Device(String id, String adapterId, String label, String source, String connection, Map<String,Object> fields) {
+    public record Port(String id, String label, String role, Map<String,String> metrics) {
+        public Port { metrics = Map.copyOf(metrics); }
+        @Override public String toString() { return label; }
+    }
+    public record Device(String id, String adapterId, String label, String source, String connection, Map<String,Object> fields, List<Port> ports) {
+        public Device(String id, String adapterId, String label, String source, String connection, Map<String,Object> fields) {
+            this(id, adapterId, label, source, connection, fields, List.of());
+        }
+        public Device { ports = List.copyOf(ports); }
         @Override public String toString() { return label + " · " + id + (source.equals("simulation") ? " · симуляция" : ""); }
     }
     public record Metric(String name, String value, String quality, String age) { }
@@ -23,9 +31,41 @@ public final class ManagerData {
             var fields = map(item.get("fields")); var sources = new HashSet<String>();
             for (var field : fields.values()) { String source = string(map(map(field).get("source")).get("sourceKind")); if (!source.isBlank()) sources.add(source); }
             String source = sources.size() == 1 ? sources.iterator().next() : "";
-            result.add(new Device(id, adapterId, label, source, string(item.get("connection")), fields));
+            result.add(new Device(id, adapterId, label, source, string(item.get("connection")), fields, ports(item.get("ports"))));
         }
         return result.stream().filter(device -> !duplicates.contains(device.id())).toList();
+    }
+    private static List<Port> ports(Object raw) {
+        if (!(raw instanceof List<?> list)) return List.of();
+        var result = new ArrayList<Port>(); var seen = new HashSet<String>(); var duplicates = new HashSet<String>();
+        for (var item : list) {
+            var value = map(item); String id = string(value.get("id")); if (id.isBlank()) continue;
+            if (!seen.add(id)) { duplicates.add(id); continue; }
+            var metrics = new LinkedHashMap<String,String>(); map(value.get("metrics")).forEach((key, field) -> { if (field instanceof String name) metrics.put(key, name); });
+            result.add(new Port(id, string(value.get("label")), string(value.get("role")), metrics));
+        }
+        return result.stream().filter(p -> !duplicates.contains(p.id())).toList();
+    }
+    public static String portValue(Device device, Port port, String semantic) {
+        String fieldId = port.metrics().get(semantic); if (fieldId == null) return "Нет данных";
+        var raw = map(device.fields().get(fieldId)); String quality = string(raw.get("quality"));
+        if (!(quality.equals("observed") || quality.equals("stale")) || raw.get("value") == null) return "Нет данных";
+        Object value = raw.get("value"); String shown = value instanceof Boolean yes ? (yes ? "Да" : "Нет") : string(value);
+        if (semantic.equals("link")) shown = switch (shown) { case "up" -> "Есть"; case "down" -> "Нет"; default -> shown; };
+        if (semantic.equals("backupRole")) shown = switch (shown) { case "primary" -> "Основной"; case "backup" -> "Резервный"; default -> shown; };
+        if (semantic.equals("backupFor")) { String id = string(value); shown = device.ports().stream().filter(p -> p.id().equals(id)).map(Port::label).findFirst().orElse(shown); }
+        return shown + (quality.equals("stale") ? " · Устарело" : "");
+    }
+    public static String portMapping(ProjectReadView.DeviceReference source, DeviceBindings.Binding binding, Port port) {
+        if (binding == null) return "—";
+        var link = binding.ports().stream().filter(p -> p.physicalPortId().equals(port.id())).findFirst().orElse(null);
+        if (link == null) return "—";
+        try { BindingStore.requirePort(source, link); }
+        catch (com.vjstb.ledscheme.addon.AddonException invalid) { return "Привязка устарела"; }
+        if (!link.physicalRole().equals(port.role())) return "Привязка устарела";
+        var group = source.ports().stream().filter(g -> g.sourceId().equals(link.groupId())).findFirst().orElseThrow();
+        String label = group.label(); if (label == null || label.isBlank()) label = role(group.role());
+        return label + " · " + link.index();
     }
     public static List<Metric> metrics(Device device) {
         if (device == null) return List.of(); var result = new ArrayList<Metric>();

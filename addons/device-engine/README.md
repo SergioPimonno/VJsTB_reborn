@@ -94,3 +94,12 @@ host отзывает забытые ресурсы при его отключе
 Контракт и решения — в канонической Obsidian-папке `device engine`, указатель
 `docs/device engine/README.md`. Назначения и статусы — только AI Agent Efficiency
 Tracker. Этот README описывает воспроизводимое поведение, а не статус задач.
+
+Adapter.ports() — optional cached descriptors после poll, без дополнительных I/O.
+Port содержит стабильный ID, label, явную role и semantic→field ID; неизвестные
+данные передаются обычными Field quality. Engine валидирует unique IDs, ссылки
+на поля текущего sample и лимиты (256 портов/32 метрики). Descriptor и кэш immutable.
+Старый adapter получает default empty list, прежние Sample constructors не менялись.
+Новый fixture использует прежний Sample и не требует вызова ports старым Engine.
+Отсутствие descriptors не означает отсутствие физических портов. receiverCount
+никогда автоматически не превращается в cabinetCount, ready не означает active.

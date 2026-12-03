@@ -21,6 +21,10 @@ public final class ManagerWindow extends JDialog {
     private final DefaultTableModel ports = table("Группа", "Разъём", "Назначение", "Количество");
     private final DefaultTableModel metrics = table("Показатель", "Значение", "Состояние", "Возраст");
     private final JTable deviceTable = new JTable(devices), portTable = new JTable(ports), metricTable = new JTable(metrics);
+    private final DefaultTableModel physicalPorts = table("Порт", "Назначение", "В проекте", "Связь", "Резерв", "Для порта", "Готов", "Работает", "Приёмные карты");
+    private final JTable physicalPortTable = new JTable(physicalPorts);
+    private final JButton bindPort = new JButton("Связать порт"), unbindPort = new JButton("Отвязать порт");
+    private List<ManagerData.Port> portRows = List.of();
     private final NetworkPreviewPanel network = new NetworkPreviewPanel();
     private final ManagerSession session;
     private final Timer timer;
@@ -37,7 +41,7 @@ public final class ManagerWindow extends JDialog {
         var header = new JPanel(new BorderLayout(12, 4)); context.setFont(context.getFont().deriveFont(Font.BOLD, context.getFont().getSize2D() + 2));
         header.add(context, BorderLayout.CENTER); header.add(refresh, BorderLayout.EAST); root.add(header, BorderLayout.NORTH);
         deviceTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        for (var table : List.of(deviceTable, portTable, metricTable)) {
+        for (var table : List.of(deviceTable, portTable, metricTable, physicalPortTable)) {
             table.setRowHeight(Math.max(28, table.getFontMetrics(table.getFont()).getHeight() + 10)); table.setFillsViewportHeight(true);
             table.getTableHeader().setReorderingAllowed(false);
         }
@@ -45,6 +49,9 @@ public final class ManagerWindow extends JDialog {
         metricTable.getColumnModel().getColumn(0).setPreferredWidth(230);
         var tabs = new JTabbedPane(); tabs.addTab("Порты проекта", new JScrollPane(portTable)); tabs.addTab("Показатели устройства", new JScrollPane(metricTable));
         tabs.addTab("Сетевой план", network);
+        var physical = new JPanel(new BorderLayout(0, 8)); var portActions = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        portActions.add(bindPort); portActions.add(unbindPort); physical.add(portActions, BorderLayout.SOUTH);
+        physical.add(new JScrollPane(physicalPortTable), BorderLayout.CENTER); tabs.addTab("Порты устройства", physical);
         var detail = new JPanel(new BorderLayout(0, 10)); detail.add(selection, BorderLayout.NORTH); detail.add(tabs, BorderLayout.CENTER);
         var split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JScrollPane(deviceTable), detail); split.setResizeWeight(.45); split.setDividerLocation(230);
         root.add(split, BorderLayout.CENTER);
@@ -60,8 +67,15 @@ public final class ManagerWindow extends JDialog {
         deviceTable.getAccessibleContext().setAccessibleName("Устройства проекта");
         portTable.getAccessibleContext().setAccessibleName("Назначения портов проекта");
         metricTable.getAccessibleContext().setAccessibleName("Показатели выбранного устройства");
+        physicalPortTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        physicalPortTable.getAccessibleContext().setAccessibleName("Физические порты устройства");
+        physicalPortTable.getSelectionModel().addListSelectionListener(event -> { if (!event.getValueIsAdjusting()) buttons(); });
+        bindPort.setToolTipText("Сопоставить выбранный физический порт с номером в группе портов проекта.");
+        bindPort.addActionListener(event -> choosePortBinding());
         deviceTable.getSelectionModel().addListSelectionListener(event -> { if (!event.getValueIsAdjusting()) details(); });
         session = new ManagerSession(host, () -> SwingUtilities.invokeLater(this::requestRefresh));
+        unbindPort.addActionListener(event -> { var row = selected(); var port = selectedPort();
+            if (state != null && row != null && port != null) perform(session.unbindPort(state, key(row), port.id())); });
         refresh.addActionListener(event -> { actionError = ""; forcePreview = true; requestRefresh(); }); bind.addActionListener(event -> chooseBinding());
         unbind.addActionListener(event -> { var row = selected(); if (row != null && row.binding() != null) perform(session.unbind(state, row.binding().reference())); });
         undo.addActionListener(event -> { if (state != null && state.canUndo()) perform(session.undo()); });
@@ -93,6 +107,7 @@ public final class ManagerWindow extends JDialog {
         }));
     }
     private void apply(ManagerSession.State value) {
+        String physicalSelected = selectedPort() == null ? null : selectedPort().id();
         Reference selected = selected() == null ? null : key(selected()); state = value; rows = value.resolution().rows();
         var target = monitorTarget.getSelectedItem(); monitorTarget.removeAllItems();
         value.monitoring().targets().forEach(monitorTarget::addItem);
@@ -116,6 +131,7 @@ public final class ManagerWindow extends JDialog {
         if (!value.monitoring().error().isEmpty()) status.setText(status.getText() + " · " + value.monitoring().error());
         if (!actionError.isEmpty()) status.setText(actionError);
         details();
+        for (int i = 0; i < portRows.size(); i++) if (portRows.get(i).id().equals(physicalSelected)) { physicalPortTable.setRowSelectionInterval(i, i); break; }
     }
     private static Reference key(Row row) { return Reference.of(row.source()); }
     private Row selected() { int index = deviceTable.getSelectedRow(); return index >= 0 && index < rows.size() ? rows.get(index) : null; }
@@ -123,7 +139,8 @@ public final class ManagerWindow extends JDialog {
         return row.binding() == null ? null : devices.stream().filter(d -> d.id().equals(row.binding().deviceId()) && d.adapterId().equals(row.binding().adapterId())).findFirst().orElse(null);
     }
     private void details() {
-        ports.setRowCount(0); metrics.setRowCount(0); Row row = selected();
+        String selectedPortId = selectedPort() == null ? null : selectedPort().id();
+        ports.setRowCount(0); metrics.setRowCount(0); physicalPorts.setRowCount(0); portRows = List.of(); Row row = selected();
         if (row == null) { selection.setText("Выберите устройство"); buttons(); return; }
         var actual = state == null ? null : boundDevice(row, ManagerData.devices(state.telemetry()));
         selection.setText(row.binding() == null ? "Устройство не связано" : row.binding().deviceId() + " · " + ManagerData.connection(actual)
@@ -131,6 +148,13 @@ public final class ManagerWindow extends JDialog {
         for (var port : row.source().ports()) ports.addRow(new Object[]{port.label() == null || port.label().isBlank() ? port.sourceId() : port.label(),
                 port.connector(), ManagerData.role(port.role()), port.count() == null ? "Нет данных" : port.count()});
         for (var metric : ManagerData.metrics(actual)) metrics.addRow(new Object[]{metric.name(), metric.value(), metric.quality(), metric.age()});
+        if (actual != null) {
+            portRows = actual.ports();
+            for (var port : portRows) physicalPorts.addRow(new Object[]{port.label(), ManagerData.role(port.role()), ManagerData.portMapping(row.source(), row.binding(), port),
+                    ManagerData.portValue(actual, port, "link"), ManagerData.portValue(actual, port, "backupRole"), ManagerData.portValue(actual, port, "backupFor"), ManagerData.portValue(actual, port, "backupReady"),
+                    ManagerData.portValue(actual, port, "backupActive"), ManagerData.portValue(actual, port, "receiverCount")});
+            for (int i = 0; i < portRows.size(); i++) if (portRows.get(i).id().equals(selectedPortId)) { physicalPortTable.setRowSelectionInterval(i, i); break; }
+        }
         buttons();
     }
     private void buttons() {
@@ -146,6 +170,32 @@ public final class ManagerWindow extends JDialog {
         boolean owned = available && state.monitoring().owned().contains(((ManagerSession.Target) target).id());
         startMonitor.setEnabled(available && !owned && state.project().project().sceneId() != null);
         stopMonitor.setEnabled(available && owned); monitorTarget.setEnabled(!writing && !disposed);
+        var port = selectedPort(); boolean canMap = !writing && !disposed && state != null && row != null && row.binding() != null && port != null;
+        bindPort.setEnabled(canMap && row.source().ports().stream().anyMatch(g -> g.count() != null && g.count() > 0));
+        unbindPort.setEnabled(canMap && row.binding().ports().stream().anyMatch(p -> p.physicalPortId().equals(port.id())));
+    }
+    private ManagerData.Port selectedPort() {
+        int index = physicalPortTable.getSelectedRow(); return index >= 0 && index < portRows.size() ? portRows.get(index) : null;
+    }
+    private record GroupChoice(ProjectReadView.PortGroup group) {
+        @Override public String toString() { return Objects.toString(group.label(), "") + " · " + ManagerData.role(group.role()) + " · " + group.connector() + " · " + group.count(); }
+    }
+    private void choosePortBinding() {
+        var current = state; var row = selected(); var port = selectedPort(); if (current == null || row == null || port == null) return;
+        var choices = row.source().ports().stream().filter(g -> g.count() != null && g.count() > 0).map(GroupChoice::new).toList();
+        if (choices.isEmpty()) return;
+        var group = new JComboBox<>(choices.toArray(GroupChoice[]::new)); var number = new JSpinner(new SpinnerNumberModel(1, 1, Math.min(4096, choices.getFirst().group().count()), 1));
+        com.vjstb.ledscheme.ui.MathFields.enableExpressions(number);
+        group.addActionListener(event -> { var selected = (GroupChoice) group.getSelectedItem(); if (selected == null) return;
+            int max = Math.min(4096, selected.group().count()); var model = (SpinnerNumberModel) number.getModel(); model.setMaximum(max);
+            if (((Number) model.getValue()).intValue() > max) model.setValue(max); });
+        var panel = new JPanel(new GridLayout(0, 2, 8, 8)); panel.add(new JLabel("Группа проекта")); panel.add(group);
+        panel.add(new JLabel("Номер порта")); panel.add(number);
+        if (JOptionPane.showConfirmDialog(this, panel, "Связать " + port.label(), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION
+                && group.getSelectedItem() instanceof GroupChoice choice) {
+            try { number.commitEdit(); perform(session.bindPort(current, key(row), choice.group().sourceId(), ((Number) number.getValue()).intValue(), port)); }
+            catch (java.text.ParseException invalid) { status.setText("Введите номер порта"); }
+        }
     }
     private void chooseBinding() {
         var current = state; var row = selected(); if (current == null || row == null) return;
