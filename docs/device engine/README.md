@@ -24,6 +24,14 @@
 модуля отсутствуют SDK, UI, фоновые процессы и загрузка runtime. Проверять зависимости,
 совместимость, размер базы и каждого пакета. Подробности — ADR-001 в указанной папке.
 
+Resolume (уточнение пользователя 03.12.2026): основной сценарий — с выключенным
+webserver, системные/процессные данные через отдельный AVE Server Agent. REST/WS
+только опционально по явному выбору, без автоматического enable/discovery/probes;
+недоступность API не означает отказ Resolume. Actual FPS не подменять target FPS
+или частотой монитора. Решение для DE-09/15/17 —
+[ADR-003](<C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine/decisions/ADR-003-resolume-webserver-optional.md>),
+свидетельство `RESOLUME_SUBSCRIPTIONS_RECEIPT.json`. Очередь 001→018 сохраняется.
+
 Рабочий цикл: Graphify find → impact → tests_for → адресные тесты → ревью.
 Сверять commitSha с checkout; не выдавать старый граф за текущий.
 Для межрепозиторных связей доступен Graphify workspace

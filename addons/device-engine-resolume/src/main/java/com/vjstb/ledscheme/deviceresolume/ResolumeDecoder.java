@@ -43,7 +43,7 @@ public final class ResolumeDecoder {
     }
     /** Resolume sends the complete composition directly, not a composition_update envelope. */
     public static Composition compositionMessage(byte[] bytes)throws IOException{return composition(parse(bytes));}
-    private static Composition composition(JsonNode root)throws IOException {
+    static Composition composition(JsonNode root)throws IOException {
         if(root.has("type"))throw invalid("composition_envelope");
         grid(root.get("layers"));grid(root.get("columns"));
         var result=new EnumMap<Field,Reading>(Field.class);var ids=new HashSet<Long>();
@@ -57,7 +57,10 @@ public final class ResolumeDecoder {
     /** The caller supplies the field and the current bound ID. IDs/path must both
      * agree; an update cannot silently retarget a different metric after reorder. */
     public static ParameterEvent parameterMessage(Field field,long expectedId,byte[] bytes)throws IOException {
-        Objects.requireNonNull(field);String expectedPath=parameterPath(expectedId);var root=parse(bytes);
+        return parameterMessage(field,expectedId,parse(bytes));
+    }
+    static ParameterEvent parameterMessage(Field field,long expectedId,JsonNode root)throws IOException {
+        Objects.requireNonNull(field);String expectedPath=parameterPath(expectedId);
         String type=text(root.get("type"),64);if(!EVENTS.contains(type))throw invalid("parameter_event_not_supported");
         long id=integer(root.get("id"));String path=text(root.get("path"),128);
         if(id!=expectedId||!expectedPath.equals(path))throw invalid("parameter_binding_changed");
@@ -119,7 +122,7 @@ public final class ResolumeDecoder {
         }
         return text;
     }
-    private static JsonNode parse(byte[] bytes)throws IOException {
+    static JsonNode parse(byte[] bytes)throws IOException {
         if(bytes==null||bytes.length==0||bytes.length>MAX_BYTES)throw invalid("body_size");
         String text;
         try{text=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();}

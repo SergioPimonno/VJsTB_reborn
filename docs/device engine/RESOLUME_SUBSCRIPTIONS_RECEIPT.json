@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-09-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/RESOLUME_SUBSCRIPTIONS_2026-12-03.md",
+      "sha256": "4cda0535b5ed8649a1d858cd1bdf156076146b13d412ed26a691fbb26b48c403"
+    },
+    {
+      "path": "decisions/ADR-003-resolume-webserver-optional.md",
+      "sha256": "dc70b1325660049299135ee3634167dc45882ff2f6ee1772f0e17787ce1dfca3"
+    }
+  ],
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/resolume-contract-20261203-02",
+  "inventory": [
+    {
+      "name": "README.md",
+      "bytes": 10347,
+      "sha256": "0ce29dc7711cff8cb5e2c9772afbebb7376dbf2d5579b4be787121bc4bfce401"
+    },
+    {
+      "name": "resolume-contract.jar",
+      "bytes": 30658,
+      "sha256": "e8850f9a36f2306716dd72d9078c2baed0099827b51ac25ecd436e06a316785f"
+    }
+  ],
+  "payloadBytes": 41005,
+  "installable": false,
+  "tests": {
+    "contract": 4,
+    "decoder": 24,
+    "subscriptions": 19
+  },
+  "failures": 0,
+  "probe": {
+    "packagedSubscriptionsPassed": true,
+    "sharedConsumers": 2,
+    "sameIdWithoutChurn": true,
+    "structuralRebind": true,
+    "lateOldIdIgnored": true,
+    "reconnectGeneration": true,
+    "lastReleaseUnsubscribed": true,
+    "networkRequests": 0
+  },
+  "hardwareRequests": 0,
+  "registeredProvider": false,
+  "policy": {
+    "defaultWebserverEnabled": false,
+    "automaticApiProbes": false,
+    "apiUnavailableMeansAppFailed": false,
+    "systemTelemetry": "separate AVE Server Agent, DE-17"
+  }
+}

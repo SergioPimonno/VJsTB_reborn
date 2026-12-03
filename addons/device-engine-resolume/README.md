@@ -4,6 +4,12 @@
 JDK 21. Jackson предоставляется host, в JAR не упакован. Нет SDK/native dependencies,
 transport, provider, UI, discovery, сетевых запросов или фоновых потоков.
 
+По уточнению пользователя 03.12 основной сценарий Resolume — **с выключенным
+вебсервером**. Этот API-модуль является опциональным дополнением по явному выбору;
+базовый мониторинг машины/процесса планируется через отдельный AVE Server Agent.
+Никакого автоматического включения/поиска/опроса API. Его недоступность не означает
+отказ Resolume. Решение: Obsidian `device engine/decisions/ADR-003-resolume-webserver-optional.md`.
+
 Зафиксирована официальная [OpenAPI](https://resolume.com/docs/restapi/swagger.yaml)
 от 03.12.2026, info.version `0.0.1`, SHA-256
 `101477c0b54f61451732e7a4f7174b2f1314a81fbbd3f847c66621bff211b64a`.
@@ -66,9 +72,41 @@ Strict UTF-8, duplicate keys/trailing JSON, некорректные surrogate/c
 `tools/addons/ResolumeContractProbe.java` проверяет packaged JAR с fixture-файлами.
 Host/baseline не изменены. Размеры/SHA — `docs/device engine/RESOLUME_CONTRACT_RECEIPT.json`.
 
-Далее нужен владелец подписок с shared refs, structural refresh, invalidation IDs,
-поколениями reconnect, ACK/liveness и bounded close; затем transport/Engine bridge.
-Этот parser не выполняет данные обязанности сам. Версия Resolume, включение и
-доступ к webserver, реальные wire captures/стенд — отдельная квалификация.
+Pure state подписок реализован ниже. Network transport/Engine bridge сейчас не
+наращиваются: основной сценарий должен обходиться без вебсервера (ADR-003).
+Версия Resolume, включение и доступ к webserver, реальные wire captures/стенд —
+отдельная квалификация только при явном выборе API-дополнения.
 Installable ZIP/registration не созданы. Технические записи — Obsidian
 `device engine/research/`, статусы/назначения — только трекер, задача DE-09.
+
+## Pure subscription state
+
+`ResolumeSubscriptions` не создаёт сеть/потоки. `retain(Field)` разделяет подписку
+по текущему ID; последний lease отписывается. `opened()` даёт generation, данные
+передаются через `accept(generation, bytes)`, команды забираются `drainCommands()`.
+Сначала нужен raw composition. Неизменные ID при структурном снимке не пересоздают
+подписки; изменённые получают отдельный subscribe, старый ID отписывается.
+Ответы retired ID не обновляют новый параметр. ID не разрешается переиспользовать
+для другого выбранного поля в пределах connection; новый connection очищает mapping.
+
+Ожидание subscribe/unsubscribe ACK учитывает release/reacquire и смену ID. Update
+до subscribe ACK не публикуется; baseline остаётся снимком composition, затем
+принимается ACK. Для активного ID применяется порядок сообщений данного сокета:
+API не даёт source timestamps/sequence для доказательства иных порядков.
+`pendingAcknowledgements()` возвращает стабильные nonces, чтобы будущий owner мог
+ввести дедлайны без продления чужими кадрами. Silence неизменного значения сама
+по себе не делает его stale; связь/ACK/первый composition/liveness проверяет owner.
+
+Disconnect/error делает кэш stale и очищает команды; старый generation игнорируется
+до parsing. Snapshot сохраняет generation/revision происхождения старого значения.
+Close отбрасывает unsent subscribe, сохраняет queued unsubscribe и добавляет
+unsubscribe для active/уже переданных pending subscriptions, затем идемпотентен.
+Владелец всё равно обязан закрыть реальный сокет; этот state его не имеет.
+Bounds: 64 consumers, 32 pending/active remotes, 64 queued commands, 256 ID history
+на connection. Нарушение protocol/limits требует закрытия connection.
+Sources/effects/thumbnail пропускаются после bounded JSON parse и не освежают кэш.
+
+19 lifecycle tests, вместе с contract/decoder — 47. Packaged
+`ResolumeSubscriptionsProbe` проверяет shared leases, отсутствие churn при тех же
+ID, rebind, поздний старый ответ, generation/stale и final unsubscribe. Ни один
+тест этого этапа не подключается к пользовательскому webserver.
