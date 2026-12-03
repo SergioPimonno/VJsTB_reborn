@@ -12,17 +12,18 @@ import javax.swing.*;
 public final class AtpgAddon implements AveAddon {
     private volatile boolean closed;
     private JDialog window;
-    private AtpgPanel panel;
+    private AtpgWorkspace panel;
+    private AddonHost host;
     public String id() { return "atpg"; }
     public String title() { return "ATPG"; }
     public int apiVersion() { return API_VERSION; }
-    public void initialize(AddonHost host) { }
+    public void initialize(AddonHost host) { this.host = host; }
     public List<AddonOperation> operations() { return List.of(); }
     public void open(Window owner) {
         if (!SwingUtilities.isEventDispatchThread()) { SwingUtilities.invokeLater(() -> open(owner)); return; }
         if (closed) return;
         if (window == null || !window.isDisplayable()) {
-            panel = new AtpgPanel(UiText.locale());
+            panel = new AtpgWorkspace(UiText.locale(), host);
             window = new JDialog(owner, title()); window.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
             window.setContentPane(panel); window.setMinimumSize(new Dimension(820, 600)); window.pack(); window.setLocationRelativeTo(owner);
             var current = panel; var dialog = window;

@@ -207,7 +207,7 @@ public final class AtpgPanel extends JPanel implements AutoCloseable {
                 g.drawImage(image,(getWidth()-w)/2,(getHeight()-h)/2,w,h,null); } finally { g.dispose(); }
         }
     }
-    private static final class LocalBundles extends ResourceBundle.Control {
+    static final class LocalBundles extends ResourceBundle.Control {
         public List<String> getFormats(String name) { return FORMAT_PROPERTIES; }
         public Locale getFallbackLocale(String name,Locale locale) { return null; }
         public long getTimeToLive(String name,Locale locale) { return TTL_DONT_CACHE; }

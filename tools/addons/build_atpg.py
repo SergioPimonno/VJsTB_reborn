@@ -13,7 +13,7 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     host = args.host_jar.resolve()
-    check_jar(host, 'com/vjstb/ledscheme/addon/ManagedPackageSet.class',
+    check_jar(host, 'com/vjstb/ledscheme/addon/ProjectImages.class',
               ['com/vjstb/ledscheme/atpgui/', 'com/vjstb/ledscheme/deviceatpg/'])
     ui = ROOT / 'addons/device-engine-atpg-ui/target/atpg-ui.jar'
     core = ROOT / 'addons/device-engine-atpg/target/atpg-patterns.jar'
@@ -28,7 +28,7 @@ def main():
     platform = {'os': 'any', 'arch': 'any'}
     descriptor = {'schemaVersion': 1, 'id': 'atpg', 'version': '0.0.0', 'kind': 'addon',
                   'host': {'addonApi': {'minInclusive': 1, 'maxExclusive': 2}, 'javaRelease': 21,
-                           'requiredCapabilities': ['packages.v1'], 'applicationLabels': [args.host_label],
+                           'requiredCapabilities': ['packages.v1', 'project-context.v1', 'project-images.v1'], 'applicationLabels': [args.host_label],
                            'products': ['ave', 'custom']},
                   'platforms': [platform], 'entry': {'interface': 'ave-addon-v1',
                       'className': 'com.vjstb.ledscheme.atpgui.AtpgAddon', 'jar': 'atpg-ui.jar',

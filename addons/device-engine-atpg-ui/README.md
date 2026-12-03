@@ -39,7 +39,8 @@ Build `addons/device-engine-atpg` then this module with Java21/Maven `verify`.
 The host provides MathExpr, StreamingPngWriter and addon API; no host classes are
 shaded. `python tools/addons/build_atpg.py --output <fresh-directory>` creates the
 ZIP/inventory/measurements using existing package helpers. Local version0.0.0,
-label3.0, addon API1, Java21, products ave/custom, capability packages.v1.
+label3.0, addon API1, Java21, products ave/custom, capabilities packages.v1,
+project-context.v1 and project-images.v1. Old hosts reject this package before loading.
 
 Tests cover controls, full-size PNG, exact frame IDs/wrap/undo, invalid fields,
 fit/resource guards, cancellation/published-file race, modal close and worker
@@ -47,6 +48,17 @@ cleanup. The host-only package probe exercises installation, idle/absent state,
 preview/export, disable/rollback/JAR release and offscreen Ru/En/light/dark UI.
 It does not constitute live native chooser/focus or physical-output acceptance.
 
-Further DE-13 work: project masks/cabinet/port labels through existing MaskImage
-and PixelGridRenderer, video/FPS/fullscreen, then optional NDI backend. No
+The Project masks tab opens one scoped ProjectReadView on explicit activation.
+Refresh lists screen/projection masks, canvas masks, gaps and overlays through
+the existing host renderer. Preview is bounded to960×540; PNG retains source
+resolution/alpha. Export requires a current preview and explicit crop choice
+when placements exceed canvas bounds. Cancelling crop never opens the save
+chooser. A scene/revision change clears the catalog/preview and releases the
+view; the user refreshes explicitly. Modal changes/close cannot start stale
+export. One short worker per explicit action waits for host work and decodes
+PNG off EDT; no polling. Cancel is cooperative; a published export remains saved.
+View/subscription/worker close with the window or package owner. Ru/En guide
+contains operating details; the work panel shows actions, images and real errors.
+
+Further DE-13 work: cabinet/port wiring labels, video/FPS/fullscreen, then optional NDI backend. No
 performance/compatibility claim is inferred from static files or screenshots.
