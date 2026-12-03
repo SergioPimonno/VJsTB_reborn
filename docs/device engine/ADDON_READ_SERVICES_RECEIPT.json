@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-06-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "sha256": "382d625b9333cf6f1d722af8dc8fa035e323724dedc5743f0a087316adb59696",
+      "path": "research/ADDON_READ_SERVICES_2026-12-03.md"
+    }
+  ],
+  "host": {
+    "artifact": "C:/workspace/outputs/device-engine-execution-20261203/read-services-host.jar",
+    "bytes": 47089953,
+    "sha256": "fbe8bf8eaf06f0d010ae7a84cd8c0e40a13a057f9ba1d3d6d5cb73e0b060df84",
+    "rollback": "testbuild/device-engine/previous/20261203-125812-d45e145/led-scheme-test.jar"
+  },
+  "packages": [
+    {
+      "id": "device-engine",
+      "archive": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\packages-20261203-01\\device-engine-0.0.0-any-any.zip",
+      "jarBytes": 61385,
+      "file": "device-engine-0.0.0-any-any.zip",
+      "sha256": "fba191268458b4a4d72df7a20d82cb2741648f9e26d1a8385efe72c57993870d",
+      "downloadBytes": 61125,
+      "unpackedBytes": 71708,
+      "urls": []
+    },
+    {
+      "id": "fixture-adapter",
+      "archive": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\packages-20261203-01\\fixture-adapter-0.0.0-any-any.zip",
+      "jarBytes": 4916,
+      "file": "fixture-adapter-0.0.0-any-any.zip",
+      "sha256": "230462185f065cbba347602cce70b81b7d8d612c77129c0f69e3c00895fb0fb7",
+      "downloadBytes": 8057,
+      "unpackedBytes": 15383,
+      "urls": []
+    }
+  ],
+  "tests": {
+    "host": 66,
+    "engine": 33,
+    "failures": 0,
+    "errors": 0
+  },
+  "verification": "C:/workspace/outputs/device-engine-execution-20261203/read-services-packaged/verification.json",
+  "compatibility": "C:/workspace/outputs/device-engine-execution-20261203/read-services-engine-compat/verification.json",
+  "oldHostRejectedAtCapabilityGate": true,
+  "legacySnapshotAbiPassed": true,
+  "hardwareRequests": false
+}

@@ -147,6 +147,84 @@ class AddonManagerTest {
         };
     }
 
+    @Test void realSeparatePackagesShareHostServiceAndDisableRevokesOnlyConsumer() throws Exception {
+        Path directory = temporary.resolve("services");
+        makeServicePackage(directory.resolve("a.jar"), "publisher", false);
+        makeServicePackage(directory.resolve("b.jar"), "consumer", false);
+        makeServicePackage(directory.resolve("c.jar"), "other", false);
+        try (var manager = AddonManager.load(directory, this::host)) {
+            assertTrue(manager.problems().isEmpty(), manager.problems().toString());
+            var consumer = manager.installed().stream().filter(a -> a.id().equals("consumer")).findFirst().orElseThrow().instance();
+            var retained = consumer.operations().getFirst().handler();
+            assertEquals(2, retained.call(Map.of()).get("listeners"));
+            assertTrue(manager.disable("consumer"));
+            var error = assertThrows(java.util.concurrent.ExecutionException.class, () -> retained.call(Map.of()));
+            assertEquals("service_unavailable", ((AddonException) error.getCause()).code());
+            var other = manager.operations().stream().filter(o -> o.addonId().equals("other")).findFirst().orElseThrow();
+            assertEquals(1, other.operation().handler().call(Map.of()).get("listeners"));
+            assertTrue(manager.disable("publisher"));
+            assertThrows(java.util.concurrent.ExecutionException.class, () -> other.operation().handler().call(Map.of()));
+        }
+        Files.delete(directory.resolve("a.jar")); Files.delete(directory.resolve("b.jar")); Files.delete(directory.resolve("c.jar"));
+    }
+
+    @Test void failedInitializationReleasesServiceSubscriptionWithoutStoppingPublisher() throws Exception {
+        Path directory = temporary.resolve("failed-services");
+        makeServicePackage(directory.resolve("a.jar"), "publisher", false);
+        makeServicePackage(directory.resolve("b.jar"), "broken", true);
+        makeServicePackage(directory.resolve("c.jar"), "consumer", false);
+        try (var manager = AddonManager.load(directory, this::host)) {
+            assertEquals(1, manager.problems().size()); assertEquals(2, manager.installed().size());
+            var consumer = manager.operations().stream().filter(o -> o.addonId().equals("consumer")).findFirst().orElseThrow();
+            assertEquals(1, consumer.operation().handler().call(Map.of()).get("listeners"));
+        }
+        Files.delete(directory.resolve("b.jar"));
+    }
+
+    private void makeServicePackage(Path jar, String id, boolean failInitialize) throws IOException {
+        Path build = Files.createTempDirectory(temporary, "service-fixture-"); Path source = build.resolve("ServiceFixture.java");
+        Files.writeString(source, """
+                package externalfixture;
+                import com.vjstb.ledscheme.addon.*;
+                import java.util.*;
+                public final class ServiceFixture implements AveAddon {
+                    private AddonServices.Handle handle;
+                    private final java.util.concurrent.atomic.AtomicInteger listeners = new java.util.concurrent.atomic.AtomicInteger();
+                    public String id() { return "%s"; }
+                    public String title() { return id(); }
+                    public int apiVersion() { return API_VERSION; }
+                    public void open(java.awt.Window owner) { }
+                    public void initialize(AddonHost host) {
+                        if (!id().equals("publisher")) {
+                            handle = host.addonServices().orElseThrow().open("publisher", "cache", 1);
+                            handle.subscribe(() -> { });
+                        }
+                        if (%s) throw new IllegalStateException("Initialize failed after subscribing");
+                    }
+                    public List<AddonService> services() {
+                        return id().equals("publisher") ? List.of(new AddonService("cache", 1, Set.of("snapshot"),
+                            (op, input) -> Map.of("listeners", listeners.get()), callback -> {
+                                listeners.incrementAndGet(); return () -> listeners.decrementAndGet();
+                            })) : List.of();
+                    }
+                    public List<AddonOperation> operations() {
+                        return List.of(new AddonOperation(id()+".read", "Read", "Read cache", "read", Map.of(),
+                            p -> handle == null ? Map.of("listeners", listeners.get()) :
+                                handle.read("snapshot", Map.of()).toCompletableFuture().get(3, java.util.concurrent.TimeUnit.SECONDS)));
+                    }
+                }
+                """.formatted(id, failInitialize), StandardCharsets.UTF_8);
+        assertEquals(0, ToolProvider.getSystemJavaCompiler().run(null, null, null, "-encoding", "UTF-8", "-cp",
+                System.getProperty("java.class.path"), "-d", build.toString(), source.toString()));
+        Files.createDirectories(jar.getParent());
+        try (var output = new JarOutputStream(Files.newOutputStream(jar))) {
+            output.putNextEntry(new JarEntry("externalfixture/ServiceFixture.class"));
+            Files.copy(build.resolve("externalfixture/ServiceFixture.class"), output); output.closeEntry();
+            output.putNextEntry(new JarEntry("META-INF/services/" + AveAddon.class.getName()));
+            output.write("externalfixture.ServiceFixture\n".getBytes(StandardCharsets.UTF_8)); output.closeEntry();
+        }
+    }
+
     private AddonHost host(String id) {
         return new AddonHost() {
             @Override public Path dataDirectory() { return temporary.resolve("data").resolve(id); }

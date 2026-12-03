@@ -3,6 +3,7 @@ package com.vjstb.ledscheme.deviceengine;
 import com.vjstb.ledscheme.addon.AddonHost;
 import com.vjstb.ledscheme.addon.AddonOperation;
 import com.vjstb.ledscheme.addon.AveAddon;
+import com.vjstb.ledscheme.addon.AddonService;
 import com.vjstb.ledscheme.deviceengine.spi.DeviceAdapterFactory;
 import java.awt.Window;
 import java.net.URL;
@@ -58,6 +59,15 @@ public final class DeviceEngineAddon implements AveAddon {
                 new AddonOperation("deviceEngine.devices", "Устройства симулятора", "Устройства только из общего кэша Engine", "read", input, p -> {
                     var snapshot = registry.snapshot(); return Map.of("engineEpoch", snapshot.get("engineEpoch"), "revision", snapshot.get("revision"), "devices", snapshot.get("devices")); }),
                 new AddonOperation("deviceEngine.snapshot", "Снимок телеметрии", "Общий снимок с источником, качеством и возрастом полей", "read", input, p -> registry.snapshot()));
+    }
+    public List<AddonService> services() {
+        return List.of(new AddonService("telemetry", 1, java.util.Set.of("status", "snapshot"), (operation, input) -> {
+            if (!input.isEmpty()) throw new IllegalArgumentException("No parameters expected");
+            return switch (operation) {
+                case "status" -> registry.status(); case "snapshot" -> registry.snapshot();
+                default -> throw new IllegalArgumentException("Unknown read operation");
+            };
+        }, registry::subscribe));
     }
     public void open(Window owner) {
         if (!SwingUtilities.isEventDispatchThread()) { SwingUtilities.invokeLater(() -> open(owner)); return; }

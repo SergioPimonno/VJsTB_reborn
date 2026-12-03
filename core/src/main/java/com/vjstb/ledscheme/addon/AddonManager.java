@@ -41,6 +41,8 @@ public final class AddonManager implements AutoCloseable {
     private final List<URLClassLoader> loaders = new ArrayList<>();
     private final Map<String, URLClassLoader> packageLoaders = new java.util.HashMap<>();
     private final Map<String, ScopedAddonHost> packageHosts = new java.util.HashMap<>();
+    private final AddonServiceDirectory serviceDirectory = new AddonServiceDirectory();
+    private final Map<String, AutoCloseable> publishedServices = new java.util.HashMap<>();
     private final Set<String> hiddenUi = new HashSet<>();
     private final List<Runnable> changeListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
     private ManagedPackageSet managedPackages;
@@ -161,6 +163,7 @@ public final class AddonManager implements AutoCloseable {
         URLClassLoader loader = null;
         AveAddon addon = null;
         ScopedAddonHost scopedHost = null;
+        AutoCloseable published = null;
         boolean retained = false;
         try {
             java.net.URL[] urls = managed == null ? new java.net.URL[]{jar.toUri().toURL()}
@@ -189,7 +192,7 @@ public final class AddonManager implements AutoCloseable {
                 throw new IllegalArgumentException(UiText.get("addonUpdates", "addon.noTitle"));
             if (installed.stream().anyMatch(a -> a.id().equals(id)))
                 throw new IllegalArgumentException(UiText.get("addonUpdates", "addon.duplicateId", id));
-            scopedHost = new ScopedAddonHost(hosts.apply(id));
+            scopedHost = new ScopedAddonHost(hosts.apply(id), serviceDirectory.client());
             addon.initialize(scopedHost);
             List<AddonOperation> offered = List.copyOf(addon.operations());
             Set<String> names = new HashSet<>();
@@ -198,6 +201,7 @@ public final class AddonManager implements AutoCloseable {
                 if (!names.add(op.name())) throw new IllegalArgumentException(UiText.get("addonUpdates", "addon.duplicateOperation",
                         op.name()));
             }
+            published = serviceDirectory.publish(id, List.copyOf(addon.services()));
             installed.add(new InstalledAddon(id, addon.title(), addon, jar));
             offered.forEach(op -> operations.add(new RegisteredOperation(id, new AddonOperation(op.name(),
                     op.title(), op.description(), op.scope(), op.inputSchema(), params -> {
@@ -209,12 +213,14 @@ public final class AddonManager implements AutoCloseable {
             loaders.add(loader);
             packageLoaders.put(id, loader);
             packageHosts.put(id, scopedHost);
+            publishedServices.put(id, published);
             if (managed != null && !managed.descriptor().entry().uiEntry()) hiddenUi.add(id);
             retained = true;
         } catch (Exception | ServiceConfigurationError | LinkageError failure) {
             problem(jar, failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage());
         } finally {
             if (!retained) {
+                closePublication(published);
                 closeHost(scopedHost);
                 closeProvider(addon);
                 if (loader != null) try { loader.close(); } catch (IOException ignored) { }
@@ -242,10 +248,12 @@ public final class AddonManager implements AutoCloseable {
             closed = true;
             reverse = new ArrayList<>(installed); closingLoaders = new ArrayList<>(loaders);
             closingHosts = new ArrayList<>(packageHosts.values()); packageHosts.clear();
+            publishedServices.clear();
             installed.clear(); operations.clear(); loaders.clear(); packageLoaders.clear(); hiddenUi.clear();
             managedPackages = null;
         }
         changed(); // Revoke handlers before providers release resources.
+        serviceDirectory.close();
         closingHosts.forEach(AddonManager::closeHost);
         java.util.Collections.reverse(reverse);
         reverse.forEach(addon -> closeProvider(addon.instance()));
@@ -257,6 +265,7 @@ public final class AddonManager implements AutoCloseable {
     public boolean disable(String id) {
         List<InstalledAddon> reverse; List<URLClassLoader> closingLoaders = new ArrayList<>();
         List<ScopedAddonHost> closingHosts = new ArrayList<>();
+        List<AutoCloseable> closingServices = new ArrayList<>();
         synchronized (this) {
         if (closed) return true;
         Set<String> stop = new HashSet<>(); stop.add(id);
@@ -271,6 +280,7 @@ public final class AddonManager implements AutoCloseable {
         installed.removeIf(a -> stop.contains(a.id())); operations.removeIf(o -> stop.contains(o.addonId()));
         reverse = new ArrayList<>(removed); java.util.Collections.reverse(reverse);
         for (var addon : removed) {
+            var service = publishedServices.remove(addon.id()); if (service != null) closingServices.add(service);
             var host = packageHosts.remove(addon.id()); if (host != null) closingHosts.add(host);
             URLClassLoader loader = packageLoaders.remove(addon.id());
             if (loader != null) { loaders.remove(loader); closingLoaders.add(loader); }
@@ -278,6 +288,7 @@ public final class AddonManager implements AutoCloseable {
         }
         // Never hold the manager lock while acquiring API/UI locks or awaiting addon work.
         changed(); boolean success = true;
+        for (var service : closingServices) success &= closePublication(service);
         for (var host : closingHosts) success &= closeHost(host);
         for (var addon : reverse) success &= closeProvider(addon.instance());
         for (var loader : closingLoaders) try { loader.close(); } catch (IOException e) { success = false; }
@@ -287,6 +298,11 @@ public final class AddonManager implements AutoCloseable {
     private void changed() { for (Runnable listener : changeListeners) try { listener.run(); }
         catch (RuntimeException failure) { LOG.log(Level.WARNING, "Addon change listener failed", failure); } }
 
+    private static boolean closePublication(AutoCloseable registration) {
+        if (registration == null) return true;
+        try { registration.close(); return true; }
+        catch (Exception failure) { LOG.log(Level.WARNING, "Addon service revocation failed", failure); return false; }
+    }
     private static boolean closeHost(ScopedAddonHost host) {
         if (host == null) return true;
         try { host.close(); return true; }

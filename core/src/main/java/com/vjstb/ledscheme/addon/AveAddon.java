@@ -17,6 +17,8 @@ public interface AveAddon extends AutoCloseable {
     void initialize(AddonHost host) throws Exception;
     void open(Window owner);
     List<AddonOperation> operations();
+    /** Metadata only; readers expose cached values and must not enable monitoring. */
+    default List<AddonService> services() { return List.of(); }
 
     @Override default void close() throws Exception { }
 }

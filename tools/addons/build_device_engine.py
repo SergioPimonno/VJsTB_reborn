@@ -68,7 +68,7 @@ def main():
         check_jar(jar, provider.replace('.', '/') + '.class', forbidden)
         descriptor = {'schemaVersion': 1, 'id': package_id, 'version': '0.0.0', 'kind': kind,
                       'host': {'addonApi': {'minInclusive': 1, 'maxExclusive': 2}, 'javaRelease': 21,
-                               'requiredCapabilities': ['packages.v1'], 'applicationLabels': [label],
+                               'requiredCapabilities': ['packages.v1', 'addon-read-services.v1'] if kind == 'addon' else ['packages.v1'], 'applicationLabels': [label],
                                'products': ['ave', 'custom']},
                       'platforms': [platform], 'entry': {'interface': interface, 'className': provider,
                                                         'jar': jar_name, 'classpath': [], 'uiEntry': kind == 'addon'},

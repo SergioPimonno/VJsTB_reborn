@@ -9,9 +9,17 @@ import java.util.function.Consumer;
  * or fails during initialize. Existing demand/checklist behavior is delegated. */
 final class ScopedAddonHost implements AddonHost, AutoCloseable {
     private final AddonHost delegate;
+    private final AddonServiceDirectory.Client services;
     private final Set<OwnedView> views = new HashSet<>();
     private volatile boolean closed;
-    ScopedAddonHost(AddonHost delegate) { this.delegate = Objects.requireNonNull(delegate); }
+    ScopedAddonHost(AddonHost delegate) { this(delegate, null); }
+    ScopedAddonHost(AddonHost delegate, AddonServiceDirectory.Client services) {
+        this.delegate = Objects.requireNonNull(delegate); this.services = services;
+    }
+    public Optional<AddonServices> addonServices() {
+        if (closed) throw new AddonException("module_disabled", "Addon is stopped");
+        return Optional.ofNullable(services);
+    }
     public Path dataDirectory() { return delegate.dataDirectory(); }
     public List<PackageResource> managedPackages() { return delegate.managedPackages(); }
     public String equipmentChecklistJson() { return delegate.equipmentChecklistJson(); }
@@ -45,6 +53,7 @@ final class ScopedAddonHost implements AddonHost, AutoCloseable {
         List<OwnedView> remaining;
         synchronized (this) { if (closed) return; closed = true; remaining = List.copyOf(views); }
         RuntimeException failure = null;
+        if (services != null) try { services.close(); } catch (RuntimeException problem) { failure = problem; }
         for (var view : remaining) try { view.close(); }
         catch (RuntimeException problem) { if (failure == null) failure = problem; else failure.addSuppressed(problem); }
         if (failure != null) throw failure;
