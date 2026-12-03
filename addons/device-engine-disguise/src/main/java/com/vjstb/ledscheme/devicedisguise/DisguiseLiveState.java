@@ -32,7 +32,7 @@ public final class DisguiseLiveState implements AutoCloseable {
                           BigDecimal messageTimestamp, long generation) { }
     private enum Phase { NONE, SUBSCRIBING, ACTIVE, UNSUBSCRIBING }
     private static final class Slot {
-        int references; Phase phase = Phase.NONE; Long id;
+        int references; Phase phase = Phase.NONE; Long id; long requestNumber;
         Reading reading = new Reading(null, Quality.UNKNOWN, "no_value", null, null, 0);
     }
     private record Command(boolean unsubscribe, String json) { }
@@ -42,7 +42,7 @@ public final class DisguiseLiveState implements AutoCloseable {
     private final Set<Long> knownIds = new HashSet<>();
     private final Map<Long,Update> earlyValues = new HashMap<>();
     private int leases;
-    private long generation;
+    private long generation, requestSequence;
     private boolean connected, closed;
     private String error;
     private static final ObjectMapper JSON = new ObjectMapper(JsonFactory.builder()
@@ -91,6 +91,13 @@ public final class DisguiseLiveState implements AutoCloseable {
     }
     public synchronized String error() { return error; }
     public synchronized boolean connected() { return connected; }
+    /** Stable nonce per pending transition; unrelated frames must not extend
+     * the owner's deadline for an acknowledgement that never arrived. */
+    public synchronized Map<Preset,Long> pendingAcknowledgements() {
+        var result = new EnumMap<Preset,Long>(Preset.class);
+        slots.forEach((preset,slot) -> { if (slot.phase == Phase.SUBSCRIBING || slot.phase == Phase.UNSUBSCRIBING) result.put(preset,slot.requestNumber); });
+        return Map.copyOf(result);
+    }
     public synchronized List<String> drainCommands() { var result = outbound.stream().map(Command::json).toList(); outbound.clear(); return result; }
 
     /** False ignores a late frame from an old/closed connection before parsing it.
@@ -179,8 +186,9 @@ public final class DisguiseLiveState implements AutoCloseable {
         slot.phase = Phase.SUBSCRIBING; slot.id = null; stale(slot, "awaiting_initial_value");
         send(Map.of("subscribe",Map.of("object",preset.objectPath,"properties",List.of(preset.propertyPath),
                 "configuration",Map.of("updateFrequencyMs",1000))));
+        slot.requestNumber = ++requestSequence;
     }
-    private void unsubscribe(Slot slot) { slot.phase = Phase.UNSUBSCRIBING; send(Map.of("unsubscribe",Map.of("id",slot.id))); }
+    private void unsubscribe(Slot slot) { slot.phase = Phase.UNSUBSCRIBING; send(Map.of("unsubscribe",Map.of("id",slot.id))); slot.requestNumber = ++requestSequence; }
     private void send(Map<String,?> value) {
         if (outbound.size() >= 16) throw new IllegalStateException("live_outbound_limit");
         try { outbound.add(new Command(value.containsKey("unsubscribe"), JSON.writeValueAsString(value))); } catch (JsonProcessingException impossible) { throw new IllegalStateException(impossible); }

@@ -1,7 +1,7 @@
 # Disguise: чтение состояния машин
 
 Автономная исследовательская библиотека DE-09, локальная версия 0.0.0.
-Не включена в базовый reactor/installer, не регистрирует provider/UI/SDK, не создаёт сокетов/потоков.
+Не включена в базовый reactor/installer, не регистрирует provider/UI/SDK. Ресурсы появляются только при явном `DisguiseLiveClient.open`.
 Runtime: Java 21 и Jackson из host (`ave.host.jar`), JUnit только для тестов.
 
 Источники проверены 03.12.2026:
@@ -49,10 +49,10 @@ scale до 1024, ограниченные строки. Нет duplicate keys, t
 mvn -B -ntp -DargLine=-Djava.awt.headless=true verify
 ```
 
-55 тестов: 37 health + 18 Live Update state. Envelope errors, false success, identity/duplicates, ноль/пропуск/float, severity conflict,
+68 тестов: 37 health + 18 Live Update state + 13 WebSocket loopback. Envelope errors, false success, identity/duplicates, ноль/пропуск/float, severity conflict,
 immutable output, malformed JSON/encoding и bounds. Все fixtures синтетические.
 `tools/addons/DisguiseContractProbe.java` проверяет собранный JAR с тем же host classpath.
-Библиотека не является устанавливаемым адаптером. Далее: WebSocket owner/Engine bridge,
+Библиотека не является устанавливаемым адаптером. Далее: Engine bridge с корректной push freshness,
 затем qualification конкретного Designer/оборудования.
 
 ## Live Update state
@@ -75,9 +75,36 @@ Local monitor нельзя молча приписать произвольно�
 Reconnect меняет generation/IDs; старые значения stale до нового initial value, старые frames игнорируются до parsing.
 Timestamp остаётся числом секунд от начала Designer session, не UTC. Старое messageTimestamp не затирает новое.
 Отсутствие обновления само по себе не означает stale: API отправляет изменения, постоянное значение может молчать.
-Liveness/heartbeat и таймаут ACK должны принадлежать будущему WebSocket owner.
+Liveness/heartbeat и таймаут ACK принадлежат DisguiseLiveClient.
 
 Bounds: 32 consumers, 5 presets/элементов frame, 5 ранних unmapped values, 16 unsent commands,
 256 использованных IDs на connection (затем требуется reconnect), 64 KiB JSON/depth 8.
 Server error и malformed/mapping failure инвалидируют cache и требуют закрытия соединения.
-18 lifecycle tests + compiled-JAR DisguiseLiveProbe; настоящих WebSocket/hardware tests пока не выполнялось.
+18 lifecycle tests + compiled-JAR DisguiseLiveProbe; реальный WebSocket проверен ниже на loopback, hardware tests отсутствуют.
+
+## WebSocket owner
+
+`DisguiseLiveClient.open(endpoint, presets, policy)` открывает ровно один прямой IPv4 `ws` endpoint и выбирает
+фиксированное непустое множество local presets. URI path фиксирован; redirects, global proxy, cookies,
+auth, произвольные сообщения и auto-reconnect отсутствуют. Пользовательский экран/оборудование не подключались.
+`snapshot()` читает immutable cache без сетевых обращений. Уже отменённый поток не открывает соединение.
+
+JDK 21 WebSocket принимает фрагменты с bound 64 KiB, отдельно ограничено время неполного сообщения.
+ACK дедлайны привязаны к nonce конкретного перехода; чужой ACK/Pong не продлевает ожидание.
+Ping/Pong проверяет ту же connection, но не доказывает исправность медиа/выходов; неверный или отсутствующий Pong не освежает данные.
+Ошибка протокола/ACK/Pong/send/connection останавливает ресурсы и делает старые показания stale.
+Два bounded IO worker и один watchdog принадлежат явно открытому клиенту; callback не блокируется ожиданием close.
+
+Close отправляет доступные unsubscribe и Close, затем ограниченно завершает/abort сокет и HTTP/executors.
+Ошибки teardown сохраняются, InterruptedException восстанавливает interrupted status. Pending subscribe без ID
+освобождается закрытием самой WebSocket connection. Close следует вызывать с рабочего потока.
+Политика defaults: connect 1 s, ACK 3 s, ping 5 s, pong 3 s, send 1 s. Это техническая policy клиента,
+не подтверждённая конфигурация конкретного Designer/оборудования.
+Сверено с [Java 21 WebSocket](https://docs.oracle.com/en/java/javase/21/docs/api/java.net.http/java/net/http/WebSocket.html)
+и [Listener](https://docs.oracle.com/en/java/javase/21/docs/api/java.net.http/java/net/http/WebSocket.Listener.html).
+
+13 loopback checks: fragmented initial zero, cache/no polling, ACK despite Pongs, missing Pong, oversize/binary,
+unfinished fragment, malformed payload, remote close, redirect, endpoint/empty presets, cancellation,
+close before ACK, global proxy. После каждого сценария проверяется отсутствие owned IO/watchdog/selector threads.
+`tools/addons/DisguiseWebSocketProbe.java` использует собранный JAR и небольшой RFC6455 fixture из тестов,
+без JUnit/test classes production-кода; проверяет тот же wire/cache/close путь после упаковки.

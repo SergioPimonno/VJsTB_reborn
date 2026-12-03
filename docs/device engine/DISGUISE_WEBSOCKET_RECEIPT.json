@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-09-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/DISGUISE_WEBSOCKET_2026-12-03.md",
+      "sha256": "f1ce74dbecc9bf85c1debfd8326caf8208bc23efd548a2b145a4c887891e1cf8"
+    }
+  ],
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/disguise-contract-20261203-03",
+  "inventory": [
+    {
+      "name": "disguise-contract.jar",
+      "bytes": 51002,
+      "sha256": "85d75893bfc71ed6c02c5741e02118b6195df5091de50c3c5a0d1a25c1fb4358"
+    },
+    {
+      "name": "README.md",
+      "bytes": 11742,
+      "sha256": "c01bef8b9aab8c3ad4d2fd402379871cc6da2cc67224401c2c3457d7a8e9a399"
+    }
+  ],
+  "payloadBytes": 62744,
+  "installable": false,
+  "tests": {
+    "health": 37,
+    "liveState": 18,
+    "loopbackWebSocket": 13
+  },
+  "failures": 0,
+  "probe": {
+    "packagedWebSocketPassed": true,
+    "fragmentedZero": true,
+    "cacheReadsWithoutMessages": 50,
+    "pingPong": true,
+    "unsubscribeBeforeClose": true,
+    "remainingClientThreads": 0,
+    "hardwareRequests": 0
+  },
+  "hardwareRequests": 0,
+  "registeredProvider": false
+}
