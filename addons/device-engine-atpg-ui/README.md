@@ -68,11 +68,18 @@ telemetry; no controller state is inferred. Canvas placement/clipping and mesh
 height use the same native geometry. Small-cell labels follow existing renderer
 visibility rules. Model data and the drawing code stay in the host.
 
-The core now includes explicit lossless AVI export through an already installed
-FFmpeg component; this window does not invoke that backend yet. Package permissions
+The Video tab captures the selected Test patterns settings, accepts exact rational
+or decimal FPS and a positive integer frame count (MathExpr), then explicitly saves
+lossless AVI through the existing optional FFmpeg component. Duration is determined
+by count/rate; no playback loop is started. Export runs off EDT, progress updates
+are coalesced, Cancel/close interrupt only this export and late completions are
+discarded. A completed publication remains saved after a late cancel. Source/form
+changes or close during the native chooser prevent stale export. Local undo/Ctrl+Z
+restores FPS/count edits. Ru/En guide describes the format and separate runtime.
+Package permissions
 declare host.project.read and native.runtime. FFmpeg is an external optional host
 component, not a fictional dependency in the managed-package graph; no binary is
 bundled or installed automatically.
 
-Further DE-13 work: video controls/FPS/fullscreen, then optional NDI backend. No
+Further DE-13 work: playback/fullscreen, then optional NDI backend. No
 performance/compatibility claim is inferred from static files or screenshots.

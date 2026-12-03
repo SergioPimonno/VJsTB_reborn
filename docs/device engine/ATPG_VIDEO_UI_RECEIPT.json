@@ -1,0 +1,143 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-13-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/ATPG_VIDEO_UI_2026-12-03.md",
+      "sha256": "bda6ccbdbd77c3a957865e4c17e19e9dfce7e09cbea6985ed7840fc52343e4ba"
+    }
+  ],
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/atpg-ui-packages-20261203-09",
+  "measurements": {
+    "host": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\led-scheme-test.jar",
+    "hostSha256": "843a8c28b0631ae31a16269fda6c623318a76b77e39eb08e4db617008c188e05",
+    "hostBytes": 47142480,
+    "applicationLabel": "3.0",
+    "localDevelopmentOnly": true,
+    "archive": {
+      "file": "atpg-0.0.0-any-any.zip",
+      "sha256": "3db8a5fc048d3bab46096bf2522e8814876ea4723cb34d7e447119c9bc2064fe",
+      "downloadBytes": 93778,
+      "unpackedBytes": 107316,
+      "urls": []
+    },
+    "inventory": [
+      {
+        "path": "package.json",
+        "bytes": 830,
+        "sha256": "4cc8e31c107dcf74dd9eaa85421067508a006e7091d9eabe40d94d2f804645a3"
+      },
+      {
+        "path": "atpg-ui.jar",
+        "bytes": 66547,
+        "sha256": "cae4b0ac33adb80db4942d1292c17f27f70b0c6ba0425c06a690e3a930157571"
+      },
+      {
+        "path": "atpg-patterns.jar",
+        "bytes": 27063,
+        "sha256": "4ec4464c4cbe40ed1c17d5190051273c8f90c22767d88e827fd63447f2f83e38"
+      },
+      {
+        "path": "README.md",
+        "bytes": 5566,
+        "sha256": "7107efb220207af13424baabf988e62969d9a8fedd2bf5d2fc76434ec526deb4"
+      },
+      {
+        "path": "PATTERNS.md",
+        "bytes": 6765,
+        "sha256": "821c190aed7dcfca8b3a437e661834e6a4a22fdfc335b52ce550722f84378761"
+      },
+      {
+        "path": "LICENSE.txt",
+        "bytes": 545,
+        "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+      }
+    ]
+  },
+  "tests": {
+    "ui": 40,
+    "newVideoUiCases": 10,
+    "unchangedCorePreviouslyPassed": 58,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "probe": {
+    "hostOnlyClasspath": true,
+    "windowsCreated": 0,
+    "liveWindowAcceptance": false,
+    "workersAndChildrenAfterClose": 0,
+    "jarRelease": true,
+    "idleVideoTab": true,
+    "actualUiExports": [
+      "fractional.avi",
+      "decimal.avi"
+    ],
+    "existingFilesPreserved": true
+  },
+  "decoded": [
+    {
+      "file": "fractional.avi",
+      "bytes": 6548,
+      "metadata": {
+        "codec_name": "ffv1",
+        "width": 127,
+        "height": 63,
+        "pix_fmt": "bgr0",
+        "avg_frame_rate": "60000/1001",
+        "time_base": "1001/60000",
+        "nb_read_frames": "5"
+      },
+      "independentPixelsAndSequence": true
+    },
+    {
+      "file": "decimal.avi",
+      "bytes": 6548,
+      "metadata": {
+        "codec_name": "ffv1",
+        "width": 127,
+        "height": 63,
+        "pix_fmt": "bgr0",
+        "avg_frame_rate": "2997/50",
+        "time_base": "50/2997",
+        "nb_read_frames": "5"
+      },
+      "independentPixelsAndSequence": true
+    }
+  ],
+  "patternRegression": {
+    "hostOnlyClasspath": true,
+    "absentClassesUiWorkers": true,
+    "idleWindowsWorkers": 0,
+    "previewAndExactExport": true,
+    "existingFilePreserved": true,
+    "fullUnsignedCounterUndo": true,
+    "disableRollbackJarRelease": true,
+    "windowsCreated": 0,
+    "workersAfterClose": 0,
+    "liveWindowAcceptance": false,
+    "renders": [
+      "ru-light-gamma.png",
+      "ru-dark-frame.png",
+      "en-dark-idle.png"
+    ]
+  },
+  "projectRegression": {
+    "windowsAndWorkersAfterClose": 0,
+    "sourceSceneUnchanged": true,
+    "cropDeclineAndAccept": true,
+    "fullSizeAlphaAndNoOverwrite": true,
+    "actualHostProjectImages": true,
+    "sceneChangeClearsPreview": true,
+    "disableClosesView": true,
+    "liveWindowAcceptance": false,
+    "jarRelease": true,
+    "hostOnlyClasspath": true,
+    "wiringScreenAndCanvas": true
+  },
+  "hostChanged": false,
+  "baseInstallerRebuilt": false,
+  "publicInstallChanged": false,
+  "previousWorkingBundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/atpg-ui-packages-20261203-08"
+}
