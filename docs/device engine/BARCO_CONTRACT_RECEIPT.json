@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-10-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/BARCO_CONTRACT_2026-12-03.md",
+      "sha256": "a9f87683303990ed0f235104e0f4e2d12d569539baa6332d80ef937c679caff5"
+    }
+  ],
+  "sources": {
+    "document": "R5919184 /02",
+    "date": "2026-01-27",
+    "urls": [
+      "https://www.barco.com/manuals/R5919184/index",
+      "https://www.barco.com/manuals/R5919184/gdqy1v2f17as.html",
+      "https://www.barco.com/manuals/R5919184/qdfkzg2ca1aj.html",
+      "https://www.barco.com/manuals/R5919184/j0kwaa6n0sm5.html"
+    ],
+    "readThrough": "web tool",
+    "downloadedHtml": false
+  },
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/barco-contract-20261203-01",
+  "inventory": [
+    {
+      "name": "barco-contract.jar",
+      "sha256": "8424cd836e9f63f160506e458e13c0f68e37fac6628ea20a045782e307fae3e1",
+      "bytes": 16467
+    },
+    {
+      "name": "README.md",
+      "sha256": "022adec016c41a9107cc26a26c1381aabf7a1f9c15933704b02d8d36537b42d7",
+      "bytes": 6325
+    }
+  ],
+  "payloadBytes": 22792,
+  "installable": false,
+  "tests": 18,
+  "failures": 0,
+  "probe": {
+    "packagedReadPassed": true,
+    "configurationId": 8,
+    "rawVideoStatusPreserved": true,
+    "missingIsUnknown": true,
+    "powerCodeMappingPassed": true,
+    "networkRequests": 0
+  },
+  "hardwareRequests": 0,
+  "registeredProvider": false,
+  "unchangedHostSha256": "9bc5a2b533991f5040bc579de016b045d1f245626db04b59814e378a98c004db"
+}
