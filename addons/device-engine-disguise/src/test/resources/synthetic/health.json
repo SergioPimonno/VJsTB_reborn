@@ -1,0 +1,10 @@
+{
+  "status":{"code":0,"message":"","details":[]},
+  "result":[
+    {"machine":{"uid":"0x1001","name":"Synthetic actor","hostname":"sim-actor"},
+     "runningAsMachine":{"uid":"0x2001","name":"Synthetic role","hostname":"sim-role"},
+     "status":{"averageFPS":0,"videoDroppedFrames":0.5,"videoMissedFrames":0,
+       "states":[{"name":"Synthetic output","detail":"fixture only","category":"output","severity":"ready"},
+                 {"name":"New severity","category":"genlock","severity":"ok"}]}}
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-09-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/DISGUISE_CONTRACT_2026-12-03.md",
+      "sha256": "194d0691e4cf9ea83f2528d5ff4d8747e319c101031c5b195b45d209db28ac18"
+    }
+  ],
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/disguise-contract-20261203-01",
+  "inventory": [
+    {
+      "name": "disguise-contract.jar",
+      "bytes": 21036,
+      "sha256": "f57dd6d00a0d9a39911e011890a912793c3871ffaea3077ab720d8133d3b42a8"
+    },
+    {
+      "name": "README.md",
+      "bytes": 5473,
+      "sha256": "5e4bef323210cae3ced656fe2445b0bec04e5ee3a6e75d0a4b8b57e6966f87cb"
+    }
+  ],
+  "payloadBytes": 26509,
+  "installable": false,
+  "tests": 37,
+  "failures": 0,
+  "probe": {
+    "packagedContractPassed": true,
+    "uidSeparation": true,
+    "zeroAndFloatPreserved": true,
+    "unknownSeverityPreserved": true,
+    "httpFailureRejected": true,
+    "hardwareRequests": 0
+  },
+  "hardwareRequests": 0,
+  "registeredProvider": false,
+  "schemaSha256": "c9810c3bcca0a26fe3151f855898bd950b34d40c8927df2e7b769d3c6a6fba1f"
+}
