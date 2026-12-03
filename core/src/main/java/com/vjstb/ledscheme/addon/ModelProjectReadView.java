@@ -20,6 +20,11 @@ final class ModelProjectReadView implements ProjectReadView {
     private AddonHost.ProjectContext project;
     private long generation = 1, revision;
     private boolean attached, notificationPending;
+    private final Object previewLock = new Object();
+    private final AtomicBoolean previewBusy = new AtomicBoolean();
+    private final Set<CompletableFuture<NetworkPreview>> previews = ConcurrentHashMap.newKeySet();
+    private ThreadPoolExecutor previewWorker;
+    private final ProjectPreviewRenderer testRenderer;
 
     private final class Subscription implements AutoCloseable {
         final Consumer<Invalidation> callback;
@@ -27,7 +32,10 @@ final class ModelProjectReadView implements ProjectReadView {
         Subscription(Consumer<Invalidation> callback) { this.callback = callback; }
         public void close() { cancelled.set(true); subscriptions.remove(this); }
     }
-    ModelProjectReadView(AppModel model) { this.model = new WeakReference<>(Objects.requireNonNull(model)); }
+    ModelProjectReadView(AppModel model) { this(model, null); }
+    ModelProjectReadView(AppModel model, ProjectPreviewRenderer testRenderer) {
+        this.model = new WeakReference<>(Objects.requireNonNull(model)); this.testRenderer = testRenderer;
+    }
     private static void onEdt(Runnable work) {
         if (SwingUtilities.isEventDispatchThread()) work.run(); else SwingUtilities.invokeLater(work);
     }
@@ -102,8 +110,58 @@ final class ModelProjectReadView implements ProjectReadView {
         });
         return subscription;
     }
+    public CompletionStage<NetworkPreview> renderNetwork(Context expected, int maxWidth, int maxHeight) {
+        if (expected == null || maxWidth < 32 || maxHeight < 32 || maxWidth > 2048 || maxHeight > 2048)
+            return CompletableFuture.failedFuture(new AddonException("invalid_preview", "Некорректный размер сетевого вида"));
+        if (!previewBusy.compareAndSet(false, true))
+            return CompletableFuture.failedFuture(new AddonException("preview_busy", "Сетевой вид уже обновляется"));
+        var result = new CompletableFuture<NetworkPreview>(); previews.add(result);
+        result.whenComplete((value, failure) -> { previews.remove(result); previewBusy.set(false); });
+        onEdt(() -> {
+            try {
+                var app = attach(); capture(app); Context requested = context(); long requestedRevision = revision;
+                if (!expected.equals(requested)) throw new AddonException("context_changed", "Проект или сцена изменились");
+                if (app.getCurrentProject() == null || app.getCurrentScene() == null)
+                    throw new AddonException("project_required", "Выберите проект и сцену");
+                var snapshot = app.snapshotForScene(app.getCurrentScene());
+                synchronized (previewLock) {
+                    liveModel();
+                    if (previewWorker == null) {
+                        previewWorker = new ThreadPoolExecutor(1, 1, 1, TimeUnit.SECONDS, new ArrayBlockingQueue<>(1), work -> {
+                            var thread = new Thread(work, "AVE-ProjectPreview"); thread.setDaemon(true); return thread;
+                        });
+                        previewWorker.allowCoreThreadTimeOut(true);
+                    }
+                    previewWorker.execute(() -> {
+                        try {
+                            if (closed.get()) throw new AddonException("host_closed", "Project view is closed");
+                            var renderer = testRenderer != null ? testRenderer : ServiceLoader.load(ProjectPreviewRenderer.class,
+                                    ProjectReadView.class.getClassLoader()).findFirst().orElseThrow(() -> new AddonException("preview_unavailable", "Сетевой вид недоступен"));
+                            var rendered = renderer.network(snapshot, maxWidth, maxHeight);
+                            if (rendered == null || rendered.getWidth() > maxWidth || rendered.getHeight() > maxHeight)
+                                throw new AddonException("invalid_preview", "Некорректный размер сетевого вида");
+                            var bytes = new java.io.ByteArrayOutputStream(); javax.imageio.ImageIO.write(rendered, "png", bytes);
+                            var preview = new NetworkPreview(requested, requestedRevision, rendered.getWidth(), rendered.getHeight(), bytes.toByteArray());
+                            onEdt(() -> {
+                                try {
+                                    var current = liveModel(); capture(current);
+                                    if (!requested.equals(context())) throw new AddonException("context_changed", "Проект или сцена изменились");
+                                    if (requestedRevision != revision) throw new AddonException("preview_changed", "Сетевой план изменился");
+                                    result.complete(preview);
+                                } catch (RuntimeException failure) { result.completeExceptionally(failure); }
+                            });
+                        } catch (Exception failure) { result.completeExceptionally(closed.get()
+                                ? new AddonException("host_closed", "Project view is closed") : failure); }
+                    });
+                }
+            } catch (RuntimeException failure) { result.completeExceptionally(failure); }
+        });
+        return result.minimalCompletionStage();
+    }
     public void close() {
         if (!closed.compareAndSet(false, true)) return;
+        synchronized (previewLock) { if (previewWorker != null) previewWorker.shutdownNow(); }
+        for (var preview : previews) preview.completeExceptionally(new AddonException("host_closed", "Project view is closed"));
         for (var subscription : subscriptions) subscription.close();
         onEdt(() -> { var app = model.get(); if (attached && app != null) app.removeListener(listener); attached = false; });
     }

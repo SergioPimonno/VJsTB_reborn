@@ -32,6 +32,14 @@ import org.junit.jupiter.api.io.TempDir;
  *  накладывает устройства друг на друга) — не побайтовое сравнение картинки,
  *  тот же принцип, что {@code SchemeExportTest}. */
 class NetworkCanvasPanelRenderTest {
+    @Test void compactPreviewFitsContentWithoutChangingLegacyViewport(@TempDir Path dir) {
+        var model = model(dir); var canvas = new NetworkCanvasPanel(model, null);
+        canvas.setPlan(planWithOneDevice("net", 0, 0), null);
+        var ordinary = canvas.renderBounded(1, 2048, 2048); var compact = canvas.renderContentBounded(2048, 2048);
+        assertTrue(compact.sourceWidth() < ordinary.sourceWidth()); assertTrue(compact.sourceHeight() < ordinary.sourceHeight());
+        assertEquals(ordinary.sourceWidth(), canvas.renderBounded(1, 2048, 2048).sourceWidth());
+        assertTrue(compact.image().getWidth() > 100); assertTrue(compact.image().getHeight() > 50);
+    }
 
     private AppModel model(Path dir) {
         return new AppModel(new WorkspaceStore(new File(dir.toFile(), "ws.json")));

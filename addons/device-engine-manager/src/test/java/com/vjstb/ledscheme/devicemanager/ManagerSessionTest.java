@@ -27,6 +27,7 @@ class ManagerSessionTest {
         volatile ProjectReadView.Snapshot current = project(1);
         volatile Map<String,Object> cached = cache("engine-1");
         final AtomicInteger viewsClosed = new AtomicInteger(), handlesClosed = new AtomicInteger(), subscriptionsClosed = new AtomicInteger();
+        final AtomicInteger previewCalls = new AtomicInteger();
         volatile CompletableFuture<ProjectReadView.Snapshot> waiting;
         final CountDownLatch reading = new CountDownLatch(1);
         public Path dataDirectory() { return temporary.resolve("data"); }
@@ -41,6 +42,14 @@ class ManagerSessionTest {
                 return CompletableFuture.completedFuture(current);
             }
             public AutoCloseable subscribeInvalidations(java.util.function.Consumer<Invalidation> callback) { return subscriptionsClosed::incrementAndGet; }
+            public CompletionStage<NetworkPreview> renderNetwork(Context expected, int w, int h) {
+                assertFalse(SwingUtilities.isEventDispatchThread()); previewCalls.incrementAndGet();
+                try {
+                    var image = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                    var bytes = new java.io.ByteArrayOutputStream(); javax.imageio.ImageIO.write(image, "png", bytes);
+                    return CompletableFuture.completedFuture(new NetworkPreview(current.context(), current.revision(), 16, 16, bytes.toByteArray()));
+                } catch (java.io.IOException failure) { return CompletableFuture.failedFuture(failure); }
+            }
             public void close() { viewsClosed.incrementAndGet(); }
         }); }
         public Optional<AddonServices> addonServices() { return Optional.of((publisher, name, major) -> new AddonServices.Handle() {
@@ -112,6 +121,16 @@ class ManagerSessionTest {
             store.bind(host.current, host.current.context(), 1, new DeviceBindings.Binding(DeviceBindings.Reference.of(SOURCE), "other", "fixture-adapter"));
             assertFalse(get(session.refresh()).canUndo()); fails("binding_changed", session.undo());
             assertEquals("other", store.read(DeviceBindings.Scope.of(host.current)).bindings().getFirst().deviceId());
+        }
+    }
+    @Test void cacheRefreshDoesNotRerenderNetworkUntilProjectChangesOrExplicitRefresh() throws Exception {
+        var host = new Host();
+        try (var session = new ManagerSession(host, () -> { })) {
+            var first = get(session.refresh()); assertNotNull(first.networkImage());
+            for (int i = 0; i < 10; i++) assertSame(first.networkImage(), get(session.refresh()).networkImage());
+            assertEquals(1, host.previewCalls.get());
+            assertNotSame(first.networkImage(), get(session.refresh(true)).networkImage()); assertEquals(2, host.previewCalls.get());
+            host.current = project(3); get(session.refresh()); assertEquals(3, host.previewCalls.get());
         }
     }
 }

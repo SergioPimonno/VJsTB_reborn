@@ -53,6 +53,7 @@ public final class DeviceManagerProbe {
             var unknown = new CardPort("USB", PortDirection.IN_OUT, 1); unknown.setRole(null);
             node.getCards().add(new SchemaCard("Основная карта", List.of(led, control, unknown))); scene.getSchemaNodes().add(node);
             var plan = new NetworkManagerPlan(); scene.setNetworkManagerPlan(plan);
+            var net = new Network(); net.setId("net"); net.setName("Управление"); plan.getNetworks().add(net);
             var device = new NetworkDevicePlacement(); device.setId("net-controller"); device.setCustomLabel("Контроллер экрана · управление");
             var nic = new NetworkAttachment("net"); nic.setIpAddress("192.0.2.10"); device.getAttachments().add(nic); device.setLinkedSchemaNodeId(node.getId()); plan.getDevices().add(device);
         });
@@ -105,6 +106,12 @@ public final class DeviceManagerProbe {
                                 SwingUtilities.updateComponentTreeUI(window); window.validate();
                             } catch (Exception failure) { throw new RuntimeException(failure); } });
                             render(window, root.resolve("manager-telemetry-dark.png"));
+                            require(invoke(state(window), "networkImage") != null, "Network preview unavailable: " + invoke(state(window), "networkError"));
+                            edt(() -> {
+                                var split = (JSplitPane) ((JPanel) window.getContentPane()).getComponent(1);
+                                var tabs = (JTabbedPane) ((JPanel) split.getBottomComponent()).getComponent(1); tabs.setSelectedIndex(2);
+                            });
+                            render(window, root.resolve("manager-network.png"));
                             edt(() -> { try { ((JButton) field(window, "unbind")).doClick(); } catch (Exception e) { throw new RuntimeException(e); } }); idle(window);
                             require((Boolean) invoke(state(window), "canUndo"), "Undo disabled after unbind");
                             edt(() -> window.getRootPane().getActionMap().get("binding-undo").actionPerformed(new java.awt.event.ActionEvent(window, 0, "binding-undo"))); idle(window);
@@ -131,6 +138,7 @@ public final class DeviceManagerProbe {
             require(disabled.installed().stream().noneMatch(a -> a.id().equals("device-manager")), "Disabled Manager loaded");
         }
         await(() -> threads("AVE-DeviceManager-") == 0 && threads("AVE-AddonServices-") == 0 && threads("AVE-DeviceEngine-") == 0);
+        await(() -> threads("AVE-ProjectPreview") == 0);
         new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(root.resolve("verification.json").toFile(), Map.of(
                 "passed", true, "hiddenWindowCycles", 13, "shownWindows", 0, "uiUndoRestoredBinding", true, "missingDependencyRejected", true,
                 "absentDisabledAndCascadeVerified", true, "threadsAfterClose", 0, "hardwareRequests", 0));

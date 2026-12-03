@@ -1575,7 +1575,12 @@ public class NetworkCanvasPanel extends JPanel {
 
     /** Routes may leave the device rectangle, including negative coordinates. The export must retain them. */
     private double[] exportBounds() {
-        double s=scale(),minX=0,minY=0,maxX=REF_VIEWPORT_W,maxY=REF_VIEWPORT_H;
+        return exportBounds(false);
+    }
+    private double[] exportBounds(boolean contentOnly) {
+        boolean compact=contentOnly&&!plan.getDevices().isEmpty();
+        double s=scale(),minX=compact?Double.POSITIVE_INFINITY:0,minY=compact?Double.POSITIVE_INFINITY:0,
+                maxX=compact?Double.NEGATIVE_INFINITY:REF_VIEWPORT_W,maxY=compact?Double.NEGATIVE_INFINITY:REF_VIEWPORT_H;
         for(NetworkDevicePlacement d:plan.getDevices()) {
             minX=Math.min(minX,PADDING+(d.getXMm()-NETWORK_BG_PADDING)*s);
             minY=Math.min(minY,PADDING+(d.getYMm()-NETWORK_BG_PADDING)*s);
@@ -1595,8 +1600,16 @@ public class NetworkCanvasPanel extends JPanel {
     public record Rendered(java.awt.image.BufferedImage image,int sourceWidth,int sourceHeight) {}
     /** Direct bounded raster: no huge intermediate image, settings, window, network probing or model writes. */
     public Rendered renderBounded(double dpiScale,int maxWidth,int maxHeight) {
+        return renderBounded(dpiScale,maxWidth,maxHeight,false);
+    }
+    /** Compact read-only previews fit the actual content; legacy exports retain
+     * the reference viewport. Both paths include network padding and route points. */
+    public Rendered renderContentBounded(int maxWidth,int maxHeight) {
+        return renderBounded(1,maxWidth,maxHeight,true);
+    }
+    private Rendered renderBounded(double dpiScale,int maxWidth,int maxHeight,boolean contentOnly) {
         if(!Double.isFinite(dpiScale)||dpiScale<=0||maxWidth<1||maxHeight<1||(long)maxWidth*maxHeight>128_000_000)throw new IllegalArgumentException(UiText.get("network", "invalidImageSize"));
-        double[] b=exportBounds();int sw=(int)Math.ceil(b[2]*dpiScale),sh=(int)Math.ceil(b[3]*dpiScale);
+        double[] b=exportBounds(contentOnly);int sw=(int)Math.ceil(b[2]*dpiScale),sh=(int)Math.ceil(b[3]*dpiScale);
         double factor=Math.min(1,Math.min((double)maxWidth/sw,(double)maxHeight/sh));int w=Math.max(1,(int)Math.floor(sw*factor)),h=Math.max(1,(int)Math.floor(sh*factor));
         var img=new java.awt.image.BufferedImage(w,h,java.awt.image.BufferedImage.TYPE_INT_RGB);var g=img.createGraphics();
         try {g.setColor(Palette.BG);g.fillRect(0,0,w,h);g.scale(w/b[2],h/b[3]);g.translate(-b[0],-b[1]);paint(g);}finally{g.dispose();}

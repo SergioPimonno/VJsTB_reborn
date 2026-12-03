@@ -37,6 +37,55 @@ class ProjectReadViewTest {
         var failure = assertThrows(ExecutionException.class, () -> future.toCompletableFuture().get(3, TimeUnit.SECONDS));
         assertInstanceOf(AddonException.class, failure.getCause()); assertEquals(code, ((AddonException) failure.getCause()).code());
     }
+    @Test void networkPreviewUsesIsolatedModelOffEdtAndCopiesPngBytes() throws Exception {
+        var app = model(); var onEdt = new AtomicBoolean(true); var seen = new AtomicReference<AppModel>();
+        try (var view = new ModelProjectReadView(app, (copy, w, h) -> {
+            onEdt.set(SwingUtilities.isEventDispatchThread()); seen.set(copy);
+            copy.getCurrentScene().setName("Changed only in copy");
+            return new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        })) {
+            var before = read(view, null); var result = view.renderNetwork(before.context(), 160, 90).toCompletableFuture().get(3, TimeUnit.SECONDS);
+            assertFalse(onEdt.get()); assertNotSame(app, seen.get()); assertEquals(before, read(view, before.context()));
+            assertEquals(160, result.width()); assertEquals(90, result.height());
+            byte[] png = result.png(); assertEquals((byte) 0x89, png[0]); png[0] = 0;
+            assertEquals((byte) 0x89, result.png()[0]); assertEquals("A", app.getCurrentScene().getName());
+        }
+    }
+    @Test void previewRejectsConcurrentWorkAndStaleSceneReturn() throws Exception {
+        var app = model(); var started = new CountDownLatch(1); var release = new CountDownLatch(1);
+        try (var view = new ModelProjectReadView(app, (copy, w, h) -> {
+            started.countDown(); try { release.await(); } catch (InterruptedException ignored) { }
+            return new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        })) {
+            var before = read(view, null); var pending = view.renderNetwork(before.context(), 160, 90);
+            assertTrue(started.await(2, TimeUnit.SECONDS)); fails("preview_busy", view.renderNetwork(before.context(), 160, 90));
+            var scene = app.getCurrentScene(); edt(() -> { app.selectScene(app.addScene("B")); app.selectScene(scene); });
+            release.countDown(); fails("context_changed", pending);
+        } finally { release.countDown(); }
+    }
+    @Test void closingViewRevokesUnfinishedPreview() throws Exception {
+        var app = model(); var started = new CountDownLatch(1); var release = new CountDownLatch(1);
+        var view = new ModelProjectReadView(app, (copy, w, h) -> {
+            started.countDown(); try { release.await(); } catch (InterruptedException ignored) { }
+            return new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        });
+        try {
+            var before = read(view, null); var pending = view.renderNetwork(before.context(), 160, 90);
+            assertTrue(started.await(2, TimeUnit.SECONDS)); view.close(); fails("host_closed", pending);
+            release.countDown(); fails("host_closed", view.renderNetwork(before.context(), 160, 90));
+        } finally { release.countDown(); view.close(); }
+    }
+    @Test void invalidPreviewBoundsAndChangedRevisionAreRejected() throws Exception {
+        var app = model(); var started = new CountDownLatch(1); var release = new CountDownLatch(1);
+        try (var view = new ModelProjectReadView(app, (copy, w, h) -> {
+            started.countDown(); try { release.await(); } catch (InterruptedException ignored) { }
+            return new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        })) {
+            var before = read(view, null); fails("invalid_preview", view.renderNetwork(before.context(), 8192, 8192));
+            var pending = view.renderNetwork(before.context(), 160, 90); assertTrue(started.await(2, TimeUnit.SECONDS));
+            edt(() -> app.addSchemaSheet(SchemaMode.SIGNAL, "Added while rendering")); release.countDown(); fails("preview_changed", pending);
+        } finally { release.countDown(); }
+    }
     @Test void viewIsLazySnapshotIsImmutableAndRepeatedReadsDoNotMutateModel() throws Exception {
         var app = model(); int before = listeners(app);
         try (var view = new ModelAddonHost(app, temp).projectReadView().orElseThrow()) {

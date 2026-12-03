@@ -42,6 +42,19 @@ public interface ProjectReadView extends AutoCloseable {
         }
     }
     record Invalidation(Context context, long revision) { }
+    /** Bounded raster of the existing host view, not an interactive model or SDK object. */
+    record NetworkPreview(Context context, long revision, int width, int height, byte[] png) {
+        public NetworkPreview {
+            Objects.requireNonNull(context); Objects.requireNonNull(png);
+            if (width < 1 || height < 1 || width > 2048 || height > 2048 || png.length > 8 * 1024 * 1024)
+                throw new IllegalArgumentException("Preview exceeds limits");
+            png = png.clone();
+        }
+        @Override public byte[] png() { return png.clone(); }
+    }
+    default CompletionStage<NetworkPreview> renderNetwork(Context expected, int maxWidth, int maxHeight) {
+        return java.util.concurrent.CompletableFuture.failedFuture(new AddonException("preview_unavailable", "Сетевой вид недоступен"));
+    }
     /** null expected obtains the initial context. A different epoch/generation
      * fails with context_changed instead of silently returning another scene. */
     CompletionStage<Snapshot> readSnapshot(Context expected);

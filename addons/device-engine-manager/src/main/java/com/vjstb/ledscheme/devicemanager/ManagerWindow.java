@@ -19,11 +19,12 @@ public final class ManagerWindow extends JDialog {
     private final DefaultTableModel ports = table("Группа", "Разъём", "Назначение", "Количество");
     private final DefaultTableModel metrics = table("Показатель", "Значение", "Состояние", "Возраст");
     private final JTable deviceTable = new JTable(devices), portTable = new JTable(ports), metricTable = new JTable(metrics);
+    private final NetworkPreviewPanel network = new NetworkPreviewPanel();
     private final ManagerSession session;
     private final Timer timer;
     private ManagerSession.State state;
     private List<Row> rows = List.of();
-    private boolean busy, writing, disposed, refreshAgain;
+    private boolean busy, writing, disposed, refreshAgain, forcePreview;
     private String actionError = "";
     private long request;
 
@@ -41,6 +42,7 @@ public final class ManagerWindow extends JDialog {
         deviceTable.getColumnModel().getColumn(0).setPreferredWidth(210);
         metricTable.getColumnModel().getColumn(0).setPreferredWidth(230);
         var tabs = new JTabbedPane(); tabs.addTab("Порты проекта", new JScrollPane(portTable)); tabs.addTab("Показатели устройства", new JScrollPane(metricTable));
+        tabs.addTab("Сетевой план", network);
         var detail = new JPanel(new BorderLayout(0, 10)); detail.add(selection, BorderLayout.NORTH); detail.add(tabs, BorderLayout.CENTER);
         var split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JScrollPane(deviceTable), detail); split.setResizeWeight(.45); split.setDividerLocation(230);
         root.add(split, BorderLayout.CENTER);
@@ -55,7 +57,7 @@ public final class ManagerWindow extends JDialog {
         metricTable.getAccessibleContext().setAccessibleName("Показатели выбранного устройства");
         deviceTable.getSelectionModel().addListSelectionListener(event -> { if (!event.getValueIsAdjusting()) details(); });
         session = new ManagerSession(host, () -> SwingUtilities.invokeLater(this::requestRefresh));
-        refresh.addActionListener(event -> { actionError = ""; requestRefresh(); }); bind.addActionListener(event -> chooseBinding());
+        refresh.addActionListener(event -> { actionError = ""; forcePreview = true; requestRefresh(); }); bind.addActionListener(event -> chooseBinding());
         unbind.addActionListener(event -> { var row = selected(); if (row != null && row.binding() != null) perform(session.unbind(state, row.binding().reference())); });
         undo.addActionListener(event -> { if (state != null && state.canUndo()) perform(session.undo()); });
         getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK), "binding-undo");
@@ -69,15 +71,17 @@ public final class ManagerWindow extends JDialog {
     private void requestRefresh() {
         if (disposed) return; if (busy) { refreshAgain = true; return; }
         busy = true; buttons(); long serial = ++request;
-        session.refresh().whenComplete((value, failure) -> SwingUtilities.invokeLater(() -> {
+        boolean force = forcePreview; forcePreview = false;
+        session.refresh(force).whenComplete((value, failure) -> SwingUtilities.invokeLater(() -> {
             if (disposed || serial != request) return; busy = false;
-            if (failure != null) { state = null; rows = List.of(); devices.setRowCount(0); showError(failure); details(); }
+            if (failure != null) { state = null; rows = List.of(); devices.setRowCount(0); network.update(null, "Нет данных проекта"); showError(failure); details(); }
             else apply(value);
             buttons(); if (refreshAgain) { refreshAgain = false; requestRefresh(); }
         }));
     }
     private void apply(ManagerSession.State value) {
         Reference selected = selected() == null ? null : key(selected()); state = value; rows = value.resolution().rows();
+        network.update(value.networkImage(), value.networkError());
         String project = value.project().project().projectName(), scene = value.project().project().sceneName();
         context.setText(project == null ? "Выберите проект и сцену" : project + " / " + Objects.toString(scene, "—"));
         devices.setRowCount(0); var live = ManagerData.devices(value.telemetry());

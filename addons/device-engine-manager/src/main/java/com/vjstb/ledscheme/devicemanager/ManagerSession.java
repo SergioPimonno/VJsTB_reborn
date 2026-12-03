@@ -9,7 +9,8 @@ import static com.vjstb.ledscheme.devicemanager.DeviceBindings.*;
  * worker, never EDT; there is no device polling or monitoring lease here. */
 public final class ManagerSession implements AutoCloseable {
     public record State(ProjectReadView.Snapshot project, Document bindings, Resolution resolution,
-                        Map<String,Object> telemetry, String engineError, boolean canUndo) { }
+                        Map<String,Object> telemetry, String engineError, boolean canUndo,
+                        java.awt.image.BufferedImage networkImage, String networkError) { }
     private record Undo(ProjectReadView.Context context, Reference reference, Binding previous, long revision) { }
     private final ProjectReadView project;
     private final AddonServices services;
@@ -24,6 +25,10 @@ public final class ManagerSession implements AutoCloseable {
     private AddonServices.Handle telemetry;
     private AutoCloseable telemetrySubscription;
     private Undo undo;
+    private ProjectReadView.Context previewContext;
+    private long previewRevision = -1;
+    private java.awt.image.BufferedImage previewImage;
+    private String previewError = "";
 
     public ManagerSession(AddonHost host, Runnable invalidated) {
         this.invalidated = Objects.requireNonNull(invalidated);
@@ -33,15 +38,29 @@ public final class ManagerSession implements AutoCloseable {
         try { projectSubscription = project.subscribeInvalidations(value -> { if (!closed) invalidated.run(); }); }
         catch (RuntimeException failure) { project.close(); worker.shutdownNow(); throw failure; }
     }
-    public CompletionStage<State> refresh() { return submit(() -> {
+    public CompletionStage<State> refresh() { return refresh(false); }
+    public CompletionStage<State> refresh(boolean forcePreview) { return submit(() -> {
         var snapshot = latest(null); Document document = null; Resolution resolution = new Resolution(List.of(), List.of());
         if (snapshot.project().projectId() != null && snapshot.project().sceneId() != null) {
             document = store.read(Scope.of(snapshot)); resolution = resolve(snapshot, document);
+            if (forcePreview || !snapshot.context().equals(previewContext) || snapshot.revision() != previewRevision) {
+                previewContext = snapshot.context(); previewRevision = snapshot.revision(); previewImage = null; previewError = "";
+                try {
+                    var rendered = project.renderNetwork(snapshot.context(), 1024, 640).toCompletableFuture().get(6, TimeUnit.SECONDS);
+                    if (rendered.revision() != snapshot.revision()) throw error("preview_changed", "Сетевой план изменился");
+                    previewImage = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(rendered.png()));
+                    if (previewImage == null) throw new java.io.IOException("Не удалось прочитать изображение сети");
+                } catch (Exception failure) {
+                    while ((failure instanceof ExecutionException || failure instanceof CompletionException) && failure.getCause() instanceof Exception cause) failure = cause;
+                    previewError = failure instanceof AddonException ? failure.getMessage() : "Не удалось обновить сетевой вид";
+                }
+            }
+        } else { previewContext = null; previewRevision = -1; previewImage = null; previewError = "Выберите проект и сцену";
         }
         Map<String,Object> cache = Map.of(); String engineError = "";
         try { cache = cache(); } catch (Exception failure) { releaseTelemetry(); engineError = "Device Engine недоступен"; }
         return new State(snapshot, document, resolution, cache, engineError,
-                undo != null && undo.context().equals(snapshot.context()) && document != null && undo.revision() == document.revision());
+                undo != null && undo.context().equals(snapshot.context()) && document != null && undo.revision() == document.revision(), previewImage, previewError);
     }); }
     public CompletionStage<Void> bind(State state, Reference reference, ManagerData.Device device) { return submit(() -> {
         var fresh = latest(state.project().context()); var cache = cache();

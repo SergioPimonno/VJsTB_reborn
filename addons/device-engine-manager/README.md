@@ -36,9 +36,12 @@ null/unknown/unsupported не превращаются в false/0. Локаль�
 по Ctrl+Z не вызывает undo проекта и не перезаписывает правки другого окна.
 Операции открытия соединений отсутствуют. IP и учётные данные не копируются
 в привязки; соединения, доступные адаптеры и контролируемый lifecycle — отдельно.
-Сетевой NetworkCanvasPanel остаётся в host: он зависит от AppModel и редактирования
-проекта. Переиспользование его отображения требует отдельного узкого UI-контракта,
-а не передачи AppModel между пакетами. Существующий ping этим модулем не изменяется.
+Сетевой NetworkCanvasPanel остаётся в host. ProjectReadView.renderNetwork() передаёт
+только bounded PNG, context/revision, а штатный renderer рисует изолированную копию
+сцены. Вкладка «Сетевой план» вписывает его изображение по содержимому. AppModel,
+JPanel и команды редактирования между пакетами не передаются. Изображение обновляется
+при изменении проекта или явном «Обновить», не на каждом cache tick. Capability:
+project-network-preview.v1. Существующий ping этим модулем не изменяется и не дублируется.
 
 Руководство по окну: [GUIDE.md](GUIDE.md). Сборка ZIP после Maven verify:
 `python tools/addons/build_device_manager.py --output testbuild/device-engine/manager-packages-NEW`.

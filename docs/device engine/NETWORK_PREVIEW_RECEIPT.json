@@ -1,0 +1,67 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-06-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "sha256": "26e99be42ca1de82487e360bfe94b029ac166124b2df37d15d1dd5ddca192032",
+      "path": "research/NETWORK_PREVIEW_2026-12-03.md"
+    }
+  ],
+  "packageDirectory": "C:/Development/VJsTB_reborn/testbuild/device-engine/manager-packages-20261203-07",
+  "measurements": {
+    "host": "C:\\workspace\\outputs\\device-engine-execution-20261203\\network-preview-final-host.jar",
+    "hostSha256": "6cc3788ce910918a113db3b4c289c2a9c0085747d438a3a6a50fafcd7a7c4d47",
+    "hostBytes": 47096895,
+    "applicationLabel": "3.0",
+    "localDevelopmentOnly": true,
+    "archive": {
+      "file": "device-manager-0.0.0-any-any.zip",
+      "sha256": "50252f647042c8309ab1f4b21b5438e8b76299fa462abc2ffdc12df8ebf1e3fd",
+      "downloadBytes": 53161,
+      "unpackedBytes": 61456,
+      "urls": []
+    },
+    "inventory": [
+      {
+        "path": "package.json",
+        "bytes": 977,
+        "sha256": "73ab84431f3ad93d232c3465106c05365268c9820eb787d5726e89c5aecc0bd2"
+      },
+      {
+        "path": "device-manager.jar",
+        "bytes": 52274,
+        "sha256": "e8ab4e9e04e1365a977eb6911ce2d3119ad3f45e252d42ebf827036f0a22d174"
+      },
+      {
+        "path": "README.md",
+        "bytes": 5287,
+        "sha256": "876e221bfde3526198a9450432998aecde2c46836b3492b735dbf2d59671d2ff"
+      },
+      {
+        "path": "GUIDE.md",
+        "bytes": 2373,
+        "sha256": "f8e92570a8d5d9c511960ea4bfd75b175400e9662464868946a07c756dc7526f"
+      },
+      {
+        "path": "LICENSE.txt",
+        "bytes": 545,
+        "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+      }
+    ]
+  },
+  "tests": {
+    "manager": 24,
+    "host": 43,
+    "failures": 0
+  },
+  "verification": "C:/workspace/outputs/device-engine-execution-20261203/network-preview-packaged-final/verification.json",
+  "compatibility": "C:/workspace/outputs/device-engine-execution-20261203/network-preview-engine-compat/verification.json",
+  "legacySnapshotAbiPassed": true,
+  "rollback": {
+    "host": "testbuild/device-engine/previous/20261203-133433-d45e145/led-scheme-test.jar",
+    "manager": "testbuild/device-engine/manager-packages-20261203-05"
+  },
+  "shownWindows": 0,
+  "hardwareRequests": false
+}
