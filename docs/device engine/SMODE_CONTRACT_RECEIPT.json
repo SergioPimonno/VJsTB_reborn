@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-09-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/SMODE_CONTRACT_2026-12-03.md",
+      "sha256": "97c3672600af745d06ef91b30ee79015c4c33861a92179d41a03138e36195fe5"
+    }
+  ],
+  "source": {
+    "repository": "bitfocus/companion-module-smodetech-smodelive",
+    "commit": "9b376eb948148001e63942eba631a60ef254e881",
+    "moduleVersion": "1.1.3",
+    "maintainer": "Smode Tech",
+    "blobs": {
+      "src/smode_live.js": "54d5612c0c0376b1281eb3ab9e6572315ba0779e",
+      "src/httpObject.js": "3f7101868fb48b508d28f177d8c55972c2fbda65",
+      "companion/manifest.json": "775eae44f09db32ce3f4abac884ad8078c325121"
+    }
+  },
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/smode-contract-20261203-01",
+  "inventory": [
+    {
+      "name": "README.md",
+      "bytes": 6059,
+      "sha256": "1f0dbdcedd12b18189a540c006fc4d11c0bb877afa244a71453d8091d1fbc91b"
+    },
+    {
+      "name": "smode-contract.jar",
+      "bytes": 9717,
+      "sha256": "51b038b7d949fabf36fe0bc5f6000fb2bc24358673edeaaa25e7734a9e715dc8"
+    }
+  ],
+  "payloadBytes": 15776,
+  "installable": false,
+  "tests": 14,
+  "failures": 0,
+  "probe": {
+    "packagedStatsPassed": true,
+    "fps": 59.94,
+    "vramUnitUnknown": true,
+    "locallyDerivedPercent": 50,
+    "missingIsUnknown": true,
+    "networkRequests": 0
+  },
+  "hardwareRequests": 0,
+  "registeredProvider": false,
+  "unchangedHostSha256": "9bc5a2b533991f5040bc579de016b045d1f245626db04b59814e378a98c004db"
+}
