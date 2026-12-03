@@ -1,0 +1,122 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-10-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/PIXELHUE_CONTRACT_2026-12-03.md",
+      "sha256": "4139a08e17f80260f41855a629112a2bdc18c7915636318570b8418d41d9fad5"
+    }
+  ],
+  "sources": {
+    "repository": "bitfocus/companion-module-pixelhue-switcher",
+    "commit": "355dc774e686c6de7f3e5e4437230cbc8291c2c1",
+    "moduleVersion": "2.2.9",
+    "maintainer": "Pixelhue",
+    "license": "MIT",
+    "files": [
+      {
+        "path": "companion/manifest.json",
+        "sha": "7f2f9841ee860f7ae6ce0aac30faf1bdc31d949a",
+        "url": "https://github.com/bitfocus/companion-module-pixelhue-switcher/blob/355dc774e686c6de7f3e5e4437230cbc8291c2c1/companion/manifest.json"
+      },
+      {
+        "path": "package.json",
+        "sha": "24ed881ba9cc600fdcfd78932957e777e731baf7",
+        "url": "https://github.com/bitfocus/companion-module-pixelhue-switcher/blob/355dc774e686c6de7f3e5e4437230cbc8291c2c1/package.json"
+      },
+      {
+        "path": "src/services/ApiClient.ts",
+        "sha": "29085c01d8ff4bf88131ee5e4d6da43b5a46c6a7",
+        "url": "https://github.com/bitfocus/companion-module-pixelhue-switcher/blob/355dc774e686c6de7f3e5e4437230cbc8291c2c1/src/services/ApiClient.ts"
+      },
+      {
+        "path": "src/services/HttpClient.ts",
+        "sha": "bddab9a21c67d1ad927781b109e51c464b78e6d8",
+        "url": "https://github.com/bitfocus/companion-module-pixelhue-switcher/blob/355dc774e686c6de7f3e5e4437230cbc8291c2c1/src/services/HttpClient.ts"
+      },
+      {
+        "path": "src/config/devices/Q8.ts",
+        "sha": "d2cd62d6941f081cdfef7f47d0280178093117e7",
+        "url": "https://github.com/bitfocus/companion-module-pixelhue-switcher/blob/355dc774e686c6de7f3e5e4437230cbc8291c2c1/src/config/devices/Q8.ts"
+      },
+      {
+        "path": "src/interfaces/Interface.ts",
+        "sha": "42f953f1a79a500632c1d0bd5700ced41a261516",
+        "url": "https://github.com/bitfocus/companion-module-pixelhue-switcher/blob/355dc774e686c6de7f3e5e4437230cbc8291c2c1/src/interfaces/Interface.ts"
+      },
+      {
+        "path": "src/interfaces/SourceBackup.ts",
+        "sha": "401159a4d5f39c1a82163fd2ce761692ee78be40",
+        "url": "https://github.com/bitfocus/companion-module-pixelhue-switcher/blob/355dc774e686c6de7f3e5e4437230cbc8291c2c1/src/interfaces/SourceBackup.ts"
+      },
+      {
+        "path": "src/interfaces/Response.ts",
+        "sha": "13d68723555e8c2ab61784aabbe27fb2461d02ab",
+        "url": "https://github.com/bitfocus/companion-module-pixelhue-switcher/blob/355dc774e686c6de7f3e5e4437230cbc8291c2c1/src/interfaces/Response.ts"
+      },
+      {
+        "path": "src/feedbacks.ts",
+        "sha": "393085a1ffe341fbcf6ecf192e73c0f3c114db7b",
+        "url": "https://github.com/bitfocus/companion-module-pixelhue-switcher/blob/355dc774e686c6de7f3e5e4437230cbc8291c2c1/src/feedbacks.ts"
+      },
+      {
+        "path": "src/services/WebSocketHandling.ts",
+        "sha": "f3fe857466d5c4c8b7e1c52033a945be4c988978",
+        "url": "https://github.com/bitfocus/companion-module-pixelhue-switcher/blob/355dc774e686c6de7f3e5e4437230cbc8291c2c1/src/services/WebSocketHandling.ts"
+      },
+      {
+        "path": "src/services/WebSocketClient.ts",
+        "sha": "dbc2223eb6e30b13bc05472b4ad9c1d06e45f8a8",
+        "url": "https://github.com/bitfocus/companion-module-pixelhue-switcher/blob/355dc774e686c6de7f3e5e4437230cbc8291c2c1/src/services/WebSocketClient.ts"
+      },
+      {
+        "path": "src/interfaces/WebsocketCallbackData.ts",
+        "sha": "0e537e9a3f6eaa08c8fa9411cbd62cd4543ebd5f",
+        "url": "https://github.com/bitfocus/companion-module-pixelhue-switcher/blob/355dc774e686c6de7f3e5e4437230cbc8291c2c1/src/interfaces/WebsocketCallbackData.ts"
+      },
+      {
+        "path": "src/utils/backupDisplay.ts",
+        "sha": "4e4e22aaca9b6578f09e884935c52688b150e467",
+        "url": "https://github.com/bitfocus/companion-module-pixelhue-switcher/blob/355dc774e686c6de7f3e5e4437230cbc8291c2c1/src/utils/backupDisplay.ts"
+      },
+      {
+        "path": "src/config/modelMap.ts",
+        "sha": "a50ed1c445596a9e01e04a4658deccb00fd7d508",
+        "url": "https://github.com/bitfocus/companion-module-pixelhue-switcher/blob/355dc774e686c6de7f3e5e4437230cbc8291c2c1/src/config/modelMap.ts"
+      },
+      {
+        "path": "src/utils/websocketFilter.ts",
+        "sha": "70b86d90c04b907ac38129d2327339bc894fe736",
+        "url": "https://github.com/bitfocus/companion-module-pixelhue-switcher/blob/355dc774e686c6de7f3e5e4437230cbc8291c2c1/src/utils/websocketFilter.ts"
+      }
+    ]
+  },
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/pixelhue-contract-20261203-01",
+  "inventory": [
+    {
+      "sha256": "061678469bb37c4d498c224d74418deb3f0d5444001de378f452041c7b95ebb9",
+      "bytes": 16659,
+      "name": "pixelhue-contract.jar"
+    },
+    {
+      "sha256": "3eb118bee7b11beb4222591aee206e720aa6943c68b17467a7f8393040d05133",
+      "bytes": 7249,
+      "name": "README.md"
+    }
+  ],
+  "payloadBytes": 23908,
+  "installable": false,
+  "tests": 16,
+  "failures": 0,
+  "probe": {
+    "packagedDataPassed": true,
+    "unstableSignalPreserved": true,
+    "selectedBackupByIdAndType": true,
+    "wrongTypeNotBackup": true,
+    "networkRequests": 0
+  },
+  "hardwareRequests": 0,
+  "registeredProvider": false,
+  "unchangedHostSha256": "9bc5a2b533991f5040bc579de016b045d1f245626db04b59814e378a98c004db"
+}
