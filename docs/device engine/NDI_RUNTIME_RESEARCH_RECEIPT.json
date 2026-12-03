@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-14-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/NDI_RUNTIME_2026-12-03.md",
+      "sha256": "46a98714863df2bb30ac2b163e5f4e1860cecf60705be39fc099ed69db61f116"
+    },
+    {
+      "path": "decisions/ADR-004-ndi-runtime-isolation.md",
+      "sha256": "18001a8fbbb9b14dce9a3b758d02326faa069a76ab56ccefed2445a23d8ea164"
+    }
+  ],
+  "installedRuntime": {
+    "path": "C:/Program Files/NDI/NDI 6 Runtime/v6/Processing.NDI.Lib.x64.dll",
+    "fileVersion": "6.0.1.0",
+    "bytes": 28647816,
+    "sha256": "09b659956613ad41eb29073311291c997c0a536820a94754985d6a5e448a5eec",
+    "loaded": false,
+    "redistributed": false
+  },
+  "sdkObtained": false,
+  "downloadFormSubmitted": false,
+  "hostChanged": false,
+  "nativePackageCreated": false,
+  "screenControlled": false,
+  "networkDiscoveryStarted": false
+}
