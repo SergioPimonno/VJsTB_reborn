@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-09-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/DISGUISE_LIVE_STATE_2026-12-03.md",
+      "sha256": "c6a8edb1f5e0c6882f3b7fab103d940f362701ab8de3a900a53380cc5f51bae8"
+    }
+  ],
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/disguise-contract-20261203-02",
+  "inventory": [
+    {
+      "name": "disguise-contract.jar",
+      "bytes": 38651,
+      "sha256": "0251993387f939fb1474f50a2b0b7d1475f540160e3bf530a8e9a940b68248f4"
+    },
+    {
+      "name": "README.md",
+      "bytes": 8514,
+      "sha256": "12bee29521ea44bb39691e497f46cd1b2342ad1498da1c0c994a908e38b02dc4"
+    }
+  ],
+  "payloadBytes": 47165,
+  "installable": false,
+  "tests": {
+    "health": 37,
+    "liveState": 18
+  },
+  "failures": 0,
+  "probe": {
+    "packagedLiveStatePassed": true,
+    "sharedSubscription": true,
+    "earlyZeroPreserved": true,
+    "generationGuard": true,
+    "staleUntilInitialValue": true,
+    "balancedUnsubscribe": true,
+    "socketConnections": 0
+  },
+  "hardwareRequests": 0,
+  "registeredProvider": false
+}

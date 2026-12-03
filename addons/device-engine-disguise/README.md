@@ -49,8 +49,35 @@ scale до 1024, ограниченные строки. Нет duplicate keys, t
 mvn -B -ntp -DargLine=-Djava.awt.headless=true verify
 ```
 
-37 тестов: envelope errors, false success, identity/duplicates, ноль/пропуск/float, severity conflict,
+55 тестов: 37 health + 18 Live Update state. Envelope errors, false success, identity/duplicates, ноль/пропуск/float, severity conflict,
 immutable output, malformed JSON/encoding и bounds. Все fixtures синтетические.
 `tools/addons/DisguiseContractProbe.java` проверяет собранный JAR с тем же host classpath.
-Библиотека не является устанавливаемым адаптером. Далее: фиксированные Live Update subscriptions,
-reference-count/lifecycle/reconnect, Engine bridge, затем qualification конкретного Designer/оборудования.
+Библиотека не является устанавливаемым адаптером. Далее: WebSocket owner/Engine bridge,
+затем qualification конкретного Designer/оборудования.
+
+## Live Update state
+
+`DisguiseLiveState` — чистая модель одной будущей WebSocket-сессии; сокетов и timers нет.
+Пять фиксированных local presets: FPS, CPU, GPU profiler, GPU memory, process memory.
+Object/property expressions заданы enum, внешних выражений/имён/remote interpolation и команды set нет.
+Для CPU/GPU profiler unit оставлен неизвестным; MB для памяти соответствует имени ряда в документе.
+Local monitor нельзя молча приписать произвольному UID машины из REST-списка.
+
+`retain(preset)` возвращает закрываемый lease. До `opened()` никаких команд нет.
+Владелец соединения передаёт возвращённое поколение в `accept(generation, bytes)`, отправляет `drainCommands()` по порядку
+и закрывает реальный сокет после `close()`, ошибки protocol или disconnect. Сам state этого не делает.
+`close()` оставляет финальные unsubscribe для известных активных IDs; без ID при незавершённом subscribe
+освобождение серверной подписки зависит от закрытия WebSocket. Повторный close/lease close идемпотентен.
+
+На preset приходится одна серверная подписка независимо от числа локальных consumers.
+Последний lease освобождает её; release до ACK, reacquire до unsubscribe ACK и ранний valuesChanged обработаны.
+Полный subscriptions list проверяется по точным object/property и уникальным IDs; refs не дублируются.
+Reconnect меняет generation/IDs; старые значения stale до нового initial value, старые frames игнорируются до parsing.
+Timestamp остаётся числом секунд от начала Designer session, не UTC. Старое messageTimestamp не затирает новое.
+Отсутствие обновления само по себе не означает stale: API отправляет изменения, постоянное значение может молчать.
+Liveness/heartbeat и таймаут ACK должны принадлежать будущему WebSocket owner.
+
+Bounds: 32 consumers, 5 presets/элементов frame, 5 ранних unmapped values, 16 unsent commands,
+256 использованных IDs на connection (затем требуется reconnect), 64 KiB JSON/depth 8.
+Server error и malformed/mapping failure инвалидируют cache и требуют закрытия соединения.
+18 lifecycle tests + compiled-JAR DisguiseLiveProbe; настоящих WebSocket/hardware tests пока не выполнялось.
