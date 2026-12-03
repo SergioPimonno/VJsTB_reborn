@@ -24,9 +24,18 @@ then releases resources off EDT. termination() reports cleanup failures.
 The host revokes late acquisitions; a release failure requires Engine restart.
 Cache failure preserves old values as stale without inventing process failure.
 
-The artifact still has no installed provider, menu, socket or native SDK.
-Constructing a session creates no thread; its first explicit read starts one
-bounded I/O worker. Closing ends it. No hardware poller is created here.
+DeviceMonitorAddon is a separately installed UI provider. Installation creates
+no window, session or worker. Opening creates one MonitorPanel, with device
+overview, parameters and physical ports, in Russian or English and the current
+Swing theme. Its local timer reads cached state once a second; it never probes
+hardware. Closing, Esc or module disable releases its consumer. There are no
+project writes or numeric input fields. See GUIDE.md for controls.
+
+The package requires Device Engine 0.0.0, addon API1, Java21 and host capabilities
+packages.v1/addon-read-services.v1/addon-resource-leases.v1. It contains no Engine,
+host classes, third-party SDK, socket transport or native binary. Build with
+tools/addons/build_device_monitor.py into a fresh output directory. Coordinates
+0.0.0 and application label3.0 are local development compatibility, not a release.
 
 ## Verification
 
@@ -45,3 +54,7 @@ tools/addons/MonitorSessionProbe.java combines the compiled host service
 directory, Engine and Monitor. It checks two consumers/one collector,
 publisher revocation, stale data and a real late acquisition after timeout,
 then verifies all owned service/Engine/Monitor threads have ended.
+
+MonitorUiProbe installs the actual packages in temporary data and loads them
+through private addon classloaders. It renders Swing into files without creating
+windows, checks module absence/disable and sharing with Device Manager.

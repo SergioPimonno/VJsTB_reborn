@@ -1,0 +1,75 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-15-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/MONITOR_UI_2026-12-03.md",
+      "sha256": "c0521c7d3c235e4c56317a9214279fd5ee5acf44a79e109da3424001258fc932"
+    }
+  ],
+  "bundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/monitor-ui-packages-20261203-04",
+  "measurements": {
+    "host": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\led-scheme-test.jar",
+    "hostSha256": "843a8c28b0631ae31a16269fda6c623318a76b77e39eb08e4db617008c188e05",
+    "hostBytes": 47142480,
+    "applicationLabel": "3.0",
+    "localDevelopmentOnly": true,
+    "archive": {
+      "file": "device-monitor-0.0.0-any-any.zip",
+      "sha256": "1a17d1467ebcae7198707738ea7e7ebf1b7428c25b6f7c18dfcea5fc228f689a",
+      "downloadBytes": 49399,
+      "unpackedBytes": 56836,
+      "urls": []
+    },
+    "inventory": [
+      {
+        "path": "package.json",
+        "bytes": 947,
+        "sha256": "c225148f570e37bed34f89ece1fd219752cbed295833d66dc0ff7df8c29b8036"
+      },
+      {
+        "path": "device-monitor.jar",
+        "bytes": 49081,
+        "sha256": "caf2a02dfae32e3ab7652ddff102665f0368c1cb518b171c2480424c063c8413"
+      },
+      {
+        "path": "README.md",
+        "bytes": 3634,
+        "sha256": "7172292d23b107d3f43250e90fd78dedfe4c8acd5b2ba75bbfc41c9d17c76a6b"
+      },
+      {
+        "path": "GUIDE.md",
+        "bytes": 2629,
+        "sha256": "a5785bfc0967399ad7a635cfbfd9a14dc2d70316f8a4414a4c69a49c022a5a70"
+      },
+      {
+        "path": "LICENSE.txt",
+        "bytes": 545,
+        "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+      }
+    ]
+  },
+  "tests": {
+    "total": 31,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "probe": {
+    "workerThreadsAfter": 0,
+    "nativeWindowsCreated": 0,
+    "jarReleased": true,
+    "screensControlled": false,
+    "networkStarted": false,
+    "hostOnlyClasspath": true,
+    "absentDisabledAndCleanup": true,
+    "missingDependencyRejected": true,
+    "managerAndMonitorShareCollector": true,
+    "separatePrivateClassloaders": true
+  },
+  "testedBundle": "C:/Development/VJsTB_reborn/testbuild/device-engine/monitor-ui-packages-20261203-03",
+  "finalDifference": "GUIDE menu path only; identical tested JAR/manifest/README/license",
+  "hostChanged": false,
+  "hardwareAcceptance": false
+}
