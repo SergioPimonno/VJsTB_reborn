@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-03",
+  "taskId": "AVE-DE-06-20261202",
+  "canonicalRoot": "C:/Users/serj-/Desktop/Личное/Разработка/Dev/LED_Scheme/device engine",
+  "files": [
+    {
+      "path": "research/DEVICE_BINDINGS_2026-12-03.md",
+      "sha256": "6907fe16b169e9843e983d631d5667f1a2ba3d3a656ea9056e4e3627ba9d3631"
+    }
+  ],
+  "artifact": {
+    "bytes": 19792,
+    "path": "C:\\workspace\\outputs\\device-engine-execution-20261203\\device-manager-bindings.jar",
+    "sha256": "71b72b033c481870048902414c1a51c283e2a2b03194713e4ef907dc885b6c44"
+  },
+  "tests": 12,
+  "verification": "C:/workspace/outputs/device-engine-execution-20261203/device-bindings-packaged-final/verification.json",
+  "hostUnchanged": true,
+  "installablePackage": false,
+  "hardwareRequests": false
+}
