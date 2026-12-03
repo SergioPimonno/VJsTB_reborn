@@ -66,7 +66,23 @@ Tests cover exact pixels, odd sizes, all patterns through PNG decoding, unsigned
 width 30,001 px, bounds, cancellation/interruption and file races.
 Existing `StreamingPngWriterTest` and `MaskStreamingExportTest` also pass.
 
-Future work: project masks/cabinet/port labels via existing MaskImage and
-PixelGridRenderer, UI for frame/gamma controls, video/FPS,
-physical output, UI and installable package, optional NDI backend. No hardware
-verification or delivery-FPS promise is made by this static export slice.
+`FrameRate` stores an exact positive int rational. Decimal59.94 remains2997/50;
+60000/1001 is a different rate. Deadlines are computed from absolute frame index
+using integer arithmetic and rounded up only at the nanosecond boundary; no
+repeated rounded interval can accumulate drift. The nominal rate is not measured
+presentation FPS. Extreme counts/times use BigInteger without silent overflow.
+
+`PatternSequence` is a finite deterministic source with explicit frame count,
+uint64 frame-ID wrap, exact raw byte estimate and advance validation that every
+decimal frame label fits. `writeRgb24` writes tightly packed RGB rows to a caller-
+owned stream; it never closes/flushes it, creates threads, or launches a backend.
+The caller supplies a total output-byte budget, cancellation and frame-progress
+callback. Only completed frames are reported. Working raster memory is one row.
+
+Optional UI/package, project masks and wiring already exist in
+`../device-engine-atpg-ui/` through host MaskImage/PixelGridRenderer/SchemeRenderer.
+Remaining work: connect sequences to video export/playback and physical output;
+NDI remains a separate optional backend. The independent FFV1/AVI fixture round
+trip preserves RGB and60000/1001 timing; it is not a packaged video exporter or
+an acceptance result for Resolume/SMODE. Matroska's tested default timebase changed
+the rate, so requested input FPS alone is insufficient verification of a video.

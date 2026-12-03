@@ -118,6 +118,22 @@ public final class PatternFrame {
         };
     }
 
+    /** Packed RGB code values, one reusable row. Caller owns the stream; no flush/close or colour conversion. */
+    public void writeRgb24(java.io.OutputStream destination, BooleanSupplier cancelled) throws IOException {
+        Objects.requireNonNull(destination); Objects.requireNonNull(cancelled);
+        byte[] row = new byte[Math.multiplyExact(spec.width(), 3)];
+        for (int y = 0; y < spec.height(); y++) {
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Pattern export interrupted");
+            if (cancelled.getAsBoolean()) throw new CancellationException("Pattern export cancelled");
+            if (spec.pattern() == Pattern.GAMMA_RAMP_V) Arrays.fill(row, (byte) gammaGray(y, spec.height()));
+            else if (y == 0 || !identicalRows()) for (int x = 0; x < spec.width(); x++) {
+                int rgb = pixel(x, y), offset = x * 3;
+                row[offset] = (byte) (rgb >>> 16); row[offset + 1] = (byte) (rgb >>> 8); row[offset + 2] = (byte) rgb;
+            }
+            destination.write(row);
+        }
+    }
+
     /** Streams rows through the existing host writer. Never replaces an existing target. */
     public void writePng(Path target, BooleanSupplier cancelled) throws IOException {
         Objects.requireNonNull(target); Objects.requireNonNull(cancelled);
