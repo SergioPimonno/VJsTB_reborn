@@ -14,8 +14,12 @@ public final class MonitorSession implements AutoCloseable {
     public record Target(String id,String label,String deviceId,String adapterId,String sourceKind) {}
     public record Problem(String code,String message) {}
     public record State(MonitorSnapshot snapshot,long readNanos,List<Target> targets,Set<String> owned,
-                        String generation,Problem cacheProblem,Problem controlProblem) {
+                        String generation,Problem cacheProblem,Problem controlProblem,MonitorProject.Data project,Problem projectProblem) {
         public State {targets=List.copyOf(targets);owned=Set.copyOf(owned);}
+        public State(MonitorSnapshot snapshot,long readNanos,List<Target> targets,Set<String> owned,
+                     String generation,Problem cacheProblem,Problem controlProblem){
+            this(snapshot,readNanos,targets,owned,generation,cacheProblem,controlProblem,null,null);
+        }
         /** The stored snapshot is the baseline; never add elapsed age twice. */
         public MonitorSnapshot snapshotAt(long nowNanos) {
             if(snapshot==null)return null;
@@ -39,10 +43,17 @@ public final class MonitorSession implements AutoCloseable {
     private MonitorSnapshot last;
     private long lastReadNanos;
     private Problem cleanupProblem;
+    private MonitorProject project;
 
     public MonitorSession(AddonServices services,Runnable invalidated) {
         this(services,invalidated,System::nanoTime,6000);
     }
+    public MonitorSession(AddonHost host,Runnable invalidated){
+        this(host.addonServices().orElseThrow(()->error("service_unavailable","Device Engine unavailable")),invalidated);
+        project=new MonitorProject(host,services,invalidated);
+    }
+    public void selectDiagram(ProjectDiagrams.Key key){if(project!=null)project.select(key);}
+    boolean projectCurrent(State state){return project!=null&&state!=null&&project.current(state.project());}
     MonitorSession(AddonServices services,Runnable invalidated,LongSupplier nanos,long timeoutMs) {
         this.services=Objects.requireNonNull(services);this.invalidated=Objects.requireNonNull(invalidated);
         this.nanos=Objects.requireNonNull(nanos);
@@ -82,7 +93,10 @@ public final class MonitorSession implements AutoCloseable {
             controlProblem=problem(failure);
             try { releaseMonitoring(); } catch(RuntimeException cleanup) { controlProblem=problem(cleanup); }
         }
-        check();return new State(last,lastReadNanos,targets,retained.keySet(),generation,cacheProblem,controlProblem);
+        MonitorProject.Data projectData=null;Problem projectProblem=null;
+        if(project!=null)try{projectData=project.read();}
+        catch(Exception failure){projectProblem=problem(failure);}
+        check();return new State(last,lastReadNanos,targets,retained.keySet(),generation,cacheProblem,controlProblem,projectData,projectProblem);
     }
     public CompletionStage<Void> start(State expected,Target target) {
         Objects.requireNonNull(expected);Objects.requireNonNull(target);
@@ -182,7 +196,7 @@ public final class MonitorSession implements AutoCloseable {
         for(var future:pending)future.completeExceptionally(error("monitor_closed","Monitor closed"));pending.clear();
         worker.execute(()->{
             try {
-                try {releaseTelemetry();}finally{releaseMonitoring();}
+                try {try {releaseTelemetry();}finally{releaseMonitoring();}}finally{if(project!=null)project.close();}
                 if(cleanupProblem!=null)throw error(cleanupProblem.code(),cleanupProblem.message());
                 termination.complete(null);
             }catch(RuntimeException failure){termination.completeExceptionally(failure);}

@@ -117,6 +117,12 @@ final class ModelProjectReadView implements ProjectReadView {
         });
         return result;
     }
+    public CompletionStage<ProjectDiagrams.Catalog> readDiagramCatalog(Context expected,long expectedRevision) {
+        return images.diagrams(expected,expectedRevision);
+    }
+    public CompletionStage<ProjectDiagrams.Preview> renderDiagram(Context expected,long expectedRevision,ProjectDiagrams.Key key,int maxWidth,int maxHeight) {
+        return images.diagram(expected,expectedRevision,key,maxWidth,maxHeight);
+    }
     public CompletionStage<SignalTopology> readSignalTopology(Context expected, long expectedRevision) {
         var result = new CompletableFuture<SignalTopology>();
         if (expected == null || expectedRevision < 1)

@@ -71,6 +71,21 @@ final class ModelProjectImages implements AutoCloseable {
     CompletionStage<ProjectImages.Catalog> catalog(ProjectReadView.Context context, long revision) {
         return catalog(context, revision, false);
     }
+    CompletionStage<ProjectDiagrams.Catalog> diagrams(ProjectReadView.Context context,long revision) {
+        return submit(context,revision,true,(capture,renderer)->new ProjectDiagrams.Catalog(context,revision,capture.project(),
+                renderer.diagrams(capture.snapshot()),capture.snapshot().getCurrentScene().getScreens().stream()
+                .map(screen->new ProjectDiagrams.Screen(screen.getId(),Objects.toString(screen.getName(),""))).toList()));
+    }
+    CompletionStage<ProjectDiagrams.Preview> diagram(ProjectReadView.Context context,long revision,ProjectDiagrams.Key key,int width,int height) {
+        if(key==null||width<32||height<32||width>2048||height>2048)
+            return CompletableFuture.failedFuture(new AddonException("invalid_image","Invalid diagram dimensions"));
+        return submit(context,revision,true,(capture,renderer)->{
+            var rendered=renderer.diagram(capture.snapshot(),key,width,height);var image=rendered.image();
+            if(image.getWidth()>width||image.getHeight()>height)throw new AddonException("invalid_image","Invalid diagram size");
+            var bytes=new ByteArrayOutputStream();if(!ImageIO.write(image,"png",bytes))throw new java.io.IOException("PNG encoder unavailable");
+            return new ProjectDiagrams.Preview(context,revision,key,image.getWidth(),image.getHeight(),bytes.toByteArray(),rendered.anchors());
+        });
+    }
     CompletionStage<ProjectImages.Catalog> wiringCatalog(ProjectReadView.Context context, long revision) { return catalog(context, revision, true); }
     private CompletionStage<ProjectImages.Catalog> catalog(ProjectReadView.Context context, long revision, boolean wiring) {
         return submit(context, revision, true, (capture, renderer) -> new ProjectImages.Catalog(context, revision, capture.project(), renderer.catalog(capture.snapshot()).stream()

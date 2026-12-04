@@ -64,6 +64,12 @@ public interface ProjectReadView extends AutoCloseable {
     default CompletionStage<SignalTopology> readSignalTopology(Context expected, long expectedRevision) {
         return java.util.concurrent.CompletableFuture.failedFuture(new AddonException("signal_topology_unavailable", "Signal topology is unavailable"));
     }
+    default CompletionStage<ProjectDiagrams.Catalog> readDiagramCatalog(Context expected,long expectedRevision) {
+        return java.util.concurrent.CompletableFuture.failedFuture(new AddonException("project_diagrams_unavailable","Project diagrams unavailable"));
+    }
+    default CompletionStage<ProjectDiagrams.Preview> renderDiagram(Context expected,long expectedRevision,ProjectDiagrams.Key key,int maxWidth,int maxHeight) {
+        return java.util.concurrent.CompletableFuture.failedFuture(new AddonException("project_diagrams_unavailable","Project diagrams unavailable"));
+    }
     /** Explicit image operations, captured from this exact scene revision. Old API-1 hosts report unavailable. */
     default CompletionStage<ProjectImages.Catalog> readImageCatalog(Context expected, long expectedRevision) {
         return java.util.concurrent.CompletableFuture.failedFuture(new AddonException("project_images_unavailable", "Project images are unavailable"));

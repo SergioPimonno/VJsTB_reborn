@@ -22,14 +22,25 @@ public final class MonitorPanel extends JPanel implements AutoCloseable {
     private final JTable deviceTable,metricTable,portTable;
     private final JTextArea status=new JTextArea(2,20);
     private final JLabel selection=new JLabel();
+    private record Choice(String id,String label){public String toString(){return label;}}
+    private final JComboBox<Choice> screenFilter=new JComboBox<>(),sheetFilter=new JComboBox<>(),sourceFilter=new JComboBox<>(),stateFilter=new JComboBox<>();
+    private final JComboBox<ProjectDiagrams.Source> diagramChoice=new JComboBox<>();
+    private final MonitorDiagram diagram;
     private final javax.swing.Timer timer;
     private final AtomicBoolean invalidationQueued=new AtomicBoolean();
     private MonitorSession.State state;
     private List<MonitorSnapshot.Device> rows=List.of();
     private boolean busy,refreshAgain,closed,applying;
     private String actionError="";
+    private ProjectDiagrams.Key pendingDiagram;
 
     public MonitorPanel(Locale locale,AddonServices services) {
+        this(locale,services,null);
+    }
+    public MonitorPanel(Locale locale,AddonHost host){
+        this(locale,host.addonServices().orElseThrow(()->new AddonException("service_unavailable","Device Engine unavailable")),host);
+    }
+    private MonitorPanel(Locale locale,AddonServices services,AddonHost host) {
         this.locale=Objects.requireNonNull(locale);
         texts=ResourceBundle.getBundle("com.vjstb.ledscheme.devicemonitor.monitor",locale,
                 MonitorPanel.class.getClassLoader(),new LocalBundles());
@@ -49,24 +60,66 @@ public final class MonitorPanel extends JPanel implements AutoCloseable {
         }});
         target.setPreferredSize(new Dimension(400,target.getPreferredSize().height));commands.add(target,BorderLayout.CENTER);
         var actions=new JPanel(new FlowLayout(FlowLayout.RIGHT,6,0));actions.add(start);actions.add(stop);actions.add(refresh);commands.add(actions,BorderLayout.EAST);
-        add(commands,BorderLayout.NORTH);
+        var top=new JPanel(new BorderLayout(0,8));top.add(commands,BorderLayout.NORTH);
+        var filters=new JPanel(new GridLayout(1,4,8,0));
+        filterControl(filters,"filter.screen",screenFilter);filterControl(filters,"filter.sheet",sheetFilter);
+        filterControl(filters,"filter.source",sourceFilter);filterControl(filters,"filter.state",stateFilter);
+        for(var item:MonitorProjection.Status.values())stateFilter.addItem(new Choice(item.name(),t("filter."+item)));
+        screenFilter.setToolTipText(t("filter.screen.tip"));sheetFilter.setToolTipText(t("filter.sheet.tip"));
+        top.add(filters,BorderLayout.CENTER);add(top,BorderLayout.NORTH);
         selection.putClientProperty("html.disable",Boolean.TRUE);
         var tabs=new JTabbedPane();tabs.addTab(t("metrics"),scroll(metricTable));tabs.addTab(t("ports"),scroll(portTable));
         var detail=new JPanel(new BorderLayout(0,6));detail.add(selection,BorderLayout.NORTH);detail.add(tabs,BorderLayout.CENTER);
         var split=new JSplitPane(JSplitPane.VERTICAL_SPLIT,scroll(deviceTable),detail);split.setResizeWeight(.35);split.setDividerLocation(195);add(split,BorderLayout.CENTER);
         status.setEditable(false);status.setLineWrap(true);status.setWrapStyleWord(true);status.setOpaque(false);status.setFocusable(false);
         status.setFont(UIManager.getFont("Label.font"));status.getAccessibleContext().setAccessibleName(t("status"));add(status,BorderLayout.SOUTH);
-        session=new MonitorSession(services,()->{
-            if(invalidationQueued.compareAndSet(false,true))SwingUtilities.invokeLater(()->{invalidationQueued.set(false);requestRefresh();});
-        });
+        Runnable invalidated=()->{
+            if(invalidationQueued.compareAndSet(false,true))SwingUtilities.invokeLater(()->{invalidationQueued.set(false);invalidateProject();requestRefresh();});
+        };
+        session=host==null?new MonitorSession(services,invalidated):new MonitorSession(host,invalidated);
+        diagram=new MonitorDiagram(this::t,this::selectDevice,()->session.projectCurrent(state));
+        var diagramTab=new JPanel(new BorderLayout(0,6));diagramTab.add(diagramChoice,BorderLayout.NORTH);diagramTab.add(diagram,BorderLayout.CENTER);
+        tabs.addTab(t("diagram"),diagramTab);
+        diagramChoice.getAccessibleContext().setAccessibleName(t("diagram"));
+        diagramChoice.setRenderer(new DefaultListCellRenderer(){public Component getListCellRendererComponent(JList<?> list,Object value,int index,boolean selected,boolean focus){
+            super.getListCellRendererComponent(list,value,index,selected,focus);putClientProperty("html.disable",Boolean.TRUE);
+            setText(value instanceof ProjectDiagrams.Source source?(source.key().kind()==ProjectDiagrams.Kind.NETWORK?t("network"):source.label()):t("no.diagram"));return this;
+        }});
+        diagramChoice.addActionListener(event->{if(!applying&&diagramChoice.getSelectedItem() instanceof ProjectDiagrams.Source source){
+            pendingDiagram=source.key();session.selectDiagram(source.key());diagram.update(null,null,filter(),"loading");requestRefresh();
+        }});
+        for(var combo:List.of(screenFilter,sheetFilter,sourceFilter,stateFilter))combo.addActionListener(event->{if(!applying&&state!=null){apply();showStatus();}});
         target.addActionListener(event->{if(!applying)buttons();});
         deviceTable.getSelectionModel().addListSelectionListener(event->{if(!event.getValueIsAdjusting()&&!applying)details();});
         start.addActionListener(event->{if(!busy&&state!=null&&target.getSelectedItem() instanceof MonitorSession.Target selected)perform(session.start(state,selected));});
         stop.addActionListener(event->{if(!busy&&target.getSelectedItem() instanceof MonitorSession.Target selected)perform(session.stop(selected.id()));});
         refresh.addActionListener(event->{actionError="";requestRefresh();});
-        timer=new javax.swing.Timer(1000,event->requestRefresh());timer.start();requestRefresh();
+        timer=new javax.swing.Timer(1000,event->{if(state!=null&&!closed){apply();showStatus();}requestRefresh();});timer.start();requestRefresh();
     }
     private String t(String key){return texts.containsKey(key)?texts.getString(key):key;}
+    private void filterControl(JPanel parent,String label,JComboBox<Choice> control){
+        var panel=new JPanel(new BorderLayout(0,3));var name=new JLabel(t(label));name.setLabelFor(control);
+        control.getAccessibleContext().setAccessibleName(t(label));
+        control.setRenderer(new DefaultListCellRenderer(){public Component getListCellRendererComponent(JList<?> list,Object value,int index,boolean selected,boolean focus){
+            super.getListCellRendererComponent(list,value,index,selected,focus);putClientProperty("html.disable",Boolean.TRUE);return this;
+        }});
+        panel.add(name,BorderLayout.NORTH);panel.add(control,BorderLayout.CENTER);parent.add(panel);
+    }
+    private String chosen(JComboBox<Choice> control){return control.getSelectedItem() instanceof Choice choice?choice.id():null;}
+    private MonitorProjection.Filter filter(){
+        var status=chosen(stateFilter);return new MonitorProjection.Filter(chosen(screenFilter),chosen(sheetFilter),chosen(sourceFilter),
+                status==null?MonitorProjection.Status.ALL:MonitorProjection.Status.valueOf(status));
+    }
+    private void choices(JComboBox<Choice> control,List<Choice> values){
+        var previous=chosen(control);var all=new ArrayList<Choice>();all.add(new Choice(null,t("filter.ALL")));all.addAll(values);
+        var before=new ArrayList<Choice>();for(int i=0;i<control.getItemCount();i++)before.add(control.getItemAt(i));
+        if(before.equals(all))return;control.removeAllItems();all.forEach(control::addItem);
+        for(int i=0;i<control.getItemCount();i++)if(Objects.equals(previous,control.getItemAt(i).id())){control.setSelectedIndex(i);break;}
+    }
+    private void invalidateProject(){
+        if(state!=null&&!session.projectCurrent(state)){diagram.update(null,null,filter(),"loading");if(chosen(screenFilter)!=null||chosen(sheetFilter)!=null){rows=List.of();devices.setRowCount(0);details();}}
+    }
+    private void selectDevice(String id){for(int i=0;i<rows.size();i++)if(rows.get(i).id().equals(id)){deviceTable.setRowSelectionInterval(i,i);break;}}
     private static JScrollPane scroll(JTable table) {
         var pane=new JScrollPane(table);pane.setColumnHeaderView(table.getTableHeader());return pane;
     }
@@ -105,7 +158,18 @@ public final class MonitorPanel extends JPanel implements AutoCloseable {
                 target.removeAllItems();state.targets().forEach(target::addItem);
                 for(int i=0;i<target.getItemCount();i++)if(target.getItemAt(i).id().equals(chosenTarget)){target.setSelectedIndex(i);break;}
             }
-            var snapshot=state.snapshotAt(System.nanoTime());rows=snapshot==null?List.of():snapshot.devices();
+            var snapshot=state.snapshotAt(System.nanoTime());var project=session.projectCurrent(state)?state.project():null;
+            choices(screenFilter,project==null?List.of():project.catalog().screens().stream().map(s->new Choice(s.id(),s.label())).toList());
+            choices(sheetFilter,project==null?List.of():project.catalog().sources().stream().filter(s->s.key().kind()==ProjectDiagrams.Kind.SIGNAL).map(s->new Choice(s.key().id(),s.label())).toList());
+            choices(sourceFilter,snapshot==null?List.of():snapshot.devices().stream().map(MonitorSnapshot.Device::adapterId).distinct().sorted().map(s->new Choice(s,s)).toList());
+            rows=MonitorProjection.devices(snapshot,project,filter(),System.nanoTime());
+            var sources=project==null?List.<ProjectDiagrams.Source>of():project.catalog().sources();
+            var before=new ArrayList<ProjectDiagrams.Source>();for(int i=0;i<diagramChoice.getItemCount();i++)before.add(diagramChoice.getItemAt(i));
+            if(!before.equals(sources)){diagramChoice.removeAllItems();sources.forEach(diagramChoice::addItem);}
+            if(pendingDiagram!=null&&sources.stream().noneMatch(s->s.key().equals(pendingDiagram)))pendingDiagram=null;
+            boolean waiting=pendingDiagram!=null&&(project==null||project.preview()==null||!pendingDiagram.equals(project.preview().key()));
+            if(!waiting&&project!=null&&project.preview()!=null){pendingDiagram=null;for(int i=0;i<diagramChoice.getItemCount();i++)if(diagramChoice.getItemAt(i).key().equals(project.preview().key())){diagramChoice.setSelectedIndex(i);break;}}
+            diagram.update(waiting?null:project,snapshot,filter(),waiting?"loading":project==null?"no.project":"no.diagram");
             var values=new ArrayList<Object[]>();
             for(var d:rows)values.add(new Object[]{state.targets().stream().filter(item->item.deviceId().equals(d.id())).map(MonitorSession.Target::label)
                     .findFirst().orElse(d.model()==null?d.id():d.model()),d.adapterId(),t("connection."+d.sourceConnection()),t("coverage."+d.coverage().name())});
@@ -176,7 +240,9 @@ public final class MonitorPanel extends JPanel implements AutoCloseable {
         lines.add(String.format(locale,t("counts"),rows.size(),state.owned().size()));
         if(state.cacheProblem()!=null)lines.add(problem(state.cacheProblem()));
         if(state.controlProblem()!=null)lines.add(problem(state.controlProblem()));
-        if(rows.isEmpty()&&state.cacheProblem()==null)lines.add(t("empty"));
+        if(state.projectProblem()!=null)lines.add(problem(state.projectProblem()));
+        if(state.project()!=null&&state.project().problem()!=null)lines.add(t("error."+state.project().problem()));
+        if(rows.isEmpty()&&state.cacheProblem()==null)lines.add(t(state.snapshot()!=null&&!state.snapshot().devices().isEmpty()?"filter.empty":"empty"));
         status.setText(String.join(" · ",lines));
     }
     private void buttons() {

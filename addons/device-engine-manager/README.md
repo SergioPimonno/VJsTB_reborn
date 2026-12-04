@@ -66,3 +66,16 @@ device binding, expected project context и свежий Engine epoch. Новы�
 Проверка: `mvn -Dave.host.jar=<путь к host JAR> verify` в этом каталоге.
 `tools/addons/DeviceBindingsProbe.java` проверяет логику с настоящим AppModel
 из собранного host на отдельном синтетическом проекте без показа окон.
+
+Сервис `bindings` v1: read `snapshot` без аргументов возвращает JSON-compatible
+schemaVersion/state/projectId/sceneId/bindingRevision/bindings/ageMs/ttlMs.
+Строки: sourceKind/sourceId/deviceId/adapterId/ports/portsValid. Только уникальные
+существующие ссылки; некорректные port mappings не публикуются. Первый retain `{}`
+запускает один локальный collector BindingStore; последний release останавливает.
+Чтение/subscribe без retain не создают файлов, project view или worker. Аппаратный
+monitoring при этом не запускается. Приватный каталог остаётся у Manager.
+
+Сетевой вид использует project-diagrams.v1 с координатами размещений. NetworkState
+вычисляет свежесть из того же Engine snapshot и monotonic возраста; только явные
+свежие port.link/backupActive отмечают потерю связи/активный резерв. Read-only overlay
+не меняет проект и не зависит от JAR Monitor. Старый preview API оставлен совместимым.

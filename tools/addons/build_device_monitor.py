@@ -26,13 +26,14 @@ def main():
     platform = {'os': 'any', 'arch': 'any'}
     descriptor = {'schemaVersion': 1, 'id': 'device-monitor', 'version': '0.0.0', 'kind': 'addon',
                   'host': {'addonApi': {'minInclusive': 1, 'maxExclusive': 2}, 'javaRelease': 21,
-                           'requiredCapabilities': ['packages.v1', 'addon-read-services.v1', 'addon-resource-leases.v1'],
+                           'requiredCapabilities': ['packages.v1', 'addon-read-services.v1', 'addon-resource-leases.v1', 'project-context.v1', 'project-devices.v1', 'project-signal-topology.v1', 'project-diagrams.v1'],
                            'applicationLabels': [args.host_label], 'products': ['ave', 'custom']},
                   'platforms': [platform], 'entry': {'interface': 'ave-addon-v1',
                       'className': 'com.vjstb.ledscheme.devicemonitor.DeviceMonitorAddon', 'jar': 'device-monitor.jar',
                       'classpath': [], 'uiEntry': True},
-                  'dependencies': [{'id': 'device-engine', 'range': {'minInclusive': '0.0.0', 'maxExclusive': '0.0.1'}, 'optional': False}],
-                  'conflicts': [], 'permissions': ['host.services.read']}
+                  'dependencies': [{'id': 'device-engine', 'range': {'minInclusive': '0.0.0', 'maxExclusive': '0.0.1'}, 'optional': False},
+                                   {'id': 'device-manager', 'range': {'minInclusive': '0.0.0', 'maxExclusive': '0.0.1'}, 'optional': True}],
+                  'conflicts': [], 'permissions': ['host.services.read', 'host.project.read']}
     files = {'package.json': encoded(descriptor), 'device-monitor.jar': jar.read_bytes(),
              'README.md': (module / 'README.md').read_bytes(), 'GUIDE.md': (module / 'GUIDE.md').read_bytes(),
              'LICENSE.txt': (ROOT / 'addons/device-engine/LOCAL_USE.txt').read_bytes()}

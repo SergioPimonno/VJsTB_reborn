@@ -58,3 +58,23 @@ then verifies all owned service/Engine/Monitor threads have ended.
 MonitorUiProbe installs the actual packages in temporary data and loads them
 through private addon classloaders. It renders Swing into files without creating
 windows, checks module absence/disable and sharing with Device Manager.
+
+Project overlays (015): `project-diagrams.v1` returns detached rasters and exact
+reference anchors from the existing signal/network painters. MonitorProject
+reuses an image until context/revision/key changes and discards results after
+invalidation. One explicit `device-manager/bindings` service lease reads its
+private BindingStore through Manager, never through another package's files.
+It does not retain physical monitoring. Missing Manager leaves the overview usable.
+
+Screen scope follows saved edges in either orientation, stopping at other screen
+nodes. A shared upstream device can belong to several screens; these are drawing
+relationships, not inferred live signal flow. Sheet scope uses saved sheet IDs;
+network placements participate via explicit linkedSchemaNodeId. Device/adapter
+bindings are exact, duplicates/dangling references and stale binding feeds are rejected.
+Status filters use field TTL and explicit port descriptors; ready never implies active.
+
+`MonitorOverlaysProbe` installs real packages, creates a fixture project, binds
+the Engine simulator through ManagerSession, operates Swing filter controls and
+renders existing host diagrams. It verifies stable selection after sheet rename,
+scene-switch invalidation, unchanged project JSON and zero workers/windows after
+close. No real device, physical output or desktop interaction is involved.

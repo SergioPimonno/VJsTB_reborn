@@ -1,0 +1,125 @@
+{
+  "date": "2026-12-04",
+  "taskId": "AVE-DE-15-20261202",
+  "canonicalRoot": "C:\\Users\\serj-\\Desktop\\Личное\\Разработка\\Dev\\LED_Scheme\\device engine",
+  "files": [
+    {
+      "sha256": "962cfddcc03a7ac46fcdbdd0b133b79648de65d35d6e899040e02f0fa113eae8",
+      "path": "research/MONITOR_OVERLAYS_2026-12-04.md"
+    }
+  ],
+  "hostTests": 73,
+  "managerTests": 43,
+  "monitorTests": 39,
+  "failures": 0,
+  "errors": 0,
+  "manager": {
+    "host": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\led-scheme-test.jar",
+    "hostSha256": "54201ff0851c7a8ebc7017438a9b1a6f5ebb2cfcbae2755530bc0c05bc3be662",
+    "hostBytes": 47160012,
+    "applicationLabel": "3.0",
+    "localDevelopmentOnly": true,
+    "archive": {
+      "file": "device-manager-0.0.0-any-any.zip",
+      "sha256": "c1a252a6aa0793ca13042ae42cc6b028bcbd8cac9fe12b3c6e736ad36f610748",
+      "downloadBytes": 88591,
+      "unpackedBytes": 101895,
+      "urls": []
+    },
+    "inventory": [
+      {
+        "path": "package.json",
+        "bytes": 1093,
+        "sha256": "2eb11abdf2f0ea53282376cedd4c3acc39fd26170a36c5bc01b59db4cf77c784"
+      },
+      {
+        "path": "device-manager.jar",
+        "bytes": 87102,
+        "sha256": "f0a463c4536dad7fb76a984a66c2a5c79332d6b8e3b8a59f8aa9eb30dcf23ff1"
+      },
+      {
+        "path": "README.md",
+        "bytes": 8420,
+        "sha256": "1ff96076d7b3e5bb2a316bbc7ec89fb1adff52f2ea61a6696217edf55c675819"
+      },
+      {
+        "path": "GUIDE.md",
+        "bytes": 4735,
+        "sha256": "9349741f6dc887a51757f36133d7b900d24c3c08461dfc639133100667a35e04"
+      },
+      {
+        "path": "LICENSE.txt",
+        "bytes": 545,
+        "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+      }
+    ]
+  },
+  "monitor": {
+    "host": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\led-scheme-test.jar",
+    "hostSha256": "54201ff0851c7a8ebc7017438a9b1a6f5ebb2cfcbae2755530bc0c05bc3be662",
+    "hostBytes": 47160012,
+    "applicationLabel": "3.0",
+    "localDevelopmentOnly": true,
+    "archive": {
+      "file": "device-monitor-0.0.0-any-any.zip",
+      "sha256": "b675d7da5c665ebd0ffbca45c74a26efb3f920c3152827be725907578296f902",
+      "downloadBytes": 82132,
+      "unpackedBytes": 93736,
+      "urls": []
+    },
+    "inventory": [
+      {
+        "path": "package.json",
+        "bytes": 1250,
+        "sha256": "1f5c55d7c7b18f9ecb2512316d499af2b1ee264d90c65a4e87b246c7359a9302"
+      },
+      {
+        "path": "device-monitor.jar",
+        "bytes": 82332,
+        "sha256": "2440685a427a31535b2d96d99bab7f5b16041aec9e60567419ff981500d2c71a"
+      },
+      {
+        "path": "README.md",
+        "bytes": 5005,
+        "sha256": "9533736a117b0d5c0701a5e13b5adccda334b9fbf4ebd343674d5e3025bd68ad"
+      },
+      {
+        "path": "GUIDE.md",
+        "bytes": 4604,
+        "sha256": "278da0fe850a2764b9fb14d7b982885eca49269ffe094883e95bfd590685f760"
+      },
+      {
+        "path": "LICENSE.txt",
+        "bytes": 545,
+        "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+      }
+    ]
+  },
+  "overlays": {
+    "confirmedBindingsOnly": true,
+    "signalAndNetworkOverlays": true,
+    "screenSheetStatusFilters": true,
+    "realHostPainters": true,
+    "nativeWindows": 0,
+    "sceneSwitchClearsOverlay": true,
+    "renamePreservesSelection": true,
+    "projectUnchanged": true,
+    "managerUsesSameEngine": true,
+    "workersAfter": 0
+  },
+  "overview": {
+    "nativeWindowsCreated": 0,
+    "jarReleased": true,
+    "screensControlled": false,
+    "networkStarted": false,
+    "hostOnlyClasspath": true,
+    "absentDisabledAndCleanup": true,
+    "missingDependencyRejected": true,
+    "managerAndMonitorShareCollector": true,
+    "separatePrivateClassloaders": true,
+    "workerThreadsAfter": 0
+  },
+  "evidenceRoot": "C:/workspace/outputs/device-engine-execution-20261204",
+  "hardwareAcceptance": false,
+  "release": false
+}

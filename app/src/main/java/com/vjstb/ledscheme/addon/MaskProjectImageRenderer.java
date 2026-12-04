@@ -20,6 +20,12 @@ import java.util.function.Supplier;
 public final class MaskProjectImageRenderer implements ProjectImageRenderer {
     private final Supplier<SettingsManager> settings;
     public MaskProjectImageRenderer() { this(() -> new SettingsManager(new SettingsStore())); }
+    public List<ProjectDiagrams.Source> diagrams(AppModel snapshot) {
+        return com.vjstb.ledscheme.ui.ProjectDiagramRenderer.catalog(snapshot);
+    }
+    public ProjectDiagrams.Rendered diagram(AppModel snapshot,ProjectDiagrams.Key key,int width,int height) {
+        return com.vjstb.ledscheme.ui.ProjectDiagramRenderer.render(snapshot,key,width,height,settings.get());
+    }
     MaskProjectImageRenderer(Supplier<SettingsManager> settings) { this.settings = settings; }
     public List<Source> catalog(AppModel snapshot) {
         Scene scene = scene(snapshot); var sources = new ArrayList<Source>();

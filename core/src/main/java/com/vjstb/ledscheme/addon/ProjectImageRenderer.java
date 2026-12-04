@@ -10,6 +10,12 @@ import java.util.function.BooleanSupplier;
 public interface ProjectImageRenderer {
     List<ProjectImages.Source> catalog(AppModel snapshot);
     Prepared prepare(AppModel snapshot, ProjectImages.Key key);
+    default List<ProjectDiagrams.Source> diagrams(AppModel snapshot) {
+        throw new AddonException("project_diagrams_unavailable","Project diagrams unavailable");
+    }
+    default ProjectDiagrams.Rendered diagram(AppModel snapshot,ProjectDiagrams.Key key,int width,int height) {
+        throw new AddonException("project_diagrams_unavailable","Project diagrams unavailable");
+    }
     interface Prepared {
         ProjectImages.Source source();
         int width();

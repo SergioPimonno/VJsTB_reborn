@@ -17,7 +17,10 @@ public final class ManagerSession implements AutoCloseable {
     }
     public record State(ProjectReadView.Snapshot project, Document bindings, Resolution resolution,
                         Map<String,Object> telemetry, String engineError, boolean canUndo,
-                        java.awt.image.BufferedImage networkImage, String networkError, Monitoring monitoring) { }
+                        java.awt.image.BufferedImage networkImage, String networkError, Monitoring monitoring,
+                        List<ProjectDiagrams.Anchor> networkAnchors,long telemetryNanos) {
+        public State{networkAnchors=List.copyOf(networkAnchors);}
+    }
     private record Undo(ProjectReadView.Context context, Reference reference, Binding previous, long revision) { }
     private final ProjectReadView project;
     private final AddonServices services;
@@ -39,13 +42,16 @@ public final class ManagerSession implements AutoCloseable {
     private long previewRevision = -1;
     private java.awt.image.BufferedImage previewImage;
     private String previewError = "";
+    private List<ProjectDiagrams.Anchor> previewAnchors=List.of();
+    private volatile ProjectReadView.Invalidation observed;
+    public boolean projectCurrent(State state){var token=observed;return state!=null&&(token==null||token.context().equals(state.project().context())&&token.revision()==state.project().revision());}
 
     public ManagerSession(AddonHost host, Runnable invalidated) {
         this.invalidated = Objects.requireNonNull(invalidated);
         services = host.addonServices().orElseThrow(() -> error("service_unavailable", "Device Engine недоступен"));
         project = host.projectReadView().orElseThrow(() -> error("project_unavailable", "Проект недоступен"));
         store = new BindingStore(host.dataDirectory().resolve("bindings"));
-        try { projectSubscription = project.subscribeInvalidations(value -> { if (!closed) invalidated.run(); }); }
+        try { projectSubscription = project.subscribeInvalidations(value -> { observed=value;if (!closed) invalidated.run(); }); }
         catch (RuntimeException failure) { project.close(); worker.shutdownNow(); throw failure; }
     }
     public CompletionStage<State> refresh() { return refresh(false); }
@@ -55,23 +61,32 @@ public final class ManagerSession implements AutoCloseable {
         if (snapshot.project().projectId() != null && snapshot.project().sceneId() != null) {
             document = store.read(Scope.of(snapshot)); resolution = resolve(snapshot, document);
             if (forcePreview || !snapshot.context().equals(previewContext) || snapshot.revision() != previewRevision) {
-                previewContext = snapshot.context(); previewRevision = snapshot.revision(); previewImage = null; previewError = "";
+                previewContext = snapshot.context(); previewRevision = snapshot.revision(); previewImage = null; previewError = "";previewAnchors=List.of();
                 try {
-                    var rendered = project.renderNetwork(snapshot.context(), 1024, 640).toCompletableFuture().get(6, TimeUnit.SECONDS);
-                    if (rendered.revision() != snapshot.revision()) throw error("preview_changed", "Сетевой план изменился");
-                    previewImage = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(rendered.png()));
+                    byte[] png;
+                    try{
+                        var rendered=project.renderDiagram(snapshot.context(),snapshot.revision(),new ProjectDiagrams.Key(ProjectDiagrams.Kind.NETWORK,"network"),1024,640).toCompletableFuture().get(6,TimeUnit.SECONDS);
+                        previewAnchors=rendered.anchors();png=rendered.png();
+                    }catch(ExecutionException missing){
+                        if(!(missing.getCause() instanceof AddonException unavailable)||!unavailable.code().equals("project_diagrams_unavailable"))throw missing;
+                        var rendered=project.renderNetwork(snapshot.context(),1024,640).toCompletableFuture().get(6,TimeUnit.SECONDS);
+                        if(rendered.revision()!=snapshot.revision())throw error("preview_changed","Сетевой план изменился");png=rendered.png();
+                    }
+                    previewImage = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
                     if (previewImage == null) throw new java.io.IOException("Не удалось прочитать изображение сети");
                 } catch (Exception failure) {
                     while ((failure instanceof ExecutionException || failure instanceof CompletionException) && failure.getCause() instanceof Exception cause) failure = cause;
                     previewError = failure instanceof AddonException ? failure.getMessage() : "Не удалось обновить сетевой вид";
                 }
             }
-        } else { previewContext = null; previewRevision = -1; previewImage = null; previewError = "Выберите проект и сцену";
+        } else { previewContext = null; previewRevision = -1; previewImage = null;previewAnchors=List.of(); previewError = "Выберите проект и сцену";
         }
         Map<String,Object> cache = Map.of(); String engineError = "";
+        long telemetryNanos=System.nanoTime();
         try { cache = cache(); } catch (Exception failure) { releaseTelemetry(); engineError = "Device Engine недоступен"; }
+        if(latest(snapshot.context()).revision()!=snapshot.revision())throw error("context_changed","Проект изменился");
         return new State(snapshot, document, resolution, cache, engineError,
-                undo != null && undo.context().equals(snapshot.context()) && document != null && undo.revision() == document.revision(), previewImage, previewError, monitoringState());
+                undo != null && undo.context().equals(snapshot.context()) && document != null && undo.revision() == document.revision(), previewImage, previewError, monitoringState(),previewAnchors,telemetryNanos);
     }); }
     private Monitoring monitoringState() {
         try { return new Monitoring(targets(), monitors.keySet(), monitoring.descriptor().generation(), ""); }

@@ -1607,6 +1607,18 @@ public class NetworkCanvasPanel extends JPanel {
     public Rendered renderContentBounded(int maxWidth,int maxHeight) {
         return renderBounded(1,maxWidth,maxHeight,true);
     }
+    /** Geometry in the very same content preview transform, for read-only overlays. */
+    public java.util.Map<String,java.awt.geom.Rectangle2D.Double> contentPreviewAnchors(int width,int height) {
+        double[] b=exportBounds(true);double s=scale();
+        var result=new java.util.LinkedHashMap<String,java.awt.geom.Rectangle2D.Double>();
+        for(var device:plan.getDevices()){
+            if(result.containsKey(device.getId()))throw new IllegalArgumentException("Duplicate network reference");
+            result.put(device.getId(),new java.awt.geom.Rectangle2D.Double(
+                    (PADDING+device.getXMm()*s-b[0])*width/b[2],(PADDING+device.getYMm()*s-b[1])*height/b[3],
+                    device.getWidth()*s*width/b[2],device.getHeight()*s*height/b[3]));
+        }
+        return java.util.Collections.unmodifiableMap(result);
+    }
     private Rendered renderBounded(double dpiScale,int maxWidth,int maxHeight,boolean contentOnly) {
         if(!Double.isFinite(dpiScale)||dpiScale<=0||maxWidth<1||maxHeight<1||(long)maxWidth*maxHeight>128_000_000)throw new IllegalArgumentException(UiText.get("network", "invalidImageSize"));
         double[] b=exportBounds(contentOnly);int sw=(int)Math.ceil(b[2]*dpiScale),sh=(int)Math.ceil(b[3]*dpiScale);

@@ -10,10 +10,12 @@ public final class DeviceManagerAddon implements AveAddon {
     private volatile AddonHost host;
     private volatile ManagerWindow window;
     private volatile boolean closed;
+    private BindingFeed bindings;
     public String id() { return "device-manager"; }
     public String title() { return "Device Manager"; }
     public int apiVersion() { return API_VERSION; }
-    public void initialize(AddonHost host) { this.host = host; }
+    public void initialize(AddonHost host) { this.host = host; bindings = new BindingFeed(host); }
+    public List<AddonService> services(){return bindings==null?List.of():List.of(bindings.service());}
     public List<AddonOperation> operations() { return List.of(); }
     public void open(Window owner) {
         if (!SwingUtilities.isEventDispatchThread()) { SwingUtilities.invokeLater(() -> open(owner)); return; }
@@ -25,6 +27,7 @@ public final class DeviceManagerAddon implements AveAddon {
     }
     public void close() throws Exception {
         closed = true;
+        if(bindings!=null)bindings.close();
         if (window == null) { host = null; return; }
         Runnable dispose = () -> { if (window != null) { window.dispose(); window = null; } host = null; };
         if (SwingUtilities.isEventDispatchThread()) dispose.run(); else SwingUtilities.invokeAndWait(dispose);

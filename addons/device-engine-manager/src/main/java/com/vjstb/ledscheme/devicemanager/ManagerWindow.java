@@ -73,7 +73,7 @@ public final class ManagerWindow extends JDialog {
         bindPort.setToolTipText("Сопоставить выбранный физический порт с номером в группе портов проекта.");
         bindPort.addActionListener(event -> choosePortBinding());
         deviceTable.getSelectionModel().addListSelectionListener(event -> { if (!event.getValueIsAdjusting()) details(); });
-        session = new ManagerSession(host, () -> SwingUtilities.invokeLater(this::requestRefresh));
+        session = new ManagerSession(host, () -> SwingUtilities.invokeLater(()->{network.repaint();requestRefresh();}));
         unbindPort.addActionListener(event -> { var row = selected(); var port = selectedPort();
             if (state != null && row != null && port != null) perform(session.unbindPort(state, key(row), port.id())); });
         refresh.addActionListener(event -> { actionError = ""; forcePreview = true; requestRefresh(); }); bind.addActionListener(event -> chooseBinding());
@@ -113,7 +113,7 @@ public final class ManagerWindow extends JDialog {
         value.monitoring().targets().forEach(monitorTarget::addItem);
         if (target instanceof ManagerSession.Target previous) for (int i = 0; i < monitorTarget.getItemCount(); i++)
             if (monitorTarget.getItemAt(i).id().equals(previous.id())) { monitorTarget.setSelectedIndex(i); break; }
-        network.update(value.networkImage(), value.networkError());
+        network.update(value,()->session.projectCurrent(value));
         String project = value.project().project().projectName(), scene = value.project().project().sceneName();
         context.setText(project == null ? "Выберите проект и сцену" : project + " / " + Objects.toString(scene, "—"));
         devices.setRowCount(0); var live = ManagerData.devices(value.telemetry());

@@ -107,4 +107,17 @@ class MonitorPanelTest {
         assertFalse(((javax.swing.Timer)field(panel,"timer")).isRunning());assertEquals(reads,bridge.reads.get());
         edt(()->{assertFalse(button(panel,"start").isEnabled());assertFalse(button(panel,"refresh").isEnabled());});
     }
+    @Test void realFilterControlsRestrictRowsAndKeepScreenIdentityAfterRefresh()throws Exception{
+        var host=new MonitorProjectTest.Host();host.engine.snapshot=MonitorSnapshotTest.snapshot(MonitorSnapshotTest.device(Map.of("process.running",MonitorSnapshotTest.field(true,"observed",0,60_000)),List.of()));
+        var panel=onEdt(()->new MonitorPanel(Locale.ENGLISH,(com.vjstb.ledscheme.addon.AddonHost)host));idle(panel);
+        try{
+            edt(()->{var screen=(JComboBox<?>)field(panel,"screenFilter");assertEquals(3,screen.getItemCount());screen.setSelectedIndex(1);
+                assertEquals(1,table(panel,"deviceTable").getRowCount());
+                ((JComboBox<?>)field(panel,"stateFilter")).setSelectedIndex(6);assertEquals(0,table(panel,"deviceTable").getRowCount());
+                ((JComboBox<?>)field(panel,"stateFilter")).setSelectedIndex(0);assertEquals(1,table(panel,"deviceTable").getRowCount());
+            });
+            edt(()->click(button(panel,"refresh")));idle(panel);
+            edt(()->assertEquals(1,((JComboBox<?>)field(panel,"screenFilter")).getSelectedIndex()));
+        }finally{close(panel);}
+    }
 }

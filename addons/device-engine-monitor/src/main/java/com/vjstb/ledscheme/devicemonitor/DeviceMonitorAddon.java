@@ -21,7 +21,7 @@ public final class DeviceMonitorAddon implements AveAddon {
         if(!SwingUtilities.isEventDispatchThread()){SwingUtilities.invokeLater(()->open(owner));return;}
         if(closed||host==null)return;
         if(window==null||!window.isDisplayable()) {
-            panel=new MonitorPanel(UiText.locale(),host.addonServices().orElseThrow(()->new AddonException("service_unavailable","Device Engine unavailable")));
+            panel=new MonitorPanel(UiText.locale(),host);
             window=new JDialog(owner,title());window.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
             window.setContentPane(panel);window.setMinimumSize(new Dimension(980,650));window.pack();window.setLocationRelativeTo(owner);
             var current=panel;var dialog=window;
