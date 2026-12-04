@@ -92,4 +92,27 @@ class PackageInstallerTest {
         PackageDescriptor.JSON.writeValue(state.resolve("pending.json").toFile(), new PackageInstaller.Pending(disabled.generation(), "never-activated", first));
         assertEquals(first, PackageInstaller.rollback(root)); assertFalse(Files.exists(state.resolve("pending.json")));
     }
+    @Test void removalRequiresCascadeForDisabledConsumersAndRestoresExactGeneration() throws Exception {
+        Path root=temp.resolve("installed");
+        PackageInstaller.install(root,List.of(archive("provider",List.of()),archive("consumer",List.of(dependency("provider"))),archive("independent",List.of())));
+        var original=PackageInstaller.select(root,"consumer",false,false);
+        assertThrows(IllegalArgumentException.class,()->PackageInstaller.remove(root,"provider",false));assertEquals(original,current(root));
+        var removed=PackageInstaller.remove(root,"provider",true);
+        assertEquals(List.of("independent"),removed.packages().stream().map(ManagedPackageSet.Selection::id).toList());
+        assertEquals(original,PackageInstaller.rollback(root));
+        for(var item:original.packages())assertTrue(Files.isRegularFile(root.resolve(item.relativeDirectory()).resolve("payload/package.json")));
+    }
+    @Test void removingLastPackageLeavesNoRuntimeButPreservesPrivateDataAndAllowsReinstall() throws Exception {
+        Path root=temp.resolve("installed");var input=archive("standalone",List.of());PackageInstaller.install(root,List.of(input));
+        Path data=root.resolve("private-data/sentinel");Files.createDirectories(data.getParent());Files.writeString(data,"preserve");
+        assertTrue(PackageInstaller.remove(root,"standalone",false).packages().isEmpty());
+        assertTrue(ManagedPackageSet.load(root,Set.of()).ordered().isEmpty());assertEquals("preserve",Files.readString(data));
+        assertEquals(1,PackageInstaller.install(root,List.of(input)).packages().size());
+    }
+    @Test void invalidRemovalDoesNotChangeSelection() throws Exception {
+        Path root=temp.resolve("installed");var original=PackageInstaller.install(root,List.of(archive("standalone",List.of())));
+        assertThrows(IllegalArgumentException.class,()->PackageInstaller.remove(root,"missing",true));
+        assertThrows(IllegalArgumentException.class,()->PackageInstaller.main(new String[]{root.toString(),"remove","standalone","typo"}));
+        assertEquals(original,current(root));
+    }
 }

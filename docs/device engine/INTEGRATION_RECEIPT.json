@@ -1,0 +1,571 @@
+{
+  "date": "2026-12-04",
+  "taskId": "AVE-DE-18-20261202",
+  "canonicalRoot": "C:\\Users\\serj-\\Desktop\\Личное\\Разработка\\Dev\\LED_Scheme\\device engine",
+  "files": [
+    {
+      "path": "research\\INTEGRATION_2026-12-04.md",
+      "sha256": "796e6902365f8f9d93ff38c39b9d5a7edfbab3a221b03aee8bb1c793c8158e73"
+    }
+  ],
+  "measurements": {
+    "base": {
+      "installer": "C:\\workspace\\outputs\\device-engine-execution-20261204\\installer-base-02\\AVE_ToolBox_DeviceEngine_local_fixture_setup.exe",
+      "installerBytes": 78126308,
+      "installerSha256": "8ea1f844b7c6acb50ae2d62495bff4d1502fdc73956c8b6e7e4edc34fe7cc627",
+      "appImageBytes": 202856587,
+      "hostJarBytes": 47160577,
+      "hostJarSha256": "65e0b56418758b9b8e757de12cdbf1e3a69e5f4ae0a07bf5998ae0ebcf4c0351",
+      "recipe": "existing installer/ave_toolbox.iss with TestInstallDir, isolated current host and fixed release3.0 Java21.0.10 app-image template",
+      "installedOnWindows": false,
+      "optionalClassesInHost": 0
+    },
+    "packages": [
+      {
+        "id": "device-engine",
+        "asset": "testbuild/device-engine/engine-agent-packages-20261204-03/device-engine.asset.json",
+        "file": "device-engine-0.0.0-any-any.zip",
+        "sha256": "43e87825a025b4056ef5ac2e70993b12ef2d09a5a92f4858e871e41c7f28c90c",
+        "downloadBytes": 74677,
+        "unpackedBytes": 88564,
+        "urls": []
+      },
+      {
+        "id": "fixture-adapter",
+        "asset": "testbuild/device-engine/engine-agent-packages-20261204-03/fixture-adapter.asset.json",
+        "file": "fixture-adapter-0.0.0-any-any.zip",
+        "sha256": "259f0068004f67a2aff3f54935680079ef6464d524db06ea6be8b7fab0ba0ff0",
+        "downloadBytes": 9797,
+        "unpackedBytes": 19607,
+        "urls": []
+      },
+      {
+        "id": "device-manager",
+        "asset": "testbuild/device-engine/manager-overlay-packages-20261204-02/device-manager.asset.json",
+        "file": "device-manager-0.0.0-any-any.zip",
+        "sha256": "c1a252a6aa0793ca13042ae42cc6b028bcbd8cac9fe12b3c6e736ad36f610748",
+        "downloadBytes": 88591,
+        "unpackedBytes": 101895,
+        "urls": []
+      },
+      {
+        "id": "device-monitor",
+        "asset": "testbuild/device-engine/monitor-overlay-packages-20261204-02/device-monitor.asset.json",
+        "file": "device-monitor-0.0.0-any-any.zip",
+        "sha256": "b675d7da5c665ebd0ffbca45c74a26efb3f920c3152827be725907578296f902",
+        "downloadBytes": 82132,
+        "unpackedBytes": 93736,
+        "urls": []
+      },
+      {
+        "id": "edid-manager",
+        "asset": "testbuild/device-engine/edid-manager-20261202-13/edid-manager.asset.json",
+        "file": "edid-manager-0.0.0-any-any.zip",
+        "sha256": "91f5692358e40f2e13aa612d8ea1551bbb128c2bcc166081ecaa367b53fb53d5",
+        "downloadBytes": 120732,
+        "unpackedBytes": 139626,
+        "urls": []
+      },
+      {
+        "id": "signal-inspector",
+        "asset": "testbuild/device-engine/signal-ui-packages-20261203-06/signal-inspector.asset.json",
+        "file": "signal-inspector-0.0.0-any-any.zip",
+        "sha256": "367477d7c0200cc7852d483f94386d40c9179dede05ac847284c7f50c99be535",
+        "downloadBytes": 124677,
+        "unpackedBytes": 142862,
+        "urls": []
+      },
+      {
+        "id": "atpg",
+        "asset": "testbuild/device-engine/atpg-ui-packages-20261203-10/atpg.asset.json",
+        "file": "atpg-0.0.0-any-any.zip",
+        "sha256": "764bcf7330fe2ebe7f8a99f369336ab32167cfbc10f6bd0ccc879c7d56d57ad7",
+        "downloadBytes": 130897,
+        "unpackedBytes": 148838,
+        "urls": []
+      },
+      {
+        "id": "device-blackbox",
+        "asset": "testbuild/device-engine/blackbox-packages-20261204-05/device-blackbox.asset.json",
+        "file": "device-blackbox-0.0.0-windows-x64.zip",
+        "sha256": "0e49d3bbe548893492cd18c0a0a881693bc8995aa8aff1632d00e097913b8a69",
+        "downloadBytes": 2655508,
+        "unpackedBytes": 2690091,
+        "urls": []
+      },
+      {
+        "id": "ave-server-agent",
+        "asset": "testbuild/device-engine/server-agent-adapter-packages-20261204-01/ave-server-agent.asset.json",
+        "file": "ave-server-agent-0.0.0-any-any.zip",
+        "sha256": "117ba0341f45be7667ed83165aef7479007a3b36abdbb2fb3c56b4c5c394c271",
+        "downloadBytes": 30697,
+        "unpackedBytes": 37266,
+        "urls": []
+      }
+    ],
+    "totalOptionalDownloadBytes": 3317708,
+    "totalOptionalUnpackedBytes": 3462485,
+    "nativeAgent": {
+      "artifactType": "standalone-local-development-tool",
+      "version": "0.0.0",
+      "protocol": 1,
+      "platform": "windows-x64",
+      "autoInstall": false,
+      "nativeSdkBundled": false,
+      "archive": {
+        "file": "ave-server-agent-0.0.0-windows-x64.zip",
+        "bytes": 196595,
+        "sha256": "b853f46b3bcde0d8d23e89bd4eb262b585800fa0ffb47503abe848fcc26b4f8f"
+      },
+      "unpackedBytes": 399700,
+      "inventory": [
+        {
+          "path": "ave_tb_server_agent.exe",
+          "bytes": 385536,
+          "sha256": "70b8c27686c782a517f859f57d9ee74d79c96cee26b2b02ec001891e6129c3a3"
+        },
+        {
+          "path": "provision.ps1",
+          "bytes": 4551,
+          "sha256": "42190db72eb20563a4fe798172430e7aa99da7528d04438d9f3a4eea949f60ae"
+        },
+        {
+          "path": "remove-identity.ps1",
+          "bytes": 1915,
+          "sha256": "80d721b409c124ada1bae766c04e805212bffed54f5fdabc320bb780dbce6f4f"
+        },
+        {
+          "path": "README.md",
+          "bytes": 7153,
+          "sha256": "a4c7ae4972ae84e500d8221fac53063b95ea5df14a2b233f97a7972eea17e5b0"
+        },
+        {
+          "path": "LICENSE.txt",
+          "bytes": 545,
+          "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+        }
+      ],
+      "hostBytes": 47160012,
+      "hostSha256": "54201ff0851c7a8ebc7017438a9b1a6f5ebb2cfcbae2755530bc0c05bc3be662",
+      "baseJarDeltaBytes": 0
+    }
+  },
+  "hostRegression": {
+    "checkout": "C:/workspace/device-engine-context-20261202",
+    "mode": "full reactor, headless",
+    "results": {
+      "tests": 2492,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 142
+    },
+    "moduleResults": [
+      [
+        1574,
+        0,
+        0,
+        1
+      ],
+      [
+        918,
+        0,
+        0,
+        141
+      ]
+    ],
+    "buildSuccess": true,
+    "desktopWindows": 0
+  },
+  "addonRegression": {
+    "suites": [
+      {
+        "module": "device-engine",
+        "exitCode": 0,
+        "seconds": 8.18,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine.log",
+        "tests": 42,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-atpg",
+        "exitCode": 0,
+        "seconds": 7.234,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-atpg.log",
+        "tests": 64,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-atpg-ui",
+        "exitCode": 0,
+        "seconds": 7.702,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-atpg-ui.log",
+        "tests": 61,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-barco",
+        "exitCode": 0,
+        "seconds": 5.75,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-barco.log",
+        "tests": 18,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-blackbox",
+        "exitCode": 0,
+        "seconds": 12.027,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-blackbox.log",
+        "tests": 27,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-brompton",
+        "exitCode": 0,
+        "seconds": 6.459,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-brompton.log",
+        "tests": 66,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-coex-adapter",
+        "exitCode": 0,
+        "seconds": 4.913,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-coex-adapter.log",
+        "tests": 28,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-disguise",
+        "exitCode": 0,
+        "seconds": 7.777,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-disguise.log",
+        "tests": 68,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-disguise-adapter",
+        "exitCode": 0,
+        "seconds": 5.168,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-disguise-adapter.log",
+        "tests": 12,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-edid",
+        "exitCode": 0,
+        "seconds": 5.727,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-edid.log",
+        "tests": 112,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-edid-ui",
+        "exitCode": 0,
+        "seconds": 9.293,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-edid-ui.log",
+        "tests": 55,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-fixture",
+        "exitCode": 0,
+        "seconds": 3.803,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-fixture.log",
+        "tests": 0,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-lightact",
+        "exitCode": 0,
+        "seconds": 5.308,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-lightact.log",
+        "tests": 16,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-manager",
+        "exitCode": 0,
+        "seconds": 6.077,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-manager.log",
+        "tests": 43,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-monitor",
+        "exitCode": 0,
+        "seconds": 5.896,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-monitor.log",
+        "tests": 39,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-ndi",
+        "exitCode": 0,
+        "seconds": 4.791,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-ndi.log",
+        "tests": 20,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-novastar-coex",
+        "exitCode": 0,
+        "seconds": 4.993,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-novastar-coex.log",
+        "tests": 43,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-pixelhue",
+        "exitCode": 0,
+        "seconds": 5.44,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-pixelhue.log",
+        "tests": 16,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-pixera",
+        "exitCode": 0,
+        "seconds": 5.496,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-pixera.log",
+        "tests": 24,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-resolume",
+        "exitCode": 0,
+        "seconds": 5.23,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-resolume.log",
+        "tests": 47,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-server-agent",
+        "exitCode": 0,
+        "seconds": 5.785,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-server-agent.log",
+        "tests": 18,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-signal",
+        "exitCode": 0,
+        "seconds": 5.708,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-signal.log",
+        "tests": 58,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-signal-ui",
+        "exitCode": 0,
+        "seconds": 7.593,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-signal-ui.log",
+        "tests": 39,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-smode",
+        "exitCode": 0,
+        "seconds": 5.701,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-smode.log",
+        "tests": 14,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-snmp",
+        "exitCode": 0,
+        "seconds": 6.161,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-snmp.log",
+        "tests": 11,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "device-engine-tessera-adapter",
+        "exitCode": 0,
+        "seconds": 6.193,
+        "log": "C:\\workspace\\outputs\\device-engine-execution-20261204\\addon-regression-01\\device-engine-tessera-adapter.log",
+        "tests": 12,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ],
+    "totals": {
+      "tests": 953,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "failedModules": []
+  },
+  "matrix": {
+    "removalMechanism": "PackageInstaller.remove; immutable payload cache retained for rollback, user data preserved",
+    "absentNoUiApiWorkers": true,
+    "projectUnchanged": true,
+    "jointInstallPassive": true,
+    "totalPackages": 9,
+    "packages": [
+      {
+        "incompatibleHostRejected": true,
+        "enabled": true,
+        "id": "device-engine",
+        "rollbackToEmptyRuntime": true,
+        "uninstalled": true,
+        "cascadeDisabled": [
+          "device-engine",
+          "fixture-adapter",
+          "device-manager",
+          "device-monitor",
+          "device-blackbox",
+          "ave-server-agent"
+        ],
+        "disabled": true
+      },
+      {
+        "incompatibleHostRejected": true,
+        "enabled": true,
+        "id": "fixture-adapter",
+        "rollbackToEmptyRuntime": true,
+        "uninstalled": true,
+        "cascadeDisabled": [
+          "fixture-adapter"
+        ],
+        "disabled": true
+      },
+      {
+        "incompatibleHostRejected": true,
+        "enabled": true,
+        "id": "device-manager",
+        "rollbackToEmptyRuntime": true,
+        "uninstalled": true,
+        "cascadeDisabled": [
+          "device-manager"
+        ],
+        "disabled": true
+      },
+      {
+        "incompatibleHostRejected": true,
+        "enabled": true,
+        "id": "device-monitor",
+        "rollbackToEmptyRuntime": true,
+        "uninstalled": true,
+        "cascadeDisabled": [
+          "device-monitor"
+        ],
+        "disabled": true
+      },
+      {
+        "incompatibleHostRejected": true,
+        "enabled": true,
+        "id": "edid-manager",
+        "rollbackToEmptyRuntime": true,
+        "uninstalled": true,
+        "cascadeDisabled": [
+          "edid-manager"
+        ],
+        "disabled": true
+      },
+      {
+        "incompatibleHostRejected": true,
+        "enabled": true,
+        "id": "signal-inspector",
+        "rollbackToEmptyRuntime": true,
+        "uninstalled": true,
+        "cascadeDisabled": [
+          "signal-inspector"
+        ],
+        "disabled": true
+      },
+      {
+        "incompatibleHostRejected": true,
+        "enabled": true,
+        "id": "atpg",
+        "rollbackToEmptyRuntime": true,
+        "uninstalled": true,
+        "cascadeDisabled": [
+          "atpg"
+        ],
+        "disabled": true
+      },
+      {
+        "incompatibleHostRejected": true,
+        "enabled": true,
+        "id": "device-blackbox",
+        "rollbackToEmptyRuntime": true,
+        "uninstalled": true,
+        "cascadeDisabled": [
+          "device-blackbox"
+        ],
+        "disabled": true
+      },
+      {
+        "incompatibleHostRejected": true,
+        "enabled": true,
+        "id": "ave-server-agent",
+        "rollbackToEmptyRuntime": true,
+        "uninstalled": true,
+        "cascadeDisabled": [
+          "ave-server-agent"
+        ],
+        "disabled": true
+      }
+    ],
+    "userDataPreserved": true,
+    "allJarsReleased": true,
+    "invalidOptionalPayloadRejected": true,
+    "singleExplicitFixtureCollector": true
+  },
+  "rollbackJar": "C:/Development/VJsTB_reborn/testbuild/device-engine/package-removal-previous/20261204-045933-d45e145/led-scheme-test.jar",
+  "nativeWindows": 0,
+  "hardwareAcceptance": false,
+  "release": false
+}

@@ -85,6 +85,30 @@ public final class PackageInstaller {
             verifyGeneration(root, next); switchGeneration(root, old, next); return next;
         });
     }
+    /** Removes packages from the installed selection, on next host start. Payloads
+     * remain an immutable rollback cache; private user data is never deleted. */
+    public static ManagedPackageSet.Generation remove(Path directory, String id, boolean cascade) throws IOException {
+        PackageDescriptor.validId(id);
+        return locked(directory, root -> {
+            var old = current(root);
+            require(old.packages().stream().anyMatch(p -> p.id().equals(id)), "Package is not installed");
+            Set<String> affected = new HashSet<>(); affected.add(id);
+            boolean grew;
+            do { grew = false;
+                // Include disabled consumers too: their saved installation must not lose a required dependency.
+                for (var item : old.packages()) if (!affected.contains(item.id())) {
+                    var descriptor = PackageDescriptor.read(PackageAsset.safePath(root, item.relativeDirectory() + "/payload/package.json"));
+                    if (descriptor.dependencies().stream().anyMatch(d -> !d.optional() && affected.contains(d.id()))) {
+                        require(cascade, "Required consumers must also be removed: " + item.id());
+                        grew |= affected.add(item.id());
+                    }
+                }
+            } while (grew);
+            var next = new ManagedPackageSet.Generation(1, UUID.randomUUID().toString(), old.packages().stream()
+                    .filter(p -> !affected.contains(p.id())).toList());
+            verifyGeneration(root, next); switchGeneration(root, old, next); return next;
+        });
+    }
     public static ManagedPackageSet.Generation rollback(Path directory) throws IOException {
         return locked(directory, root -> {
             Path previous = root.resolve("package-state/previous-set.json");
@@ -175,7 +199,7 @@ public final class PackageInstaller {
     }
     /** Explicit local CLI, usable without starting the Swing host or its background services. */
     public static void main(String[] args) throws Exception {
-        require(args.length >= 2, "Usage: PackageInstaller <addons-directory> install <archive> <asset> ... | enable <id> | disable <id> [cascade] | rollback");
+        require(args.length >= 2, "Usage: PackageInstaller <addons-directory> install <archive> <asset> ... | enable <id> | disable <id> [cascade] | remove <id> [cascade] | rollback");
         Path root = Path.of(args[0]); ManagedPackageSet.Generation result;
         switch (args[1]) {
             case "install" -> {
@@ -187,6 +211,10 @@ public final class PackageInstaller {
             case "enable", "disable" -> { require(args.length >= 3, "Package ID required");
                 result = select(root, args[2], args[1].equals("enable"), args.length == 4 && args[3].equals("cascade")); }
             case "rollback" -> result = rollback(root);
+            case "remove" -> {
+                require(args.length == 3 || args.length == 4 && args[3].equals("cascade"), "Expected remove <id> [cascade]");
+                result = remove(root, args[2], args.length == 4);
+            }
             default -> throw new IllegalArgumentException("Unknown package command");
         }
         System.out.println(PackageDescriptor.JSON.writeValueAsString(result));

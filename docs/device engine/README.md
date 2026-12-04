@@ -33,6 +33,11 @@ webserver, системные/процессные данные через от�
 свидетельство `RESOLUME_SUBSCRIPTIONS_RECEIPT.json`. Очередь 001→018 сохраняется.
 
 Рабочий цикл: Graphify find → impact → tests_for → адресные тесты → ревью.
+Локальная интеграционная проверка и команды установки/удаления/отката:
+[INTEGRATION_CHECKS](../../tools/addons/INTEGRATION_CHECKS.md).
+`PackageInstaller remove <id> [cascade]` исключает модуль из установленного
+набора на следующий запуск. Приватные данные и неактивный кэш версий сохраняются
+для отката; этот кэш не попадает в базовый установщик и не загружается.
 Сверять commitSha с checkout; не выдавать старый граф за текущий.
 Для межрепозиторных связей доступен Graphify workspace
 `249aaba6-5909-48c9-b491-0be91944e40e`: VJsTB_reborn + ledscheme-model +
@@ -57,8 +62,8 @@ ave-toolbox-components. Проверять commit конкретного member;
 Первый локальный срез: `addons/device-engine/README.md`, отдельный
 `addons/device-engine-fixture/`, инструменты `tools/addons/build_device_engine.py`,
 `DeviceEngineProbe.java`, `measure_packages.py`. Не входят в Maven reactor базы.
-Тестовый host: `testbuild/device-engine/led-scheme-test.jar`; EXE:
-`testbuild/AVE_ToolBox_DeviceEngine_test/AVE_ToolBox_DeviceEngine_test.exe`.
+Тестовый host: `testbuild/device-engine/led-scheme-test.jar`.
+Конкретные сборка, базовый установщик, пакеты и откат — `INTEGRATION_RECEIPT.json`.
 Каноническое описание проверок и ограничений — `research/IMPLEMENTATION_S0_2026-12-02.md`
 в Obsidian. Реализация симулятора не означает поддержку реального оборудования.
 
