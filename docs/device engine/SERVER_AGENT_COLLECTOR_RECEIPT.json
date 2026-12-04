@@ -1,0 +1,70 @@
+{
+  "files": [
+    {
+      "sha256": "d7c50fae0a39eaee2cfc4713a4c7a8c819746882ae22e0482fe5f81be47b3980",
+      "path": "research/SERVER_AGENT_COLLECTOR_2026-12-04.md"
+    }
+  ],
+  "canonicalRoot": "C:\\Users\\serj-\\Desktop\\Личное\\Разработка\\Dev\\LED_Scheme\\device engine",
+  "taskId": "AVE-DE-17-20261202",
+  "package": {
+    "artifactType": "standalone-local-development-tool",
+    "version": "0.0.0",
+    "protocol": 1,
+    "platform": "windows-x64",
+    "autoInstall": false,
+    "nativeSdkBundled": false,
+    "archive": {
+      "file": "ave-server-agent-0.0.0-windows-x64.zip",
+      "bytes": 173844,
+      "sha256": "e47f675a7d575a1ccc67cbf0e6908090c3261391675cec9e525a29b6759d5a23"
+    },
+    "unpackedBytes": 354206,
+    "inventory": [
+      {
+        "path": "ave_tb_server_agent.exe",
+        "bytes": 349184,
+        "sha256": "e96d72c7c58a504a67c2ae720c89cc3694103d7ef8f26b22c1fd6bcbe39ada36"
+      },
+      {
+        "path": "README.md",
+        "bytes": 4477,
+        "sha256": "dd9e017dcb7c7cb2465b7aa58f7ba3782d2bfae55e2a2ce3c96a29fdf4a5f9cd"
+      },
+      {
+        "path": "LICENSE.txt",
+        "bytes": 545,
+        "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+      }
+    ],
+    "hostBytes": 47160012,
+    "hostSha256": "54201ff0851c7a8ebc7017438a9b1a6f5ebb2cfcbae2755530bc0c05bc3be662",
+    "baseJarDeltaBytes": 0
+  },
+  "date": "2026-12-04",
+  "release": false,
+  "hardwareAcceptance": false,
+  "native": {
+    "assertions": 23641,
+    "failures": 0,
+    "nativeMathChecks": 16,
+    "samples": 20,
+    "wallSeconds": 20.38174949999666,
+    "maximumFrameBytes": 63494,
+    "meanCollectorMs": 19.6,
+    "maxCollectorMs": 110,
+    "meanOwnCpuPercentAllProcessors": 0.008223684210526315,
+    "maxWorkingSetBytes": 9039872,
+    "agentBytes": 349184,
+    "agentSha256": "e96d72c7c58a504a67c2ae720c89cc3694103d7ef8f26b22c1fd6bcbe39ada36",
+    "hardwareRenderWorkload": false,
+    "networkRequests": 0,
+    "nativeWindows": 0,
+    "systemSourceErrors": [
+      "baseline_required",
+      "no_render_source",
+      "no_sync_source",
+      "vendor_runtime_unqualified"
+    ]
+  }
+}
