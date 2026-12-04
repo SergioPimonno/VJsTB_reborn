@@ -1,0 +1,104 @@
+{
+  "date": "2026-12-04",
+  "taskId": "AVE-DE-16-20261202",
+  "canonicalRoot": "C:\\Users\\serj-\\Desktop\\Личное\\Разработка\\Dev\\LED_Scheme\\device engine",
+  "files": [
+    {
+      "sha256": "9866d76a5698802c8f402e724d7e5d5ce6a59c34a23eabc646edf6f99286e720",
+      "path": "research/BLACKBOX_2026-12-04.md"
+    }
+  ],
+  "tests": 26,
+  "failures": 0,
+  "errors": 0,
+  "package": {
+    "host": "C:\\workspace\\outputs\\device-engine-execution-20261204\\project-diagrams-host.jar",
+    "hostSha256": "54201ff0851c7a8ebc7017438a9b1a6f5ebb2cfcbae2755530bc0c05bc3be662",
+    "hostBytes": 47160012,
+    "applicationLabel": "3.0",
+    "localDevelopmentOnly": true,
+    "archive": {
+      "file": "device-blackbox-0.0.0-windows-x64.zip",
+      "sha256": "152b36e8eda929212dffde10efb1bcd9f08934f5dee562f928492ecdebb09238",
+      "downloadBytes": 2654111,
+      "unpackedBytes": 2688345,
+      "urls": []
+    },
+    "inventory": [
+      {
+        "path": "package.json",
+        "bytes": 1102,
+        "sha256": "9131d7fddc13ee5151ad88ff28cf7c57638533f1db6f24abd6e34cd6bebc7da2"
+      },
+      {
+        "path": "device-blackbox.jar",
+        "bytes": 70896,
+        "sha256": "05f84232798f49cdf27191ba73bb75e55f307409e0dfc773482cd5ff8c694269"
+      },
+      {
+        "path": "lib/sqlite-jdbc-3.54.1.0-without-natives.jar",
+        "bytes": 246527,
+        "sha256": "40b49da8194ea8ca9329f8cd3aaa50a10eff926366443a5a0077004f2c528da1"
+      },
+      {
+        "path": "lib/sqlite-jdbc-3.54.1.0-natives-windows.jar",
+        "bytes": 2348049,
+        "sha256": "36141a613eb82eb776e82fc51f8257c2d046541d918cfb745becafd05778bc55"
+      },
+      {
+        "path": "licenses/sqlite-LICENSE.txt",
+        "bytes": 11560,
+        "sha256": "3ddf9be5c28fe27dad143a5dc76eea25222ad1dd68934a047064e56ed2fa40c5"
+      },
+      {
+        "path": "licenses/sqlite-LICENSE.zentus.txt",
+        "bytes": 1312,
+        "sha256": "89167dab92289c7e5e2b65b044f0856b703d05e5d5e35c3548e73d9c7d2f5048"
+      },
+      {
+        "path": "README.md",
+        "bytes": 4714,
+        "sha256": "b31e9538e217f361621b11f75b6cb218b1da92f3d80e075a7ef341ae8d61c52d"
+      },
+      {
+        "path": "GUIDE.md",
+        "bytes": 3640,
+        "sha256": "59db24bafec2b9e0feb58ff0f77059f8a516dcc5482c82cc1e80cf4fc54aaee5"
+      },
+      {
+        "path": "LICENSE.txt",
+        "bytes": 545,
+        "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+      }
+    ]
+  },
+  "probe": {
+    "hostHasNoSqlite": true,
+    "runtimeJarsReleased": true,
+    "stopFlushed": true,
+    "nativeWindows": 0,
+    "sharedCollector": true,
+    "projectUnchanged": true,
+    "sqliteHistoryAfterDisable": true,
+    "workersAfter": 0,
+    "privateRuntime": true,
+    "passiveInstallAndWindow": true
+  },
+  "load": {
+    "devices": 50,
+    "fieldsPerDevice": 65,
+    "wallSeconds": 60.8797611,
+    "syntheticMinutes": 20,
+    "samples": 600,
+    "recordsWritten": 12001,
+    "maxDiskBytes": 208896,
+    "diskLimitBytes": 1048576,
+    "peakObservedHeapBytes": 169398328,
+    "workerCpuPercent": 0.7956256582616583,
+    "p95SampleMs": 60.6606,
+    "maxSampleMs": 491.3235,
+    "reopenedAndReleased": true
+  },
+  "hardwareAcceptance": false,
+  "release": false
+}
