@@ -13,18 +13,19 @@ import java.util.Map;
 import java.util.ServiceLoader;
 import javax.swing.SwingUtilities;
 
-/** Experimental local fixture slice. No adapter is connected by installation or API reads. */
+/** Optional Engine. No adapter is connected by installation or API reads. */
 public final class DeviceEngineAddon implements AveAddon {
     private final DeviceRegistry registry = new DeviceRegistry();
     private volatile List<AddonHost.PackageResource> resources = List.of();
     private URLClassLoader adapterLoader;
     private DeviceAdapterFactory factory;
+    private ConfiguredTargets configured;
     private EngineWindow window;
     private volatile boolean closed;
     public String id() { return "device-engine"; }
     public String title() { return "Device Engine — симулятор"; }
     public int apiVersion() { return API_VERSION; }
-    public void initialize(AddonHost host) { resources = host.managedPackages(); }
+    public void initialize(AddonHost host) { resources = host.managedPackages(); configured = new ConfiguredTargets(host.dataDirectory().resolve("monitoring-targets.json"), resources); }
     public boolean hasFixture() { return resources.stream().anyMatch(r -> r.id().equals("fixture-adapter")); }
     public DeviceRegistry registry() { return registry; }
     /** Each explicit consumer owns its lease; reading HTTP/MCP never starts one. */
@@ -69,13 +70,18 @@ public final class DeviceEngineAddon implements AveAddon {
             };
         }, registry::subscribe), new AddonService("monitoring", 1, java.util.Set.of("targets"), (operation, input) -> {
             if (!input.isEmpty()) throw new IllegalArgumentException("No parameters expected");
-            return Map.of("targets", hasFixture() ? List.of(Map.of("id", "fixture:controller-1", "label", "Симулятор контроллера",
-                    "deviceId", "sim:fixture:controller-1", "adapterId", "fixture-adapter", "sourceKind", "simulation")) : List.of());
+            var targets = new java.util.ArrayList<Map<String,Object>>();
+            if (hasFixture()) targets.add(Map.of("id", "fixture:controller-1", "label", "Симулятор контроллера",
+                    "deviceId", "sim:fixture:controller-1", "adapterId", "fixture-adapter", "sourceKind", "simulation"));
+            if (configured != null) targets.addAll(configured.publicViews());
+            var result = new java.util.LinkedHashMap<String,Object>(); result.put("targets", List.copyOf(targets));
+            if (configured != null && configured.error() != null) result.put("configurationError", configured.error());
+            return result;
         }, registry::subscribe, input -> {
-            // Only a fixed installed simulation target is supported. Never take
-            // an endpoint or credential from UI input or infer one from project IPs.
-            if (!input.equals(Map.of("targetId", "fixture:controller-1"))) throw new IllegalArgumentException("Unknown monitoring target");
-            return startSimulation();
+            // Only catalogue IDs, never endpoints/credentials from UI or inferred diagram IPs.
+            if (input.size()!=1 || !(input.get("targetId") instanceof String id)) throw new IllegalArgumentException("Unknown monitoring target");
+            if (id.equals("fixture:controller-1")) return startSimulation();
+            synchronized(this) { if (closed || configured==null) throw new IllegalStateException("Engine closed"); return configured.acquire(id,registry); }
         }));
     }
     public void open(Window owner) {
@@ -93,6 +99,7 @@ public final class DeviceEngineAddon implements AveAddon {
                 if (SwingUtilities.isEventDispatchThread()) dispose.run(); else SwingUtilities.invokeAndWait(dispose);
             } finally {
                 synchronized (this) { factory = null; resources = List.of();
+                    if (configured != null) { configured.close(); configured = null; }
                     if (adapterLoader != null) { try { adapterLoader.close(); } finally { adapterLoader = null; } } }
             }
         }

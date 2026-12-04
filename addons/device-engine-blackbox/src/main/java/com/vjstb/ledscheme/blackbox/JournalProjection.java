@@ -59,8 +59,9 @@ public final class JournalProjection {
                 if(change){if(events.size()<480)events.add(record("change",context,device,device.fieldPorts().get(item.getKey()),item.getKey(),
                         (String)current.get("quality"),(String)current.get("receivedAt"),(String)current.get("deviceTime"),now,wall,current));else omitted++;}
             }
-            if(snapshot){if(events.size()<480)events.add(record("snapshot",context,device,null,null,"unknown",null,null,now,wall,
-                    Map.of("adapterId",device.adapter(),"connection",device.connection(),"fields",device.fields(),"fieldPorts",device.fieldPorts())));else omitted++;}
+            if(snapshot)for(var part:snapshotParts(device)){
+                if(events.size()<480)events.add(record("snapshot",context,device,null,null,"unknown",null,null,now,wall,part));else omitted++;
+            }
         }
         for(var id:previous.keySet())if(!devices.containsKey(id)){
             if(events.size()<480)events.add(record("connection",context,previous.get(id),null,null,"unknown",null,null,now,wall,Map.of("connection","unavailable")));else omitted++;
@@ -70,6 +71,27 @@ public final class JournalProjection {
         if(bytes>4L*1024*1024)throw new IllegalArgumentException("Journal sample exceeds byte bound");
         previous=devices;previousContext=context;previousEpoch=epoch;previousWall=wall;previousNano=now;if(snapshot)lastSnapshot=now;
         return List.copyOf(events);
+    }
+    /** A server may expose hundreds of fields. Split its snapshot without dropping metrics
+     * or lifting the per-record disk bound. Parts share run/elapsed/device and carry ordinals. */
+    private static List<Map<String,Object>> snapshotParts(Device device){
+        var chunks=new ArrayList<Map<String,Map<String,Object>>>();var current=new LinkedHashMap<String,Map<String,Object>>();long bytes=0;
+        try{
+            for(var item:device.fields().entrySet()){
+                long size=JSON.writeValueAsBytes(Map.of(item.getKey(),item.getValue())).length;
+                String port=device.fieldPorts().get(item.getKey());if(port!=null)size+=JSON.writeValueAsBytes(Map.of(item.getKey(),port)).length;
+                if(size>JournalRecord.MAX_PAYLOAD_BYTES-2048)throw new IllegalArgumentException("Snapshot field exceeds bound");
+                if(!current.isEmpty()&&bytes+size>JournalRecord.MAX_PAYLOAD_BYTES-2048){chunks.add(current);current=new LinkedHashMap<>();bytes=0;}
+                current.put(item.getKey(),item.getValue());bytes+=size;
+            }
+        }catch(java.io.IOException failed){throw new IllegalArgumentException("Cannot encode snapshot",failed);}
+        if(!current.isEmpty()||chunks.isEmpty())chunks.add(current);var result=new ArrayList<Map<String,Object>>();
+        for(int i=0;i<chunks.size();i++){
+            var fields=chunks.get(i);var ports=new LinkedHashMap<String,String>();device.fieldPorts().forEach((key,port)->{if(fields.containsKey(key))ports.put(key,port);});
+            var payload=new LinkedHashMap<String,Object>();payload.put("adapterId",device.adapter());payload.put("connection",device.connection());payload.put("fields",fields);payload.put("fieldPorts",ports);
+            if(chunks.size()>1){payload.put("partIndex",i+1);payload.put("partCount",chunks.size());}result.add(payload);
+        }
+        return result;
     }
     private JournalRecord record(String kind,AddonHost.ProjectContext context,Device device,String port,String field,String quality,String received,String deviceTime,long now,Instant wall,Map<String,Object> payload){
         try{return new JournalRecord(run,Math.max(0,now-began),wall.toString(),context==null?null:optionalId(context.projectId()),context==null?null:optionalId(context.sceneId()),

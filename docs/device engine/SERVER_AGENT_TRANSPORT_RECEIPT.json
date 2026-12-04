@@ -1,0 +1,248 @@
+{
+  "date": "2026-12-04",
+  "taskId": "AVE-DE-17-20261202",
+  "canonicalRoot": "C:\\Users\\serj-\\Desktop\\Личное\\Разработка\\Dev\\LED_Scheme\\device engine",
+  "files": [
+    {
+      "path": "research\\SERVER_AGENT_TRANSPORT_2026-12-04.md",
+      "sha256": "1ffa3a2e5458986a126be7e1488daa2d38d47e1854423e28c23a7a0b62c6876f"
+    }
+  ],
+  "packages": {
+    "engine": {
+      "localDevelopmentOnly": true,
+      "host": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\led-scheme-test.jar",
+      "hostSha256": "54201ff0851c7a8ebc7017438a9b1a6f5ebb2cfcbae2755530bc0c05bc3be662",
+      "hostBytes": 47160012,
+      "applicationLabel": "3.0",
+      "packages": [
+        {
+          "id": "device-engine",
+          "archive": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\engine-agent-packages-20261204-02\\device-engine-0.0.0-any-any.zip",
+          "jarBytes": 74512,
+          "file": "device-engine-0.0.0-any-any.zip",
+          "sha256": "8eb5be6b84884e34338d115cbdd4abf8029999a0f569bc653c2555ea01294836",
+          "downloadBytes": 74520,
+          "unpackedBytes": 88042,
+          "urls": []
+        },
+        {
+          "id": "fixture-adapter",
+          "archive": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\engine-agent-packages-20261204-02\\fixture-adapter-0.0.0-any-any.zip",
+          "jarBytes": 5445,
+          "file": "fixture-adapter-0.0.0-any-any.zip",
+          "sha256": "f7582fff7c64c04c76ff3601b12c84828fd3fbaf150edcbea22c59428d952456",
+          "downloadBytes": 9640,
+          "unpackedBytes": 19085,
+          "urls": []
+        }
+      ],
+      "firstInstallPackageBytes": 84160,
+      "firstInstallPayloadBytes": 107127
+    },
+    "adapter": {
+      "hostBytes": 47160012,
+      "hostSha256": "54201ff0851c7a8ebc7017438a9b1a6f5ebb2cfcbae2755530bc0c05bc3be662",
+      "baseJarDeltaBytes": 0,
+      "engineSha256": "ebc9bc918538dee746e2adb655f59e055cb859af8ae2c7e4fc982f0d2731d41c",
+      "archive": {
+        "file": "ave-server-agent-0.0.0-any-any.zip",
+        "sha256": "117ba0341f45be7667ed83165aef7479007a3b36abdbb2fb3c56b4c5c394c271",
+        "downloadBytes": 30697,
+        "unpackedBytes": 37266,
+        "urls": []
+      },
+      "inventory": [
+        {
+          "path": "package.json",
+          "bytes": 890,
+          "sha256": "0a72db2e1d20eb1a01fb5343803b35299ecbb4d94d4dbd6bd49b8c1fdb57432a"
+        },
+        {
+          "path": "server-agent-adapter.jar",
+          "bytes": 30252,
+          "sha256": "651e5e45c783fca2c724cce5ce99586fbd4bf321d0c821af75acdaa0b21dedc0"
+        },
+        {
+          "path": "README.md",
+          "bytes": 5579,
+          "sha256": "edef8d417f42ec2572a438f0759b1a4146bb97b0419ed214794df6e8a5a65c8c"
+        },
+        {
+          "path": "LICENSE.txt",
+          "bytes": 545,
+          "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+        }
+      ],
+      "localDevelopmentOnly": true
+    },
+    "native": {
+      "artifactType": "standalone-local-development-tool",
+      "version": "0.0.0",
+      "protocol": 1,
+      "platform": "windows-x64",
+      "autoInstall": false,
+      "nativeSdkBundled": false,
+      "archive": {
+        "file": "ave-server-agent-0.0.0-windows-x64.zip",
+        "bytes": 196595,
+        "sha256": "b853f46b3bcde0d8d23e89bd4eb262b585800fa0ffb47503abe848fcc26b4f8f"
+      },
+      "unpackedBytes": 399700,
+      "inventory": [
+        {
+          "path": "ave_tb_server_agent.exe",
+          "bytes": 385536,
+          "sha256": "70b8c27686c782a517f859f57d9ee74d79c96cee26b2b02ec001891e6129c3a3"
+        },
+        {
+          "path": "provision.ps1",
+          "bytes": 4551,
+          "sha256": "42190db72eb20563a4fe798172430e7aa99da7528d04438d9f3a4eea949f60ae"
+        },
+        {
+          "path": "remove-identity.ps1",
+          "bytes": 1915,
+          "sha256": "80d721b409c124ada1bae766c04e805212bffed54f5fdabc320bb780dbce6f4f"
+        },
+        {
+          "path": "README.md",
+          "bytes": 7153,
+          "sha256": "a4c7ae4972ae84e500d8221fac53063b95ea5df14a2b233f97a7972eea17e5b0"
+        },
+        {
+          "path": "LICENSE.txt",
+          "bytes": 545,
+          "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+        }
+      ],
+      "hostBytes": 47160012,
+      "hostSha256": "54201ff0851c7a8ebc7017438a9b1a6f5ebb2cfcbae2755530bc0c05bc3be662",
+      "baseJarDeltaBytes": 0
+    },
+    "blackbox": {
+      "host": "C:\\Development\\VJsTB_reborn\\testbuild\\device-engine\\led-scheme-test.jar",
+      "hostSha256": "54201ff0851c7a8ebc7017438a9b1a6f5ebb2cfcbae2755530bc0c05bc3be662",
+      "hostBytes": 47160012,
+      "applicationLabel": "3.0",
+      "localDevelopmentOnly": true,
+      "archive": {
+        "file": "device-blackbox-0.0.0-windows-x64.zip",
+        "sha256": "0e49d3bbe548893492cd18c0a0a881693bc8995aa8aff1632d00e097913b8a69",
+        "downloadBytes": 2655508,
+        "unpackedBytes": 2690091,
+        "urls": []
+      },
+      "inventory": [
+        {
+          "path": "package.json",
+          "bytes": 1102,
+          "sha256": "9131d7fddc13ee5151ad88ff28cf7c57638533f1db6f24abd6e34cd6bebc7da2"
+        },
+        {
+          "path": "device-blackbox.jar",
+          "bytes": 71800,
+          "sha256": "c9888816f76652f71e9aa0ae3399ed78b877a406dc264df5072e5d0a51ffbae3"
+        },
+        {
+          "path": "lib/sqlite-jdbc-3.54.1.0-without-natives.jar",
+          "bytes": 246527,
+          "sha256": "40b49da8194ea8ca9329f8cd3aaa50a10eff926366443a5a0077004f2c528da1"
+        },
+        {
+          "path": "lib/sqlite-jdbc-3.54.1.0-natives-windows.jar",
+          "bytes": 2348049,
+          "sha256": "36141a613eb82eb776e82fc51f8257c2d046541d918cfb745becafd05778bc55"
+        },
+        {
+          "path": "licenses/sqlite-LICENSE.txt",
+          "bytes": 11560,
+          "sha256": "3ddf9be5c28fe27dad143a5dc76eea25222ad1dd68934a047064e56ed2fa40c5"
+        },
+        {
+          "path": "licenses/sqlite-LICENSE.zentus.txt",
+          "bytes": 1312,
+          "sha256": "89167dab92289c7e5e2b65b044f0856b703d05e5d5e35c3548e73d9c7d2f5048"
+        },
+        {
+          "path": "README.md",
+          "bytes": 5126,
+          "sha256": "f50b457c02716ca1aa5d060448861fbac6287c160b12a69a26aa05b1a9400573"
+        },
+        {
+          "path": "GUIDE.md",
+          "bytes": 4070,
+          "sha256": "3233a49e67cf8d7ecf608a991a966fb7e6570bfb6ae3adc164984446b1287454"
+        },
+        {
+          "path": "LICENSE.txt",
+          "bytes": 545,
+          "sha256": "0861086dc57d19c7739f5f1f1e62c67bbb45cc0b9cd0a05732fd82cd2ed4dae8"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "engine": 42,
+    "adapter": 18,
+    "blackbox": 27,
+    "native": 16,
+    "tls": 28
+  },
+  "probes": {
+    "server-agent-bridge-03": {
+      "pinBeforeToken": true,
+      "workersAfter": 0,
+      "wrongTokenRejected": true,
+      "journalRecords": 4,
+      "lastReleaseCloses": true,
+      "hardwareRequests": 0,
+      "nativeFields": 389,
+      "sharedConnection": true
+    },
+    "server-agent-package-04": {
+      "sharedNativeConnection": true,
+      "privateSettingsHidden": true,
+      "workersAfter": 0,
+      "cataloguePassive": true,
+      "jarReleased": true,
+      "monitorNativeFields": true,
+      "disabledAdapterHasNoTargets": true,
+      "missingDependencyRejected": true,
+      "configuredNativeTarget": true,
+      "engineDisableCloses": true
+    },
+    "blackbox-probe-07": {
+      "sharedCollector": true,
+      "projectUnchanged": true,
+      "sqliteHistoryAfterDisable": true,
+      "workersAfter": 0,
+      "privateRuntime": true,
+      "passiveInstallAndWindow": true,
+      "hostHasNoSqlite": true,
+      "runtimeJarsReleased": true,
+      "stopFlushed": true,
+      "nativeWindows": 0
+    }
+  },
+  "cleanup": [
+    {
+      "trustStoreChanged": false,
+      "filesPreserved": true,
+      "fixtureCertificateRemoved": true,
+      "fixturePrivateKeyRemoved": true,
+      "unrelatedCertificatesPreserved": true,
+      "idempotent": true
+    },
+    {
+      "trustStoreChanged": false,
+      "filesPreserved": true,
+      "fixtureCertificateRemoved": true,
+      "fixturePrivateKeyRemoved": true,
+      "unrelatedCertificatesPreserved": true,
+      "idempotent": true
+    }
+  ],
+  "release": false,
+  "hardwareAcceptance": false
+}

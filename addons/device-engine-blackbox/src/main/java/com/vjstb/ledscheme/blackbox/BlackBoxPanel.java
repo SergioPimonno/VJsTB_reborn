@@ -107,6 +107,7 @@ public final class BlackBoxPanel extends JPanel implements AutoCloseable {
         lines.add(t("elapsed")+": "+String.format(locale,"%.3f s",r.elapsedNanos()/1_000_000_000d));
         if(r.receivedAt()!=null)lines.add(t("received")+": "+time(r.receivedAt()));if(r.deviceTime()!=null)lines.add(t("device.time")+": "+time(r.deviceTime()));
         try{var data=new com.fasterxml.jackson.databind.ObjectMapper().readTree(r.payload());
+            if(data.has("partIndex"))lines.add(t("snapshot.part")+": "+data.get("partIndex").asInt()+" / "+data.get("partCount").asInt());
             if(data.has("note"))lines.add(data.get("note").asText());
             else if(data.has("fields"))data.get("fields").fields().forEachRemaining(item->lines.add(item.getKey()+": "+display(item.getValue().get("value"))+" · "+t("quality."+item.getValue().path("quality").asText())));
             else data.fields().forEachRemaining(item->{if(!Set.of("receivedAt","deviceTime","adapterId","sourceKind").contains(item.getKey()))lines.add(t("data."+item.getKey())+": "+display(item.getValue()));});

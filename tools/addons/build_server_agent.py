@@ -13,6 +13,8 @@ if any(args.output.iterdir()):
     raise FileExistsError('Use a fresh output directory')
 module = ROOT / 'native/server-agent'
 files = {'ave_tb_server_agent.exe': (module/'build/ave_tb_server_agent.exe').read_bytes(),
+         'provision.ps1': (module/'provision.ps1').read_bytes(),
+         'remove-identity.ps1': (module/'remove-identity.ps1').read_bytes(),
          'README.md': (module/'README.md').read_bytes(),
          'LICENSE.txt': (ROOT/'addons/device-engine/LOCAL_USE.txt').read_bytes()}
 if files['ave_tb_server_agent.exe'][:2] != b'MZ':

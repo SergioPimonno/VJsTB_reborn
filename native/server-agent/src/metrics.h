@@ -41,8 +41,8 @@ inline std::optional<double> process_percent(uint64_t oldCpu,uint64_t newCpu,uin
 struct Field {
     std::string value="null",unit,quality="unknown",reason="unavailable";
     uint64_t sampledMs=0;
-    std::string json() const { return "{\"value\":"+value+",\"unit\":"+(unit.empty()?"null":quote(unit))+",\"quality\":"+quote(quality)+
-        ",\"reasonCode\":"+(reason.empty()?"null":quote(reason))+",\"sampledElapsedMs\":"+std::to_string(sampledMs)+"}"; }
+    std::string json(unsigned ttlMs) const { return "{\"value\":"+value+",\"unit\":"+(unit.empty()?"null":quote(unit))+",\"quality\":"+quote(quality)+
+        ",\"reasonCode\":"+(reason.empty()?"null":quote(reason))+",\"sampledElapsedMs\":"+std::to_string(sampledMs)+",\"ttlMs\":"+std::to_string(ttlMs)+"}"; }
 };
 struct Config {
     std::string id;
@@ -59,9 +59,11 @@ struct Snapshot {
                      const std::string& wall,double collectionMs) const {
         if(fields.size()>1024||ports.size()>128||events.size()>32) throw std::runtime_error("Snapshot bound");
         std::string out="{\"schemaVersion\":1,\"agentVersion\":\"0.0.0\",\"agentId\":"+quote(config.id)+",\"runId\":"+quote(run)+
-          ",\"sequence\":"+std::to_string(sequence)+",\"elapsedMs\":"+std::to_string(elapsedMs)+",\"wallTime\":"+quote(wall)+
+          ",\"sequence\":"+std::to_string(sequence)+",\"sampleIntervalMs\":"+std::to_string(config.intervalMs)+",\"elapsedMs\":"+std::to_string(elapsedMs)+",\"wallTime\":"+quote(wall)+
           ",\"collectionMs\":"+number(collectionMs)+",\"fields\":{";
-        bool first=true;for(const auto& [key,value]:fields){if(!first)out+=',';first=false;out+=quote(key)+':'+value.json();}
+        bool first=true;for(const auto& [key,value]:fields){if(!first)out+=',';first=false;
+            bool fast=key.starts_with("system.")||key.starts_with("process.");
+            out+=quote(key)+':'+value.json(3*std::max(config.intervalMs,fast?1000u:5000u));}
         out+="},\"ports\":[";first=true;for(const auto& port:ports){if(!first)out+=',';first=false;out+=port;}
         out+="],\"events\":[";first=true;for(const auto& event:events){if(!first)out+=',';first=false;out+=event;}
         out+="]}";if(out.size()>512*1024)throw std::runtime_error("Snapshot bytes bound");return out;

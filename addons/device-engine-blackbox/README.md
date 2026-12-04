@@ -69,3 +69,8 @@ Sources verified 04.12.2026:
 Graphify find/impact/tests_for StartupLog (index adf13cf) confirmed its separate
 startup-log purpose. Current Engine service and host lifecycles were read because
 the graph predates Device Engine. Core StartupLog/App are intentionally unchanged.
+# Снимки серверов
+
+Полный набор до1024полей разбивается на связанные записи с partIndex/partCount,
+общими run/elapsed/device. Лимит64KiB каждой записи сохраняется; значения и
+привязки портов не отбрасываются. Общий предел sample/queue остаётся прежним.

@@ -59,4 +59,15 @@ class JournalProjectionTest {
         assertThrows(IllegalArgumentException.class,()->p.sample(data,PROJECT,0,TIME));
         assertThrows(IllegalArgumentException.class,()->p.sample(Map.of("schemaVersion",2),PROJECT,0,TIME));
     }
+    @Test void largeServerSnapshotsKeepAllFieldsInBoundedLinkedParts()throws Exception{
+        var fields=new LinkedHashMap<String,Object>();for(int i=0;i<1024;i++)fields.put("metric."+i,field(i,"observed"));
+        var projection=new JournalProjection(0,1000);var rows=projection.sample(raw(fields),PROJECT,0,TIME).stream().filter(r->r.kind().equals("snapshot")).toList();
+        assertTrue(rows.size()>1);var merged=new HashSet<String>();var json=new com.fasterxml.jackson.databind.ObjectMapper();
+        for(int i=0;i<rows.size();i++){
+            var row=rows.get(i);assertTrue(row.payload().getBytes(java.nio.charset.StandardCharsets.UTF_8).length<=JournalRecord.MAX_PAYLOAD_BYTES);
+            var part=json.readTree(row.payload());assertEquals(i+1,part.get("partIndex").asInt());assertEquals(rows.size(),part.get("partCount").asInt());
+            part.get("fields").fieldNames().forEachRemaining(key->assertTrue(merged.add(key)));assertEquals(rows.getFirst().runId(),row.runId());assertEquals(rows.getFirst().elapsedNanos(),row.elapsedNanos());
+        }
+        assertEquals(fields.keySet(),merged);
+    }
 }

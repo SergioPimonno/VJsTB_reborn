@@ -93,7 +93,10 @@ final class EngineWindow extends JDialog {
             default -> addon.hasFixture() ? "Готов к запуску" : "Не установлен пакет симулятора fixture-adapter";
         };
         var snapshot = addon.registry().snapshot();
-        var devices = (List<Map<String, Object>>) snapshot.get("devices");
+        // This window is deliberately the simulator; real targets use Monitor/Manager.
+        var devices = ((List<Map<String, Object>>) snapshot.get("devices")).stream()
+                .filter(d -> "sim:fixture:controller-1".equals(d.get("deviceId"))).toList();
+        if (phase.equals("MONITORING") && devices.isEmpty()) text = addon.hasFixture() ? "Готов к запуску" : "Не установлен пакет симулятора fixture-adapter";
         if (!devices.isEmpty() && "offline".equals(devices.getFirst().get("connection"))) text += " · имитация потери связи";
         state.setText(text); revision.setText("Снимок " + snapshot.get("revision") + " · источник: симуляция");
         start.setEnabled(!working && lease == null && addon.hasFixture() && !phase.equals("ERROR") && !phase.equals("CLOSED") && !phase.equals("STOPPING"));
