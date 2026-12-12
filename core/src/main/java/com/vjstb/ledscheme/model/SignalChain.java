@@ -29,9 +29,15 @@ public class SignalChain {
      *  подтверждалась. Как и у {@link PowerChain#getAcknowledgedOverloadWatts()} —
      *  подтверждение действует, пока текущая нагрузка не превысит это значение. */
     private Double acknowledgedOverloadPixels;
-    /** Свой цвет цепочки (RGB), null — цвет по индексу в списке как раньше (см.
-     *  Palette.signalColor). По аналогии с {@link PowerChain#getColor()} (Task #4). */
+    /** Свой цвет цепочки (RGB), null — профильная палитра по физическому адресу
+     *  контроллера/порта (без записи вычисленного цвета в проект). */
     private Integer color;
+    private OpticalRoute.Port routedPort;
+    private OpticalRoute.Port backupRoutedPort;
+    public OpticalRoute.Port getRoutedPort() { return routedPort; }
+    public void setRoutedPort(OpticalRoute.Port value) { routedPort = value; }
+    public OpticalRoute.Port getBackupRoutedPort() { return backupRoutedPort; }
+    public void setBackupRoutedPort(OpticalRoute.Port value) { backupRoutedPort = value; }
 
     public SignalChain() {
     }
@@ -107,6 +113,8 @@ public class SignalChain {
         c.cabinetInstanceIds = new ArrayList<>(cabinetInstanceIds);
         c.acknowledgedOverloadPixels = acknowledgedOverloadPixels;
         c.color = color;
+        c.routedPort = routedPort;
+        c.backupRoutedPort = backupRoutedPort;
         return c;
     }
 }

@@ -23,6 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
  * «Сигнал | Питание» пишет значения в РАЗНЫЕ поля профиля (раньше они лежали в разных столбцах матрицы, и легко было
  * перепутать); окно забирает те же элементы, что и старые диалоги, а не копии.
  */
+@com.vjstb.ledscheme.support.UiLanguage("ru")
 class SettingsDialogTest {
 
     private static SettingsManager newSettings(File dir) {

@@ -39,10 +39,10 @@ public final class TzPictureLayout {
         int i = 0;
         while (i < pictures.size()) {
             TzDocument.Picture first = pictures.get(i);
+            if (first.layout() != null) { out.add(first); i++; continue; }
             double r = aspect(first);
             if (first.image() == null || r >= WIDE_ASPECT) {
-                out.add(new TzDocument.Picture(first.caption(), first.image(),
-                        (int) Math.max(10, Math.min(100, Math.round(MAX_HEIGHT * r * 100)))));
+                out.add(first.withWidth((int) Math.max(10, Math.min(100, Math.round(MAX_HEIGHT * r * 100)))));
                 i++;
                 continue;
             }
@@ -51,7 +51,7 @@ public final class TzPictureLayout {
             while (i + row.size() < pictures.size()) {
                 TzDocument.Picture next = pictures.get(i + row.size());
                 double rn = aspect(next);
-                if (next.image() == null || rn >= WIDE_ASPECT) {
+                if (next.layout() != null || next.image() == null || rn >= WIDE_ASPECT) {
                     break;
                 }
                 double gaps = row.size() * GAP_PERCENT / 100;
@@ -64,15 +64,13 @@ public final class TzPictureLayout {
             }
             i += row.size();
             if (row.size() == 1) {
-                out.add(new TzDocument.Picture(first.caption(), first.image(),
-                        (int) Math.max(10, Math.min(100, Math.round(MAX_HEIGHT * r * 100)))));
+                out.add(first.withWidth((int) Math.max(10, Math.min(100, Math.round(MAX_HEIGHT * r * 100)))));
                 continue;
             }
             double h = Math.min(MAX_HEIGHT, (1 - (row.size() - 1) * GAP_PERCENT / 100) / sum);
             List<TzDocument.Picture> sized = new ArrayList<>();
             for (TzDocument.Picture p : row) {
-                sized.add(new TzDocument.Picture(p.caption(), p.image(),
-                        (int) Math.max(5, Math.round(aspect(p) * h * 100))));
+                sized.add(p.withWidth((int) Math.max(5, Math.round(aspect(p) * h * 100))));
             }
             out.add(new TzDocument.PictureRow(sized));
         }

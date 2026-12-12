@@ -54,10 +54,10 @@ public final class SchemeRenderer {
         return chain.getColor() != null ? new Color(chain.getColor()) : Palette.phaseColor(chain.getPhase());
     }
 
-    /** Цвет цепочки сигнала — свой (Task #4), если задан, иначе по индексу в
-     *  списке цепочек экрана, как раньше (см. Palette.signalColor). */
+    /** Compatibility entry for callers without controller context. The obsolete index is ignored;
+     *  internal renderers use SignalChainColors with the complete scene controller list. */
     public static Color chainColor(SignalChain chain, int indexInList) {
-        return chain.getColor() != null ? new Color(chain.getColor()) : Palette.signalColor(indexInList);
+        return SignalChainColors.color(chain, List.of());
     }
 
     /** Размер ячейки кабинета по соотношению сторон типа. */
@@ -283,7 +283,7 @@ public final class SchemeRenderer {
                                          List<com.vjstb.ledscheme.model.ControllerInstance> sceneControllers) {
         // Модульный экран (трек D, D24/D25): серые модули и карты (сигнал) / области блоков (питание) ПОД линиями
         // цепочек. На экране без модулей ничего не рисуется — вывод прежний.
-        UnitOverlayPainter.paint(g2, scr, power, cellW, cellH, offX, offY, type, workspace, powerChains, signalChains);
+        UnitOverlayPainter.paint(g2, scr, power, cellW, cellH, offX, offY, type, workspace, powerChains, signalChains, sceneControllers);
         if (power) {
             for (PowerChain chain : powerChains) {
                 // Метка фазы — только у НАЧАЛА цепочки: питание не закольцовывается
@@ -295,8 +295,8 @@ public final class SchemeRenderer {
         } else {
             for (int i = 0; i < signalChains.size(); i++) {
                 SignalChain chain = signalChains.get(i);
-                drawChain(g2, scr, chain.getCabinetInstanceIds(), chainColor(chain, i),
-                        false, cellW, cellH, offX, offY, type, workspace,
+                drawChain(g2, scr, chain.getCabinetInstanceIds(), SignalChainColors.color(chain, sceneControllers),
+                        chain.isBackup(), cellW, cellH, offX, offY, type, workspace,
                         signalChainLabel(sceneControllers, chain, workspace),
                         signalChainEndLabel(sceneControllers, chain, workspace));
             }
@@ -342,6 +342,12 @@ public final class SchemeRenderer {
      *  индекс, что использует paintScheme/Palette.signalColor) на позиции seq
      *  (1-based, порядок физического подключения в цепочке). */
     private record ChainMembership(int chainIndex, int seq, Color color, Integer phase, Integer port) { }
+
+    /** Pale cell fills retain chain identity while black labels survive colour and monochrome printing. */
+    private static Color wiringFill(Color c) {
+        return ExportRendering.isPrint() ? new Color((c.getRed() + 510) / 3,
+                (c.getGreen() + 510) / 3, (c.getBlue() + 510) / 3) : c;
+    }
 
     /** Членство звена в цепочке; для карты/блока (трек D) та же запись ставится каждому её модулю — «богатая» схема
      *  красит ячейки, а звеном модульного экрана является не ячейка, а карта/блок целиком. */
@@ -401,7 +407,7 @@ public final class SchemeRenderer {
         if (power) {
             for (int ci = 0; ci < powerChains.size(); ci++) {
                 PowerChain chain = powerChains.get(ci);
-                Color color = chainColor(chain);
+                Color color = ExportRendering.isPrint() && chain.getColor() == null ? Palette.signalColor(ci) : chainColor(chain);
                 List<String> ids = chain.getCabinetInstanceIds();
                 for (int i = 0; i < ids.size(); i++) {
                     putMembership(byCab, scr, ids.get(i), new ChainMembership(ci, i + 1, color, chain.getPhase(), null));
@@ -410,7 +416,7 @@ public final class SchemeRenderer {
         } else {
             for (int ci = 0; ci < signalChains.size(); ci++) {
                 SignalChain chain = signalChains.get(ci);
-                Color color = chainColor(chain, ci);
+                Color color = SignalChainColors.color(chain, sceneControllers);
                 List<String> ids = chain.getCabinetInstanceIds();
                 for (int i = 0; i < ids.size(); i++) {
                     putMembership(byCab, scr, ids.get(i), new ChainMembership(ci, i + 1, color, null, chain.getPortNumber()));
@@ -423,7 +429,7 @@ public final class SchemeRenderer {
         // как обычная миниатюра, вместо нечитаемой мешанины из строк.
         boolean showLabels = cellLabelsFit(cellW, cellH);
         Font labelFont = showLabels
-                ? g2.getFont().deriveFont(Font.PLAIN, (float) Math.max(8f, Math.min(cellH, cellW) * 0.13f)) : null;
+                ? g2.getFont().deriveFont(Font.PLAIN, (float) Math.max(8f, Math.min(cellH, cellW) * (ExportRendering.isPrint() ? 0.20f : 0.13f))) : null;
 
         for (CabinetInstance cab : scr.getCabinets()) {
             if (cab.isHidden()) {
@@ -442,19 +448,24 @@ public final class SchemeRenderer {
             int ew = cabinetWidth(cab, type, cellW, workspace);
             int eh = cabinetHeight(cab, type, cellH, workspace);
 
-            g2.setColor(m != null ? m.color() : Palette.CELL_FILL);
+            g2.setColor(wiringFill(m != null ? m.color() : ExportRendering.isPrint() ? Color.WHITE : Palette.CELL_FILL));
             fillCabinetShape(g2, x, y, ew, eh, shape, rotationDeg);
             g2.setColor(Palette.CELL_BORDER);
             outlineCabinetShape(g2, x, y, ew, eh, shape, rotationDeg);
 
             if (m != null && showLabels) {
                 List<String> lines = new ArrayList<>();
+                if (ExportRendering.isPrint()) {
+                    lines.add(power ? "L" + m.phase() : "P" + (m.port() == null ? "—" : m.port()));
+                    lines.add("#" + m.seq());
+                } else {
                 lines.add(power ? "L" + m.phase()
                         : portLabel(sceneControllers, workspace, m.port() != null ? m.port() : 0, false));
                 lines.add("#" + m.seq());
                 if (effective != null) {
                     lines.add(power ? UiKit.displayPower(effective.getPowerConsumptionW(), powerUnitKw)
                             : effective.getResolutionWidth() + "×" + effective.getResolutionHeight());
+                }
                 }
                 // Непрямоугольная ячейка закрашена не целиком (треугольник/круг —
                 // часть прямоугольника ячейки остаётся фоном) — текст на фиксированной
@@ -470,8 +481,17 @@ public final class SchemeRenderer {
                 gc.setColor(Color.BLACK);
                 java.awt.FontMetrics fm = gc.getFontMetrics();
                 int lineH = fm.getHeight();
-                int ty = y + lineH;
+                int ty = ExportRendering.isPrint() ? y + eh - lineH - 5 : y + lineH;
                 int maxTextW = ew - 6;
+                if (ExportRendering.isPrint()) {
+                    // Keep the labels beside the centre route, never under its vertical stroke.
+                    maxTextW = Math.max(8, ew / 2 - 7);
+                    float fit = labelFont.getSize2D();
+                    for (String line : lines) fit = Math.min(fit, fitFontToWidth(gc, line, Font.PLAIN, fit, 8, maxTextW));
+                    gc.setFont(labelFont.deriveFont(fit));
+                    String chain = "C" + (m.chainIndex() + 1);
+                    gc.drawString(chain, x + ew - gc.getFontMetrics().stringWidth(chain) - 4, y + gc.getFontMetrics().getAscent() + 4);
+                }
                 for (String line : lines) {
                     if (ty > y + eh - 2) {
                         break;
@@ -492,7 +512,7 @@ public final class SchemeRenderer {
                 }
                 ChainMembership m = byCab.get(u.cabinets().get(0).getId());
                 UnitOverlayPainter.paintArea(g2, u.cabinets(), type, cellW, cellH, offX, offY, workspace,
-                        m != null ? m.color() : Palette.CELL_FILL, Palette.CELL_BORDER, 1.5f);
+                        wiringFill(m != null ? m.color() : ExportRendering.isPrint() ? Color.WHITE : Palette.CELL_FILL), Palette.CELL_BORDER, 1.5f);
             }
         }
 
@@ -525,8 +545,9 @@ public final class SchemeRenderer {
             for (SignalChain chain : signalChains) {
                 drawChainWithDots(g2, scr, chain.getCabinetInstanceIds(), cellW, cellH, offX, offY, type, workspace,
                         chain.isBackup(), symbolMin);
-                if (chain.getPortNumber() != null) {
-                    String lbl = portLabel(sceneControllers, workspace, chain.getPortNumber(), false);
+                if (chain.getPortNumber() != null || chain.getRoutedPort() != null) {
+                    String lbl = chain.getRoutedPort() != null ? signalChainLabel(sceneControllers, chain, workspace)
+                            : portLabel(sceneControllers, workspace, chain.getPortNumber(), false);
                     // Раньше резервная цепочка получала префикс "рез:" — на мелких
                     // ячейках плашки бейджа он не помещался и обрезался до нечитаемого
                     // "pe...". Различаем резерв ЦВЕТОМ текста (см. drawStartLabelBadge),
@@ -534,8 +555,9 @@ public final class SchemeRenderer {
                     addStartLabel(startLabelsByCabinet, chain.getCabinetInstanceIds(),
                             new LabelLine(lbl, chain.isBackup()));
                 }
-                if (chain.getBackupPortNumber() != null && !chain.getCabinetInstanceIds().isEmpty()) {
-                    String endLbl = portLabel(sceneControllers, workspace, chain.getBackupPortNumber(), false);
+                if ((chain.getBackupPortNumber() != null || chain.getBackupRoutedPort() != null) && !chain.getCabinetInstanceIds().isEmpty()) {
+                    String endLbl = chain.getBackupRoutedPort() != null ? signalChainEndLabel(sceneControllers, chain, workspace)
+                            : portLabel(sceneControllers, workspace, chain.getBackupPortNumber(), false);
                     List<String> ids = chain.getCabinetInstanceIds();
                     endLabelsByCabinet.computeIfAbsent(ids.get(ids.size() - 1), k -> new ArrayList<>())
                             .add(new LabelLine(endLbl, true));
@@ -585,7 +607,7 @@ public final class SchemeRenderer {
         int minCell = (int) Math.round(Math.min(cellW, cellH));
         int x = cabX(cab, type, cellW, offX);
         int y = cabY(cab, type, cellH, offY);
-        Font f = g2.getFont().deriveFont(Font.BOLD, Math.max(7f, Math.min(minCell * 0.32f, 11f)));
+        Font f = g2.getFont().deriveFont(Font.BOLD, Math.max(7f, Math.min(minCell * 0.32f, ExportRendering.isPrint() ? 20f : 11f)));
         g2.setFont(f);
         java.awt.FontMetrics fm = g2.getFontMetrics();
         int pad = 2;
@@ -806,6 +828,20 @@ public final class SchemeRenderer {
                 g2.setColor(Color.WHITE);
             }
         }
+        if (ExportRendering.isPrint() && !ids.isEmpty() && minCell >= 18) {
+            for (int end = 0; end < 2; end++) {
+                java.awt.Point p = linkAnchor(scr, ids.get(end == 0 ? 0 : ids.size() - 1), offX, offY,
+                        cellW, cellH, type, workspace);
+                if (p == null) continue;
+                int r = Math.max(4, dotR + 2);
+                g2.setColor(end == 0 ? new Color(40, 150, 70) : new Color(195, 40, 40));
+                if (end == 0) g2.fillOval(p.x - r, p.y - r, r * 2, r * 2);
+                else g2.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+                g2.setColor(Color.BLACK);
+                if (end == 0) g2.drawOval(p.x - r, p.y - r, r * 2, r * 2);
+                else g2.drawRect(p.x - r, p.y - r, r * 2, r * 2);
+            }
+        }
         g2.setStroke(new BasicStroke(1f));
     }
 
@@ -917,6 +953,7 @@ public final class SchemeRenderer {
      *  {@code sceneControllers} — см. javadoc {@link #portLabel}. */
     static String signalChainLabel(List<com.vjstb.ledscheme.model.ControllerInstance> sceneControllers,
                                     SignalChain chain, Workspace workspace) {
+        if (chain.getRoutedPort() != null) return com.vjstb.ledscheme.service.OpticalRouting.label(workspace, chain.getRoutedPort());
         Integer port = chain.getPortNumber();
         return port == null ? null : portLabel(sceneControllers, workspace, port);
     }
@@ -926,6 +963,7 @@ public final class SchemeRenderer {
      *  показывает резервный порт, а не повторяет основной. */
     static String signalChainEndLabel(List<com.vjstb.ledscheme.model.ControllerInstance> sceneControllers,
                                        SignalChain chain, Workspace workspace) {
+        if (chain.getBackupRoutedPort() != null) return com.vjstb.ledscheme.service.OpticalRouting.label(workspace, chain.getBackupRoutedPort());
         Integer backupPort = chain.getBackupPortNumber();
         return backupPort != null ? portLabel(sceneControllers, workspace, backupPort)
                 : signalChainLabel(sceneControllers, chain, workspace);
@@ -1243,6 +1281,13 @@ public final class SchemeRenderer {
                                              List<SignalChain> signalChains,
                                              List<com.vjstb.ledscheme.model.ControllerInstance> sceneControllers,
                                              boolean powerUnitKw, double dpiScale) {
+        return renderImage(scr, type, power, base, workspace, powerChains, signalChains, sceneControllers, powerUnitKw, dpiScale, true);
+    }
+
+    static BufferedImage renderImage(Screen scr, CabinetType type, boolean power, int base,
+                                     Workspace workspace, List<PowerChain> powerChains, List<SignalChain> signalChains,
+                                     List<com.vjstb.ledscheme.model.ControllerInstance> sceneControllers,
+                                     boolean powerUnitKw, double dpiScale, boolean includeLegend) {
         Dimension c = cellSize(type, base);
         int pad = 24;
         int gridW = scr.getCols() * c.width;
@@ -1255,7 +1300,9 @@ public final class SchemeRenderer {
         // но ужимается, если конкретное имя экрана в него не помещается по ширине.
         int headerH = 104;
         int w = gridW + pad * 2;
-        int h = gridH + pad * 2 + headerH;
+        int legendY = gridH + pad * 2 + headerH;
+        var legend = includeLegend ? wiringLegend(gridW, power) : null;
+        int h = legendY + (legend == null ? 0 : legend.height() + pad);
 
         BufferedImage img = new BufferedImage(Math.max(1, (int) Math.round(w * dpiScale)),
                 Math.max(1, (int) Math.round(h * dpiScale)), BufferedImage.TYPE_INT_RGB);
@@ -1289,10 +1336,34 @@ public final class SchemeRenderer {
         g2.setFont(g2.getFont().deriveFont(Font.PLAIN, subSize));
         g2.drawString(sub, pad, 84);
 
-        paintScheme(g2, scr, type, power, c.width, c.height, pad, pad + headerH, workspace,
-                powerChains, signalChains, sceneControllers, powerUnitKw);
+        if (ExportRendering.isPrint()) {
+            paintWiringDiagram(g2, scr, type, power, c.width, c.height, pad, pad + headerH, workspace,
+                    powerChains, signalChains, sceneControllers, powerUnitKw);
+        } else {
+            paintScheme(g2, scr, type, power, c.width, c.height, pad, pad + headerH, workspace,
+                    powerChains, signalChains, sceneControllers, powerUnitKw);
+        }
+        if (legend != null) legend.paint(g2, pad, legendY, Palette.TEXT);
         g2.dispose();
         return img;
+    }
+
+    private static DiagramLegend.Layout wiringLegend(int gridWidth, boolean power) {
+        return DiagramLegend.layout(gridWidth, 14, ExportRendering.isPrint()
+                ? List.of(UiText.get("exportDialogs", power ? "scheme.printPowerLegend" : "scheme.printSignalLegend"),
+                        UiText.get("exportDialogs", "scheme.printDirectionLegend"))
+                : List.of(DocumentText.get(power ? "legend.wiring.power" : "legend.wiring.signal")));
+    }
+
+    /** Natural export size including the key, used before allocating a bounded montage source. */
+    public static Dimension wiringImageSize(Screen screen, CabinetType type, boolean power, int base) {
+        return wiringImageSize(screen, type, power, base, true);
+    }
+    static Dimension wiringImageSize(Screen screen, CabinetType type, boolean power, int base, boolean includeLegend) {
+        Dimension cell = cellSize(type, base);
+        int gridWidth = screen.getCols() * cell.width;
+        return new Dimension(gridWidth + 48,
+                screen.getRows() * cell.height + 152 + (includeLegend ? wiringLegend(gridWidth, power).height() + 24 : 0));
     }
 
     /** Предел стороны картинки в формате JPEG (у ImageIO — 65500, с запасом от 65535). */
@@ -1632,9 +1703,35 @@ public final class SchemeRenderer {
             colW[4] = Math.max(colW[4], rowFm.stringWidth(r.weight()));
             colW[5] = Math.max(colW[5], rowFm.stringWidth(r.load()));
             colW[6] = Math.max(colW[6], rowFm.stringWidth(r.mount()));
-            colW[7] = Math.min(notesMaxW, Math.max(colW[7], rowFm.stringWidth(r.notes())));
+            for (String paragraph : r.notes().split("\\R", -1)) {
+                colW[7] = Math.min(notesMaxW, Math.max(colW[7], rowFm.stringWidth(paragraph)));
+            }
         }
-        int rowH = rowFm.getHeight() + 10;
+
+        // Measure once and draw those same layouts. Keep explicit empty paragraphs and split
+        // unbroken words; a long note grows vertically instead of losing its last characters.
+        List<List<OverviewNoteLine>> noteLines = new ArrayList<>();
+        int rowAscent = rowFm.getAscent(), rowDescent = rowFm.getDescent();
+        int noteLineH = rowFm.getHeight();
+        for (Row r : rows) {
+            var lines = layoutOverviewNotes(r.notes(), rowFont, pg.getFontRenderContext(), colW[7]);
+            noteLines.add(lines);
+            for (var line : lines) {
+                if (line.layout() == null) continue;
+                rowAscent = Math.max(rowAscent, (int) Math.ceil(line.layout().getAscent()));
+                rowDescent = Math.max(rowDescent, (int) Math.ceil(line.layout().getDescent()));
+                noteLineH = Math.max(noteLineH, (int) Math.ceil(line.layout().getAscent()
+                        + line.layout().getDescent() + line.layout().getLeading()));
+            }
+        }
+        noteLineH = Math.max(noteLineH, rowAscent + rowDescent);
+        int rowH = noteLineH + 10;
+        int[] rowHeights = new int[rows.size()];
+        int tableRowsH = 0;
+        for (int i = 0; i < rows.size(); i++) {
+            rowHeights[i] = noteLines.get(i).size() * noteLineH + 10;
+            tableRowsH += rowHeights[i];
+        }
 
         // Правая панель: «Типы кабинетов» (цветной квадратик + имя + число) и «Статистика сцены».
         // Шрифт строк — тот же rowFont, что у таблицы («соответствующая высота шрифта»).
@@ -1772,9 +1869,9 @@ public final class SchemeRenderer {
         // первая строка — ниже линии под шапкой на высоту шрифта строки (раньше фиксированные 16 px от базовой линии
         // шапки: на крупном шрифте текст первой строки налезал на линию — отзыв 2026-10-24)
         int headerLineY = headerY + 6;
-        int firstRowY = headerLineY + rowFm.getAscent() + 8;
+        int firstRowY = headerLineY + rowAscent + 8;
         int h = rows.isEmpty() ? headerY + pad
-                : firstRowY + (rows.size() - 1) * rowH + rowFm.getDescent() + pad;
+                : firstRowY + tableRowsH - rowH + rowDescent + pad;
         if (hasPanel) {
             h = Math.max(h, pad + panelH + pad);
         }
@@ -1905,7 +2002,8 @@ public final class SchemeRenderer {
         g2.setFont(rowFont);
         g2.setColor(Palette.TEXT);
         int y = firstRowY;
-        for (Row r : rows) {
+        for (int row = 0; row < rows.size(); row++) {
+            Row r = rows.get(row);
             g2.drawString(r.number(), colX[0], y);
             g2.drawString(r.name(), colX[1], y);
             g2.drawString(r.size(), colX[2], y);
@@ -1913,8 +2011,12 @@ public final class SchemeRenderer {
             g2.drawString(r.weight(), colX[4], y);
             g2.drawString(r.load(), colX[5], y);
             g2.drawString(r.mount(), colX[6], y);
-            g2.drawString(clipToWidth(g2, r.notes(), notesMaxW), colX[7], y);
-            y += rowH;
+            int noteY = y;
+            for (var line : noteLines.get(row)) {
+                if (line.layout() != null) line.layout().draw(g2, colX[7], noteY);
+                noteY += noteLineH;
+            }
+            y += rowHeights[row];
         }
 
         if (hasPanel) {
@@ -1991,6 +2093,30 @@ public final class SchemeRenderer {
 
         g2.dispose();
         return img;
+    }
+
+    private record OverviewNoteLine(String text, java.awt.font.TextLayout layout) { }
+
+    /** Paragraph boundaries (including blank lines) remain explicit; every character belongs
+     *  to exactly one line. LineBreakMeasurer also fits tokens with no word boundary. */
+    private static List<OverviewNoteLine> layoutOverviewNotes(String text, Font font,
+            java.awt.font.FontRenderContext context, int width) {
+        List<OverviewNoteLine> lines = new ArrayList<>();
+        for (String paragraph : text.split("\\R", -1)) {
+            if (paragraph.isEmpty()) {
+                lines.add(new OverviewNoteLine("", null));
+                continue;
+            }
+            var attributed = new java.text.AttributedString(paragraph);
+            attributed.addAttribute(java.awt.font.TextAttribute.FONT, font);
+            var measurer = new java.awt.font.LineBreakMeasurer(attributed.getIterator(), context);
+            while (measurer.getPosition() < paragraph.length()) {
+                int start = measurer.getPosition();
+                var layout = measurer.nextLayout(Math.max(1, width));
+                lines.add(new OverviewNoteLine(paragraph.substring(start, measurer.getPosition()), layout));
+            }
+        }
+        return lines;
     }
 
     /** Непрозрачность заливки кабинета цветом его типа в экспорте таблицы экранов. */

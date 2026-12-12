@@ -81,6 +81,19 @@ public class TzBlock {
     private int previewWidthPx = 1600;
     private List<String> notes = new ArrayList<>();
     private boolean enabled = true;
+    private TzLayout layout = new TzLayout();
+    /** Stable source:id keys keep each mask's settings when objects are renamed or reordered. */
+    private java.util.Map<String, TzLayout> imageLayouts = new java.util.LinkedHashMap<>();
+
+    public TzLayout getLayout() { if (layout == null) layout = new TzLayout(); return layout; }
+    public void setLayout(TzLayout value) { layout = value == null ? new TzLayout() : value; }
+    public java.util.Map<String, TzLayout> getImageLayouts() {
+        if (imageLayouts == null) imageLayouts = new java.util.LinkedHashMap<>();
+        return imageLayouts;
+    }
+    public void setImageLayouts(java.util.Map<String, TzLayout> value) {
+        imageLayouts = value == null ? new java.util.LinkedHashMap<>() : new java.util.LinkedHashMap<>(value);
+    }
 
     public TzBlock() {
     }
@@ -107,6 +120,8 @@ public class TzBlock {
         c.previewWidthPx = previewWidthPx;
         c.notes = new ArrayList<>(notes);
         c.enabled = enabled;
+        c.layout = getLayout().copy();
+        getImageLayouts().forEach((key, value) -> { if (value != null) c.imageLayouts.put(key, value.copy()); });
         return c;
     }
 

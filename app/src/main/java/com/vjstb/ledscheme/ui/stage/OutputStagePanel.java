@@ -738,7 +738,7 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                         overview.setDetailMode(true, power, false);
                         Dimension size = overview.getPreferredSize();
                         BufferedImage img = com.vjstb.ledscheme.ui.ExportRendering.run(settings,
-                                () -> overview.renderImage(size.width, size.height, dpiScale));
+                                () -> overview.renderImageWithLegend(size.width, size.height, dpiScale));
                         writeScheme(img, power ? powerFolder : signalFolder, term(english, "_Все экраны сцены", "_All Scene Screens"), docExportDpi);
                         jpegCount++;
                     }
@@ -769,15 +769,21 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                         model.selectSchemaSheet(sheet);
                         SchemaCanvasPanel schemaCanvas = new SchemaCanvasPanel(model, schemaMode, settings);
                         Dimension size = schemaCanvas.getPreferredSize();
-                        BufferedImage img = com.vjstb.ledscheme.ui.ExportRendering.run(settings,
-                                () -> schemaCanvas.renderImageWithMargin(size.width, size.height, screensAsWiring,
-                                        dpiScale));
                         String fileName = english
                                 ? unique(sceneName + (schemaMode == SchemaMode.POWER ? " Power" : " Signal")
                                         + (sheets.size() > 1 ? " " + OutputPaths.name(sheet.getName(), true) : ""),
                                         schemaMode == SchemaMode.POWER ? powerNames : signalNames)
                                 : fileNames.get(i);
-                        writeScheme(img, modeFolder, fileName, docExportDpi);
+                        if (SchemeImageWriter.Format.fromId(settings.activeProfile().getDocExportFormat()) == SchemeImageWriter.Format.PDF) {
+                            com.vjstb.ledscheme.ui.ExportRendering.run(settings, () -> {
+                                schemaCanvas.writePdfWithMargin(new File(modeFolder,fileName+".pdf"),size.width,size.height,screensAsWiring,dpiScale);
+                                return null;
+                            });
+                        } else {
+                            BufferedImage img = com.vjstb.ledscheme.ui.ExportRendering.run(settings,
+                                    () -> schemaCanvas.renderImageWithMargin(size.width,size.height,screensAsWiring,dpiScale));
+                            writeScheme(img,modeFolder,fileName,docExportDpi);
+                        }
                         jpegCount++;
                     }
                 }
@@ -896,6 +902,15 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                 if (doScreens && !scene.getScreens().isEmpty()) {
                     progress.step(UiText.get("stageOutput", "progress.screens", scene.getName()));
                     final ScreensExportOptions tableOptions = screensOptions;
+                    sceneFolder.mkdirs();
+                    String tableName = english ? sceneName + " Screens" : OutputPaths.sanitize(scene.getName() + " Экраны");
+                    if (SchemeImageWriter.Format.fromId(settings.activeProfile().getDocExportFormat()) == SchemeImageWriter.Format.PDF) {
+                        com.vjstb.ledscheme.ui.ExportRendering.run(settings, () -> {
+                            com.vjstb.ledscheme.service.tz.RigtechPdfWriter.write(new File(sceneFolder,tableName+".pdf"),
+                                    scene.getName(),model,scene.getScreens(),dpiScale,tableOptions.legend(),tableOptions.stats(),
+                                    tableOptions.trusses(),tableOptions.trussLegend()); return null;
+                        });
+                    } else {
                     BufferedImage tableImg = com.vjstb.ledscheme.ui.ExportRendering.run(settings,
                             () -> SchemeRenderer.renderScreensOverviewImage(scene.getName(), model,
                                     scene.getScreens(), dpiScale, tableOptions.legend(), tableOptions.stats(),
@@ -903,6 +918,7 @@ public class OutputStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                     sceneFolder.mkdirs();
                     writeScheme(tableImg, sceneFolder, english ? sceneName + " Screens" : OutputPaths.sanitize(scene.getName() + " Экраны"),
                             docExportDpi);
+                    }
                     screensTableCount++;
                 }
 

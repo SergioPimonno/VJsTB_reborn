@@ -74,14 +74,8 @@ public class FloorPlan3DPanel extends JPanel {
 
     private static final double FOV_DEG = 45;
     private static final int CLICK_MOVE_THRESHOLD_PX = 4;
-    private static final double LEG_SIZE_MM = 40;
     private static final double CABINET_GAP_MM = 4;
-    private static final double TOOTH_SIZE_MM = 36;
-    private static final double TOOTH_HEIGHT_MM = 10;
-    private static final double TOOTH_INSET_MM = 70;
-    private static final Color CUP_COLOR = FloorPlanPanel.CUP_FILL;
     private static final Color CHASSIS_COLOR = new Color(0x2a, 0x2c, 0x30);
-    private static final Color TOOTH_COLOR = new Color(0xE8, 0xE4, 0xA0);
 
     private final AppModel model;
     private final Screen screen;
@@ -385,19 +379,12 @@ public class FloorPlan3DPanel extends JPanel {
             double legH = FloorCalc.DISPLAY_LEG_HEIGHT_MM;
             double frameTop = legH + layout.frameDepthMm();
 
-            for (FloorCalc.FramePlacement f : result.frames()) {
-                double[] fp = FloorPickMath.frameFootprint(layout, f);
-                drawLegs(gl, fp, legH);
-                drawFlatFrame(gl, fp, legH, layout.frameDepthMm());
+            for(var part:com.vjstb.ledscheme.service.FloorGeometry.parts(screen,type,model.getWorkspace(),showCabinets)) {
+                int rgb=part.rgb();gl.glColor3f(((rgb>>16)&255)/255f,((rgb>>8)&255)/255f,(rgb&255)/255f);
+                box(gl,part.x(),part.y(),part.z(),part.width(),part.height(),part.depth());
             }
-            drawCups(gl, layout, result, legH);
-
-            double surfaceTop = frameTop;
-            if (showCabinets) {
-                drawCabinets(gl, layout, result, frameTop);
-                surfaceTop = frameTop + FloorPickMath.DISPLAY_CABINET_THICKNESS_MM;
-            }
-            drawTeeth(gl, layout, result, surfaceTop);
+            double surfaceTop=frameTop;
+            if(showCabinets){drawCabinets(gl,layout,result,frameTop);surfaceTop+=FloorPickMath.DISPLAY_CABINET_THICKNESS_MM;}
 
             FloorCalc.FramePlacement ghost = hoveredGhost;
             if (ghost != null && FloorCalc.addablePositions(layout, effective).contains(ghost)) {
@@ -408,52 +395,6 @@ public class FloorPlan3DPanel extends JPanel {
             if (hovered != null && result.frames().contains(hovered)) {
                 double[] fp = FloorPickMath.frameFootprint(layout, hovered);
                 wireBox(gl, fp[0], legH, fp[1], fp[2], surfaceTop - legH + 10, fp[3], 0.95f, 0.3f, 0.3f);
-            }
-        }
-
-        private void drawLegs(GL2 gl, double[] fp, double legH) {
-            gl.glColor3f(0.30f, 0.31f, 0.33f);
-            double s = LEG_SIZE_MM;
-            double[] xs = {fp[0] + s * 0.25, fp[0] + fp[2] - s * 1.25};
-            double[] zs = {fp[1] + s * 0.25, fp[1] + fp[3] - s * 1.25};
-            for (double x : xs) {
-                for (double z : zs) {
-                    box(gl, x, 0, z, s, legH, s);
-                }
-            }
-        }
-
-        /** Рама плашмя — два длинных рельса вдоль X у ближнего/дальнего края + три перекладины
-         *  вдоль Z (концы и середина) — та же «8-образная» лестница, что у рамы конструктива. */
-        private void drawFlatFrame(GL2 gl, double[] fp, double y, double thickness) {
-            double rail = Math.min(Math.max(20, Math.min(60, fp[3] * 0.1)), fp[3] * 0.45);
-            gl.glColor3f(0.62f, 0.63f, 0.65f);
-            box(gl, fp[0], y, fp[1], fp[2], thickness, rail);
-            box(gl, fp[0], y, fp[1] + fp[3] - rail, fp[2], thickness, rail);
-            gl.glColor3f(0.55f, 0.56f, 0.58f);
-            double cross = rail * 0.8;
-            double cz = fp[1] + rail;
-            double clen = fp[3] - 2 * rail;
-            box(gl, fp[0], y, cz, cross, thickness * 0.9, clen);
-            box(gl, fp[0] + fp[2] / 2.0 - cross / 2.0, y, cz, cross, thickness * 0.9, clen);
-            box(gl, fp[0] + fp[2] - cross, y, cz, cross, thickness * 0.9, clen);
-        }
-
-        /** Стаканы — по 2 на стык коротких сторон, в зазоре между рамами на линии рельсов. */
-        private void drawCups(GL2 gl, FloorCalc.Layout layout, FloorCalc.Result result, double legH) {
-            gl.glColor3f(CUP_COLOR.getRed() / 255f, CUP_COLOR.getGreen() / 255f, CUP_COLOR.getBlue() / 255f);
-            double size = 50;
-            for (FloorCalc.Joint j : result.shortSideJoints()) {
-                double[] a = FloorPickMath.frameFootprint(layout, j.a());
-                double[] b = FloorPickMath.frameFootprint(layout, j.b());
-                double gapStart = a[0] + a[2];
-                double gapEnd = b[0];
-                double cx = (gapStart + gapEnd) / 2.0;
-                double cupW = Math.max(size * 0.6, gapEnd - gapStart + 20);
-                double[] zs = {a[1] + a[3] * 0.18, a[1] + a[3] * 0.82};
-                for (double z : zs) {
-                    box(gl, cx - cupW / 2.0, legH - 10, z - size / 2.0, cupW, layout.frameDepthMm() + 20, size);
-                }
             }
         }
 
@@ -470,33 +411,6 @@ public class FloorPlan3DPanel extends JPanel {
                             : screen.maskColor((r + c) % 2);
                     boxTopColored(gl, c * cw + CABINET_GAP_MM, y, r * ch + CABINET_GAP_MM,
                             cw - 2 * CABINET_GAP_MM, t, ch - 2 * CABINET_GAP_MM, top, CHASSIS_COLOR);
-                }
-            }
-        }
-
-        /** Зубы — маленькие метки по углам ОПЁРТЫХ кабинетов: 4 — все углы, 3 — три, 2 — по
-         *  диагонали. Лежат на верхней поверхности (плитка или рама, если плитки скрыты). */
-        private void drawTeeth(GL2 gl, FloorCalc.Layout layout, FloorCalc.Result result, double y) {
-            int n = result.teethPerCabinet();
-            double cw = layout.cabinetWidthMm();
-            double ch = layout.cabinetHeightMm();
-            double inset = Math.min(TOOTH_INSET_MM, Math.min(cw, ch) / 4.0);
-            double s = TOOTH_SIZE_MM;
-            gl.glColor3f(TOOTH_COLOR.getRed() / 255f, TOOTH_COLOR.getGreen() / 255f, TOOTH_COLOR.getBlue() / 255f);
-            for (FloorCalc.FramePlacement f : result.frames()) {
-                for (int r = f.row(); r < f.row() + f.rowCount(); r++) {
-                    for (int c = f.col(); c < f.colEnd(); c++) {
-                        double x0 = c * cw + inset - s / 2.0;
-                        double x1 = (c + 1) * cw - inset - s / 2.0;
-                        double z0 = r * ch + inset - s / 2.0;
-                        double z1 = (r + 1) * ch - inset - s / 2.0;
-                        double[][] corners = n >= 4 ? new double[][]{{x0, z0}, {x1, z0}, {x0, z1}, {x1, z1}}
-                                : n == 3 ? new double[][]{{x0, z0}, {x1, z0}, {x0, z1}}
-                                : new double[][]{{x0, z0}, {x1, z1}};
-                        for (double[] p : corners) {
-                            box(gl, p[0], y, p[1], s, TOOTH_HEIGHT_MM, s);
-                        }
-                    }
                 }
             }
         }

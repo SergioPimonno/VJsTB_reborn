@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Scene;
 import com.vjstb.ledscheme.model.Screen;
@@ -22,6 +23,8 @@ import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Математика и операции 3D-редактора раскладки конструктива (запрос 2026-10-22, трек B):
@@ -177,26 +180,106 @@ class StructureLayoutEditingTest {
         assertTrue(StructureLayoutMath.groupNeedsArranging(trio));
     }
 
-    @Test
-    void towerAddedFlushStandsAtNinetyDegreesToTheTargetAndTouchesIt(@TempDir Path dir) {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void towerAddedFlushStandsAtNinetyDegreesToTheTargetAndTouchesIt(boolean manual, @TempDir Path dir) {
         Screen s = screen(dir, "E", 2, 12);
-        calc(s, ScreenCurveType.FLAT, 600, 2);
-        model.setStructureManualLayout(s, true);
+        calc(s, ScreenCurveType.CONCAVE, 600, 2);
+        // The target is rotated and shorter than a newly generated tower: use its actual footprint.
+        s.getStructureFrameCells().stream().filter(c -> c.getTowerIndex() < 2 && c.getRow() > 0)
+                .forEach(c -> c.setHidden(true));
+        s.getStructureBaseFrameCells().stream().filter(c -> c.getTowerIndex() == 0 && c.getSectionIndex() > 0)
+                .forEach(c -> c.setHidden(true));
+        s.getStructureFrameCells().removeLast(); // existing edits must not be regenerated
+        if (manual) model.setStructureManualLayout(s, true);
+        ObjectMapper mapper = new ObjectMapper();
+        var before = mapper.valueToTree(s);
+        var initialLayout = manual ? s.getStructureTowerPlacements().stream().map(StructureTowerPlacement::copy).toList()
+                : StructureLayoutMath.autoLayoutOf(s, type, model.getWorkspace());
+        assertTrue(Math.abs(initialLayout.getFirst().getYawDeg()) > 1, "цель уже повёрнута");
+        assertTrue(StructureCurveMath.towerSpecOf(s, model.getWorkspace(), 0).depthMm()
+                < StructureCurveMath.towerSpecOf(s, model.getWorkspace(), 2).depthMm());
+        int depth = model.undoDepth();
+        assertEquals(-1, model.addStructureTowerFlush(s, 9, Side.RIGHT, true));
+        assertEquals(depth, model.undoDepth());
+        assertEquals(before, mapper.valueToTree(s));
+
         int k = model.addStructureTowerFlush(s, 0, Side.RIGHT, true);
         assertEquals(2, k);
+        assertTrue(s.isStructureManualLayout());
+        assertEquals(depth + 1, model.undoDepth());
+        assertEquals(mapper.valueToTree(initialLayout), mapper.valueToTree(s.getStructureTowerPlacements().subList(0, 2)),
+                "цель и соседняя башня сохраняют положение");
+        Screen existing = s.copy();
+        existing.getStructureFrameCells().removeIf(c -> c.getTowerIndex() >= 4);
+        existing.getStructurePeremychkaCells().removeIf(c -> c.getTowerIndex() >= 4);
+        existing.getStructureBaseFrameCells().removeIf(c -> c.getTowerIndex() >= 4);
+        existing.setStructureTowerCount(4);
+        existing.setStructureManualLayout(manual);
+        existing.setStructureTowerPlacements(manual ? initialLayout : List.of());
+        assertEquals(before, mapper.valueToTree(existing), "состав обеих прежних башен не меняется");
         StructureTowerPlacement first = s.towerPlacementOf(0);
         StructureTowerPlacement added = s.towerPlacementOf(2);
         assertEquals(StructureLayoutMath.normalizeDeg(first.getYawDeg() - 90), added.getYawDeg(), 1e-6);
         List<List<double[][]>> rects = StructureLayoutMath.towerRects(s, type, model.getWorkspace());
         assertFalse(StructureCurveMath.anyIntersect(rects.get(0), rects.get(2)), "встык — касание, не пересечение");
-        // и в самом деле вплотную: сдвиг цели на 5 мм к новой даёт пересечение
-        model.setStructureTowerPlacement(s, 2, added.getAnchorXMm() - 5, added.getAnchorZMm(), added.getYawDeg(),
-                true, true);
+        var afterAdd = mapper.valueToTree(s);
+        // Move the new tower 5 mm towards the target along the target's rotated right-side normal.
+        double yaw = Math.toRadians(first.getYawDeg());
+        model.setStructureTowerPlacement(s, 2, added.getAnchorXMm() - 5 * Math.cos(yaw),
+                added.getAnchorZMm() + 5 * Math.sin(yaw), added.getYawDeg(), true, true);
         rects = StructureLayoutMath.towerRects(s, type, model.getWorkspace());
         assertTrue(StructureCurveMath.anyIntersect(rects.get(0), rects.get(2)));
-        assertEquals(-1, model.addStructureTowerFlush(s, 9, Side.RIGHT, true));
-        Screen auto = screen(dir, "Auto", 2, 12);
-        assertEquals(-1, model.addStructureTowerFlush(auto, 0, Side.RIGHT, true));
+        model.undo();
+        assertEquals(afterAdd, mapper.valueToTree(s));
+        model.undo();
+        assertEquals(depth, model.undoDepth());
+        assertEquals(before, mapper.valueToTree(s), "отмена добавления возвращает весь исходный экран");
+    }
+
+    @Test
+    void emptyScreenHasNoFlushTargetUntilATowerIsExplicitlyAdded(@TempDir Path dir) {
+        Screen s = screen(dir, "Empty", 2, 12);
+        ObjectMapper mapper = new ObjectMapper();
+        var fresh = mapper.valueToTree(s);
+        int freshDepth = model.undoDepth();
+        assertEquals(-1, model.addStructureTowerFlush(s, 0, Side.RIGHT, true));
+        assertEquals(freshDepth, model.undoDepth());
+        assertEquals(fresh, mapper.valueToTree(s));
+
+        // Even valid nominal parameters must not turn a calculator proposal into an existing target.
+        calc(s, ScreenCurveType.FLAT, 600, 2);
+        ScreenLogic.clearStructureCells(s);
+        assertFalse(StructureLayoutMath.autoLayoutOf(s, type, model.getWorkspace()).isEmpty());
+        var empty = mapper.valueToTree(s);
+        int depth = model.undoDepth();
+        assertEquals(-1, model.addStructureTowerFlush(s, 0, Side.RIGHT, true));
+        model.setStructureTowerPlacement(s, 0, 1, 2, 3, true, true);
+        model.setStructureTowerPose(s, 0, 1, 2, 3, 4, 5, 6, true, true);
+        assertEquals(-1, model.copyStructureTower(s, 0));
+        assertFalse(model.removeStructureTower(s, 0));
+        assertEquals(0, model.removeStructureTowers(s, List.of(0)));
+        assertEquals(depth, model.undoDepth());
+        assertEquals(empty, mapper.valueToTree(s), "отказ не меняет режим, детали, положения или undo");
+
+        assertEquals(0, model.addStructureTower(s, 1200, -350, 37));
+        assertEquals(depth + 1, model.undoDepth());
+        assertEquals(1, s.getStructureTowerPlacements().size());
+        assertFalse(s.getStructureFrameCells().isEmpty(), "явное добавление создаёт настоящие детали");
+        var firstTower = mapper.valueToTree(s);
+        assertEquals(1, model.addStructureTowerFlush(s, 0, Side.RIGHT, true));
+        assertEquals(depth + 2, model.undoDepth());
+        assertEquals(1200, s.towerPlacementOf(0).getAnchorXMm(), 1e-6);
+        assertEquals(-350, s.towerPlacementOf(0).getAnchorZMm(), 1e-6);
+        assertEquals(37, s.towerPlacementOf(0).getYawDeg(), 1e-6);
+        assertEquals(-53, s.towerPlacementOf(1).getYawDeg(), 1e-6);
+        var rects = StructureLayoutMath.towerRects(s, type, model.getWorkspace());
+        assertFalse(StructureCurveMath.anyIntersect(rects.get(0), rects.get(1)));
+        model.undo();
+        assertEquals(firstTower, mapper.valueToTree(s));
+        model.undo();
+        assertEquals(empty, mapper.valueToTree(s));
+        assertEquals(depth, model.undoDepth());
     }
 
     @Test

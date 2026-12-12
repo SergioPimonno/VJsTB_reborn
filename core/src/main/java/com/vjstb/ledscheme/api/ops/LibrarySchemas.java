@@ -42,6 +42,7 @@ final class LibrarySchemas {
         ObjectNode s=obj();strings(s,category.equals("cables")?"label":"name");
         switch(category) {
             case "cabinets" -> {
+                field(s,"maxConcaveAngleDeg",nullable(number(0,180)));field(s,"maxConvexAngleDeg",nullable(number(0,180)));
                 strings(s,"company"); nums(s,0.001,"widthMm","heightMm"); optionalNums(s,0.001,"depthMm");
                 ints(s,1,"resolutionWidth","resolutionHeight");nums(s,0,"powerConsumptionW","weightKg");
                 field(s,"shape",enumeration(CabinetShape.values()));field(s,"allowedShapes",array(enumeration(CabinetShape.values()),CabinetShape.values().length));

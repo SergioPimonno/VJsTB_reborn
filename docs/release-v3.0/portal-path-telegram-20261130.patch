@@ -1,0 +1,320 @@
+--- a/src/main/resources/static/academy/guide-en.json
++++ b/src/main/resources/static/academy/guide-en.json
+@@ -240,7 +240,7 @@
+     {
+       "id": "scene3d",
+       "title": "3D scene",
+-      "bodyHtml": "<b>Geometry.</b> Curvature and cabinet shapes are preserved in 3D. Timeline playback updates the current content frame.<br><br>The 3D Scene stage between Mask generation and Output shows how screens sit in the venue. Screen dimensions, resolution, colours and masks come from the current project scene. A 3D layout stores their positions and rotations.<br><br><b>Layouts.</b> Each scene has its own list. Use +, Name, Copy and ✕ to manage it. The first layout is created when you open the stage.<br><br><b>Placement.</b> Click a screen and drag along the floor, or hold Z to change its elevation. Shift-click to add or remove screens from the selection and move or rotate them together. Ctrl+wheel rotates the selection. Hold Shift for finer rotation. Undo moves with Ctrl+Z. Enable 3D scene gizmo under Settings → General to drag axis handles (red X, green height, blue depth) or a rotation ring. With handles enabled, clicking the screen itself selects it. Enter exact values for X, Bottom height, Depth and Rotation. Clear Show screen to hide it.<br><br><b>Camera.</b> Hold the right mouse button to look around. Fly with W/A/S/D, use Q/E for down/up, Shift for faster and Ctrl for slower movement. Use the wheel to move closer or farther, middle-drag to pan, and Alt+left-drag to orbit the selected screen. Double-click a screen to fly to it. F or Show all frames the scene.<br><br><b>Screen appearance.</b> With Mask overlay off, the view displays Setup cabinets. Different types show their own colours and names. Turn it on to see the mask from Mask generation. Screen labels shows the name and resolution above each screen.<br><br><b>Views and rendering.</b> Save view stores the camera in this layout. Render current view saves a PNG at the selected size. All views writes one file per saved view.<br><br>Systems without OpenGL display a 3D unavailable message. Curved screens, floor screens and support structures are currently outside this view.",
++      "bodyHtml": "<b>Screen shape.</b> In the path editor, every point including both ends can be dragged or edited through X/Z. Check Pinned to protect a point; uncheck it to continue editing. A shared segment boundary is pinned on both sides. Apply shape saves pins with the project; Ctrl+Z undoes a draft edit. Endpoints define the actual screen edges. If fitting cannot align both ends within 0.1 mm, coordinates are preserved, the conflict is shown in orange, and applying is disabled. Adjust the shape, cabinet count or angle step. Cabinets are never stretched. Cabinet joint angles is available in the 3D assembly preview and the shape editor: it labels actual seams, with 0° for straight joints and a sign for bend direction. The 3D labels follow seams when the camera rotates, without duplicates across cabinet rows.<br><br><b>Geometry.</b> Curvature and cabinet shapes are preserved in 3D. Timeline playback updates the current content frame.<br><br>The 3D Scene stage between Mask generation and Output shows how screens sit in the venue. Screen dimensions, resolution, colours and masks come from the current project scene. A 3D layout stores their positions and rotations.<br><br><b>Layouts.</b> Each scene has its own list. Use +, Name, Copy and ✕ to manage it. The first layout is created when you open the stage.<br><br><b>Placement.</b> Click a screen and drag along the floor, or hold Z to change its elevation. Shift-click to add or remove screens from the selection and move or rotate them together. Ctrl+wheel rotates the selection. Hold Shift for finer rotation. Undo moves with Ctrl+Z. Enable 3D scene gizmo under Settings → General to drag axis handles (red X, green height, blue depth) or a rotation ring. With handles enabled, clicking the screen itself selects it. Enter exact values for X, Bottom height, Depth and Rotation. Clear Show screen to hide it.<br><br><b>Camera.</b> Hold the right mouse button to look around. Fly with W/A/S/D, use Q/E for down/up, Shift for faster and Ctrl for slower movement. Use the wheel to move closer or farther, middle-drag to pan, and Alt+left-drag to orbit the selected screen. Double-click a screen to fly to it. F or Show all frames the scene.<br><br><b>Screen appearance.</b> With Mask overlay off, the view displays Setup cabinets. Different types show their own colours and names. Turn it on to see the mask from Mask generation. Screen labels shows the name and resolution above each screen.<br><br><b>Views and rendering.</b> Save view stores the camera in this layout. Render current view saves a PNG at the selected size. All views writes one file per saved view.<br><br>Systems without OpenGL display a 3D unavailable message. Curved screens, floor screens and support structures are currently outside this view.",
+       "video": null,
+       "status": "unpublished",
+       "product": "AVM + AVE",
+--- a/src/main/resources/static/academy/guide-ru.json
++++ b/src/main/resources/static/academy/guide-ru.json
+@@ -240,7 +240,7 @@
+     {
+       "id": "scene3d",
+       "title": "3D-сцена",
+-      "bodyHtml": "<b>Геометрия.</b> Изгиб и формы кабинетов сохраняются в 3D. При воспроизведении таймлайна обновляется текущий кадр контента.<br><br>Этап «3D-сцена» (между «Генерацией масок» и «Выводом») — наглядный эскиз расположения экранов в пространстве площадки. Экраны берутся из текущей сцены проекта: размеры, разрешение, цвета и маски — из проекта, в 3D-раскладке хранятся только положение и поворот.<br><br><b>Раскладки.</b> У каждой сцены свой список раскладок (кнопки «+», «Имя», «Копия», «✕»). Первая создаётся сама при первом открытии этапа.<br><br><b>Размещение.</b> ЛКМ по экрану — выбрать и тащить по полу; с зажатой Z — по высоте; Shift + клик добавляет экран в выбор или снимает его — выбранные двигаются и поворачиваются вместе. Ctrl + колесо — повернуть (Shift — мельче). Любое перемещение отменяется Ctrl+Z. Удобнее тянуть за гизмо: «Персонализация → Предпочтения → 3D-сцена: показывать гизмо» — стрелки осей (красная X, зелёная — высота, синяя — глубина) и кольцо поворота у выбранных экранов; с гизмо корпус экрана только выбирается. Точные значения — поля «X», «Высота низа», «Глубина», «Поворот»; галочка «Показывать экран» скрывает экран из сцены.<br><br><b>Камера свободная:</b> ПКМ + мышь — осмотр, W/A/S/D — полёт (Q/E — вниз/вверх, Shift — быстрее, Ctrl — медленнее), колесо — ближе/дальше, средняя кнопка — сдвиг, Alt + ЛКМ — вращение вокруг выбранного экрана, двойной клик по экрану — подлететь к нему, F или «Показать всё» — вся сцена.<br><br><b>Вид экрана.</b> Без галочки «Маска сверху» рисуются кабинеты из сетапа (кабинеты другого типа — другим цветом и с названием типа); с галочкой — маска этого экрана, как в «Генерации масок». «Подписи экранов» — имя и разрешение над экраном.<br><br><b>Ракурсы и рендер.</b> «Сохранить ракурс» запоминает камеру в раскладке. «Рендер текущего вида» сохраняет превью сцены в PNG выбранного размера, «Все ракурсы» — по файлу на каждый сохранённый ракурс.<br><br>Если на системе нет поддержки OpenGL, вместо вида показывается сообщение «3D недоступно на этой системе». Пока не сделано: изогнутые и напольные экраны, конструктив.",
++      "bodyHtml": "<b>Форма экрана.</b> В редакторе траектории все точки, включая крайние, перемещаются мышью или вводом X/Z. Галочка «Закреплена» защищает выбранную точку от перемещения; снимите её, чтобы продолжить правку. Общая граница соседних участков закрепляется сразу с обеих сторон. Закрепление сохраняется после «Применить форму» вместе с проектом; Ctrl+Z отменяет правку черновика. Крайние точки задают реальные края экрана. Если расчёт не совмещает края с точностью 0,1 мм, координаты сохраняются, конфликт показан оранжевым, а применение запрещено. Измените форму, количество кабинетов или шаг угла. Кабинеты не растягиваются. Переключатель «Углы между кабинетами» находится в 3D-превью сборки и в редакторе формы: подписывает фактические стыки, 0° означает прямой стык, знак — направление изгиба. В 3D подписи привязаны к стыкам и читаются при повороте камеры; повторов по рядам нет.<br><br><b>Геометрия.</b> Изгиб и формы кабинетов сохраняются в 3D. При воспроизведении таймлайна обновляется текущий кадр контента.<br><br>Этап «3D-сцена» (между «Генерацией масок» и «Выводом») — наглядный эскиз расположения экранов в пространстве площадки. Экраны берутся из текущей сцены проекта: размеры, разрешение, цвета и маски — из проекта, в 3D-раскладке хранятся только положение и поворот.<br><br><b>Раскладки.</b> У каждой сцены свой список раскладок (кнопки «+», «Имя», «Копия», «✕»). Первая создаётся сама при первом открытии этапа.<br><br><b>Размещение.</b> ЛКМ по экрану — выбрать и тащить по полу; с зажатой Z — по высоте; Shift + клик добавляет экран в выбор или снимает его — выбранные двигаются и поворачиваются вместе. Ctrl + колесо — повернуть (Shift — мельче). Любое перемещение отменяется Ctrl+Z. Удобнее тянуть за гизмо: «Персонализация → Предпочтения → 3D-сцена: показывать гизмо» — стрелки осей (красная X, зелёная — высота, синяя — глубина) и кольцо поворота у выбранных экранов; с гизмо корпус экрана только выбирается. Точные значения — поля «X», «Высота низа», «Глубина», «Поворот»; галочка «Показывать экран» скрывает экран из сцены.<br><br><b>Камера свободная:</b> ПКМ + мышь — осмотр, W/A/S/D — полёт (Q/E — вниз/вверх, Shift — быстрее, Ctrl — медленнее), колесо — ближе/дальше, средняя кнопка — сдвиг, Alt + ЛКМ — вращение вокруг выбранного экрана, двойной клик по экрану — подлететь к нему, F или «Показать всё» — вся сцена.<br><br><b>Вид экрана.</b> Без галочки «Маска сверху» рисуются кабинеты из сетапа (кабинеты другого типа — другим цветом и с названием типа); с галочкой — маска этого экрана, как в «Генерации масок». «Подписи экранов» — имя и разрешение над экраном.<br><br><b>Ракурсы и рендер.</b> «Сохранить ракурс» запоминает камеру в раскладке. «Рендер текущего вида» сохраняет превью сцены в PNG выбранного размера, «Все ракурсы» — по файлу на каждый сохранённый ракурс.<br><br>Если на системе нет поддержки OpenGL, вместо вида показывается сообщение «3D недоступно на этой системе». Пока не сделано: изогнутые и напольные экраны, конструктив.",
+       "video": null,
+       "status": "unpublished",
+       "product": "AVM + AVE",
+--- a/src/main/resources/static/downloads/catalog.json
++++ b/src/main/resources/static/downloads/catalog.json
+@@ -1,6 +1,6 @@
+ {
+   "version": "3.0",
+-  "build": "20261130-signal-port",
++  "build": "20261130-path",
+   "files": [
+     {
+       "name": "AudioVideo_Toolbox_3.0_setup.exe",
+@@ -10,9 +10,9 @@
+       "os": "windows",
+       "arch": "x64",
+       "product": "selector",
+-      "size": 157351206,
+-      "sha256": "0a46ed250b68696568be7a43d698003bac8c1fe56c56bac443df51a67e0e5d45",
+-      "url": "/downloads/files/20261130-signal-port/AudioVideo_Toolbox_3.0_setup.exe",
++      "size": 157385434,
++      "sha256": "04e1cc09213a9abe759e30ea5639ed2653024de19b72b3e76518b1698cce5f09",
++      "url": "/downloads/files/20261130-path/AudioVideo_Toolbox_3.0_setup.exe",
+       "githubUrl": "https://github.com/SergioPimonno/VJsTB_reborn/releases/download/v3.0/AudioVideo_Toolbox_3.0_setup.exe"
+     },
+     {
+@@ -23,9 +23,9 @@
+       "os": "windows",
+       "arch": "x64",
+       "product": "avm",
+-      "size": 78345840,
+-      "sha256": "aa74225db4460e647461610b6da2b52e95b06e88dc9ab6688f96a442e26415c1",
+-      "url": "/downloads/files/20261130-signal-port/AVM_Toolbox_3.0_setup.exe",
++      "size": 78362353,
++      "sha256": "cd0cf6c496eab3ce895904a31eae798971554e0aa76be761e40a29ebd042714e",
++      "url": "/downloads/files/20261130-path/AVM_Toolbox_3.0_setup.exe",
+       "githubUrl": "https://github.com/SergioPimonno/VJsTB_reborn/releases/download/v3.0/AVM_Toolbox_3.0_setup.exe"
+     },
+     {
+@@ -36,9 +36,9 @@
+       "os": "windows",
+       "arch": "x64",
+       "product": "ave",
+-      "size": 78001091,
+-      "sha256": "f7198b29d31eff5568cbf877a3e30b0a1e53ace11cf7974dd7292274928254a1",
+-      "url": "/downloads/files/20261130-signal-port/AVE_ToolBox_3.0_setup.exe",
++      "size": 78019240,
++      "sha256": "c73455bfbee5b36c209b8690b1d67df7b98791ab5d6c016b5bccf4b6a5d93e08",
++      "url": "/downloads/files/20261130-path/AVE_ToolBox_3.0_setup.exe",
+       "githubUrl": "https://github.com/SergioPimonno/VJsTB_reborn/releases/download/v3.0/AVE_ToolBox_3.0_setup.exe"
+     },
+     {
+@@ -49,9 +49,9 @@
+       "os": "windows",
+       "arch": "x64",
+       "product": "avm",
+-      "size": 99472012,
+-      "sha256": "94de3acf68bb56df88a7de71d6f15dd4155bb5608e17ff557aefabbde5cdedc3",
+-      "url": "/downloads/files/20261130-signal-port/AVM_Toolbox_3.0_portable.zip",
++      "size": 99487919,
++      "sha256": "6f84d905f057a1a3d87ebf48d80ec19a522da4a8bac4e010ce85932261ca477f",
++      "url": "/downloads/files/20261130-path/AVM_Toolbox_3.0_portable.zip",
+       "githubUrl": "https://github.com/SergioPimonno/VJsTB_reborn/releases/download/v3.0/AVM_Toolbox_3.0_portable.zip"
+     },
+     {
+@@ -62,9 +62,9 @@
+       "os": "windows",
+       "arch": "x64",
+       "product": "ave",
+-      "size": 99371510,
+-      "sha256": "770704c038b4fc0640ec6a7a26ba00069c3b698206c089026896ee7619bbad21",
+-      "url": "/downloads/files/20261130-signal-port/AVE_ToolBox_3.0_portable.zip",
++      "size": 99387417,
++      "sha256": "59304c53cd8cf91a72448ceaa931fc765bcb47c96b1efcd7957e57e465d22118",
++      "url": "/downloads/files/20261130-path/AVE_ToolBox_3.0_portable.zip",
+       "githubUrl": "https://github.com/SergioPimonno/VJsTB_reborn/releases/download/v3.0/AVE_ToolBox_3.0_portable.zip"
+     },
+     {
+@@ -75,9 +75,9 @@
+       "os": "macos",
+       "arch": "arm64",
+       "product": "selector",
+-      "size": 210484132,
+-      "sha256": "274d637253ff443c63f2cc1c6ffac1348a43a6c9e96b64df16798bf7f0800e1d",
+-      "url": "/downloads/files/20261130-signal-port/AudioVideo_Toolbox-v3.0-mac-arm64.dmg",
++      "size": 210445539,
++      "sha256": "5beea16efd4effebe69cbddc4ca83784f877f746fe1ee1497b01b2eef256535b",
++      "url": "/downloads/files/20261130-path/AudioVideo_Toolbox-v3.0-mac-arm64.dmg",
+       "githubUrl": "https://github.com/SergioPimonno/VJsTB_reborn/releases/download/v3.0/AudioVideo_Toolbox-v3.0-mac-arm64.dmg"
+     },
+     {
+@@ -88,9 +88,9 @@
+       "os": "macos",
+       "arch": "arm64",
+       "product": "avm",
+-      "size": 105062457,
+-      "sha256": "9ec8138283a0aa123d59510ab0ca2b88d5c392513b6ea961bbc19b4a51fff6f6",
+-      "url": "/downloads/files/20261130-signal-port/AVM_Toolbox-v3.0-mac-arm64.dmg",
++      "size": 105046456,
++      "sha256": "7737c34ed97491a417c391d371840cf5e636eb661eb2b690de8b9b9f62359593",
++      "url": "/downloads/files/20261130-path/AVM_Toolbox-v3.0-mac-arm64.dmg",
+       "githubUrl": "https://github.com/SergioPimonno/VJsTB_reborn/releases/download/v3.0/AVM_Toolbox-v3.0-mac-arm64.dmg"
+     },
+     {
+@@ -101,9 +101,9 @@
+       "os": "macos",
+       "arch": "arm64",
+       "product": "ave",
+-      "size": 104068343,
+-      "sha256": "ea6f648b7ddb18f42ac004e956d3a09b5171645acb775a35cc530b9bab4b2f4a",
+-      "url": "/downloads/files/20261130-signal-port/AVE_ToolBox-v3.0-mac-arm64.dmg",
++      "size": 104037834,
++      "sha256": "5c7e3a969317fbcffe55bb320ef969eaa2b70811d77c9d31d514e3940af8603e",
++      "url": "/downloads/files/20261130-path/AVE_ToolBox-v3.0-mac-arm64.dmg",
+       "githubUrl": "https://github.com/SergioPimonno/VJsTB_reborn/releases/download/v3.0/AVE_ToolBox-v3.0-mac-arm64.dmg"
+     },
+     {
+@@ -114,9 +114,9 @@
+       "os": "macos",
+       "arch": "x64",
+       "product": "selector",
+-      "size": 213563887,
+-      "sha256": "f915e39244879f33520dd886c2d622e21166a360ccc211ec4d65c778011b6071",
+-      "url": "/downloads/files/20261130-signal-port/AudioVideo_Toolbox-v3.0-mac-x64.dmg",
++      "size": 214401254,
++      "sha256": "d69ec0199c48c75318222d6ba270437ee9c0b98596187132d96eef7130dd7f7d",
++      "url": "/downloads/files/20261130-path/AudioVideo_Toolbox-v3.0-mac-x64.dmg",
+       "githubUrl": "https://github.com/SergioPimonno/VJsTB_reborn/releases/download/v3.0/AudioVideo_Toolbox-v3.0-mac-x64.dmg"
+     },
+     {
+@@ -127,9 +127,9 @@
+       "os": "macos",
+       "arch": "x64",
+       "product": "avm",
+-      "size": 106902288,
+-      "sha256": "6c2c6f912603b03760a6ce95868f297205d9ba1849ea77364fd6be74efc030dd",
+-      "url": "/downloads/files/20261130-signal-port/AVM_Toolbox-v3.0-mac-x64.dmg",
++      "size": 106883999,
++      "sha256": "91221282ed63225b8edd406ff1acd3369961e9e861079eff4c81ec8ce13be3a6",
++      "url": "/downloads/files/20261130-path/AVM_Toolbox-v3.0-mac-x64.dmg",
+       "githubUrl": "https://github.com/SergioPimonno/VJsTB_reborn/releases/download/v3.0/AVM_Toolbox-v3.0-mac-x64.dmg"
+     },
+     {
+@@ -140,9 +140,9 @@
+       "os": "macos",
+       "arch": "x64",
+       "product": "ave",
+-      "size": 105914038,
+-      "sha256": "754c69707bc800002f84801a433716f7642e05cabf8738c48f0e95cc72f5ef7b",
+-      "url": "/downloads/files/20261130-signal-port/AVE_ToolBox-v3.0-mac-x64.dmg",
++      "size": 105899023,
++      "sha256": "5f9d11fa16bce64d86b0531fbfb31b077cc0c787a7d53c13a3f898318442e8f5",
++      "url": "/downloads/files/20261130-path/AVE_ToolBox-v3.0-mac-x64.dmg",
+       "githubUrl": "https://github.com/SergioPimonno/VJsTB_reborn/releases/download/v3.0/AVE_ToolBox-v3.0-mac-x64.dmg"
+     },
+     {
+@@ -153,9 +153,9 @@
+       "os": "linux",
+       "arch": "x64",
+       "product": "avm",
+-      "size": 82579454,
+-      "sha256": "758f495fe047e34119ae28a0079e0bb352a22b56372715d7ba607c6ea5d0499e",
+-      "url": "/downloads/files/20261130-signal-port/AVM_Toolbox-v3.0-linux.deb",
++      "size": 82602872,
++      "sha256": "ba2c471a8ae9b1f5b47d946cc5d123e8b88f82358e536537e6d7d3d5602f98fb",
++      "url": "/downloads/files/20261130-path/AVM_Toolbox-v3.0-linux.deb",
+       "githubUrl": "https://github.com/SergioPimonno/VJsTB_reborn/releases/download/v3.0/AVM_Toolbox-v3.0-linux.deb"
+     },
+     {
+@@ -166,9 +166,9 @@
+       "os": "linux",
+       "arch": "x64",
+       "product": "ave",
+-      "size": 82281090,
+-      "sha256": "f7482a8cc83068aed32c777ddf772621c6abb18dca824cfc7908d74bb1ca39df",
+-      "url": "/downloads/files/20261130-signal-port/AVE_ToolBox-v3.0-linux.deb",
++      "size": 82297406,
++      "sha256": "3cb48761fba0843d47bfae600141e34104ced1f4a14ca42cf721e33955703ef4",
++      "url": "/downloads/files/20261130-path/AVE_ToolBox-v3.0-linux.deb",
+       "githubUrl": "https://github.com/SergioPimonno/VJsTB_reborn/releases/download/v3.0/AVE_ToolBox-v3.0-linux.deb"
+     }
+   ]
+--- a/src/main/resources/static/index.html
++++ b/src/main/resources/static/index.html
+@@ -1,12 +1,11 @@
+ <!doctype html>
+-<html lang="ru"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Toolbox — личный кабинет</title><link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/academy.css?v=20261130-previews-restored"><link rel="stylesheet" href="/feedback.css?v=20261130-feedback"></head><body><div id="toolbox-portal-preview"><header class="p-top">
++<html lang="ru"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Toolbox — личный кабинет</title><link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/style.css?v=20261130-path"><link rel="stylesheet" href="/academy.css?v=20261130-previews-restored"><link rel="stylesheet" href="/feedback.css?v=20261130-feedback"></head><body><div id="toolbox-portal-preview"><header class="p-top">
+  <div class="p-brand"><img class="p-logo" src="/favicon.png" width="44" height="44" alt="Логотип Toolbox"><span>Toolbox<small>AVM / AVE WORKSPACE</small></span></div><span class="p-tag">3.0</span>
+  <div class="p-top-actions">
+  <a class="p-header-link p-download-link cursor-interaction" href="#downloads" data-page="downloads">Скачать</a>
+  <a class="p-header-link cursor-interaction" href="https://github.com/SergioPimonno/VJsTB_reborn" target="_blank" rel="noopener noreferrer">GitHub</a>
+ 
+-<div class="p-bridge"><button type="button" id="tp-bridge-button" aria-expanded="false" aria-controls="tp-bridge-panel" class="cursor-interaction"><span class="p-dot"></span>Мост <span aria-hidden="true">⌄</span></button>
+- <div class="p-popover" id="tp-bridge-panel" hidden><div class="p-row p-between"><h3>Мост синхронизации</h3></div><small class="p-muted">Адрес подключения</small><p><code>https://ledschemedesigner.ru:8443</code></p><div class="p-row"><button type="button" data-action="ping" class="cursor-interaction">Проверить</button><button type="button" data-action="diagnostics" class="cursor-interaction">Диагностика</button></div><small class="p-muted" id="tp-bridge-result">Нажмите «Проверить» для проверки соединения.</small></div></div>
++<a class="p-header-link cursor-interaction" id="header-telegram" href="https://t.me/+aQTlwRKsDmw5NjMy" target="_blank" rel="noopener noreferrer" aria-label="Сообщество Toolbox в Telegram — откроется в новой вкладке">Telegram</a>
+ </div>
+ </header>
+ <div class="p-shell"><nav class="p-sidebar" aria-label="Разделы личного кабинета">
+@@ -21,4 +20,4 @@
+  <button type="button" data-page="ideas" class="cursor-interaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 4h16v16H4z M9 4v16 M15 4v16 M6 8h1 M11 8h2 M17 8h1"/></svg>Предложения</button>
+  <div class="p-user"><span id="portal-user">Вход в аккаунт</span></div>
+ </nav><main class="p-main" id="tp-main"></main></div>
+-<footer class="p-feedback-footer"><div><strong id="feedback-title">Помогите улучшить Toolbox</strong><p id="feedback-description">Сообщайте об ошибках и предлагайте полезные функции.</p></div><div class="p-feedback-actions"><a class="p-header-link" id="footer-report" href="https://github.com/SergioPimonno/VJsTB_reborn/issues/new/choose" target="_blank" rel="noopener noreferrer">Сообщить о проблеме</a><a class="p-header-link" id="footer-ideas" href="#ideas">Идеи сообщества</a><a class="p-header-link p-download-link" id="footer-suggest" href="#ideas/new" hidden>Предложить функцию</a></div></footer><div id="portal-status" role="status" aria-live="polite"></div></div><script type="module" src="/portal.js?v=20261130-feedback"></script></body></html>+<footer class="p-feedback-footer"><div><strong id="feedback-title">Помогите улучшить Toolbox</strong><p id="feedback-description">Сообщайте об ошибках и предлагайте полезные функции.</p></div><div class="p-feedback-actions"><a class="p-header-link" id="footer-report" href="https://github.com/SergioPimonno/VJsTB_reborn/issues/new/choose" target="_blank" rel="noopener noreferrer">Сообщить о проблеме</a><a class="p-header-link" id="footer-ideas" href="#ideas">Идеи сообщества</a><a class="p-header-link p-download-link" id="footer-suggest" href="#ideas/new" hidden>Предложить функцию</a></div></footer><div id="portal-status" role="status" aria-live="polite"></div></div><script type="module" src="/portal.js?v=20261130-path"></script></body></html>--- a/src/main/resources/static/portal-academy-shell.js
++++ b/src/main/resources/static/portal-academy-shell.js
+@@ -1,4 +1,4 @@
+-// Academy language also applies to the surrounding navigation and bridge help.
++// Academy language also applies to the surrounding navigation and header links.
+ // Other portal pages retain their current language until they are localised.
+ export function academyShell(language){
+  const en=language==='en',root=document.getElementById('toolbox-portal-preview');
+@@ -14,11 +14,5 @@
+  });
+  root.querySelector('.p-sidebar').setAttribute('aria-label',en?'Workspace sections':'Разделы личного кабинета');
+  root.querySelector('.p-download-link[data-page=downloads]').textContent=en?'Download':'Скачать';
+- const bridge=root.querySelector('#tp-bridge-button');
+- for(const text of bridge.childNodes)if(text.nodeType===Node.TEXT_NODE&&text.textContent.trim())text.textContent=en?' Bridge ':' Мост ';
+- root.querySelector('#tp-bridge-panel h3').textContent=en?'Sync bridge':'Мост синхронизации';
+- root.querySelector('#tp-bridge-panel>.p-muted').textContent=en?'Connection address':'Адрес подключения';
+- root.querySelector('[data-action=ping]').textContent=en?'Check':'Проверить';
+- root.querySelector('[data-action=diagnostics]').textContent=en?'Diagnostics':'Диагностика';
+- root.querySelector('#tp-bridge-result').textContent=en?'Select Check to test the connection.':'Нажмите «Проверить» для проверки соединения.';
+-}
++ root.querySelector('#header-telegram').setAttribute('aria-label',en?'Toolbox Telegram community — opens in a new tab':'Сообщество Toolbox в Telegram — откроется в новой вкладке');
++}
+--- a/src/main/resources/static/portal.js
++++ b/src/main/resources/static/portal.js
+@@ -1,7 +1,7 @@
+ import {api,escape,heading,link,hasToken,setToken,notice} from './portal-api.js';
+ import {accountPage} from './portal-account.js';
+ import {academyPage} from './portal-academy.js?v=20261130-previews-restored';
+-import {academyShell} from './portal-academy-shell.js?v=20261130-feedback';
++import {academyShell} from './portal-academy-shell.js?v=20261130-path';
+ import {projectsPage,teamPage,librariesPage,configsPage} from './portal-resources.js';
+ import {moderationPage,isStaff} from './portal-moderation.js';
+ import {downloadsPage} from './portal-downloads.js';
+@@ -28,15 +28,5 @@
+ }
+ root.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();location.hash=b.dataset.page;}));
+ window.addEventListener('hashchange',render);
+-const bridge=root.querySelector('#tp-bridge-button'),panel=root.querySelector('#tp-bridge-panel');
+-bridge.querySelector('.p-dot').style.background='var(--p-muted)';
+-bridge.onclick=()=>{panel.hidden=!panel.hidden;bridge.setAttribute('aria-expanded',!panel.hidden);};
+-document.addEventListener('keydown',e=>{if(e.key==='Escape'){panel.hidden=true;bridge.setAttribute('aria-expanded','false');}});
+-document.addEventListener('click',e=>{if(!e.target.closest('.p-bridge')){panel.hidden=true;bridge.setAttribute('aria-expanded','false');}});
+-root.querySelector('[data-action=ping]').onclick=async e=>{
+- e.target.disabled=true;const result=root.querySelector('#tp-bridge-result'),start=performance.now();
+- try{const response=await fetch('/api/library/changes?since=9223372036854775806',{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error('HTTP '+response.status);result.textContent=document.documentElement.lang==='en'?`Website and server available · ${Math.round(performance.now()-start)} ms. Checked ${location.origin}.`:`Сайт и сервер доступны · ${Math.round(performance.now()-start)} мс. Проверен текущий адрес ${location.origin}.`;bridge.querySelector('.p-dot').style.background='var(--p-green)';}
+- catch(error){result.textContent=(document.documentElement.lang==='en'?'Connection failed: ':'Соединение не установлено: ')+error.message;bridge.querySelector('.p-dot').style.background='#e9a455';}finally{e.target.disabled=false;}
+-};
+-root.querySelector('[data-action=diagnostics]').onclick=()=>{root.querySelector('#tp-bridge-result').textContent=document.documentElement.lang==='en'?'The application connects to https://ledschemedesigner.ru:8443. If this website works but synchronisation does not, your network may block port 8443. In application sync settings, try https://ledschemedesigner.ru without the port.':'Приложение подключается к https://ledschemedesigner.ru:8443. Если сайт доступен, а синхронизация нет, сеть может блокировать порт 8443. В настройках синхронизации приложения можно проверить адрес сервера без порта: https://ledschemedesigner.ru.';};
++
+ render();
+--- a/src/main/resources/static/style.css
++++ b/src/main/resources/static/style.css
+@@ -25,11 +25,11 @@
+ #toolbox-portal-preview .p-brand small{display:block;font-size:11px;letter-spacing:1.5px;font-weight:400;color:var(--p-muted)}
+ #toolbox-portal-preview .p-logo{width:44px;height:44px;display:block;object-fit:contain;flex-shrink:0;border-radius:10px}
+ #toolbox-portal-preview .p-tag{display:inline-block;font-size:12px;padding:3px 8px;border-radius:4px;background:var(--p-raised);color:var(--p-muted)}
+-#toolbox-portal-preview .p-bridge{margin-left:auto;position:relative}
+-#toolbox-portal-preview .p-bridge button{white-space:nowrap}
+-#toolbox-portal-preview .p-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--p-green);margin-right:7px}
+-#toolbox-portal-preview .p-popover{position:absolute;right:0;top:48px;z-index:5;width:320px;padding:20px;background:var(--p-panel);border:1px solid var(--p-line);border-radius:10px;box-shadow:0 16px 45px #0003}
+-#toolbox-portal-preview .p-popover code{font-size:12px;overflow-wrap:anywhere}
++
++
++
++
++
+ #toolbox-portal-preview .p-shell{display:grid;grid-template-columns:210px minmax(0,1fr)}
+ #toolbox-portal-preview .p-sidebar{padding:22px 12px;background:var(--p-panel);border-right:1px solid var(--p-line);display:flex;flex-direction:column;gap:5px}
+ #toolbox-portal-preview .p-sidebar button{border:1px solid transparent;background:transparent;padding:10px 12px;display:flex;gap:10px;align-items:center;border-radius:6px;font-size:14px}
+@@ -153,7 +153,7 @@
+ @media(min-width:1200px){#toolbox-portal-preview .a-video-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+ @media(max-width:950px){#toolbox-portal-preview .p-shell{grid-template-columns:180px minmax(0,1fr)}#toolbox-portal-preview .p-sidebar button{padding:9px 7px;font-size:13px}#toolbox-portal-preview .p-main{padding:24px}#toolbox-portal-preview .a-hero{grid-template-columns:1fr}#toolbox-portal-preview .a-hero>.a-cover{min-height:230px;grid-row:1}#toolbox-portal-preview .a-hero-copy h2{max-width:none}#toolbox-portal-preview .a-reader{grid-template-columns:1fr}#toolbox-portal-preview .a-outline{display:flex;flex-wrap:wrap;gap:5px;padding:0}#toolbox-portal-preview .a-outline h3{width:100%;margin:0}#toolbox-portal-preview .a-outline button{width:auto;border-left:0;border-bottom:2px solid var(--p-line)}}
+ @media(max-width:760px){#toolbox-portal-preview .p-shell{grid-template-columns:1fr}#toolbox-portal-preview .p-sidebar{flex-direction:row;flex-wrap:wrap;padding:10px;border-right:0;border-bottom:1px solid var(--p-line);gap:3px}#toolbox-portal-preview .p-sidebar button{padding:7px 10px}#toolbox-portal-preview .p-user{display:none}#toolbox-portal-preview .p-top{padding:14px 18px;gap:10px}#toolbox-portal-preview .p-top>.p-tag{display:none}#toolbox-portal-preview .p-main{min-height:0;padding:24px 20px}#toolbox-portal-preview .a-hero{grid-template-columns:1fr 1fr}#toolbox-portal-preview .a-hero>.a-cover{grid-row:auto}#toolbox-portal-preview .a-hero-copy{padding:22px}#toolbox-portal-preview .a-hero-copy h2{font-size:24px}}
+-@media(max-width:540px){#toolbox-portal-preview .p-grid,#toolbox-portal-preview .a-reading,#toolbox-portal-preview .a-video-grid,#toolbox-portal-preview .a-hero{grid-template-columns:1fr}#toolbox-portal-preview .p-main{padding:24px 16px}#toolbox-portal-preview h1{font-size:29px}#toolbox-portal-preview .p-brand small{display:none}#toolbox-portal-preview .p-brand{font-size:14px}#toolbox-portal-preview .p-top{padding:12px;gap:8px}#toolbox-portal-preview .p-logo{width:36px;height:36px}#toolbox-portal-preview .p-bridge>button{font-size:12px;padding:7px 9px}#toolbox-portal-preview .p-bridge{position:static}#toolbox-portal-preview .p-popover{right:10px;left:10px;top:63px;width:auto}#toolbox-portal-preview .p-table th:nth-child(3),#toolbox-portal-preview .p-table td:nth-child(3){display:none}#toolbox-portal-preview canvas{height:280px}#toolbox-portal-preview .a-hero>.a-cover{grid-row:1;min-height:215px}#toolbox-portal-preview .a-hero-copy{padding:22px}#toolbox-portal-preview .p-card{padding:18px}#toolbox-portal-preview .a-chapter p{min-height:0}#toolbox-portal-preview .a-section-title{align-items:flex-start}#toolbox-portal-preview .a-section-title span{max-width:120px;text-align:right}}
++@media(max-width:540px){#toolbox-portal-preview .p-grid,#toolbox-portal-preview .a-reading,#toolbox-portal-preview .a-video-grid,#toolbox-portal-preview .a-hero{grid-template-columns:1fr}#toolbox-portal-preview .p-main{padding:24px 16px}#toolbox-portal-preview h1{font-size:29px}#toolbox-portal-preview .p-brand small{display:none}#toolbox-portal-preview .p-brand{font-size:14px}#toolbox-portal-preview .p-top{padding:12px;gap:8px}#toolbox-portal-preview .p-logo{width:36px;height:36px}#toolbox-portal-preview .p-table th:nth-child(3),#toolbox-portal-preview .p-table td:nth-child(3){display:none}#toolbox-portal-preview canvas{height:280px}#toolbox-portal-preview .a-hero>.a-cover{grid-row:1;min-height:215px}#toolbox-portal-preview .a-hero-copy{padding:22px}#toolbox-portal-preview .p-card{padding:18px}#toolbox-portal-preview .a-chapter p{min-height:0}#toolbox-portal-preview .a-section-title{align-items:flex-start}#toolbox-portal-preview .a-section-title span{max-width:120px;text-align:right}}
+ @media(prefers-reduced-motion:reduce){#toolbox-portal-preview button{transition:none}}
+ 
+ /* Background decoration stays behind the opaque application panels. */
+@@ -187,7 +187,7 @@
+ 
+ #toolbox-portal-preview{--p-circuit-pattern:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0ODAiIGhlaWdodD0iMzYwIiB2aWV3Qm94PSIwIDAgNDgwIDM2MCIgZmlsbD0ibm9uZSI+CiA8ZyBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjEuMTUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPHBhdGggZD0iTTAgNDNINjRMODkgNjhIMTU0TTQ4MCA0M0g0MjVMMzk3IDcxSDMzM1YxMDlNMCAyNDBIMzdMNjkgMjA4SDE0MVYxNTNIMTk2TTQ4MCAyNjNINDMxTDQwOSAyNDFIMzQ0VjIwN00xMTIgMFYyNEwxMzcgNDlIMjIwVjExME0zNiAzNjBWMzE0TDY4IDI4MkgxNDlWMzA1SDE5NU0yNjYgMzYwVjMwN0wyOTAgMjgzSDM2OVYzMjRINDgwTTMyMCAwVjM3SDI4NEwyNjAgNjFWOTZNNDgwIDE1MUg0MTdMMzk2IDE3MkgzNTFNMCAxMTFINDNMNjUgMTMzSDEwMlYxNjRNMTk2IDM2MFYzMzVIMjI1VjI2MEwyMDQgMjM5VjIwNiIvPgogIDxyZWN0IHg9IjE5NiIgeT0iMTEwIiB3aWR0aD0iNjUiIGhlaWdodD0iNjUiIHJ4PSI0Ii8+CiAgPHJlY3QgeD0iMjA4IiB5PSIxMjIiIHdpZHRoPSI0MSIgaGVpZ2h0PSI0MSIgcng9IjIiLz4KICA8cGF0aCBkPSJNMjA4IDExMFY5Nk0yMjAgMTEwVjkxTTIzMiAxMTBWOThNMjQ1IDExMFY5NE0yMDggMTc1VjE5ME0yMjAgMTc1VjE5OU0yMzIgMTc1VjE5ME0yNDUgMTc1VjE5NE0xOTYgMTIySDE4MU0xOTYgMTM0SDE3M00xOTYgMTQ3SDE4Mk0xOTYgMTYxSDE3OE0yNjEgMTIySDI3OE0yNjEgMTM0SDI4Nk0yNjEgMTQ3SDI3NU0yNjEgMTYxSDI4MU0zMjYgMTA5SDM0MFYxMjNIMzI2Wk0zMjYgMTkzSDM0MFYyMDdIMzI2Wk05NCAxNjRIMTA4VjE3OEg5NFoiLz4KICA8cGF0aCBkPSJNMTU0IDY4SDE2OVY4M0gxNTRaTTI4MSAxOTlIMzAxTDMyMCAyMThIMzYzVjIzOU0xNSAxNUg0ME0yOCAyVjI4TTM5NyAzMTJINDIxTTQwOSAzMDBWMzI0Ii8+CiAgPGNpcmNsZSBjeD0iMTczIiBjeT0iMTM0IiByPSIzIi8+PGNpcmNsZSBjeD0iMjg2IiBjeT0iMTM0IiByPSIzIi8+CiAgPGNpcmNsZSBjeD0iMjIwIiBjeT0iMTk5IiByPSIzIi8+PGNpcmNsZSBjeD0iMjQ1IiBjeT0iOTQiIHI9IjMiLz4KICA8Y2lyY2xlIGN4PSIxNDEiIGN5PSIyMDgiIHI9IjIuNiIvPjxjaXJjbGUgY3g9IjE5NSIgY3k9IjMwNSIgcj0iMyIvPgogIDxjaXJjbGUgY3g9IjM1MSIgY3k9IjE3MiIgcj0iMyIvPjxjaXJjbGUgY3g9IjI4MSIgY3k9IjE5OSIgcj0iMyIvPgogIDxjaXJjbGUgY3g9IjEwMiIgY3k9IjEzMyIgcj0iMi41Ii8+CiA8L2c+Cjwvc3ZnPgo=")}
+ #toolbox-portal-preview .p-top-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+-#toolbox-portal-preview .p-top-actions .p-bridge{margin-left:0}
++
+ #toolbox-portal-preview .p-header-link{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;padding:8px 14px;border:1px solid var(--p-line);border-radius:6px;text-decoration:none;color:var(--p-text);background:var(--p-panel);font-size:14px;line-height:1.5}
+ #toolbox-portal-preview .p-header-link:hover{background:var(--p-raised);border-color:var(--p-accent)}
+ #toolbox-portal-preview .p-download-link{background:var(--p-purple);color:#fff;border-color:transparent}
+@@ -196,8 +196,8 @@
+  #toolbox-portal-preview .p-top{flex-wrap:wrap}
+  #toolbox-portal-preview .p-top-actions{width:100%;margin-left:0;gap:8px}
+  #toolbox-portal-preview .p-header-link{padding:7px 12px}
+- #toolbox-portal-preview .p-top-actions .p-bridge{margin-left:auto}
+- #toolbox-portal-preview .p-popover{top:calc(100% - 1px)}
++ 
++ 
+ }
+ 
+ 

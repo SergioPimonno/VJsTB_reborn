@@ -1,0 +1,127 @@
+{
+  "id": "A02_Первый_проект_и_экран",
+  "crops": {
+    "A02-first-screen-01": [
+      249,
+      135,
+      2022,
+      1340
+    ]
+  },
+  "segments": [
+    {
+      "recording": "A02-first-screen-01",
+      "event": 169,
+      "duration": 8,
+      "caption": "В этом уроке создадим проект, сцену и экран 8 × 4. Получим 32 кабинета и проверим расчёты."
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 131,
+      "duration": 9,
+      "start": 1
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 133,
+      "duration": 9
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 135,
+      "duration": 9
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 137,
+      "duration": 9
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 139,
+      "duration": 9
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 141,
+      "duration": 9
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 143,
+      "duration": 9
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 145,
+      "duration": 9
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 147,
+      "duration": 9
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 149,
+      "duration": 9
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 151,
+      "duration": 9
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 153,
+      "duration": 9
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 155,
+      "duration": 9
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 157,
+      "duration": 12
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 159,
+      "duration": 9
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 161,
+      "duration": 9
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 163,
+      "duration": 9
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 165,
+      "duration": 14
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 167,
+      "duration": 9
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 169,
+      "duration": 10
+    },
+    {
+      "recording": "A02-first-screen-01",
+      "event": 169,
+      "start": 265.44009252929686,
+      "duration": 8,
+      "caption": "Практика: создайте второй экран 4 × 3. Проверьте 12 кабинетов, 2000 × 1500 мм и 768 × 576 пикселей."
+    }
+  ]
+}

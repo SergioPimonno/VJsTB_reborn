@@ -46,6 +46,81 @@ class StructureManualLayoutTest {
     private AppModel model;
     private CabinetType type;
 
+    @Test
+    void copiedCustomTowerSurvivesWorkspaceReloadWithPartsPoseAndUndo(@TempDir Path dir) throws Exception {
+        Screen s = screen(dir, "Asymmetric", 3, 12);
+        calc(s, ScreenCurveType.FLAT, 600, 2);
+        model.setStructureManualLayout(s, true);
+        var frame = new com.vjstb.ledscheme.model.StructureFrameType();
+        frame.setName("Existing narrow frame");
+        frame.setKind(com.vjstb.ledscheme.model.StructureFrameType.Kind.FRAME);
+        frame.setHeightMm(800.0);
+        frame.setWidthMm(400.0);
+        frame.setDepthMm(50.0);
+        String frameId = model.addStructureFrameType(frame).getId();
+        // A sparse, edited source; nominal regeneration must not fill it back in.
+        s.getStructureFrameCells().removeIf(c -> c.getTowerIndex() == 0 && c.getRow() == 0 && c.getSegmentIndex() == 2);
+        var special = s.getStructureFrameCells().stream().filter(c -> c.getTowerIndex() == 0).findFirst().orElseThrow();
+        special.setFrameTypeId(frameId);
+        special.setHidden(true);
+        s.getStructurePeremychkaCells().stream().filter(c -> c.getTowerIndex() == 0).findFirst().orElseThrow().setHidden(true);
+        s.getStructureBaseFrameCells().stream().filter(c -> c.getTowerIndex() == 0).findFirst().orElseThrow().setHidden(true);
+        s.getStructureRemovedCups().add(new com.vjstb.ledscheme.model.StructureCupRemoval(1, 0, 1));
+        s.getStructureTowerWidths().add(new com.vjstb.ledscheme.model.StructureTowerWidth(0, frameId));
+        model.setStructureTowerPose(s, 0, 1234, -876, 200, 37, 5, -8, true, true);
+        ObjectMapper mapper = new ObjectMapper().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        var before = mapper.valueToTree(s);
+        int depth = model.undoDepth();
+        int copied = model.copyStructureTower(s, 0);
+        assertEquals(2, copied);
+        assertEquals(depth + 1, model.undoDepth());
+        assertEquals(towerParts(s, 0, mapper), towerParts(s, copied, mapper));
+        assertEquals(37, s.towerPlacementOf(copied).getYawDeg());
+        assertEquals(5, s.towerPlacementOf(copied).getPitchDeg());
+        assertEquals(-8, s.towerPlacementOf(copied).getRollDeg());
+        assertEquals(200, s.towerPlacementOf(copied).getElevationMm());
+        assertEquals(frameId, s.towerWidthFrameTypeOf(copied));
+        assertTrue(Math.abs(s.towerPlacementOf(copied).getAnchorXMm() - 1234) > 1);
+        assertEquals(1234, s.towerPlacementOf(0).getAnchorXMm());
+        assertEquals(6, s.getStructureTowerCount());
+        var after = mapper.valueToTree(s);
+        StructureCalc.Result expected = StructureCalc.compute(s, type, model.getWorkspace());
+        AppModel reopened = new AppModel(new WorkspaceStore(new File(dir.toFile(), "workspace.json")));
+        var project = reopened.getWorkspace().getProjects().get(0);
+        var scene = project.getScenes().get(0);
+        Screen loaded = scene.getScreens().get(0);
+        assertEquals(after, mapper.valueToTree(loaded));
+        assertEquals(expected, StructureCalc.compute(loaded, reopened.typeOf(loaded), reopened.getWorkspace()));
+        reopened.selectProject(project);
+        reopened.selectScene(scene);
+        reopened.selectScreen(loaded);
+        reopened.setStructureTowerPlacement(loaded, copied, -222, 555, -43, true, true);
+        reopened.undo();
+        assertEquals(after, mapper.valueToTree(loaded), "new-session edit is undoable after reopening");
+        model.undo();
+        assertEquals(before, mapper.valueToTree(s), "one undo removes the whole copy and restores originals");
+        assertEquals(-1, model.copyStructureTower(s, 99));
+        assertEquals(depth, model.undoDepth(), "invalid selection does not add an undo step");
+    }
+
+    /** Compare persisted parts using tower-local indices, including sparse and hidden entries. */
+    private static com.fasterxml.jackson.databind.JsonNode towerParts(Screen s, int tower, ObjectMapper mapper) {
+        var result = mapper.createArrayNode();
+        for (var cells : List.of(s.getStructureFrameCells(), s.getStructurePeremychkaCells(),
+                s.getStructureBaseFrameCells(), s.getStructureRemovedCups())) {
+            var group = result.addArray();
+            for (var cell : cells) {
+                com.fasterxml.jackson.databind.node.ObjectNode node = mapper.valueToTree(cell);
+                int post = node.get("towerIndex").asInt();
+                if (post / 2 == tower) {
+                    node.put("towerIndex", post % 2);
+                    group.add(node);
+                }
+            }
+        }
+        return result;
+    }
+
     private Screen screen(Path dir, String name, int rows, int cols) {
         if (model == null) {
             model = new AppModel(new WorkspaceStore(new File(dir.toFile(), "workspace.json")));
@@ -276,18 +351,52 @@ class StructureManualLayoutTest {
     }
 
     @Test
-    void moveIsIgnoredWithoutManualModeOrForUnknownTower(@TempDir Path dir) {
+    void firstMoveMaterializesLegacyLayoutAndUnknownTowerIsIgnored(@TempDir Path dir) {
         Screen s = screen(dir, "E", 2, 12);
         calc(s, ScreenCurveType.FLAT, 600, 2);
+        s.getStructureFrameCells().getFirst().setHidden(true);
+        s.getStructureFrameCells().get(1).setFrameTypeId("stored-custom-frame");
+        s.getStructureFrameCells().removeLast();
+        ObjectMapper mapper = new ObjectMapper();
+        var before = mapper.valueToTree(s);
+        var layout = StructureLayoutMath.autoLayoutOf(s, type, model.getWorkspace());
         int depth = model.undoDepth();
-        model.setStructureTowerPlacement(s, 0, 1, 2, 3, true, true);
-        assertEquals(depth, model.undoDepth(), "авто-режим: правка положения не принимается");
-        model.setStructureManualLayout(s, true);
-        depth = model.undoDepth();
+        assertEquals(before, mapper.valueToTree(s), "чтение раскладки не материализует проект");
         model.setStructureTowerPlacement(s, 99, 1, 2, 3, true, true);
         assertEquals(depth, model.undoDepth());
-        assertEquals(-1, new AppModel(new WorkspaceStore(new File(dir.toFile(), "w2.json")))
-                .addStructureTower(new Screen(), 0, 0, 0));
+        assertEquals(before, mapper.valueToTree(s), "неизвестная башня не материализует раскладку");
+
+        model.setStructureTowerPlacement(s, 0, 1, 2, 3, true, false);
+        model.setStructureTowerPlacement(s, 0, 11, 22, 370, false, false);
+        model.setStructureTowerPlacement(s, 0, 111, 222, 397, false, true);
+        assertEquals(depth + 1, model.undoDepth(), "фиксация старой раскладки и весь жест — одно undo");
+        assertTrue(s.isStructureManualLayout());
+        assertEquals(111, s.towerPlacementOf(0).getAnchorXMm(), EPS);
+        assertEquals(222, s.towerPlacementOf(0).getAnchorZMm(), EPS);
+        assertEquals(37, s.towerPlacementOf(0).getYawDeg(), EPS);
+        assertEquals(mapper.valueToTree(layout.get(1)), mapper.valueToTree(s.towerPlacementOf(1)),
+                "соседняя башня не перемещается");
+        Screen unchangedParts = s.copy();
+        unchangedParts.setStructureManualLayout(false);
+        unchangedParts.getStructureTowerPlacements().clear();
+        assertEquals(before, mapper.valueToTree(unchangedParts), "скрытые, удалённые и нестандартные детали сохранены");
+        model.undo();
+        assertEquals(depth, model.undoDepth());
+        assertEquals(before, mapper.valueToTree(s), "отмена возвращает legacy-данные целиком");
+
+        model.setStructureManualLayout(s, true);
+        depth = model.undoDepth();
+        var manualBefore = mapper.valueToTree(s);
+        model.setStructureTowerPlacement(s, 99, 1, 2, 3, true, true);
+        assertEquals(depth, model.undoDepth());
+        assertEquals(manualBefore, mapper.valueToTree(s));
+        AppModel other = new AppModel(new WorkspaceStore(new File(dir.toFile(), "w2.json")));
+        Screen rigged = new Screen();
+        var riggedBefore = mapper.valueToTree(rigged);
+        int otherDepth = other.undoDepth();
+        assertEquals(-1, other.addStructureTower(rigged, 0, 0, 0));
+        assertEquals(otherDepth, other.undoDepth());
+        assertEquals(riggedBefore, mapper.valueToTree(rigged));
     }
 
     @Test

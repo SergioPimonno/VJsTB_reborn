@@ -121,7 +121,11 @@ class ApiRenderExportTest {
         var again = export("export.mask.png", params("screenId", screen.getId()));
         assertNotEquals(mask.directory(), again.directory());
         for (var manifest : List.of(mask, spec, schema, again)) for (var file : manifest.files()) {
-            assertTrue(Path.of(file.path()).startsWith(dir.resolve("exports")));
+            // Windows can return the long name for a root supplied through its 8.3 alias.
+            // Resolve BOTH existing paths, retaining the real export-root containment check.
+            Path actual = Path.of(file.path()).toRealPath();
+            assertTrue(actual.startsWith(dir.resolve("exports").toRealPath()));
+            assertTrue(Files.isSameFile(actual, Path.of(manifest.directory()).resolve(file.name())));
             assertEquals(Files.size(Path.of(file.path())), file.bytes());
             assertEquals(64, file.sha256().length());
         }

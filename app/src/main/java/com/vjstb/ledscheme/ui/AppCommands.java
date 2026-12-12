@@ -36,6 +36,7 @@ public final class AppCommands {
                                       List<String> stageIds) {
         List<Command> c = new ArrayList<>();
         c.add(new Command("undo", UiText.get("mainMenus", "undo"), UiText.get("mainMenus", "edit"), null, model::undo));
+        c.add(new Command("redo", UiText.get("diagramNotes", "redo"), UiText.get("mainMenus", "edit"), null, model::redo));
         c.add(new Command("settings", UiText.get("mainMenus", "settings"), UiText.get("mainMenus", "settings"), null, () -> SettingsDialog.open(owner, settings, null)));
         c.add(new Command("hotkeys", UiText.get("mainMenus", "hotkeys"), UiText.get("mainMenus", "settings"), null, () -> new HotkeysDialog(owner, settings).setVisible(true)));
         c.add(new Command("modules", UiText.get("mainMenus", "modules"), UiText.get("mainMenus", "settings"), null, () -> new ModulesDialog(owner).setVisible(true)));
@@ -63,6 +64,10 @@ public final class AppCommands {
                 () -> new VehicleCalculatorDialog(owner, model, settings).setVisible(true)));
         c.add(new Command("planner", UiText.get("mainMenus", "planner"), UiText.get("mainMenus", "tools"), Modules.PLANNER,
                 () -> ControlRoomPlannerDialog.showWindow(owner, model, settings)));
+        c.add(new Command("brief", UiText.get("mainMenus", "brief"), UiText.get("mainMenus", "tools"), Modules.CONTENT_TZ,
+                () -> TzEditorDialog.showWindow(owner, model, settings)));
+        c.add(new Command("montage", UiText.get("mainMenus", "montage"), UiText.get("mainMenus", "tools"), Modules.CONTENT_TZ,
+                () -> MontageEditorDialog.showWindow(owner, model, settings)));
         var addonManager = com.vjstb.ledscheme.addon.AddonManager.forModel(model);
         for (var addon : addonManager.uiInstalled()) {
             c.add(new Command("addon." + addon.id(), addon.title(), UiText.get("mainMenus", "tools"), addon.id(), () -> {
@@ -74,6 +79,7 @@ public final class AppCommands {
             }));
         }
 
+        c.add(new Command("academy", UiText.get("helpUi", "academy.title"), UiText.get("mainMenus", "about"), null, () -> AcademyLinks.open(owner, null, false)));
         c.add(new Command("guide", UiText.get("mainMenus", "guide"), UiText.get("mainMenus", "about"), null, () -> new GuideDialog(owner, model).setVisible(true)));
         c.add(new Command("welcome", UiText.get("mainMenus", "welcome"), UiText.get("mainMenus", "about"), null,
                 () -> new OnboardingDialog(owner, model, settings).setVisible(true)));

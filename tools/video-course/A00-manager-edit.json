@@ -1,0 +1,14 @@
+{
+  "id":"A00-02_Установка_AVM",
+  "crops":{"A00-avm-install-01":[761,422,998,766]},
+  "segments":[
+    {"recording":"A00-avm-install-01","start":0.5,"duration":6.5,"caption":"AVM устанавливаем в отдельную папку. Это рабочее место менеджера."},
+    {"recording":"A00-avm-install-01","event":73,"duration":7},
+    {"recording":"A00-avm-install-01","event":75,"duration":9},
+    {"recording":"A00-avm-install-01","event":77,"duration":8},
+    {"recording":"A00-avm-install-01","event":79,"duration":8},
+    {"recording":"A00-avm-install-01","event":81,"duration":12},
+    {"recording":"A00-avm-install-01","event":83,"duration":6},
+    {"recording":"A00-avm-install-01","event":86,"duration":14,"crop":[249,135,2022,1340]}
+  ]
+}

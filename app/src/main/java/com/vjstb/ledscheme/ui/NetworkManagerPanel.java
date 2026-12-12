@@ -761,7 +761,7 @@ public class NetworkManagerPanel extends JPanel {
         // 2026-09-30, палитра по «текущей схеме» прятала бы устройства остальных).
         for (com.vjstb.ledscheme.model.SchemaSheet sheet : model.schemaSheets(SchemaMode.SIGNAL)) {
             for (SchemaNode node : model.schemaNodesOfSheet(model.getCurrentScene(), sheet.getId())) {
-                if (node.getType() != SchemaNodeType.SCREEN && !usedAnywhere.contains(node.getId())) {
+                if (node.getType() != SchemaNodeType.SCREEN && !node.isVisualAnnotation() && !usedAnywhere.contains(node.getId())) {
                     schemaPaletteModel.addElement(node);
                 }
             }

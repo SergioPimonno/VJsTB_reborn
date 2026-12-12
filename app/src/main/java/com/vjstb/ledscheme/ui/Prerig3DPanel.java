@@ -15,14 +15,18 @@ public final class Prerig3DPanel extends JPanel {
     private final AppModel model;
     private final StageVizLayout layout=new StageVizLayout();
     private final StageViz3DPanel view;
+    private final JComboBox<StageVizLayout> spaces = new JComboBox<>();
+    private final JPanel spaceRow = new JPanel(new FlowLayout(FlowLayout.LEADING,6,3));
+    private final SceneTextureChanges textures = new SceneTextureChanges();
     private List<StageViz3DPanel.Item> items=List.of();
     private final JComboBox<Screen> selected=new JComboBox<>(),reference=new JComboBox<>();
     private final JComboBox<String> side=new JComboBox<>(new String[]{t("attach.right"),t("attach.left")});
     private final JSpinner joint=new JSpinner(new SpinnerNumberModel(180.0,1.0,180.0,.5));
     private final JCheckBox toward=new JCheckBox(t("attach.toward"),true);
+    private final JCheckBox jointAngles=new JCheckBox(t("path.jointAngles"));
     private final JButton snap=new JButton(t("attach.preview"));
     private final JLabel status=new JLabel(" ");
-    private final AppModel.Listener listener=this::refresh;
+    private final AppModel.Listener listener=this::requestRefresh;
     private boolean filling,subscribed;
     private Screen ghost;
     private Attachment pending;
@@ -53,15 +57,24 @@ public final class Prerig3DPanel extends JPanel {
         selected.setPreferredSize(new Dimension(160,28));selected.setRenderer(renderer());reference.setRenderer(renderer());
         toolbar.add(selected);
         button(toolbar,"path.edit",this::editPath);
-        button(toolbar,"layout.arrange",()->{
-            if(screens().isEmpty())return;
-            model.runAtomicBatch(t("layout.undo"),false,screens(),null,()->{
-                model.arrangeStructureScreensInLine(screens(),0);PrerigLayouts.apply(model.getCurrentScene(),screens(),model::typeOf,model.getWorkspace());return null;
-            });
-        });
+        button(toolbar,"layout.arrange",()->model.arrangeStructureScreensInLine(screens(),0));
         button(toolbar,"view.fit",view::frameAll);
         button(toolbar,"view.top",this::frameTop);
-        add(toolbar,BorderLayout.NORTH);
+        spaces.setName("sceneSpaceLayout");
+        spaces.setPreferredSize(new Dimension(180,28));
+        spaces.setRenderer(new DefaultListCellRenderer(){
+            public Component getListCellRendererComponent(JList<?> l,Object v,int i,boolean s,boolean f){
+                return super.getListCellRendererComponent(l,v instanceof StageVizLayout item?item.getName():v,i,s,f);
+            }
+        });
+        spaces.addActionListener(e->{if(!filling&&spaces.getSelectedItem() instanceof StageVizLayout item)model.selectStageVizLayout(item);});
+        JLabel spaceLabel=new JLabel(UiText.get("sceneMedia","space.label"));spaceLabel.setLabelFor(spaces);
+        spaceRow.add(spaceLabel);spaceRow.add(spaces);
+        JPanel header=new JPanel(new GridLayout(0,1));header.add(spaceRow);header.add(toolbar);
+        JPanel display=new JPanel(new FlowLayout(FlowLayout.LEADING,6,0));
+        jointAngles.setName("showPreviewJointAngles");jointAngles.setToolTipText(t("path.jointAnglesHint"));
+        jointAngles.addActionListener(e->view.setShowJointAngles(jointAngles.isSelected()));display.add(jointAngles);header.add(display);
+        add(header,BorderLayout.NORTH);
         JPanel controls=new JPanel(new GridLayout(0,2,6,5));
         controls.add(new JLabel(t("attach.to")));controls.add(reference);
         controls.add(new JLabel(t("attach.side")));controls.add(side);
@@ -79,6 +92,7 @@ public final class Prerig3DPanel extends JPanel {
         getActionMap().put("cancel",new AbstractAction(){public void actionPerformed(ActionEvent e){cancelPreview();}});
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_Z,InputEvent.CTRL_DOWN_MASK),"undo");
         getActionMap().put("undo",new AbstractAction(){public void actionPerformed(ActionEvent e){cancelPreview();model.undo();}});
+        addHierarchyListener(e->{if((e.getChangeFlags()&HierarchyEvent.SHOWING_CHANGED)!=0&&isShowing())refresh();});
         refresh();
     }
     private void frameTop(){
@@ -100,17 +114,26 @@ public final class Prerig3DPanel extends JPanel {
         JButton b=new JButton(t(key));b.addActionListener(e->action.run());panel.add(b);
     }
     private List<Screen> screens(){return model.getCurrentScene()==null?List.of():model.getCurrentScene().getScreens();}
-    @Override public void addNotify(){super.addNotify();if(!subscribed){model.addListener(listener);subscribed=true;}refresh();}
+    @Override public void addNotify(){super.addNotify();if(!subscribed){model.addListener(listener);subscribed=true;}requestRefresh();}
     @Override public void removeNotify(){
         if(subscribed){model.removeListener(listener);subscribed=false;}
         if(pathDialog!=null)pathDialog.dispose();
         super.removeNotify();
     }
     public void dispose(){if(subscribed)model.removeListener(listener);subscribed=false;if(pathDialog!=null)pathDialog.dispose();view.dispose();}
+    private void requestRefresh(){
+        if(!SwingUtilities.isEventDispatchThread()){SwingUtilities.invokeLater(this::requestRefresh);return;}
+        if(isShowing())refresh(); // Hidden views rebuild once when shown, not on every edit elsewhere.
+    }
     private void refresh(){
         if(!SwingUtilities.isEventDispatchThread()){SwingUtilities.invokeLater(this::refresh);return;}
         filling=true;
         try{
+            var space=model.activeStageVizLayout();
+            if(space!=null)space=model.ensureSceneSpace();
+            spaceRow.setVisible(space!=null);
+            spaces.setModel(new DefaultComboBoxModel<>(model.stageVizLayouts().toArray(new StageVizLayout[0])));
+            spaces.setSelectedItem(space);
             Screen current=model.getCurrentScreen();
             Screen oldRef=(Screen)reference.getSelectedItem();
             selected.removeAllItems();reference.removeAllItems();
@@ -132,18 +155,21 @@ public final class Prerig3DPanel extends JPanel {
         List<StageViz3DPanel.Item> result=new ArrayList<>();
         for(Screen screen:screens())addItem(result,screen,false);
         if(ghost!=null)addItem(result,ghost,true);
-        items=List.copyOf(result);view.reload();view.invalidateTextures();
+        items=List.copyOf(result);view.reload();view.invalidateTextures(textures.changed(model,screens()));
     }
     private void addItem(List<StageViz3DPanel.Item> out,Screen screen,boolean isGhost){
         CabinetType type=model.typeOf(screen);if(type==null)return;
-        var geometry=StageVizCabinetLayout.of(screen,type,model.getWorkspace());
+        var geometry=isGhost?StageVizCabinetLayout.of(screen,type,model.getWorkspace()):model.sceneGeometry(screen);
         List<StageViz3DPanel.CabinetBox> boxes=new ArrayList<>();
         for(var b:geometry.boxes())boxes.add(new StageViz3DPanel.CabinetBox(b.xMm(),b.yMm(),b.wMm(),b.hMm(),b.depthMm(),
             b.cabU0(),b.cabV0(),b.cabU1(),b.cabV1(),b.maskU0(),b.maskV0(),b.maskU1(),b.maskV1(),b.mesh()));
-        var placement=PrerigLayouts.placement(screen,type,model.getWorkspace());
+        var shared=model.activeStageVizLayout();
+        var placement=!isGhost&&shared!=null?shared.placementFor(screen.getId()):null;
+        placement=placement==null?PrerigLayouts.placement(screen,type,geometry):placement.copy();
         out.add(new StageViz3DPanel.Item((isGhost?"ghost:":"")+screen.getId(),screen.getName(),"",geometry.widthMm(),geometry.heightMm(),
             placement,boxes,geometry.maskRectMm(),List.of(),()->StageVizTextures.cabinets(screen,type,model.getWorkspace(),1024),
-            ()->StageVizTextures.mask(screen,type,model.getWorkspace(),1024),isGhost));
+            ()->StageVizTextures.mask(screen,type,model.getWorkspace(),1024),isGhost,geometry.solids(),
+            screen.getMountType()==ScreenMountType.FLOOR?List.of():com.vjstb.ledscheme.service.stageviz.StageVizJointAngles.of(geometry)));
     }
     private void cancelPreview(){
         if(filling)return;ghost=null;pending=null;snap.setText(t("attach.preview"));rebuildItems();

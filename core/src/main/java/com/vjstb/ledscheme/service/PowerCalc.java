@@ -93,6 +93,21 @@ public final class PowerCalc {
         return watts / voltageV();
     }
 
+    /** Maximum phase-load deviation from the three-phase mean, in percent.
+     * Empty phases participate: a single loaded phase gives 200%, no load gives 0%.
+     * This describes planned load distribution, not measured voltage unbalance. */
+    public static double phaseImbalancePercent(double l1Watts, double l2Watts, double l3Watts) {
+        if (!Double.isFinite(l1Watts) || !Double.isFinite(l2Watts) || !Double.isFinite(l3Watts)
+                || l1Watts < 0 || l2Watts < 0 || l3Watts < 0) {
+            throw new IllegalArgumentException("Phase loads must be finite and nonnegative");
+        }
+        double scale = Math.max(l1Watts, Math.max(l2Watts, l3Watts));
+        if (scale == 0) return 0;
+        double a = l1Watts / scale, b = l2Watts / scale, c = l3Watts / scale;
+        double mean = (a + b + c) / 3;
+        return Math.max(Math.abs(a - mean), Math.max(Math.abs(b - mean), Math.abs(c - mean))) / mean * 100;
+    }
+
     /** Номинал разъёма (А) конкретного типа кабинета — по умолчанию для PowerCon/
      *  TRUEcon (ограничение вводного кабеля, не самого разъёма), собственное
      *  значение для "Другой" ({@link CabinetType#getCustomConnectorAmpRating()});

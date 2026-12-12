@@ -21,6 +21,7 @@ import com.vjstb.ledscheme.model.StageVizLayout;
 import com.vjstb.ledscheme.model.StageVizPlacement;
 import com.vjstb.ledscheme.service.stageviz.StageVizMath;
 import com.vjstb.ledscheme.service.stageviz.CabinetMesh;
+import com.vjstb.ledscheme.service.stageviz.WorldMesh;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -102,6 +103,12 @@ public class StageViz3DPanel extends JPanel {
     public interface Host {
         /** Экраны для отрисовки (порядок любой). */
         List<Item> items();
+
+        default List<WorldMesh> worldMeshes() { return List.of(); }
+        default List<WorldLine> worldLines(StageVizCamera camera) { return List.of(); }
+        default List<WorldMarker> worldMarkers() { return List.of(); }
+        default WorldInput worldInput() { return null; }
+        default String inputHint() { return HINT; }
 
         /** Раскладка (флаги maskOverlay/showLabels, размер пола floorWidthMm/floorDepthMm). */
         StageVizLayout layout();
@@ -188,6 +195,8 @@ public class StageViz3DPanel extends JPanel {
         public final double heightMm;
         public final StageVizPlacement placement;
         public final List<CabinetBox> cabinets;
+        public final List<com.vjstb.ledscheme.service.stageviz.StageVizCabinetLayout.Solid> solids;
+        public final List<com.vjstb.ledscheme.service.stageviz.StageVizJointAngles.Joint> jointAngles;
         /** Прямоугольник номинальной сетки маски {@code {x, y, w, h}} в координатах {@link CabinetBox}; может
          *  выходить за описанный прямоугольник (часть ячеек вырезана). {@code null} — призрака нет. */
         public final double[] maskRectMm;
@@ -212,6 +221,25 @@ public class StageViz3DPanel extends JPanel {
                 StageVizPlacement placement, List<CabinetBox> cabinets, double[] maskRectMm,
                 List<double[]> maskOnMissingRectsMm, Supplier<BufferedImage> cabinetsTexture,
                 Supplier<BufferedImage> maskTexture, boolean ghost) {
+            this(screenId,name,subtitle,widthMm,heightMm,placement,cabinets,maskRectMm,maskOnMissingRectsMm,
+                    cabinetsTexture,maskTexture,ghost,List.of());
+        }
+        public Item(String screenId,String name,String subtitle,double widthMm,double heightMm,
+                StageVizPlacement placement,List<CabinetBox> cabinets,double[] maskRectMm,
+                List<double[]> maskOnMissingRectsMm,Supplier<BufferedImage> cabinetsTexture,
+                Supplier<BufferedImage> maskTexture,boolean ghost,
+                List<com.vjstb.ledscheme.service.stageviz.StageVizCabinetLayout.Solid> solids) {
+            this(screenId,name,subtitle,widthMm,heightMm,placement,cabinets,maskRectMm,maskOnMissingRectsMm,
+                    cabinetsTexture,maskTexture,ghost,solids,List.of());
+        }
+        public Item(String screenId,String name,String subtitle,double widthMm,double heightMm,
+                StageVizPlacement placement,List<CabinetBox> cabinets,double[] maskRectMm,
+                List<double[]> maskOnMissingRectsMm,Supplier<BufferedImage> cabinetsTexture,
+                Supplier<BufferedImage> maskTexture,boolean ghost,
+                List<com.vjstb.ledscheme.service.stageviz.StageVizCabinetLayout.Solid> solids,
+                List<com.vjstb.ledscheme.service.stageviz.StageVizJointAngles.Joint> jointAngles) {
+            this.jointAngles=List.copyOf(jointAngles);
+            this.solids=List.copyOf(solids);
             this.ghost = ghost;
             this.screenId = screenId;
             this.name = name;
@@ -308,6 +336,26 @@ public class StageViz3DPanel extends JPanel {
     private final Timer rotateCommit;
     private String rotateId;
 
+    private volatile boolean showJointAngles;
+    public void setShowJointAngles(boolean value){showJointAngles=value;if(gl!=null)gl.repaint();}
+    public boolean isShowJointAngles(){return showJointAngles;}
+
+    /** Optional editor interaction; camera navigation stays owned by the shared view. */
+    public interface WorldInput {
+        default void moved(MouseEvent event) { }
+        void pressed(MouseEvent event);
+        void dragged(MouseEvent event);
+        void released(MouseEvent event);
+        void cancel();
+    }
+    public record WorldLine(double[] from, double[] to, Color color, String label) { }
+    public record WorldMarker(double[] point, Color color, String label, boolean selected) { }
+    private List<WorldMesh> worldMeshes = List.of();
+    private boolean worldGesture;
+
+    /** Logical pixel viewport for picking, distinct from HiDPI framebuffer pixels. */
+    public Component viewport() { return gl != null ? gl : this; }
+
     public StageViz3DPanel(Host host) {
         this(host, false);
     }
@@ -327,6 +375,11 @@ public class StageViz3DPanel extends JPanel {
         });
         rotateCommit.setRepeats(false);
         if (detached) return; // No GLJPanel, input listeners, timer starts or native window for API export.
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && !isShowing()) {
+                ticker.stop(); keys.clear(); flyTo = null;
+            }
+        });
         if (GraphicsEnvironment.isHeadless()) {
             add(unavailableLabel(null), BorderLayout.CENTER);
             return;
@@ -372,9 +425,11 @@ public class StageViz3DPanel extends JPanel {
      * вызывающий обязан позвать {@link #invalidateTextures()}.
      */
     public void reload() {
-        List<Item> fresh = new ArrayList<>(host.items() != null ? host.items() : List.of());
+        List<Item> supplied = host.items();
+        List<Item> fresh = new ArrayList<>(supplied != null ? supplied : List.of());
         StageVizLayout l = host.layout();
         items = fresh;
+        worldMeshes = List.copyOf(host.worldMeshes());
         layout = l != null ? l : new StageVizLayout();
         Set<String> present = new HashSet<>();
         for (Item it : fresh) {
@@ -391,7 +446,7 @@ public class StageViz3DPanel extends JPanel {
                 i.remove();
             }
         }
-        if (!cameraInitialized && !visibleItems().isEmpty()) {
+        if (!cameraInitialized && (!visibleItems().isEmpty() || !worldMeshes.isEmpty())) {
             frameAll();
         }
         repaintGl();
@@ -403,6 +458,19 @@ public class StageViz3DPanel extends JPanel {
         repaintGl();
     }
 
+    /** Copies of the current gesture, committed by the host through the shared model command. */
+    public Map<String, com.vjstb.ledscheme.model.StageVizPlacement> placementEdits() {
+        Map<String, com.vjstb.ledscheme.model.StageVizPlacement> result = new java.util.LinkedHashMap<>();
+        for (Item item : items) if (!item.ghost) result.put(item.screenId, item.placement.copy());
+        return result;
+    }
+
+    /** Movement alone does not invalidate cabinet/mask images. */
+    public void invalidateTextures(Set<String> ids) {
+        staleScreens.addAll(ids);
+        if (!ids.isEmpty()) repaintGl();
+    }
+
     /** Выбор снаружи (из списка этапа); {@link Host#onSelected} при этом не вызывается. */
     public void setSelected(String screenId) {
         if (screenId != null && screenId.equals(selectedId) && selectedIds.contains(screenId)) {
@@ -411,6 +479,9 @@ public class StageViz3DPanel extends JPanel {
         }
         setSingle(screenId);
         repaintGl();
+    }
+    public void setWorldSelection(java.util.Collection<String> ids, String primary) {
+        selectedIds.clear();selectedIds.addAll(ids);selectedId=primary;repaintGl();
     }
 
     private void setSingle(String screenId) {
@@ -454,6 +525,7 @@ public class StageViz3DPanel extends JPanel {
         for (Item it : visibleItems()) {
             screens.add(corners(it));
         }
+        worldMeshes.forEach(mesh -> screens.add(mesh.points()));
         applyCamera(StageVizMath.frameBounds(StageVizMath.bounds(screens), aspect(), camera.getFovDeg()));
         cameraInitialized = true;
         repaintGl();
@@ -522,6 +594,7 @@ public class StageViz3DPanel extends JPanel {
     private static double[][] corners(Item it) {
         var boxes = new java.util.ArrayList<double[][]>();
         for (CabinetBox c : it.cabinets) boxes.add(c.mesh.world(it.placement, it.widthMm, it.heightMm));
+        for(var solid:it.solids)boxes.add(solid.mesh().world(it.placement,it.widthMm,it.heightMm));
         double[] b = StageVizMath.bounds(boxes);
         return new double[][]{{b[0],b[1],b[2]}, {b[3],b[1],b[2]}, {b[3],b[4],b[2]}, {b[0],b[4],b[2]},
                 {b[0],b[1],b[5]}, {b[3],b[1],b[5]}, {b[3],b[4],b[5]}, {b[0],b[4],b[5]}};
@@ -590,6 +663,10 @@ public class StageViz3DPanel extends JPanel {
                     flyTo = null;
                     if (e.isAltDown()) {
                         mode = Mode.ORBIT;
+                    } else if (host.worldInput() != null) {
+                        worldGesture = true;
+                        mode = Mode.NONE;
+                        host.worldInput().pressed(e);
                     } else {
                         pressLeft(e);
                     }
@@ -598,6 +675,7 @@ public class StageViz3DPanel extends JPanel {
 
             @Override
             public void mouseDragged(MouseEvent e) {
+                if (worldGesture) { host.worldInput().dragged(e); repaintGl(); return; }
                 int dx = e.getX() - lastX;
                 int dy = e.getY() - lastY;
                 lastX = e.getX();
@@ -618,6 +696,10 @@ public class StageViz3DPanel extends JPanel {
 
             @Override
             public void mouseReleased(MouseEvent e) {
+                if (worldGesture && SwingUtilities.isLeftMouseButton(e)) {
+                    worldGesture = false;
+                    host.worldInput().released(e); repaintGl(); return;
+                }
                 if (SwingUtilities.isRightMouseButton(e)) {
                     rmbDown = false;
                 }
@@ -644,6 +726,7 @@ public class StageViz3DPanel extends JPanel {
 
             @Override
             public void mouseMoved(MouseEvent e) {
+                if(host.worldInput()!=null){host.worldInput().moved(e);repaintGl();return;}
                 if (mode != Mode.NONE) {
                     return;
                 }
@@ -660,6 +743,9 @@ public class StageViz3DPanel extends JPanel {
         c.addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.VK_ESCAPE && host.worldInput() != null) {
+                    worldGesture = false; host.worldInput().cancel(); repaintGl(); return;
+                }
                 updateModifiers(e);
                 char k = keyOf(e);
                 if (k == 'z') {
@@ -688,6 +774,9 @@ public class StageViz3DPanel extends JPanel {
         c.addFocusListener(new FocusAdapter() {
             @Override
             public void focusLost(FocusEvent e) {
+                if (worldGesture && host.worldInput() != null) {
+                    worldGesture = false; host.worldInput().cancel(); repaintGl();
+                }
                 keys.clear();
                 rmbDown = false;
                 zDown = false;
@@ -1070,6 +1159,7 @@ public class StageViz3DPanel extends JPanel {
             for (Item it : visibleItems()) {
                 cs.add(corners(it));
             }
+            worldMeshes.forEach(mesh -> cs.add(mesh.points()));
             double step = StageVizMath.dollyStepMm(StageVizMath.nearestDistanceMm(camera, cs), camera.getYMm());
             StageVizMath.dolly(camera, -rot * step);
         }
@@ -1086,6 +1176,8 @@ public class StageViz3DPanel extends JPanel {
         for (Item it : visibleItems()) {
             cs.add(corners(it));
         }
+        for (WorldMesh mesh : worldMeshes) if (selectedIds.contains(mesh.ownerId())) return StageVizMath.center(mesh.points());
+        worldMeshes.forEach(mesh -> cs.add(mesh.points()));
         double[] b = StageVizMath.bounds(cs);
         return new double[]{(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2};
     }
@@ -1318,6 +1410,7 @@ public class StageViz3DPanel extends JPanel {
                 Math.sin(yaw) * Math.sin(pit), Math.cos(pit), Math.cos(yaw) * Math.sin(pit));
 
         drawFloor(gl2, lay);
+        drawWorldMeshes(gl2, ctx);
 
         // 1) Непрозрачное: коробки кабинетов. Заливка чуть отодвинута вглубь, чтобы рёбра и рамка выбора,
         //    лежащие в тех же плоскостях, не мерцали (z-fighting).
@@ -1361,8 +1454,10 @@ public class StageViz3DPanel extends JPanel {
         if (lay.isShowLabels()) {
             drawLabels(gl2, cam, labelled, w, h, scale, ctx);
         }
+        if(showJointAngles)drawJointAngles(gl2,cam,its,w,h,scale,ctx);
         if (ctx.live) {
-            ctx.labels.draw(HINT, 12, false, w, h, w / 2.0, 8, new Color(150, 156, 166));
+            if (host != null) drawWorldOverlay(gl2, cam, w, h, ctx);
+            ctx.labels.draw(host != null ? host.inputHint() : HINT, 12, false, w, h, w / 2.0, 8, new Color(150, 156, 166));
         }
         gl2.glEnable(GL.GL_DEPTH_TEST);
     }
@@ -1424,6 +1519,7 @@ public class StageViz3DPanel extends JPanel {
      * не нужна.
      */
     private static void drawCabinets(GL2 gl, Item it, boolean mask, Ctx ctx) {
+        drawSolids(gl,it);
         // Explicit texture state: text rendering in the preceding frame may bind its own atlas.
         gl.glActiveTexture(GL.GL_TEXTURE0);
         gl.glDisable(GL.GL_TEXTURE_2D);
@@ -1480,6 +1576,20 @@ public class StageViz3DPanel extends JPanel {
         }
     }
 
+    private static void drawSolids(GL2 gl, Item it) {
+        gl.glActiveTexture(GL.GL_TEXTURE0);
+        gl.glDisable(GL.GL_TEXTURE_2D);
+        gl.glBegin(GL.GL_TRIANGLES);
+        for(var solid:it.solids) {
+            double[][] v=solid.mesh().world(it.placement,it.widthMm,it.heightMm);
+            int color=solid.rgb(),n=solid.mesh().uv().length;
+            gl.glColor3f(((color>>16)&255)/255f,((color>>8)&255)/255f,(color&255)/255f);
+            for(int i=1;i+1<n;i++)for(int k:new int[]{0,i,i+1,n,n+i+1,n+i})gl.glVertex3dv(v[k],0);
+            for(int i=0;i<n;i++){int j=(i+1)%n;for(int k:new int[]{i,j,j+n,i,j+n,i+n})gl.glVertex3dv(v[k],0);}
+        }
+        gl.glEnd();
+    }
+
     private static void drawPlacementGhost(GL2 gl,Item it) {
         gl.glDisable(GL2.GL_TEXTURE_2D);
         gl.glEnable(GL.GL_BLEND);
@@ -1528,6 +1638,57 @@ public class StageViz3DPanel extends JPanel {
      * Гизмо поверх сцены (без теста глубины, чтобы не терялось за экраном): стрелки X (красная), высота (зелёная),
      * глубина Z (синяя) и жёлто-оранжевое кольцо поворота на уровне опорной точки; ручка под курсором — жёлтая.
      */
+    private void drawWorldMeshes(GL2 gl, Ctx ctx) {
+        drawWorldMeshes(gl, worldMeshes, ctx.live ? ctx.selectedIds : java.util.Set.of());
+    }
+
+    /** Shared mesh drawing for the symbol, tower and montage views. */
+    static void drawWorldMeshes(GL2 gl, List<WorldMesh> meshes, java.util.Set<String> selectedIds) {
+        for (WorldMesh mesh : meshes) {
+            boolean selected=selectedIds.contains(mesh.ownerId());
+            gl.glEnable(GL2.GL_POLYGON_OFFSET_FILL); gl.glPolygonOffset(1,1);
+            for (var face : mesh.faces()) {
+                double[] a=mesh.vertices().get(face.get(0)).array(), b=mesh.vertices().get(face.get(1)).array(), c=mesh.vertices().get(face.get(2)).array();
+                double nx=(b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1]);
+                double ny=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);
+                double nz=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+                double shade=.45+.45*Math.abs((nx*.3+ny*.8+nz*.5)/Math.max(1,Math.sqrt(nx*nx+ny*ny+nz*nz)));
+                gl.glColor3d(shade*.75,shade*.83,shade*.9); gl.glBegin(GL2.GL_POLYGON);
+                for(int index:face)gl.glVertex3dv(mesh.vertices().get(index).array(),0);
+                gl.glEnd();
+            }
+            gl.glDisable(GL2.GL_POLYGON_OFFSET_FILL);
+            gl.glLineWidth(selected?3:1);
+            if(selected)gl.glColor3d(1,.8,.2);else gl.glColor3d(.18,.22,.28);
+            for(var face:mesh.faces()) { gl.glBegin(GL2.GL_LINE_LOOP);
+                for(int index:face)gl.glVertex3dv(mesh.vertices().get(index).array(),0); gl.glEnd(); }
+        }
+        gl.glLineWidth(1);
+    }
+
+    private void drawWorldOverlay(GL2 gl, StageVizCamera cam, int w, int h, Ctx ctx) {
+        gl.glDisable(GL.GL_DEPTH_TEST);
+        double pixelScale=Math.max(1,(double)w/Math.max(1,viewport().getWidth()));
+        var lines=host.worldLines(cam);
+        var markers=host.worldMarkers();
+        for(WorldLine line:lines) {
+            Color color=line.color(); gl.glColor3d(color.getRed()/255.0,color.getGreen()/255.0,color.getBlue()/255.0);
+            gl.glLineWidth((float)(3*pixelScale)); gl.glBegin(GL2.GL_LINES); gl.glVertex3dv(line.from(),0); gl.glVertex3dv(line.to(),0); gl.glEnd();
+        }
+        for(WorldMarker marker:markers) {
+            Color color=marker.color(); gl.glColor3d(color.getRed()/255.0,color.getGreen()/255.0,color.getBlue()/255.0);
+            gl.glPointSize((float)((marker.selected()?13:8)*pixelScale)); gl.glBegin(GL2.GL_POINTS); gl.glVertex3dv(marker.point(),0); gl.glEnd();
+        }
+        gl.glLineWidth(1); gl.glPointSize(1);
+        for(WorldLine line:lines) drawWorldLabel(line.label(),line.to(),line.color(),cam,w,h,pixelScale,ctx);
+        for(WorldMarker marker:markers) drawWorldLabel(marker.label(),marker.point(),marker.color(),cam,w,h,pixelScale,ctx);
+    }
+    private static void drawWorldLabel(String label,double[] point,Color color,StageVizCamera cam,int w,int h,double pixelScale,Ctx ctx) {
+        if(label==null || label.isEmpty())return;
+        double[] p=StageVizMath.project(cam,(double)w/h,point);
+        if(p[2]>0)ctx.labels.draw(label,(int)Math.round(13*pixelScale),true,w,h,(p[0]+1)*w/2,(p[1]+1)*h/2+12*pixelScale,color);
+    }
+
     private static void drawGizmo(GL2 gl, StageVizCamera cam, Ctx ctx) {
         double[] o = ctx.gizmoOrigin;
         double len = StageVizMath.gizmoLengthMm(cam, o);
@@ -1694,6 +1855,46 @@ public class StageViz3DPanel extends JPanel {
         }
     }
 
+    private void drawJointAngles(GL2 gl,StageVizCamera cam,List<Item> its,int w,int h,double scale,Ctx ctx) {
+        // The embedded preview can be short: keep angle labels readable instead of shrinking below 14 px.
+        scale=Math.max(1,scale);
+        List<java.awt.geom.Rectangle2D> occupied=new ArrayList<>();
+        var ghosts=its.stream().filter(it->it.ghost).map(it->it.screenId.replaceFirst("^ghost:","")).collect(java.util.stream.Collectors.toSet());
+        for(Item item:its){
+            if(!item.ghost&&ghosts.contains(item.screenId))continue;
+            double a=Math.toRadians(item.placement.getYawDeg()),cos=Math.cos(a),sin=Math.sin(a);
+            for(var joint:item.jointAngles){
+                double x=joint.x()-item.widthMm/2,z=joint.z();
+                double[] point={item.placement.getXMm()+cos*x+sin*z,item.placement.getYMm()+item.heightMm-joint.y(),item.placement.getZMm()-sin*x+cos*z};
+                double[] normal={cos*joint.normalX()+sin*joint.normalZ(),0,-sin*joint.normalX()+cos*joint.normalZ()};
+                double[] p=StageVizMath.project(cam,(double)w/h,point);
+                double[] q=StageVizMath.project(cam,(double)w/h,new double[]{point[0]+normal[0]*150,point[1],point[2]+normal[2]*150});
+                if(p==null||q==null||p[2]<NEAR_MM)continue;
+                double px=(p[0]+1)*w/2,py=(p[1]+1)*h/2;
+                if(px<0||px>w||py<0||py>h)continue;
+                double dx=(q[0]-p[0])*w,dy=(q[1]-p[1])*h,len=Math.hypot(dx,dy);
+                if(len<.1){dx=0;dy=1;len=1;}dx/=len;dy/=len;
+                String text=ScreenPathPlan.angleLabel(joint.angleDeg());int size=(int)Math.round(14*scale);
+                double bw=(text.length()*8+10)*scale,bh=20*scale,cx=px,cy=py;
+                java.awt.geom.Rectangle2D box=null;
+                for(int lane=0;lane<8;lane++){
+                    double offset=(24+lane*20)*scale;cx=Math.max(bw/2,Math.min(w-bw/2,px+dx*offset));cy=Math.max(bh/2,Math.min(h-bh/2,py+dy*offset));
+                    box=new java.awt.geom.Rectangle2D.Double(cx-bw/2,cy-bh/2,bw,bh);boolean collision=false;
+                    for(var previous:occupied)if(previous.intersects(box)){collision=true;break;}
+                    if(!collision)break;
+                }
+                occupied.add(box);
+                gl.glMatrixMode(GL2.GL_PROJECTION);gl.glPushMatrix();gl.glLoadIdentity();gl.glOrtho(0,w,0,h,-1,1);
+                gl.glMatrixMode(GL2.GL_MODELVIEW);gl.glPushMatrix();gl.glLoadIdentity();
+                gl.glColor4f(.55f,.65f,.75f,.85f);gl.glLineWidth(1);gl.glBegin(GL2.GL_LINES);gl.glVertex2d(px,py);gl.glVertex2d(cx,cy);gl.glEnd();
+                gl.glColor4f(.05f,.06f,.08f,.93f);gl.glBegin(GL2.GL_QUADS);
+                gl.glVertex2d(box.getMinX(),box.getMinY());gl.glVertex2d(box.getMaxX(),box.getMinY());gl.glVertex2d(box.getMaxX(),box.getMaxY());gl.glVertex2d(box.getMinX(),box.getMaxY());gl.glEnd();
+                gl.glPopMatrix();gl.glMatrixMode(GL2.GL_PROJECTION);gl.glPopMatrix();gl.glMatrixMode(GL2.GL_MODELVIEW);
+                ctx.labels.draw(text,size,true,w,h,cx,cy-size*.35,new Color(220,235,250));
+            }
+        }
+    }
+
     /** Слушатель живой панели: текстуры и шрифты привязаны к её контексту и освобождаются в dispose. */
     private final class LiveRenderer implements GLEventListener {
         private Ctx ctx;
@@ -1758,9 +1959,15 @@ public class StageViz3DPanel extends JPanel {
      */
     /** Render immutable snapshot data in a private offscreen GL context. Does not construct a native window. */
     public static BufferedImage renderDetached(StageVizLayout layout, List<Item> items, StageVizCamera camera, int width, int height) {
+        return renderDetached(layout, items, List.of(), camera, width, height);
+    }
+
+    public static BufferedImage renderDetached(StageVizLayout layout, List<Item> items, List<WorldMesh> meshes,
+            StageVizCamera camera, int width, int height) {
         StageViz3DPanel renderer = new StageViz3DPanel(null, true);
         renderer.layout = layout;
         renderer.items = List.copyOf(items);
+        renderer.worldMeshes = List.copyOf(meshes);
         return renderer.renderOffscreen(camera, width, height);
     }
 

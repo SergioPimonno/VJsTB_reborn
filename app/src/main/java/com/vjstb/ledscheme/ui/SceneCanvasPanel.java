@@ -816,9 +816,9 @@ public class SceneCanvasPanel extends JPanel {
                     java.util.Set<String> group = selectionEditor != null && !cab.isHidden()
                             ? selectionEditor.groupFor(cabId) : java.util.Set.of();
                     if (group.isEmpty()) {
-                        model.toggleCabinetHidden(cabId);
+                        model.removeOrRestoreCabinet(cabId);
                     } else {
-                        model.setCabinetsHidden(group, true);
+                        model.removeCabinets(group);
                         selectionEditor.clearSelection();
                     }
                 }));
@@ -1604,13 +1604,33 @@ public class SceneCanvasPanel extends JPanel {
      *  1.0 = прежнее поведение), см. аналогичный параметр
      *  {@code SchemaCanvasPanel#renderImage(int, int, boolean, double)}. */
     public BufferedImage renderImage(int width, int height, double dpiScale) {
+        return renderImage(width, height, dpiScale, false);
+    }
+
+    /** Export with a legend below the requested drawing area. Width is unchanged; height includes the footer. */
+    public BufferedImage renderImageWithLegend(int width, int height, double dpiScale) {
+        return renderImage(width, height, dpiScale, true);
+    }
+
+    private BufferedImage renderImage(int width, int height, double dpiScale, boolean includeLegend) {
+        List<String> keys = includeLegend && detailMode && showChains
+                ? List.of(DocumentText.get(detailPower ? "legend.wiring.power" : "legend.wiring.signal"))
+                : List.of();
+        var legend = DiagramLegend.layout(Math.max(1, width - 32), 14, keys);
+        int extra = keys.isEmpty() ? 0 : legend.height() + 32;
         BufferedImage img = new BufferedImage(Math.max(1, (int) Math.round(width * dpiScale)),
-                Math.max(1, (int) Math.round(height * dpiScale)), BufferedImage.TYPE_INT_RGB);
+                Math.max(1, (int) Math.round((height + extra) * dpiScale)), BufferedImage.TYPE_INT_RGB);
         Graphics2D g2 = img.createGraphics();
         g2.scale(dpiScale, dpiScale);
         renderingImage = true;
         try {
-            paint(g2, width, height);
+            Graphics2D drawing = (Graphics2D) g2.create();
+            try { paint(drawing, width, height); }
+            finally { drawing.dispose(); }
+            if (extra > 0) {
+                g2.setColor(Palette.BG); g2.fillRect(0, height, width, extra);
+                legend.paint(g2, 16, height + 16, Palette.TEXT);
+            }
         } finally {
             renderingImage = false;
             g2.dispose();
@@ -2347,7 +2367,7 @@ public class SceneCanvasPanel extends JPanel {
         }
         for (int i = 0; i < signalChains.size(); i++) {
             drawBridgeSegments(g2, scene, signalChains.get(i).getCabinetInstanceIds(),
-                    Palette.signalColor(i), screenBoxes);
+                    SignalChainColors.color(signalChains.get(i), model.controllersInScene(scene)), screenBoxes);
         }
     }
 

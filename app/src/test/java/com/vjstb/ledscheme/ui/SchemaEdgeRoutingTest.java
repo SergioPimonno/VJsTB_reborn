@@ -2,6 +2,8 @@ package com.vjstb.ledscheme.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.vjstb.ledscheme.model.CabinetInstance;
@@ -26,6 +28,7 @@ import com.vjstb.ledscheme.settings.SettingsStore;
 import com.vjstb.ledscheme.store.WorkspaceStore;
 import java.awt.Color;
 import java.awt.Point;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
@@ -36,6 +39,32 @@ import org.junit.jupiter.api.io.TempDir;
  *  холст: AUTO-маршрут, превращение в MANUAL при перетаскивании, ортогональное
  *  редактирование при переносе блока, разрешение цвета линии (D9). */
 class SchemaEdgeRoutingTest {
+
+    /** Dense diagrams must reuse the route computed for painting when the mouse
+     * tests an edge; the next repaint must discard it after geometry changes. */
+    @Test
+    void paintedRouteIsReusedForHitTestingAndInvalidatedOnRepaint(@TempDir Path dir) {
+        AppModel model = model(dir);
+        SchemaNode a = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.SOURCE, "A", 20, 20, null);
+        SchemaNode b = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.SOURCE, "B", 420, 250, null);
+        SchemaEdge edge = model.addSchemaEdge(SchemaMode.SIGNAL, a.getId(), b.getId(), null);
+        model.setEdgeRouteMode(edge, EdgeRouteMode.AUTO);
+        SchemaCanvasPanel canvas = canvas(model, dir);
+        BufferedImage image = new BufferedImage(800, 600, BufferedImage.TYPE_INT_RGB);
+        var g = image.createGraphics();
+        try {
+            canvas.paint(g, 800, 600, false);
+        } finally {
+            g.dispose();
+        }
+        List<double[]> painted = canvas.routePointsForTest(edge);
+        assertSame(painted, canvas.routePointsForTest(edge));
+        b.setY(360);
+        canvas.repaint();
+        List<double[]> moved = canvas.routePointsForTest(edge);
+        assertNotSame(painted, moved);
+        assertFalse(java.util.Arrays.equals(painted.get(painted.size() - 1), moved.get(moved.size() - 1)));
+    }
 
     private static AppModel model(Path dir) {
         AppModel model = new AppModel(new WorkspaceStore(new File(dir.toFile(), "workspace.json")));

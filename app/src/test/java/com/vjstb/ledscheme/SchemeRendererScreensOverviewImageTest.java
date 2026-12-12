@@ -1,7 +1,6 @@
 package com.vjstb.ledscheme;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 import com.vjstb.ledscheme.model.CabinetType;
 import com.vjstb.ledscheme.model.Screen;
@@ -15,6 +14,8 @@ import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** «Экспорт таблицы экранов…» (SetupStagePanel) — по образцу {@code
  *  SchemeRendererPortLegendImageTest}: только структурные инварианты размера
@@ -167,11 +168,9 @@ class SchemeRendererScreensOverviewImageTest {
                 "после набора цвета повторяются затемнёнными");
     }
 
-    /** Область примечаний вдвое уже (420 → 210), освободившееся место отдано панели справа:
-     *  длинное примечание обрезается по новой ширине, а картинка не шире прежней на всю
-     *  ширину панели. */
+    /** Ригтех: длинный текст должен увеличивать высоту, сохраняя ограничение ширины. */
     @Test
-    void longNotesAreClippedToTheNarrowerColumn(@TempDir Path dir) {
+    void longNotesWrapWithinTheNarrowColumnInsteadOfBeingClipped(@TempDir Path dir) {
         AppModel model = model(dir);
         CabinetType t = model.addCabinetType(type("P3 500x500", 500, 500, 128, 128, 12));
         Screen shortNotes = model.addScreen("Экран 1", t.getId(), 2, 2, 0, 0);
@@ -183,6 +182,88 @@ class SchemeRendererScreensOverviewImageTest {
 
         int growth = imgLong.getWidth() - imgShort.getWidth();
         assertTrue(growth <= 210, "колонка примечаний ограничена 210 px, рост ширины " + growth);
+        assertTrue(imgLong.getHeight() > imgShort.getHeight() + 300,
+                "все строки длинного примечания должны помещаться по высоте");
+    }
+
+    @Test
+    void noteLayoutPreservesParagraphsLongTokensAndEveryLastCharacter() throws Exception {
+        String text = "Первый абзац\r\n\r\n" + "ДлинноеСловоБезПробелов".repeat(15)
+                + "😀Я\rПоследний знак: Ъ\n";
+        var image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+        var g = image.createGraphics();
+        try {
+            var method = SchemeRenderer.class.getDeclaredMethod("layoutOverviewNotes", String.class,
+                    java.awt.Font.class, java.awt.font.FontRenderContext.class, int.class);
+            method.setAccessible(true);
+            var lines = (List<?>) method.invoke(null, text,
+                    new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 15),
+                    g.getFontRenderContext(), 210);
+            StringBuilder restored = new StringBuilder();
+            int emptyLines = 0;
+            for (var line : lines) {
+                var textAccessor = line.getClass().getDeclaredMethod("text");
+                var layoutAccessor = line.getClass().getDeclaredMethod("layout");
+                textAccessor.setAccessible(true); layoutAccessor.setAccessible(true);
+                String part = (String) textAccessor.invoke(line);
+                restored.append(part);
+                if (part.isEmpty()) { emptyLines++; continue; }
+                assertFalse(Character.isLowSurrogate(part.charAt(0)), "нельзя разделить пару Unicode");
+                assertFalse(Character.isHighSurrogate(part.charAt(part.length() - 1)));
+                var layout = (java.awt.font.TextLayout) layoutAccessor.invoke(line);
+                assertTrue(layout.getVisibleAdvance() <= 210.01, "длинное слово должно влезать");
+            }
+            assertEquals(text.replaceAll("\\R", ""), restored.toString());
+            assertEquals(2, emptyLines, "пустой абзац и завершающий перенос сохраняются");
+            assertTrue(lines.size() > 10);
+        } finally { g.dispose(); }
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {1.0, 1.5, 2.0})
+    void lastNoteGlyphIsVisibleAndTheNextScreenStartsBelowIt(double dpi, @TempDir Path dir) throws Exception {
+        AppModel model = model(dir);
+        CabinetType t = model.addCabinetType(type("Кабинет", 500, 500, 128, 128, 12));
+        Screen first = model.addScreen("Экран 1", t.getId(), 1, 1, 0, 0);
+        Screen second = model.addScreen("Экран 2", t.getId(), 1, 1, 0, 0);
+        String prefix = "Ручной перенос\r\n\r\n" + "НеразрывноеСлово".repeat(8) + "\n";
+        second.setNotes("Следующая запись");
+        first.setNotes(prefix + "Ж");
+        var complete = SchemeRenderer.renderScreensOverviewImage("Ригтех", model, List.of(first, second), dpi, false, false);
+        var alone = SchemeRenderer.renderScreensOverviewImage("Ригтех", model, List.of(first), dpi, false, false);
+        first.setNotes(prefix + " ");
+        var blank = SchemeRenderer.renderScreensOverviewImage("Ригтех", model, List.of(first, second), dpi, false, false);
+        var blankAlone = SchemeRenderer.renderScreensOverviewImage("Ригтех", model, List.of(first), dpi, false, false);
+        int[] lastGlyph = differenceBounds(complete, blank);
+        int[] lastGlyphAlone = differenceBounds(alone, blankAlone);
+        assertTrue(lastGlyph[0] > 10 * dpi, "последний знак должен быть реально отрисован");
+        assertTrue(lastGlyphAlone[0] > 10 * dpi, "последний знак последней записи не обрезан");
+        assertTrue(lastGlyphAlone[2] < alone.getHeight() - 20 * dpi, "снизу остаётся поле");
+        // Only the second row has ink in the left columns below the note's last line.
+        int nextTop = Integer.MAX_VALUE;
+        int bg = com.vjstb.ledscheme.ui.Palette.BG.getRGB();
+        for (int y = lastGlyph[1]; y < complete.getHeight(); y++) {
+            for (int x = (int) (24 * dpi); x < (int) (200 * dpi); x++) {
+                if (complete.getRGB(x, y) != bg) nextTop = Math.min(nextTop, y);
+            }
+        }
+        assertTrue(nextTop < Integer.MAX_VALUE, "следующая запись видна");
+        assertTrue(nextTop > lastGlyph[2] + 8 * dpi, "следующий экран не перекрывает примечание");
+        String artifacts = System.getProperty("ave31.artifacts");
+        if (artifacts != null) {
+            Path folder = Path.of(artifacts);
+            java.nio.file.Files.createDirectories(folder);
+            javax.imageio.ImageIO.write(complete, "png", folder.resolve("rigtech-" + dpi + "x.png").toFile());
+        }
+    }
+
+    private static int[] differenceBounds(BufferedImage a, BufferedImage b) {
+        assertEquals(a.getWidth(), b.getWidth()); assertEquals(a.getHeight(), b.getHeight());
+        int count = 0, top = a.getHeight(), bottom = -1;
+        for (int y = 0; y < a.getHeight(); y++) for (int x = 0; x < a.getWidth(); x++) {
+            if (a.getRGB(x, y) != b.getRGB(x, y)) { count++; top = Math.min(top, y); bottom = y; }
+        }
+        return new int[]{count, top, bottom};
     }
 
 

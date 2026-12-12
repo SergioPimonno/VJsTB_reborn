@@ -23,6 +23,45 @@ public class TzTemplate {
     private String fontName = "Arial";
     private String accentColor = "1F4E79";
     private String logoPath;
+    private boolean pageNumbers;
+    public boolean isPageNumbers() { return pageNumbers; }
+    public void setPageNumbers(boolean value) { pageNumbers = value; }
+    private TzLayout logoLayout;
+    /** Insertion point among ordinary blocks; old templates retain the logo at the beginning. */
+    private int logoIndex;
+    public int getLogoIndex() { return Math.max(0, Math.min(blocks.size(), logoIndex)); }
+    public void setLogoIndex(int value) { logoIndex = Math.max(0, value); }
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean hasLogo() { return logoPath != null && !logoPath.isBlank(); }
+
+    /** Move in the complete visible document order, including the legacy template logo. */
+    public boolean moveSection(String id, int delta) {
+        List<String> order = new ArrayList<>();
+        for (TzBlock b : blocks) order.add(b.getId());
+        if (hasLogo()) order.add(getLogoIndex(), "logo");
+        int from = order.indexOf(id), to = from + delta;
+        if (from < 0 || to < 0 || to >= order.size()) return false;
+        java.util.Collections.swap(order, from, to);
+        if (hasLogo()) logoIndex = order.indexOf("logo");
+        Map<String, TzBlock> byId = new LinkedHashMap<>();
+        for (TzBlock b : blocks) byId.put(b.getId(), b);
+        blocks.clear();
+        for (String key : order) if (byId.containsKey(key)) blocks.add(byId.get(key));
+        return true;
+    }
+
+    public TzLayout getLogoLayout() {
+        if (logoLayout == null) { logoLayout = new TzLayout(); logoLayout.setWidthPercent(25); }
+        return logoLayout;
+    }
+    public void setLogoLayout(TzLayout value) { logoLayout = value; }
+
+    /** Rendering and undo snapshots preserve selection identities; copying a template still creates new IDs. */
+    public TzTemplate snapshot() {
+        TzTemplate c = copy(); c.setId(id);
+        for (int i = 0; i < blocks.size(); i++) c.blocks.get(i).setId(blocks.get(i).getId());
+        return c;
+    }
     private List<TzBlock> blocks = new ArrayList<>();
     private Map<String, String> variables = new LinkedHashMap<>();
 
@@ -35,6 +74,9 @@ public class TzTemplate {
         c.fontName = fontName;
         c.accentColor = accentColor;
         c.logoPath = logoPath;
+        c.pageNumbers = pageNumbers;
+        c.logoLayout = getLogoLayout().copy();
+        c.logoIndex = logoIndex;
         for (TzBlock b : blocks) {
             c.blocks.add(b.copy());
         }

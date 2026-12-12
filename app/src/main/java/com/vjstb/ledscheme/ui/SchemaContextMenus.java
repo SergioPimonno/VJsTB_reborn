@@ -25,6 +25,7 @@ import com.vjstb.ledscheme.model.SchemaNodeType;
 import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.model.SignalChain;
 import com.vjstb.ledscheme.service.AppModel;
+import com.vjstb.ledscheme.service.OpticalRouting;
 import com.vjstb.ledscheme.service.ScreenLogic;
 import com.vjstb.ledscheme.settings.ArrowPlacement;
 import com.vjstb.ledscheme.settings.ConnectorDisplayMode;
@@ -391,13 +392,53 @@ final class SchemaContextMenus {
         thruMenu.add(thruAuto);
         thruMenu.add(thruYes);
         thruMenu.add(thruNo);
-        menu.add(thruMenu);
+        if (node.getType() == SchemaNodeType.CONTROLLER && com.vjstb.ledscheme.service.OpticalRouting.fiber(port)) {
+            menu.add(opticalRolesMenu(node, port));
+        } else menu.add(thruMenu);
 
         menu.show(panel, x, y);
     }
 
+    javax.swing.JMenu opticalRolesMenu(SchemaNode node, com.vjstb.ledscheme.model.CardPort port) {
+        javax.swing.JMenu roles = new javax.swing.JMenu(UiText.get("opticalRouting", "role"));
+        var placement = node.findPortPlacement(port.getId());
+        for (int socket = 1; socket <= port.getCount(); socket++) {
+            int index = socket;
+            var current = placement == null ? null : placement.getOpticalRoles().get(socket);
+            javax.swing.JMenu item = new javax.swing.JMenu("Fiber #" + socket);
+            for (var role : new com.vjstb.ledscheme.model.OpticalRoute.Role[]{null,
+                    com.vjstb.ledscheme.model.OpticalRoute.Role.MAIN, com.vjstb.ledscheme.model.OpticalRoute.Role.BACKUP}) {
+                javax.swing.JMenuItem option = new javax.swing.JMenuItem((role == current ? "* " : "")
+                        + UiText.get("opticalRouting", role == null ? "unspecified" : role.name()));
+                option.addActionListener(e -> {
+                    panel.model.setOpticalSocketRole(node, port.getId(), index, role);
+                    panel.onChanged.run(); panel.repaint();
+                });
+                item.add(option);
+            }
+            roles.add(item);
+        }
+        return roles;
+    }
+
     void applyGroupCollapsed(SchemaNode node, String portId, Boolean collapsed) {
-        panel.model.setGroupCollapsed(node, portId, collapsed);
+        CardPort port = OpticalRouting.group(node.getCards(), portId);
+        if (Boolean.FALSE.equals(collapsed) && panel.mode == SchemaMode.SIGNAL && port != null
+                && port.getCount() > 1 && OpticalRouting.fiber(port) && !panel.classicMode()) {
+            // A collapsed two-socket converter can be only one row high. The layout then
+            // clips socket 2 and a cable on that input appears to land on socket 1.
+            panel.model.runAtomicBatch(UiText.get("stageActions","socket.collapse"), false, List.of(), null, () -> {
+                panel.model.setGroupCollapsed(node, portId, false);
+                var fit = panel.contentFitSize(node);
+                if (fit != null && (node.getWidth() < fit[0] || node.getHeight() < fit[1])) {
+                    panel.model.setSchemaNodesSizes(Map.of(node, new double[]{
+                            Math.max(node.getWidth(), fit[0]), Math.max(node.getHeight(), fit[1])}));
+                }
+                return null;
+            });
+        } else {
+            panel.model.setGroupCollapsed(node, portId, collapsed);
+        }
         panel.onChanged.run();
         panel.repaint();
     }
@@ -416,6 +457,23 @@ final class SchemaContextMenus {
 
     void showNodeMenu(SchemaNode node, int x, int y) {
         JPopupMenu menu = new JPopupMenu();
+        if (node.getPictogram() != null) {
+            javax.swing.JMenuItem edit = new javax.swing.JMenuItem(SchemaPictograms.t("edit"));
+            edit.addActionListener(ev -> SchemaPictograms.edit(panel,panel.model,panel.settings,panel.mode,node));
+            menu.add(edit); addSelectionGeometryMenuItems(menu,List.of(node));
+            javax.swing.JMenuItem delete = new javax.swing.JMenuItem(UiText.get("blockDiagram", "delete.count", 1));
+            delete.addActionListener(ev -> panel.deleteSelected()); menu.add(delete);
+            menu.show(panel,x,y); return;
+        }
+        if (node.getNote() != null) {
+            javax.swing.JMenuItem edit = new javax.swing.JMenuItem(SchemaNotes.t("edit"));
+            edit.addActionListener(ev -> SchemaNotes.edit(panel,panel.model,panel.settings,panel.mode,node));
+            menu.add(edit);
+            addSelectionGeometryMenuItems(menu, List.of(node));
+            javax.swing.JMenuItem delete = new javax.swing.JMenuItem(UiText.get("blockDiagram", "delete.count", 1));
+            delete.addActionListener(ev -> panel.deleteSelected()); menu.add(delete);
+            menu.show(panel,x,y); return;
+        }
         if (node.isAutoLineLegend()) {
             javax.swing.JMenuItem cableColors = new javax.swing.JMenuItem(UiText.get("blockDiagram", "cables.colors"));
             cableColors.addActionListener(ev -> panel.showCableColorsDialog());
@@ -737,6 +795,10 @@ final class SchemaContextMenus {
 
     void showEdgeMenu(SchemaEdge edge, int x, int y) {
         JPopupMenu menu = new JPopupMenu();
+        javax.swing.JMenuItem note = new javax.swing.JMenuItem(SchemaNotes.t("edge.title"));
+        note.setName("schema.edge.note");
+        note.addActionListener(ev -> SchemaNotes.editEdge(panel,panel.model,edge));
+        menu.add(note);
         javax.swing.JMenuItem label = new javax.swing.JMenuItem(UiText.get("blockDiagram", "edge.label"));
         label.addActionListener(ev -> panel.editEdgeLabel(edge));
         menu.add(label);

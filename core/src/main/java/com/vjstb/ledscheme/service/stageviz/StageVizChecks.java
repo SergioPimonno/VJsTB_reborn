@@ -24,6 +24,19 @@ public final class StageVizChecks {
                        double depthMm, int cabinetCount, int missingMaskCells) {
     }
 
+    /** Use the actual mesh bounds, including floor depth and support height, in collision checks. */
+    public static Item item(String id,String name,StageVizPlacement placement,StageVizCabinetLayout.Layout geometry) {
+        var meshes=new ArrayList<double[][]>();var origin=new StageVizPlacement(id,0,0,0,0);
+        for(var box:geometry.boxes())meshes.add(box.mesh().world(origin,geometry.widthMm(),geometry.heightMm()));
+        for(var solid:geometry.solids())meshes.add(solid.mesh().world(origin,geometry.widthMm(),geometry.heightMm()));
+        if(meshes.isEmpty())return new Item(id,name,placement,0,0,0,0,geometry.maskOnMissingRectsMm().size());
+        double[] b=StageVizMath.bounds(meshes);double x=(b[0]+b[3])/2,z=b[5],a=Math.toRadians(placement.getYawDeg());
+        var shifted=new StageVizPlacement(id,placement.getXMm()+Math.cos(a)*x+Math.sin(a)*z,
+                placement.getYMm()+b[1],placement.getZMm()-Math.sin(a)*x+Math.cos(a)*z,placement.getYawDeg());
+        shifted.setVisible(placement.isVisible());
+        return new Item(id,name,shifted,b[3]-b[0],b[4]-b[1],b[5]-b[2],geometry.boxes().size(),geometry.maskOnMissingRectsMm().size());
+    }
+
     private StageVizChecks() {
     }
 

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /** Окно «Разбить на блоки»: начинается с одной коробки позиции, блоки добавляются, дублируются и убираются. */
+@com.vjstb.ledscheme.support.UiLanguage("ru")
 class RoomPartsDialogTest {
 
     private static JButton button(Container root, String text) {

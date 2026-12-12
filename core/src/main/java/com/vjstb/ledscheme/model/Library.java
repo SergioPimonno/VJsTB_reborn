@@ -12,6 +12,16 @@ import java.util.Map;
  * проектов/сцен пользователя.
  */
 public class Library {
+
+    /** Personal, versioned visual templates; frozen project instances never resolve against this live list. */
+    private List<FreeStructure.Template> freeStructureTemplates = List.of();
+    public List<FreeStructure.Template> getFreeStructureTemplates() { return freeStructureTemplates; }
+    public void setFreeStructureTemplates(List<FreeStructure.Template> templates) {
+        var checked = templates == null ? List.<FreeStructure.Template>of() : List.copyOf(templates);
+        var ids = new java.util.HashSet<String>();
+        for (var t : checked) if (!ids.add(t.templateId())) throw new IllegalArgumentException("Duplicate template ID");
+        freeStructureTemplates = checked;
+    }
     /** Server-managed questionnaire, interpreted by the optional equipment addon. */
     private String equipmentChecklistJson;
     public String getEquipmentChecklistJson() { return equipmentChecklistJson; }

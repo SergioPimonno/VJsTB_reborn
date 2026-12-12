@@ -214,8 +214,53 @@ final class SchemaInteractionController extends MouseAdapter {
         }
     }
 
+    private Point connectPress;
+
+    /** Click and drop share socket priority, capacity checks and the same undo operation. */
+    private boolean connectAt(Point mp, SchemaNode hit) {
+        CabinetSocketHit cabinet = panel.cabinetSocketAt(mp);
+        SocketHit socket = cabinet == null && panel.settings.activeProfile().isSocketWiringEnabled(panel.mode)
+                ? panel.socketAt(mp) : null;
+        SchemaNode node = cabinet != null ? cabinet.node() : socket != null ? socket.node() : hit;
+        String portId = socket == null ? null : socket.port().getId();
+        String cabinetId = cabinet == null ? null : cabinet.cabinetInstanceId();
+        if (node != null && panel.connectPendingId == null) {
+            panel.connectPendingId = node.getId();
+            panel.connectPendingPortId = portId;
+            panel.connectPendingCabinetInstanceId = cabinetId;
+            panel.lastMouse = mp;
+            panel.repaint();
+            return true;
+        }
+        if (node != null && !node.getId().equals(panel.connectPendingId)) {
+            CardPort from = panel.findPort(panel.connectPendingId, panel.connectPendingPortId);
+            CardPort to = panel.findPort(node.getId(), portId);
+            String error = panel.capacityError(from, panel.connectPendingPortId, to, portId);
+            if (error == null && from != null && to != null)
+                error = panel.directionError(panel.nodeById(panel.connectPendingId), from, node, to);
+            if (error == null) {
+                try {
+                    panel.model.addSchemaEdge(panel.mode, panel.connectPendingId, panel.connectPendingPortId,
+                            panel.connectPendingCabinetInstanceId, node.getId(), portId, cabinetId, null,
+                            panel.settings.activeProfile().getNewEdgeRouteMode());
+                    panel.onChanged.run();
+                } catch (RuntimeException ex) {
+                    error = ex.getMessage() == null ? ex.toString() : ex.getMessage();
+                }
+            }
+            if (error != null) JOptionPane.showMessageDialog(panel.dialogOwner(), error,
+                    UiText.get("blockDiagram", "error"), JOptionPane.ERROR_MESSAGE);
+        }
+        panel.connectPendingId = null;
+        panel.connectPendingPortId = null;
+        panel.connectPendingCabinetInstanceId = null;
+        panel.repaint();
+        return false;
+    }
+
             @Override
             public void mousePressed(MouseEvent e) {
+                connectPress = null;
                 stopAutoScroll();
                 if (panel.placementActive() && !SwingUtilities.isMiddleMouseButton(e)) { // режим «призрак»: клик ставит блок, правая кнопка отменяет
                     if (SwingUtilities.isLeftMouseButton(e)) {
@@ -248,6 +293,7 @@ final class SchemaInteractionController extends MouseAdapter {
                 Point mp = panel.toModel(e.getPoint());
                 SchemaNode hit = panel.nodeAt(mp);
                 if (panel.interaction == Interaction.CONNECT) {
+                    if (hit != null && hit.getNote() != null) return;
                     // Чип подписи связи ("+ подпись"/уже назначенная подпись) должен
                     // открывать редактор подписи независимо от текущего инструмента
                     // (баг-репорт: назначение подписи работало только в режиме
@@ -262,102 +308,7 @@ final class SchemaInteractionController extends MouseAdapter {
                         panel.editEdgeLabel(chipHitConnect);
                         return;
                     }
-                    CabinetSocketHit cabinetHit = panel.cabinetSocketAt(mp);
-                    if (cabinetHit != null) {
-                        if (panel.connectPendingId == null) {
-                            panel.connectPendingId = cabinetHit.node().getId();
-                            panel.connectPendingPortId = null;
-                            panel.connectPendingCabinetInstanceId = cabinetHit.cabinetInstanceId();
-                        } else if (panel.connectPendingId.equals(cabinetHit.node().getId())
-                                && cabinetHit.cabinetInstanceId().equals(panel.connectPendingCabinetInstanceId)) {
-                            panel.connectPendingId = null;
-                            panel.connectPendingCabinetInstanceId = null;
-                        } else {
-                            try {
-                                panel.model.addSchemaEdge(panel.mode, panel.connectPendingId, panel.connectPendingPortId,
-                                        panel.connectPendingCabinetInstanceId, cabinetHit.node().getId(), null,
-                                        cabinetHit.cabinetInstanceId(), null,
-                                        panel.settings.activeProfile().getNewEdgeRouteMode());
-                                panel.onChanged.run();
-                            } catch (RuntimeException ex) {
-                                JOptionPane.showMessageDialog(panel.dialogOwner(), ex.getMessage(),
-                                        UiText.get("blockDiagram", "error"), JOptionPane.ERROR_MESSAGE);
-                            }
-                            panel.connectPendingId = null;
-                            panel.connectPendingPortId = null;
-                            panel.connectPendingCabinetInstanceId = null;
-                        }
-                        panel.repaint();
-                        return;
-                    }
-                    boolean socketMode = panel.settings.activeProfile().isSocketWiringEnabled(panel.mode);
-                    SocketHit socketHit = socketMode ? panel.socketAt(mp) : null;
-                    if (socketHit != null) {
-                        if (panel.connectPendingId == null) {
-                            panel.connectPendingId = socketHit.node().getId();
-                            panel.connectPendingPortId = socketHit.port().getId();
-                            panel.connectPendingCabinetInstanceId = null;
-                        } else if (panel.connectPendingId.equals(socketHit.node().getId())) {
-                            panel.connectPendingId = null;
-                            panel.connectPendingPortId = null;
-                            panel.connectPendingCabinetInstanceId = null;
-                        } else {
-                            SchemaNode fromNode = panel.nodeById(panel.connectPendingId);
-                            CardPort fromPort = panel.findPort(panel.connectPendingId, panel.connectPendingPortId);
-                            CardPort toPort = panel.findPort(socketHit.node().getId(), socketHit.port().getId());
-                            String capError = panel.capacityError(fromPort, panel.connectPendingPortId,
-                                    toPort, socketHit.port().getId());
-                            String dirError = capError == null
-                                    ? panel.directionError(fromNode, fromPort, socketHit.node(), toPort) : null;
-                            if (capError != null || dirError != null) {
-                                JOptionPane.showMessageDialog(panel.dialogOwner(), capError != null ? capError : dirError,
-                                        UiText.get("blockDiagram", "error"), JOptionPane.ERROR_MESSAGE);
-                            } else {
-                                try {
-                                    panel.model.addSchemaEdge(panel.mode, panel.connectPendingId, panel.connectPendingPortId,
-                                            panel.connectPendingCabinetInstanceId, socketHit.node().getId(),
-                                            socketHit.port().getId(), null, null,
-                                            panel.settings.activeProfile().getNewEdgeRouteMode());
-                                    panel.onChanged.run();
-                                } catch (RuntimeException ex) {
-                                    JOptionPane.showMessageDialog(panel.dialogOwner(), ex.getMessage(),
-                                            UiText.get("blockDiagram", "error"), JOptionPane.ERROR_MESSAGE);
-                                }
-                            }
-                            panel.connectPendingId = null;
-                            panel.connectPendingPortId = null;
-                            panel.connectPendingCabinetInstanceId = null;
-                        }
-                        panel.repaint();
-                        return;
-                    }
-                    if (hit == null) {
-                        panel.connectPendingId = null;
-                        panel.connectPendingPortId = null;
-                        panel.connectPendingCabinetInstanceId = null;
-                    } else if (panel.connectPendingId == null) {
-                        panel.connectPendingId = hit.getId();
-                        panel.connectPendingPortId = null;
-                        panel.connectPendingCabinetInstanceId = null;
-                    } else if (panel.connectPendingId.equals(hit.getId())) {
-                        panel.connectPendingId = null;
-                        panel.connectPendingPortId = null;
-                        panel.connectPendingCabinetInstanceId = null;
-                    } else {
-                        try {
-                            panel.model.addSchemaEdge(panel.mode, panel.connectPendingId, panel.connectPendingPortId,
-                                    panel.connectPendingCabinetInstanceId, hit.getId(), null, null, null,
-                                    panel.settings.activeProfile().getNewEdgeRouteMode());
-                        } catch (RuntimeException ex) {
-                            JOptionPane.showMessageDialog(panel.dialogOwner(), ex.getMessage(),
-                                    UiText.get("blockDiagram", "error"), JOptionPane.ERROR_MESSAGE);
-                        }
-                        panel.connectPendingId = null;
-                        panel.connectPendingPortId = null;
-                        panel.connectPendingCabinetInstanceId = null;
-                        panel.onChanged.run();
-                    }
-                    panel.repaint();
+                    if (connectAt(mp, hit)) connectPress = e.getPoint();
                     return;
                 }
                 // Нажатие на пин В РЕЖИМЕ «Перемещение» — начало перетаскивания ГРУППЫ
@@ -774,6 +725,20 @@ final class SchemaInteractionController extends MouseAdapter {
             @Override
             public void mouseReleased(MouseEvent e) {
                 stopAutoScroll();
+                Point press = connectPress;
+                connectPress = null;
+                // Keep click–click wiring. A drag involving a pictogram can also finish on release.
+                if (press != null && press.distance(e.getPoint()) >= 4 && SwingUtilities.isLeftMouseButton(e)
+                        && panel.interaction == Interaction.CONNECT && panel.connectPendingId != null) {
+                    Point mp = panel.toModel(e.getPoint());
+                    SchemaNode hit = panel.nodeAt(mp);
+                    SchemaNode from = panel.nodeById(panel.connectPendingId);
+                    if (from != null && hit != from && (hit == null || hit.getNote() == null)
+                            && (from.getPictogram() != null || hit != null && hit.getPictogram() != null)) {
+                        connectAt(mp, hit);
+                        return;
+                    }
+                }
                 if (panel.panStartScreen != null) {
                     panel.panStartScreen = null;
                     panel.panStartViewPosition = null;
@@ -895,6 +860,14 @@ final class SchemaInteractionController extends MouseAdapter {
                 if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
                     Point mp = panel.toModel(e.getPoint());
                     SchemaNode hit = panel.nodeAt(mp);
+                    if (hit != null && hit.getPictogram() != null) {
+                        SchemaPictograms.edit(panel,panel.model,panel.settings,panel.mode,hit);
+                        return;
+                    }
+                    if (hit != null && hit.getNote() != null) {
+                        SchemaNotes.edit(panel,panel.model,panel.settings,panel.mode,hit);
+                        return;
+                    }
                     if (hit != null && hit.getType() == SchemaNodeType.SCREEN && hit.getScreenRefId() != null
                             && panel.onScreenActivated != null) {
                         Screen scr = panel.screenById(hit.getScreenRefId());

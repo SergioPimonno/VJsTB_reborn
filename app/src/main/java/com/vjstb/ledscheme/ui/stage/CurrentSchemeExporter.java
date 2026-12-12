@@ -47,6 +47,8 @@ public final class CurrentSchemeExporter {
         BufferedImage render(double dpiScale) throws Exception;
     }
 
+    public interface PdfWriter { void write(File target, double dpiScale) throws Exception; }
+
     private CurrentSchemeExporter() {
     }
 
@@ -110,6 +112,11 @@ public final class CurrentSchemeExporter {
      */
     public static void export(Component parent, com.vjstb.ledscheme.service.AppModel model,
             SettingsManager settings, String suggestedName, Renderer renderer) {
+        export(parent,model,settings,suggestedName,renderer,null);
+    }
+
+    public static void export(Component parent, com.vjstb.ledscheme.service.AppModel model,
+            SettingsManager settings, String suggestedName, Renderer renderer, PdfWriter pdfWriter) {
         Project project = model.getCurrentProject();
         if (project == null) {
             JOptionPane.showMessageDialog(parent, UiText.get("stageOutput", "project.select"), UiText.get("stageOutput", "project.missing"),
@@ -133,9 +140,13 @@ public final class CurrentSchemeExporter {
         File target = withExtension(fc.getSelectedFile(), format.ext);
 
         try {
+            if (format == SchemeImageWriter.Format.PDF && pdfWriter != null) {
+                com.vjstb.ledscheme.ui.ExportRendering.run(settings, () -> { pdfWriter.write(target,dpiScale); return null; });
+            } else {
             BufferedImage img = com.vjstb.ledscheme.ui.ExportRendering.run(settings, () -> renderer.render(dpiScale));
             SchemeImageWriter.write(img, target, format, dpi,
                     profile.getDocExportQuality());
+            }
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(parent, UiText.get("stageOutput", "diagram.error", ex.getMessage()),
                     UiText.get("stageOutput", "error.title"), JOptionPane.ERROR_MESSAGE);

@@ -206,7 +206,7 @@ public class CloudProjectsDialog extends JDialog {
         }
         String json;
         try {
-            json = MAPPER.writeValueAsString(selected);
+            json = com.vjstb.ledscheme.sync.CloudProjectJson.write(selected, model.getWorkspace(), MAPPER);
         } catch (Exception ex) {
             status.setText(libraryText("cloud.serialize", UiKit.errorMessage(ex)));
             return;

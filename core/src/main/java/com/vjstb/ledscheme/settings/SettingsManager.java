@@ -199,6 +199,13 @@ public class SettingsManager {
         persist();
     }
 
+    public void setSchemaSocketColors(Integer input, Integer output) {
+        UserProfile profile = activeProfile();
+        profile.setSchemaInputSocketColor(input);
+        profile.setSchemaOutputSocketColor(output);
+        persist();
+    }
+
     /** Меняет цвет типа кабеля в активном профиле; null возвращает тип к цвету по роли/номиналу. */
     public void setSchemaCableLineColor(String cableType, Integer rgb) {
         activeProfile().setSchemaCableLineColor(cableType, rgb);
@@ -455,8 +462,23 @@ public class SettingsManager {
         persist();
     }
 
+    public void setProjectTreePinned(boolean pinned) {
+        activeProfile().setProjectTreePinned(pinned);
+        persist();
+    }
+
     public void setPowerSceneStatsEnabled(boolean enabled) {
         activeProfile().setPowerSceneStatsEnabled(enabled);
+        persist();
+    }
+
+    public void setPhaseImbalanceEnabled(boolean enabled) {
+        activeProfile().setPhaseImbalanceEnabled(enabled);
+        persist();
+    }
+
+    public void setPhaseImbalanceThresholdPercent(double percent) {
+        activeProfile().setPhaseImbalanceThresholdPercent(percent);
         persist();
     }
 

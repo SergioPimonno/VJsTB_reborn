@@ -11,6 +11,7 @@ import java.awt.event.KeyEvent;
  */
 public enum HotkeyAction {
     UNDO("undo", "hotkey.undo", KeyCombo.ofKey(KeyEvent.VK_Z, true, false, false)),
+    REDO("redo", "hotkey.redo", KeyCombo.ofKey(KeyEvent.VK_Y, true, false, false)),
     FINISH_CHAIN("finishChain", "hotkey.finish", KeyCombo.ofKey(KeyEvent.VK_ESCAPE, false, false, false)),
     MOVE_UP("moveUp", "hotkey.up", KeyCombo.ofKey(KeyEvent.VK_UP, false, false, false)),
     MOVE_DOWN("moveDown", "hotkey.down", KeyCombo.ofKey(KeyEvent.VK_DOWN, false, false, false)),

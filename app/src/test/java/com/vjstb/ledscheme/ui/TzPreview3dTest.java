@@ -25,6 +25,24 @@ import org.junit.jupiter.api.io.TempDir;
 class TzPreview3dTest {
 
     @Test
+    void projectionOnlySceneCanRenderBeforeOpening3dWithoutCreatingALayout(@TempDir Path dir) throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        AppModel model = new AppModel(new WorkspaceStore(dir.resolve("workspace.json").toFile()));
+        model.selectProject(model.addProject("Brief")); model.selectScene(model.addScene("TVs"));
+        model.addProjectionSurface("TV");
+        assertTrue(model.getCurrentScene().getStageVizLayouts().isEmpty());
+        javax.swing.SwingUtilities.invokeAndWait(() -> new Scene3DStagePanel(model, null, s -> { }));
+        BufferedImage image;
+        try { image = TzShotProvider.Registry.current().render("", false, 0, 320, 180); }
+        catch (IllegalStateException ex) {
+            assertTrue(ex.getMessage().contains("GL") || ex.getMessage().contains("OpenGL"), "Unexpected render failure: " + ex.getMessage());
+            Assumptions.assumeTrue(false, ex.getMessage()); return;
+        }
+        assertNotNull(image); assertEquals(320, image.getWidth());
+        assertTrue(model.getCurrentScene().getStageVizLayouts().isEmpty(), "Rendering a brief must not modify the project");
+    }
+
+    @Test
     void shotProviderRendersARealFrameFromAWorkerThread(@TempDir Path dir) throws Exception {
         Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         AppModel m = new AppModel(new WorkspaceStore(new File(dir.toFile(), "workspace.json")));

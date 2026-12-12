@@ -490,18 +490,53 @@ public final class ScreenLogic {
         screen.setCabinets(cabinets);
     }
 
-    /**
-     * Меняет размер сетки, сохраняя существующие кабинеты в пределах новых границ.
-     * Кабинеты, вышедшие за границы, удаляются, а ссылки на них — из цепочек СЦЕНЫ
-     * (см. Task #78 — цепочки больше не хранятся на самом экране, поэтому для
-     * прунинга нужна сцена, которой принадлежит экран; null — прунить нечего,
-     * например если экран ещё нигде не числится).
-     */
+    /** При уменьшении сначала расходуем пустой край справа/снизу, затем слева/сверху.
+     * Внутренние пустоты сохраняются. Сдвиг компенсируется в координатах сцены. */
     public static void resizeGrid(Screen screen, int newRows, int newCols, Scene scene) {
+        resizeGrid(screen, newRows, newCols, scene, null);
+    }
+
+    private record Extent(int top, int left, int bottom, int right) { }
+
+    private static Extent visibleExtent(Screen screen) {
+        int top = screen.getRows(), left = screen.getCols(), bottom = -1, right = -1;
+        for (CabinetInstance c : screen.getCabinets()) {
+            if (c.isHidden()) continue;
+            top = Math.min(top, c.getRowIndex());
+            left = Math.min(left, c.getColIndex());
+            bottom = Math.max(bottom, c.getRowIndex());
+            right = Math.max(right, c.getColIndex());
+        }
+        return bottom < 0 ? null : new Extent(top, left, bottom, right);
+    }
+
+    /** Удаление в редакторе убирает целиком пустые поля. Совсем пустая сетка остаётся для повторной расстановки. */
+    static void trimEmptyBorders(Screen screen, CabinetType type, Scene scene) {
+        Extent e = visibleExtent(screen);
+        if (e == null) return;
+        int rows = e.bottom - e.top + 1, cols = e.right - e.left + 1;
+        if (rows == screen.getRows() && cols == screen.getCols()) return;
+        applyGridBounds(screen, rows, cols, scene, type, e.top, e.left);
+    }
+
+    static void resizeGrid(Screen screen, int newRows, int newCols, Scene scene, CabinetType type) {
+        Extent e = visibleExtent(screen);
+        int top = e == null ? 0 : Math.min(e.top, Math.max(0, e.bottom + 1 - newRows));
+        int left = e == null ? 0 : Math.min(e.left, Math.max(0, e.right + 1 - newCols));
+        applyGridBounds(screen, newRows, newCols, scene, type, top, left);
+    }
+
+    private static void applyGridBounds(Screen screen, int newRows, int newCols, Scene scene, CabinetType type,
+                                        int top, int left) {
         Set<String> removedIds = new HashSet<>();
         List<CabinetInstance> kept = new ArrayList<>();
+        java.util.BitSet occupied = new java.util.BitSet();
         for (CabinetInstance c : screen.getCabinets()) {
-            if (c.getRowIndex() < newRows && c.getColIndex() < newCols) {
+            int r = c.getRowIndex() - top, col = c.getColIndex() - left;
+            if (r >= 0 && col >= 0 && r < newRows && col < newCols) {
+                c.setRowIndex(r);
+                c.setColIndex(col);
+                occupied.set(r * newCols + col);
                 kept.add(c);
             } else {
                 removedIds.add(c.getId());
@@ -509,24 +544,45 @@ public final class ScreenLogic {
         }
         for (int r = 0; r < newRows; r++) {
             for (int c = 0; c < newCols; c++) {
-                if (findAt(kept, r, c) == null) {
-                    kept.add(new CabinetInstance(r, c));
-                }
+                if (!occupied.get(r * newCols + c)) kept.add(new CabinetInstance(r, c));
             }
+        }
+        if (type != null && (top != 0 || left != 0)) {
+            screen.setPosXMm(screen.getPosXMm() + left * type.getWidthMm());
+            screen.setPosYMm(screen.getPosYMm() + top * type.getHeightMm());
+            if (left != 0) for (var tower : screen.getStructureTowerPlacements())
+                tower.setAnchorXMm(tower.getAnchorXMm() - left * type.getWidthMm());
+        }
+        if (newRows < screen.getRows() || newCols < screen.getCols()) {
+            var floor = new ArrayList<>(screen.getFloorFrameCells());
+            floor.removeIf(f -> f.getRow() < top || f.getCol() < left || f.getRow() >= top + newRows
+                    || f.getCol() >= left + newCols);
+            for (var f : floor) {
+                f.setRow(f.getRow() - top);
+                f.setCol(f.getCol() - left);
+            }
+            screen.setFloorFrameCells(floor);
+            var areas = new ArrayList<>(screen.getPowerAutoAreas());
+            areas.removeIf(area -> {
+                var rect = area.getRect();
+                int r0 = Math.max(0, rect.getRow0() - top), c0 = Math.max(0, rect.getCol0() - left);
+                int r1 = Math.min(newRows - 1, rect.getRow1() - top), c1 = Math.min(newCols - 1, rect.getCol1() - left);
+                if (r0 > r1 || c0 > c1) return true;
+                area.setRect(new com.vjstb.ledscheme.model.GridRect(r0, c0, r1, c1));
+                return false;
+            });
+            screen.setPowerAutoAreas(areas);
         }
         screen.setCabinets(kept);
         screen.setRows(newRows);
         screen.setCols(newCols);
 
         if (!removedIds.isEmpty() && scene != null) {
-            for (PowerChain chain : scene.getPowerChains()) {
-                chain.getCabinetInstanceIds().removeAll(removedIds);
-            }
-            scene.getPowerChains().removeIf(ch -> ch.getCabinetInstanceIds().isEmpty());
-            for (SignalChain chain : scene.getSignalChains()) {
-                chain.getCabinetInstanceIds().removeAll(removedIds);
-            }
-            scene.getSignalChains().removeIf(ch -> ch.getCabinetInstanceIds().isEmpty());
+            // An empty signal chain may reserve a backup port. Only drop chains emptied by this crop.
+            scene.getPowerChains().removeIf(ch -> ch.getCabinetInstanceIds().removeAll(removedIds)
+                    && ch.getCabinetInstanceIds().isEmpty());
+            scene.getSignalChains().removeIf(ch -> ch.getCabinetInstanceIds().removeAll(removedIds)
+                    && ch.getCabinetInstanceIds().isEmpty());
         }
     }
 

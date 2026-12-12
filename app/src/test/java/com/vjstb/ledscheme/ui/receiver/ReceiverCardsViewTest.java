@@ -37,6 +37,7 @@ import org.junit.jupiter.api.io.TempDir;
  * {@code MouseEvent} на холст ({@code dispatchEvent}), результат читается из данных экрана. Окно строится ({@code pack}),
  * но не показывается; без дисплея тесты пропускаются.
  */
+@com.vjstb.ledscheme.support.UiLanguage("ru")
 class ReceiverCardsViewTest {
 
     @BeforeEach

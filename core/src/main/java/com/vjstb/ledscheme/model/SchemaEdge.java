@@ -34,6 +34,11 @@ public class SchemaEdge {
     private String fromCabinetInstanceId;
     private String toCabinetInstanceId;
     private String label;
+    /** Free text belonging to this physical edge, independently of its cable label and bus. */
+    private String note = "";
+
+    public String getNote() { return note == null ? "" : note; }
+    public void setNote(String value) { note = value == null ? "" : value; }
 
     private Integer wireCount;
     private String wireType;
@@ -286,6 +291,7 @@ public class SchemaEdge {
 
     public SchemaEdge copy() {
         SchemaEdge e = new SchemaEdge();
+        e.note = note;
         e.id = id;
         e.mode = mode;
         e.fromNodeId = fromNodeId;

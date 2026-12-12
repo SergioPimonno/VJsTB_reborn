@@ -198,6 +198,12 @@ public class SchemaCanvasPanel extends JPanel {
 
     /** Вынесено в {@link SchemaNodeContent} (этап Р5). */
     final SchemaNodeContent content = new SchemaNodeContent(this);
+    private final Runnable settingsRefresh = this::refreshSettings;
+
+    private void refreshSettings() {
+        if (mode == SchemaMode.SIGNAL) content.refreshLegend();
+        else repaint();
+    }
 
     final SchemaSnapper snapper = new SchemaSnapper(new SchemaSnapper.Context() {
         @Override
@@ -348,6 +354,16 @@ public class SchemaCanvasPanel extends JPanel {
      *  пересчитывается заново в каждом paintComponent. */
     final java.util.Map<SchemaNode, java.awt.Rectangle> loadBadgeRects = new java.util.HashMap<>();
 
+    /** One filtered view per paint: routing, port layout and labels must not repeatedly
+     * migrate and scan the entire scene for every node and edge. */
+    private List<SchemaNode> paintingNodes;
+    private List<SchemaEdge> paintingEdges;
+    private Map<String, SchemaNode> paintingNodeById;
+    private Map<SchemaEdge, int[]> paintingEdgeSlots;
+    /** Routes from the last paint also serve hover hit testing until the next repaint.
+     * Dragging and model changes request repaint, which invalidates this snapshot. */
+    private Map<SchemaEdge, List<double[]>> paintedRoutes;
+
     /** Одна "шина" (пучок 2+ связей в одно гнездо, см. {@link #drawEdgeBundleMarkers})
      *  на ПОСЛЕДНЕЙ отрисовке — чип у точки РЕАЛЬНОГО расхождения маршрутов (см.
      *  {@link com.vjstb.ledscheme.service.schemalayout.EdgeBundles#divergencePoint}),
@@ -384,7 +400,12 @@ public class SchemaCanvasPanel extends JPanel {
         // Переключатель "экран блоком/схемой" в Персонализации должен сразу
         // отразиться на уже открытой схеме, не только при следующем открытии панели
         // (тот же слушатель ловит и смену пресета оформления схемы, см. SchemaStyle).
-        settings.addListener(this::repaint);
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) == 0) return;
+            settings.removeListener(settingsRefresh);
+            if (isShowing()) settings.addListener(settingsRefresh);
+            content.showingChanged();
+        });
         // Непустое значение включает механизм подсказок Swing вообще — сам текст
         // подставляется динамически через переопределённый getToolTipText(MouseEvent)
         // ниже (наведение на значок загрузки/перегрузки узла).
@@ -685,11 +706,11 @@ public class SchemaCanvasPanel extends JPanel {
     }
 
     List<SchemaNode> nodes() {
-        return model.schemaNodesForCurrentScene(mode);
+        return paintingNodes != null ? paintingNodes : model.schemaNodesForCurrentScene(mode);
     }
 
     List<SchemaEdge> edges() {
-        return model.schemaEdgesForCurrentScene(mode);
+        return paintingEdges != null ? paintingEdges : model.schemaEdgesForCurrentScene(mode);
     }
 
     /** Завершает протяжку прямоугольника-«резинки» (см. {@link #rubberBandStart}) —
@@ -712,6 +733,18 @@ public class SchemaCanvasPanel extends JPanel {
             if (nx1 < x2 && nx2 > x1 && ny1 < y2 && ny2 > y1) {
                 selectedNodes.add(n);
             }
+        }
+    }
+
+    void paintPictogram(Graphics2D graphics, SchemaNode node) {
+        SchemaPictograms.paint(graphics, node, selectedNodes.contains(node), style.selectedOutline, style.resizeHandle);
+        if (node.getId().equals(connectPendingId)) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            try {
+                g.setColor(style.pendingOutline);
+                g.setStroke(new BasicStroke(2.5f));
+                g.drawRoundRect((int) node.getX(), (int) node.getY(), (int) node.getWidth(), (int) node.getHeight(), 10, 10);
+            } finally { g.dispose(); }
         }
     }
 
@@ -751,6 +784,9 @@ public class SchemaCanvasPanel extends JPanel {
     }
 
     SchemaNode nodeById(String id) {
+        if (paintingNodeById != null) {
+            return paintingNodeById.get(id);
+        }
         for (SchemaNode n : nodes()) {
             if (n.getId().equals(id)) {
                 return n;
@@ -769,7 +805,14 @@ public class SchemaCanvasPanel extends JPanel {
     }
 
     List<double[]> routePoints(SchemaEdge edge) {
+        if (!exporting && paintedRoutes != null && paintedRoutes.containsKey(edge)) {
+            return paintedRoutes.get(edge);
+        }
         return routing.routePoints(edge);
+    }
+
+    int[] edgeSlotForPaint(SchemaEdge edge) {
+        return paintingEdgeSlots == null ? null : paintingEdgeSlots.get(edge);
     }
 
     static Map<SchemaEdge, List<double[]>> computeWireHops(
@@ -1471,7 +1514,7 @@ public class SchemaCanvasPanel extends JPanel {
 
     /** Оптическая ли связь: разъём гнезда-источника или приёмника — Fiber/оптика/Optical, либо в названии типа кабеля есть
      *  «оптик»/«fiber»/«optic». */
-    private boolean isOpticalEdge(SchemaEdge edge) {
+    boolean isOpticalEdge(SchemaEdge edge) {
         String wire = edge.getWireType();
         if (wire != null && wire.toLowerCase(java.util.Locale.ROOT).matches(".*(оптик|fiber|optic).*")) {
             return true;
@@ -1639,6 +1682,16 @@ public class SchemaCanvasPanel extends JPanel {
         // остальные хит-тесты) — курсор нужно перевести через вид (view.toModel), иначе
         // подсказка перестаёт совпадать со значком при отличном от 1.0 масштабе.
         Point mp = toModel(e.getPoint());
+        SchemaEdge edge = edgeAt(mp);
+        if (edge == null) edge = edgeLabelChipAt(mp);
+        if (edge != null && !edge.getNote().isEmpty()) {
+            String preview = edge.getNote().replaceAll("\\R", " ");
+            if (preview.length() > 160) preview = preview.substring(0,160) + "…";
+            return "<html>" + escapeHtml(preview) + "<br>" + SchemaNotes.t("edge.hint") + "</html>";
+        }
+        SchemaNode noteNode = nodeAt(mp);
+        if (noteNode != null && noteNode.getNote() != null) return SchemaNotes.t("open.hint");
+        if (noteNode != null && noteNode.getPictogram() != null) return SchemaPictograms.t(interaction == Interaction.CONNECT ? "connect" : "hint");
         for (var entry : loadBadgeRects.entrySet()) {
             if (entry.getValue().contains(mp)) {
                 SchemaNode n = entry.getKey();
@@ -1858,6 +1911,7 @@ public class SchemaCanvasPanel extends JPanel {
     }
 
     @Override public void repaint(long tm, int x, int y, int width, int height) {
+        paintedRoutes = null;
         if (agentVisuals != null) agentVisuals.invalidate();
         super.repaint(tm, x, y, width, height);
     }
@@ -1982,15 +2036,38 @@ public class SchemaCanvasPanel extends JPanel {
         return exporter.renderImageWithMargin(width, height, renderScreenWiring, dpiScale);
     }
 
+    /** Existing diagram raster with local pictograms retained as PDF paths, in canvas order. */
+    public void writePdfWithMargin(java.io.File file,int width,int height,boolean wiring,double dpiScale) throws java.io.IOException {
+        PictogramPdfLayers.write(file,dpiScale,()->exporter.renderImageWithMargin(width,height,wiring,dpiScale));
+    }
+
     /** Bounded API preview: scale before allocating the bitmap, including routes/labels beyond node bounds. */
     public BufferedImage renderThumbnail(int maxWidth, int maxHeight, boolean renderScreenWiring) {
+        return renderThumbnail(maxWidth, maxHeight, renderScreenWiring, true);
+    }
+
+    BufferedImage renderThumbnail(int maxWidth, int maxHeight, boolean renderScreenWiring, boolean includeLegend) {
+        return exporter.renderImageWithMargin(1, 1, renderScreenWiring,
+                thumbnailScale(maxWidth, maxHeight, renderScreenWiring, includeLegend), includeLegend);
+    }
+
+    /** Shared with diagram overlay anchors: the footer must reduce both by the same scale. */
+    double thumbnailScale(int maxWidth, int maxHeight, boolean renderScreenWiring) {
+        return thumbnailScale(maxWidth, maxHeight, renderScreenWiring, true);
+    }
+
+    private double thumbnailScale(int maxWidth, int maxHeight, boolean renderScreenWiring, boolean includeLegend) {
         double[] b = exporter.exportContentBounds(1, 1);
         double width = b[2] - b[0], height = b[3] - b[1];
         if (!Double.isFinite(width) || !Double.isFinite(height) || width > 10_000_000 || height > 10_000_000) {
             throw new IllegalArgumentException(UiText.get("blockDiagram", "preview.tooLarge"));
         }
-        double scale = Math.min(1, Math.min(maxWidth / (width * 1.1 + 2), maxHeight / (height * 1.1 + 2)));
-        return exporter.renderImageWithMargin(1, 1, renderScreenWiring, scale);
+        int contentW = (int) Math.ceil(b[2]) - (int) Math.floor(b[0]);
+        int contentH = (int) Math.ceil(b[3]) - (int) Math.floor(b[1]);
+        int framedWidth = contentW + 2 * (int) Math.round(contentW * SchemaExporter.EXPORT_MARGIN_FRACTION);
+        int framedHeight = contentH + 2 * (int) Math.round(contentH * SchemaExporter.EXPORT_MARGIN_FRACTION)
+                + (includeLegend ? exporter.legendHeight(framedWidth, renderScreenWiring) : 0);
+        return Math.min(1, Math.min(maxWidth / (double) framedWidth, maxHeight / (double) framedHeight));
     }
 
     /** {@code true}, если в «Предпочтениях» выбран классический (дорефакторинговый,
@@ -2009,6 +2086,40 @@ public class SchemaCanvasPanel extends JPanel {
     }
 
     void paint(Graphics2D g2, int width, int height, boolean renderScreenWiring) {
+        paintedRoutes = null;
+        layoutCache.clear();
+        paintingNodes = model.schemaNodesForCurrentScene(mode);
+        paintingEdges = model.schemaEdgesForCurrentScene(mode);
+        paintingNodeById = new java.util.HashMap<>();
+        for (SchemaNode node : paintingNodes) {
+            paintingNodeById.put(node.getId(), node);
+        }
+        paintingEdgeSlots = new IdentityHashMap<>();
+        Map<String, Integer> pairCounts = new java.util.HashMap<>();
+        for (SchemaEdge edge : paintingEdges) {
+            String pair = SchemaRouting.pairKey(edge.getFromNodeId(), edge.getToNodeId());
+            int ordinal = pairCounts.merge(pair, 1, Integer::sum) - 1;
+            paintingEdgeSlots.put(edge, new int[]{ordinal, 0});
+        }
+        for (SchemaEdge edge : paintingEdges) {
+            paintingEdgeSlots.get(edge)[1] = pairCounts.get(SchemaRouting.pairKey(edge.getFromNodeId(), edge.getToNodeId()));
+        }
+        try {
+            content.beginFrame(paintingNodes);
+            paintCurrent(g2, width, height, renderScreenWiring);
+        } finally {
+            content.endFrame();
+            paintingNodes = null;
+            paintingEdges = null;
+            paintingNodeById = null;
+            paintingEdgeSlots = null;
+            if (exporting) {
+                paintedRoutes = null;
+            }
+        }
+    }
+
+    private void paintCurrent(Graphics2D g2, int width, int height, boolean renderScreenWiring) {
         // При экспорте оформление выбирается в «Параметрах экспорта» (по умолчанию — то же, что в
         // Персонализации), на экране — всегда из Персонализации.
         style = SchemaStyle.forPreset(activePreset());
@@ -2043,8 +2154,9 @@ public class SchemaCanvasPanel extends JPanel {
         // пересечений («мостики», см. ниже) нужна одна и та же ломаная.
         Map<SchemaEdge, List<double[]>> routeCache = new IdentityHashMap<>();
         for (SchemaEdge edge : es) {
-            routeCache.put(edge, routePoints(edge));
+            routeCache.put(edge, routing.routePoints(edge));
         }
+        paintedRoutes = routeCache;
         WireHopStyle hopStyle = settings.activeProfile().getSchemaWireHopStyle();
         Map<SchemaEdge, List<double[]>> hopMap = hopStyle != WireHopStyle.NONE
                 ? computeWireHops(es, routeCache) : null;
@@ -2183,11 +2295,22 @@ public class SchemaCanvasPanel extends JPanel {
             }
         }
 
-        layoutCache.clear();
         loadBadgeRects.clear();
         bundleChipHits.clear();
+        Scene loadScene = model.getCurrentScene();
+        com.vjstb.ledscheme.service.SchemaLoadCalc.Evaluator loadEvaluator =
+                mode == SchemaMode.POWER && loadScene != null && settings.activeProfile().isLoadTrackingEnabled()
+                        ? new com.vjstb.ledscheme.service.SchemaLoadCalc.Evaluator(loadScene, model) : null;
         for (SchemaNode n : ns) {
             Font titleFont = nodeTitleFont(n);
+            if (n.getPictogram() != null) {
+                paintPictogram(g2, n);
+                continue;
+            }
+            if (n.getNote() != null) {
+                SchemaNotes.paint(g2,n,selectedNodes.contains(n),style.selectedOutline,style.resizeHandle);
+                continue;
+            }
             Font metaFont = nodeMetaFont(n);
             boolean selected = selectedNodes.contains(n);
             boolean pending = n.getId().equals(connectPendingId);
@@ -2205,12 +2328,8 @@ public class SchemaCanvasPanel extends JPanel {
             // SchemaLoadCalc). Отдельный контур поверх обычной рамки + значок в углу —
             // не заменяет обычное выделение, а накладывается на него.
             com.vjstb.ledscheme.service.SchemaLoadCalc.NodeLoad nodeLoad = null;
-            if (mode == SchemaMode.POWER && n.getType() != SchemaNodeType.SCREEN
-                    && settings.activeProfile().isLoadTrackingEnabled()) {
-                Scene loadScene = model.getCurrentScene();
-                if (loadScene != null) {
-                    nodeLoad = com.vjstb.ledscheme.service.SchemaLoadCalc.evaluate(n, loadScene, model);
-                }
+            if (loadEvaluator != null && n.getType() != SchemaNodeType.SCREEN) {
+                nodeLoad = loadEvaluator.evaluate(n);
             }
             boolean overloaded = nodeLoad != null && nodeLoad.overloaded();
             if (overloaded) {
@@ -2492,6 +2611,9 @@ public class SchemaCanvasPanel extends JPanel {
      *  (свёрнутые/развёрнутые — как у {@link #nodeLayout}); {@code null}, если у блока нет
      *  карт/разъёмов (подгонять нечего: экраны, легенды, пустые блоки). */
     double[] contentFitSize(SchemaNode node) {
+        if (node.getPictogram() != null) return new double[]{node.getWidth(),node.getHeight()};
+        if (node.getNote() != null) return new double[]{node.getWidth(),
+                Math.max(30, Math.ceil(SchemaNotes.contentHeight(node.getNote(),node.getWidth())+20))};
         List<com.vjstb.ledscheme.service.schemalayout.NodePortLayout.CardGroup> groups = cardGroupsOf(node);
         if (groups.isEmpty() || node.getType() == SchemaNodeType.SCREEN || node.isAutoPortLegend()
                 || node.isAutoLineLegend()) {
@@ -2795,13 +2917,8 @@ public class SchemaCanvasPanel extends JPanel {
                           double ox, double oy, Integer nodeFontSize) {
         int cx = (int) Math.round(ox + pin.x());
         int cy = (int) Math.round(oy + pin.y());
-        boolean used = com.vjstb.ledscheme.service.schemalayout.SchemaUsage.isPortUsed(edges(), pin.port().getId());
         boolean hovered = hoveredSocket != null && hoveredSocket.node() == node && hoveredSocket.port() == pin.port();
-        // Занятое гнездо — залито цветом типа разъёма; свободное — базовым цветом
-        // на контраст с темой (style.socketEmptyFill), иначе на тёмном фоне блока
-        // видно только тонкое чёрное кольцо, которое с ним сливается (отзыв
-        // пользователя 2026-09-16, docs/schema-ports-rework/PLAN.md).
-        g2.setColor(used ? connectorColor(pin.port().getConnectorType()) : style.socketEmptyFill);
+        g2.setColor(content.socketFill(pin.port(), pin.direction(), pin.slotIndex(), pin.slotCount() == 1));
         g2.fillOval(cx - PIN_DOT_D / 2, cy - PIN_DOT_D / 2, PIN_DOT_D, PIN_DOT_D);
         g2.setColor(hovered ? style.socketRingHovered : style.socketRingDefault);
         g2.setStroke(new BasicStroke(hovered ? 2f : 1f));
@@ -2958,7 +3075,7 @@ public class SchemaCanvasPanel extends JPanel {
             return matches.get(0);
         }
         int ordinal = forEdge != null
-                ? com.vjstb.ledscheme.service.schemalayout.SchemaUsage.edgeOrdinalForPort(edges(), forEdge, portId)
+                ? content.edgeOrdinal(forEdge, portId)
                 : usedCount(portId, null);
         ordinal = Math.max(0, Math.min(ordinal, matches.size() - 1));
         return matches.get(ordinal);

@@ -57,7 +57,7 @@ public final class UnitOverlayPainter {
 
     static void paint(Graphics2D g2, Screen scr, boolean power, double cellW, double cellH, int offX, int offY,
                       CabinetType type, Workspace workspace, List<PowerChain> powerChains,
-                      List<SignalChain> signalChains) {
+                      List<SignalChain> signalChains, List<com.vjstb.ledscheme.model.ControllerInstance> sceneControllers) {
         if (workspace == null) {
             return;
         }
@@ -106,7 +106,7 @@ public final class UnitOverlayPainter {
             Map<String, Color> colorOf = new HashMap<>();
             for (int i = 0; i < signalChains.size(); i++) {
                 SignalChain chain = signalChains.get(i);
-                Color c = SchemeRenderer.chainColor(chain, i);
+                Color c = SignalChainColors.color(chain, sceneControllers);
                 for (String id : chain.getCabinetInstanceIds()) {
                     colorOf.put(id, c);
                 }

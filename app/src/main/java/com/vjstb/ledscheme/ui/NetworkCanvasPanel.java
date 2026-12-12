@@ -746,6 +746,7 @@ public class NetworkCanvasPanel extends JPanel {
     }
 
     public void addLinkedDeviceAt(SchemaNode node, double x, double y) {
+        if (node.isVisualAnnotation()) return;
         NetworkDevicePlacement p = new NetworkDevicePlacement();
         p.setLinkedSchemaNodeId(node.getId());
         placeAndAdd(p, x, y);

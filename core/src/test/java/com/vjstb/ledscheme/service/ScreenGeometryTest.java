@@ -79,15 +79,37 @@ class ScreenGeometryTest {
     @Test void pathApprovalRoundTripsAndUndoRestoresGeometryWithoutLosingHiddenCabinets() throws Exception {
         AppModel m=model();Screen s=add(m,"A");m.selectScreen(s);
         s.getCabinets().getFirst().setHidden(true);
-        m.approveScreenPath(s,path(true,true));
+        var draft = ScreenPathEdits.split(path(true,true), 0);
+        draft = ScreenPathEdits.setPinned(draft, 0, 0, true);
+        draft = ScreenPathEdits.setPinned(draft, 0, ScreenPathEdits.points(draft, 0).size() - 1, true);
+        m.approveScreenPath(s,draft);
         assertNotNull(s.getScreenPath());assertTrue(s.getCabinets().getFirst().isHidden());
         var mapper=new ObjectMapper();
         Screen roundtrip=mapper.readValue(mapper.writeValueAsString(s),Screen.class);
         assertEquals(s.getScreenPath(),roundtrip.getScreenPath());
         assertEquals(s.getScreenPath(),s.copy().getScreenPath());
+        var store = new WorkspaceStore(dir.resolve("saved-project.json").toFile());
+        store.save(m.getWorkspace());
+        var reopened = store.load().getProjects().getFirst().getScenes().getFirst().getScreens().getFirst();
+        assertEquals(s.getScreenPath(), reopened.getScreenPath());
+        assertTrue(reopened.getScreenPath().start().pinned());
+        assertTrue(reopened.getScreenPath().segments().getFirst().end().pinned());
         var layout=m.addStageVizLayout("New");
         assertEquals(PrerigLayouts.placement(s,m.typeOf(s),m.getWorkspace()).getXMm(),layout.placementFor(s.getId()).getXMm(),1e-8);
         m.undo();assertNull(s.getScreenPath());assertTrue(s.getCabinets().getFirst().isHidden());
+    }
+
+    @Test void impossiblePathApprovalDoesNotMutateTheScreenOrConsumeUndo() {
+        AppModel m = model(); Screen s = add(m,"A"); m.selectScreen(s);
+        m.approveScreenPath(s, path(true,true));
+        var approved = s.getScreenPath();
+        var impossible = new ScreenPath(new ScreenPath.Point(0,0),
+                List.of(ScreenPath.Segment.line(new ScreenPath.Point(8000,0))),
+                true,.5,false,150,0,List.of());
+        assertThrows(IllegalArgumentException.class, () -> m.approveScreenPath(s, impossible));
+        assertEquals(approved, s.getScreenPath());
+        m.undo();
+        assertNull(s.getScreenPath(), "отмена должна относиться к последней успешной операции");
     }
     @Test void attachmentPreviewHasNoSideEffectsAndCommitAndUndoIncludeVenueAndFollower() {
         AppModel m=model();Screen a=add(m,"A"),b=add(m,"B");m.selectScreen(b);

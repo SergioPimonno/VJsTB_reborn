@@ -40,6 +40,109 @@ class Structure3DControlsPanelTest {
     private AppModel model;
     private Screen screen;
 
+    @Test
+    void numericEntryUsesExistingCalculationAndOneUndoPerCommit(@TempDir Path dir) throws Exception {
+        setup(dir);
+        onEdt(() -> {
+            Structure3DControlsPanel p = new Structure3DControlsPanel(model);
+            model.addListener(p::syncFromModel);
+            int depth = model.undoDepth();
+            JSpinner.NumberEditor editor = (JSpinner.NumberEditor) p.radiusValue().getEditor();
+            editor.getTextField().setText("7341");
+            assertEquals(10000, screen.getStructureCurveRadiusMm(), "typing is not a commit");
+            try { p.radiusValue().commitEdit(); } catch (java.text.ParseException e) { throw new AssertionError(e); }
+            assertEquals(7341, screen.getStructureCurveRadiusMm());
+            assertEquals(depth + 1, model.undoDepth());
+            assertEquals(StructureSliderMath.radiusToTick(7341), p.radiusSlider().getValue());
+            editor.getTextField().setText("invalid");
+            try {
+                p.radiusValue().commitEdit();
+                throw new AssertionError("invalid input must be rejected");
+            } catch (java.text.ParseException expected) { /* model stays intact */ }
+            assertEquals(7341, screen.getStructureCurveRadiusMm());
+            assertEquals(depth + 1, model.undoDepth());
+            editor.getTextField().setValue(p.radiusValue().getValue());
+            p.gapValue().setValue(731);
+            p.towersValue().setValue(7);
+            assertEquals(731, screen.getStructureTowerGapMm());
+            assertEquals(14, screen.getStructureTowerCount());
+            assertEquals(7, p.towersSlider().getValue());
+            StructureCalc.Result r = StructureCalc.compute(screen, model.typeOf(screen), model.getWorkspace());
+            assertEquals(StructureText.structureText("result.auto", r.totalFrameCount(), r.cupCount(), r.boltCount()),
+                    p.resultText());
+            assertEquals(depth + 3, model.undoDepth());
+            capturePanel(p, "automatic-controls.png", 1280, 290);
+            model.undo();
+            assertEquals(0, screen.getStructureSeparateTowerCount());
+            assertEquals(0, p.towersValue().getValue());
+            assertEquals(731, screen.getStructureTowerGapMm());
+            model.undo();
+            model.undo();
+            assertEquals(10000, screen.getStructureCurveRadiusMm());
+        });
+    }
+
+    @Test
+    void manualPreviewAndCurveEditKeepCustomAssemblyAndShowActualCount(@TempDir Path dir) throws Exception {
+        setup(dir);
+        model.setStructureManualLayout(screen, true);
+        int copy = model.copyStructureTower(screen, 0);
+        model.setStructureTowerPose(screen, copy, 1234, -876, 200, 37, 5, -8, true, true);
+        onEdt(() -> {
+            Structure3DControlsPanel p = new Structure3DControlsPanel(model);
+            model.addListener(p::syncFromModel);
+            String before = manualState(screen);
+            int depth = model.undoDepth();
+            p.syncFromModel();
+            assertEquals(depth, model.undoDepth(), "preview does not mutate the project");
+            assertFalse(p.gapValue().isEnabled());
+            assertFalse(p.towersValue().isEnabled());
+            assertEquals(StructureText.structureText("result.manualTowers", screen.getStructureTowerPlacements().size()),
+                    p.towersText());
+            p.radiusValue().setValue(8123.0);
+            assertEquals(before, manualState(screen));
+            StructureCalc.Result r = StructureCalc.compute(screen, model.typeOf(screen), model.getWorkspace());
+            assertEquals(StructureText.structureText("result.manual", r.totalFrameCount(), r.cupCount(), r.boltCount()),
+                    p.resultText());
+            capturePanel(p, "manual-controls.png", 1280, 290);
+            model.undo();
+            assertEquals(before, manualState(screen));
+            p.shapeCombo().setSelectedItem(ScreenCurveType.FLAT);
+            assertFalse(p.radiusValue().isEnabled());
+            model.selectScreen(null);
+            assertFalse(p.radiusValue().isEnabled());
+            assertFalse(p.gapValue().isEnabled());
+            assertFalse(p.towersValue().isEnabled());
+        });
+    }
+
+    private static String manualState(Screen s) {
+        try {
+            return new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(java.util.List.of(
+                    s.getStructureTowerPlacements(), s.getStructureFrameCells(), s.getStructurePeremychkaCells(),
+                    s.getStructureBaseFrameCells(), s.getStructureRemovedCups(), s.getStructureTowerWidths()));
+        } catch (Exception e) { throw new AssertionError(e); }
+    }
+
+    static void capturePanel(javax.swing.JComponent panel, String name, int width, int height) {
+        String root = System.getProperty("ave31.artifacts");
+        if (root == null) return;
+        panel.setSize(width, height);
+        layoutTree(panel);
+        var image = new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var g = image.createGraphics();
+        try { panel.printAll(g); } finally { g.dispose(); }
+        try {
+            java.nio.file.Files.createDirectories(Path.of(root));
+            javax.imageio.ImageIO.write(image, "png", Path.of(root, name).toFile());
+        } catch (java.io.IOException e) { throw new AssertionError(e); }
+    }
+
+    private static void layoutTree(java.awt.Container parent) {
+        parent.doLayout();
+        for (var child : parent.getComponents()) if (child instanceof java.awt.Container c) layoutTree(c);
+    }
+
     private void setup(Path dir) {
         model = new AppModel(new WorkspaceStore(new File(dir.toFile(), "workspace.json")));
         CabinetType ct = new CabinetType();
@@ -152,6 +255,9 @@ class Structure3DControlsPanelTest {
                 assertTrue(english.radiusText().contains("3.000 m"), english.radiusText());
                 assertTrue(english.statusText().contains("Adjacent tower bases overlap"), english.statusText());
                 assertEquals(ScreenCurveType.CONVEX, english.shapeCombo().getSelectedItem());
+                assertTrue(english.resultText().startsWith("Automatic calculation"), english.resultText());
+                assertEquals("Radius, mm", english.radiusValue().getAccessibleContext().getAccessibleName());
+                capturePanel(english, "automatic-controls-en.png", 1280, 290);
             } finally {
                 UiText.initialize(prior);
             }

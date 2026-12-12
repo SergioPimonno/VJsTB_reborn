@@ -325,14 +325,19 @@ class Structure3DPanelLayoutTest {
     }
 
     @Test
-    void towersAreNotSelectableWithoutManualLayout(@TempDir Path dir) {
+    void legacyTowerSelectionIsReadOnlyAndFirstDragMaterializesOneUndo(@TempDir Path dir) {
         Screen s = addScreen(dir, "E", 12);
-        Structure3DPanel panel = new Structure3DPanel(model, false);
-        panel.setLayoutMode(true);
-        double[] c = panel.pickBoxWorldCenter("frame:0:0:0");
-        panel.layoutPress(up(c));
-        assertEquals(-1, panel.selectedTower(), "в авто-режиме башни не выбираются");
-        assertEquals(-1, panel.layoutHitTower(up(c)));
-        assertFalse(s.isStructureManualLayout());
+        var before = new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(s);
+        int depth=model.undoDepth();
+        Structure3DPanel panel = new Structure3DPanel(model, false);panel.setLayoutMode(true);
+        double[] c = panel.pickBoxWorldCenter("frame:0:0:0");panel.layoutPress(up(c));
+        assertEquals(0,panel.selectedTower());assertEquals(0,panel.layoutHitTower(up(c)));
+        assertFalse(s.isStructureManualLayout());assertEquals(depth,model.undoDepth());panel.layoutRelease();
+        var setup=StructureCurveMath.setupOf(s,type,model.getWorkspace());var p=StructureLayoutMath.towerPlacementInGroup(s,setup,0);
+        double[] centre=StructureGizmoMath.centerWorld(p,StructureCurveMath.towerSpecOf(s,model.getWorkspace(),0));
+        assertTrue(panel.layoutPress(down(centre[0]+800,centre[1])));
+        panel.layoutDrag(down(centre[0]+1400,centre[1]),false);panel.layoutRelease();
+        assertTrue(s.isStructureManualLayout());assertEquals(depth+1,model.undoDepth());assertEquals(p.anchorX()+600,s.towerPlacementOf(0).getAnchorXMm(),1e-6);
+        model.undo();assertEquals(before,new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(s));
     }
 }

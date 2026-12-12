@@ -1,57 +1,46 @@
 package com.vjstb.ledscheme.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-
-import com.vjstb.ledscheme.model.CabinetInstance;
-import com.vjstb.ledscheme.model.CabinetType;
-import com.vjstb.ledscheme.model.ControllerInstance;
-import com.vjstb.ledscheme.model.EquipmentPreset;
-import com.vjstb.ledscheme.model.SchemaMode;
-import com.vjstb.ledscheme.model.SchemaNode;
-import com.vjstb.ledscheme.model.SchemaNodeType;
-import com.vjstb.ledscheme.model.Screen;
-import com.vjstb.ledscheme.store.WorkspaceStore;
-import java.io.File;
+import com.vjstb.ledscheme.model.*;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Подпись блока-конвертера (CVT): режим подключённого контроллера «Main»/«Backup» дописывается в скобках, а у смешанного
- * контроллера (и основные, и резервные порты) подпись не меняется (запрос 2026-11-16). Имя блока при этом не правится —
- * это вычисляемая надпись.
- */
+/** Converter roles come from its downstream paths; optical sockets are not screen backups. */
 class ConverterModeLabelTest {
+    @TempDir Path dir;
 
-    @Test
-    void mainOnlyBackupOnlyAndMixedControllers(@TempDir Path dir) {
-        AppModel model = new AppModel(new WorkspaceStore(new File(dir.toFile(), "workspace.json")));
-        model.selectProject(model.addProject("P"));
-        var scene = model.addScene("S");
-        model.selectScene(scene);
-        CabinetType ct = new CabinetType();
-        ct.setName("T");
-        ct.setWidthMm(500);
-        ct.setHeightMm(500);
-        ct.setResolutionWidth(128);
-        ct.setResolutionHeight(128);
-        CabinetType type = model.addCabinetType(ct);
-        Screen screen = model.addScreen("A", type.getId(), 2, 2, 0, 0);
-        model.selectScreen(screen);
-        EquipmentPreset preset = model.addControllerPreset("VX", "", 4, 1000, 0, false, List.of());
-        ControllerInstance ci = model.addControllerToScreen(screen, preset.getId(), null);
+    @Test void legacyUpstreamAloneDoesNotProveAConverterRole() {
+        var f = new SignalPortLegendFixture(dir, false);
+        f.chain.setBackupPortNumber(null);
+        assertNull(f.model.converterModeLabel(f.scene, f.first));
+        f.chain.setBackupPortNumber(5);
+        assertNull(f.model.converterModeLabel(f.scene, f.first));
+        f.first.setLabel("CVT4K-S Backup OPT3");
+        assertNull(f.model.converterModeLabel(f.scene, f.first));
+    }
 
-        SchemaNode controller = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.CONTROLLER, "VX", 0, 0, null);
-        model.linkSchemaNodeToController(controller, ci.getId());
-        SchemaNode cvt = model.addSchemaNode(SchemaMode.SIGNAL, SchemaNodeType.CONVERTER, "CVT-1", 300, 0, null);
-        assertNull(model.converterModeLabel(scene, cvt), "без связи с контроллером подпись не меняется");
-        model.addSchemaEdge(SchemaMode.SIGNAL, cvt.getId(), null, controller.getId(), null, null);
-        List<String> ids = screen.getCabinets().stream().map(CabinetInstance::getId).limit(1).toList();
-        model.addSignalChain(1, false, ids);
-        assertEquals("Main", model.converterModeLabel(scene, cvt));
-        model.setSignalBackupPortLink(1, 2); // тот же контроллер занят и как основной, и как резервный
-        assertNull(model.converterModeLabel(scene, cvt), "смешанный контроллер — подпись не меняем");
+    @Test void converterRoleUsesItsOwnScreenPathEvenWithMixedController() {
+        var f = new SignalPortLegendFixture(dir, false);
+        f.distinctEndpoints();
+        f.connectEndpoint(false, f.first, f.mapping(false, f.first, 1).converterPortGroupId(), false);
+        f.connectEndpoint(true, f.second, f.mapping(true, f.second, 5).converterPortGroupId(), true);
+        assertEquals("Main", f.model.converterModeLabel(f.scene, f.first));
+        assertEquals("Backup", f.model.converterModeLabel(f.scene, f.second));
+        f.scene.getSchemaEdges().removeIf(e -> f.second.getId().equals(e.getFromNodeId())
+                && f.controllerNode.getId().equals(e.getToNodeId()));
+        assertNull(f.model.converterModeLabel(f.scene, f.second), "missing upstream is not a proven path");
+    }
+
+    @Test void explicitAssignmentsCanDescribeLegacyRolesButStaleMappingsCannotOverrideDirectPaths() {
+        var f = new SignalPortLegendFixture(dir, false);
+        var main = f.mapping(false, f.first, 1); var backup = f.mapping(true, f.second, 5);
+        f.model.setSignalPortLegend(f.sheet, true, List.of(main, backup));
+        assertEquals("Main", f.model.converterModeLabel(f.scene, f.first));
+        assertEquals("Backup", f.model.converterModeLabel(f.scene, f.second));
+        f.distinctEndpoints(); f.connectEndpoint(false, f.controllerNode, null, false);
+        assertNull(f.model.converterModeLabel(f.scene, f.first));
+        assertEquals("Backup", f.model.converterModeLabel(f.scene, f.second));
     }
 }

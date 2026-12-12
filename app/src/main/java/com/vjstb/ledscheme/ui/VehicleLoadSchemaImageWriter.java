@@ -83,7 +83,21 @@ public final class VehicleLoadSchemaImageWriter {
         int titleY = MARGIN + 16;
         int cargoY = titleY + 14;
         int logicalW = cw + MARGIN * 2;
-        int logicalH = cargoY + ch + MARGIN + 18;
+        int legendY = cargoY + ch + MARGIN + 18;
+        java.util.ArrayList<String> keys = new java.util.ArrayList<>();
+        keys.add(DocumentText.get("legend.transport.case"));
+        if (placements.stream().anyMatch(p -> !p.vertical() && p.stackCount() > 1))
+            keys.add(DocumentText.get("legend.transport.stack"));
+        // Names also identify the fill groups on a monochrome print; no guessed case contents.
+        for (boolean cabinets : new boolean[]{true, false}) {
+            String names = placements.stream().filter(p -> p.type().isCarriesCabinets() == cabinets)
+                    .map(p -> p.type().getName()).filter(java.util.Objects::nonNull).distinct()
+                    .collect(java.util.stream.Collectors.joining(", "));
+            if (!names.isBlank()) keys.add(DocumentText.get(cabinets
+                    ? "legend.transport.cabinets" : "legend.transport.other", names));
+        }
+        var legend = DiagramLegend.layout(logicalW - 2 * MARGIN, 12, keys);
+        int logicalH = legendY + legend.height() + MARGIN;
 
         double sourceW = logicalW * dpiScale, sourceH = logicalH * dpiScale;
         if (logicalW <= 0 || logicalH <= 0 || sourceW > 10_000_000 || sourceH > 10_000_000)
@@ -140,6 +154,7 @@ public final class VehicleLoadSchemaImageWriter {
                 (int) vehicle.getCargoLengthMm(), (int) vehicle.getCargoWidthMm()),
                 MARGIN, cargoY + ch + 16);
 
+        legend.paint(g2, MARGIN, legendY, text);
         g2.dispose();
         return new Rendered(img, sourceWidth, sourceHeight);
     }

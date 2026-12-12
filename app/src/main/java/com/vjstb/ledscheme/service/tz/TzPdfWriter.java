@@ -1,6 +1,7 @@
 package com.vjstb.ledscheme.service.tz;
 
 import com.vjstb.ledscheme.i18n.UiText;
+import com.vjstb.ledscheme.model.TzLayout;
 import com.vjstb.ledscheme.service.tz.TzDocument.Element;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
@@ -38,6 +39,20 @@ public final class TzPdfWriter {
     private TzPdfWriter() {
     }
 
+    /** Coordinates use PDF points with a top-left origin, also used by the interactive editor. */
+    public record Hit(String blockId, String imageKey, int page, float x, float y, float width, float height, float parentWidth) { }
+    public record Preview(List<BufferedImage> pages, List<Hit> hits) { }
+
+    public static Preview preview(TzDocument doc) throws IOException {
+        try (PDDocument pdf = new PDDocument()) {
+            Pen pen = draw(doc, pdf);
+            var renderer = new org.apache.pdfbox.rendering.PDFRenderer(pdf);
+            List<BufferedImage> pages = new ArrayList<>();
+            for (int i = 0; i < pdf.getNumberOfPages(); i++) pages.add(renderer.renderImage(i, 1.25f));
+            return new Preview(pages, List.copyOf(pen.hits));
+        }
+    }
+
     /** Есть ли в системе шрифт для вывода (для тестов и сообщений пользователю). */
     public static boolean fontAvailable(String family) {
         return findFont(family, false) != null;
@@ -50,28 +65,45 @@ public final class TzPdfWriter {
     }
 
     public static void write(TzDocument doc, OutputStream out) throws IOException {
+        try (PDDocument pdf = new PDDocument()) { draw(doc, pdf); pdf.save(out); }
+    }
+
+    private static Pen draw(TzDocument doc, PDDocument pdf) throws IOException {
         File regular = findFont(doc.fontName(), false);
         if (regular == null) {
             throw new IOException(UiText.get("sceneMediaUi", "briefPdf.fontMissing", doc.fontName()));
         }
         File bold = findFont(doc.fontName(), true);
         File mono = findMono();
-        try (PDDocument pdf = new PDDocument()) {
-            Pen pen = new Pen(pdf, PDType0Font.load(pdf, regular),
-                    PDType0Font.load(pdf, bold != null ? bold : regular),
-                    PDType0Font.load(pdf, mono != null ? mono : regular), hex(doc.accentColor()));
-            if (doc.logoPath() != null && !doc.logoPath().isBlank()) {
+        Pen pen = new Pen(pdf, PDType0Font.load(pdf, regular),
+                PDType0Font.load(pdf, bold != null ? bold : regular),
+                PDType0Font.load(pdf, mono != null ? mono : regular), hex(doc.accentColor()));
+        if (doc.sections().isEmpty() && doc.logoPath() != null && !doc.logoPath().isBlank()) {
+            try {
                 BufferedImage logo = ImageIO.read(new File(doc.logoPath()));
                 if (logo != null) {
-                    pen.picture(logo, 25, "");
+                    pen.blockId = "logo";
+                    pen.picture(new TzDocument.Picture("", logo, 25, "logo", doc.logoLayout()));
+                }
+            } catch (IOException ex) { pen.element(new TzDocument.Paragraph(UiText.get("sceneMediaUi", "brief.logoReadFailed"), false)); }
+        }
+        if (doc.sections().isEmpty()) for (Element e : doc.elements()) pen.element(e);
+        else for (var row : TzRows.arrange(doc.sections())) pen.row(row);
+        if (pdf.getNumberOfPages() == 0) pen.newPage();
+        pen.close();
+        if (doc.pageNumbers()) {
+            int total = pdf.getNumberOfPages();
+            for (int i = 0; i < total; i++) {
+                try (PDPageContentStream footer = new PDPageContentStream(pdf, pdf.getPage(i),
+                        PDPageContentStream.AppendMode.APPEND, true, true)) {
+                    String label = (i + 1) + " / " + total;
+                    float width = pen.regular.getStringWidth(label) * 9 / 1000;
+                    footer.setNonStrokingColor(Color.DARK_GRAY); footer.beginText(); footer.setFont(pen.regular, 9);
+                    footer.newLineAtOffset((PAGE_W - width) / 2, MARGIN / 2); footer.showText(label); footer.endText();
                 }
             }
-            for (Element e : doc.elements()) {
-                pen.element(e);
-            }
-            pen.close();
-            pdf.save(out);
         }
+        return pen;
     }
 
     // ---- рисование ----
@@ -84,6 +116,70 @@ public final class TzPdfWriter {
         final Color accent;
         PDPageContentStream cs;
         float y;
+        int page = -1;
+        boolean measuring;
+        float firstPageNeed;
+        float left = MARGIN, areaWidth = TEXT_W;
+        String blockId = "";
+        final List<Hit> hits = new ArrayList<>();
+
+        void hit(String key, float x, float top, float w, float h, float parentWidth) {
+            if (!measuring) hits.add(new Hit(blockId, key, page, x, PAGE_H - top, w, Math.max(8, h), parentWidth));
+        }
+
+        void section(TzRows.Column column) throws IOException {
+            TzDocument.Section section = column.section();
+            blockId = section.id();
+            TzLayout layout = section.layout();
+            areaWidth = TEXT_W * (float) column.widthPercent() / 100;
+            left = MARGIN + TEXT_W * (float) column.leftPercent() / 100;
+            need((float) layout.getBeforePt() + 16);
+            y -= (float) layout.getBeforePt();
+            int first = page;
+            float top = y;
+            for (Element e : section.elements()) element(e);
+            if (first == page) y = Math.max(MARGIN, Math.min(y, top - (float) layout.getHeightPt()));
+            int last = page;
+            boolean logoImage = blockId.equals("logo") && section.elements().stream().anyMatch(TzDocument.Picture.class::isInstance);
+            if (!measuring && !logoImage) for (int p = first; p <= last; p++) {
+                float t = p == first ? top : PAGE_H - MARGIN;
+                float bottom = p == last ? y : MARGIN;
+                hits.add(new Hit(blockId, blockId.equals("logo") ? "logo" : "", p, left, PAGE_H - t, areaWidth, Math.max(10, t - bottom), TEXT_W));
+            }
+            y -= (float) layout.getAfterPt();
+            left = MARGIN; areaWidth = TEXT_W;
+        }
+
+        /** Measure with the same wrapping and page-break code, but without producing PDF operators. */
+        record Size(float height, float reserve) { }
+        Size measure(TzRows.Column column) throws IOException {
+            int savedPage = page; float savedY = y;
+            measuring = true; page = 0; y = PAGE_H - MARGIN; firstPageNeed = 0;
+            try { section(column); return new Size(page * (PAGE_H - 2 * MARGIN) + PAGE_H - MARGIN - y, firstPageNeed); }
+            finally { measuring = false; page = savedPage; y = savedY; }
+        }
+
+        void row(List<TzRows.Column> columns) throws IOException {
+            if (columns.size() == 1) { section(columns.getFirst()); return; }
+            List<Float> heights = new ArrayList<>(); float max = 0, reserve = 0;
+            for (var column : columns) { Size size = measure(column); heights.add(size.height()); max = Math.max(max, size.height()); reserve = Math.max(reserve, size.reserve()); }
+            need(Math.min(Math.max(max, reserve), PAGE_H - 2 * MARGIN));
+            int startPage = page, endPage = page; float top = y, bottom = y;
+            for (int i = 0; i < columns.size(); i++) {
+                var column = columns.get(i); float extra = max <= PAGE_H - 2 * MARGIN ? Math.max(0, max - heights.get(i)) : 0;
+                float offset = switch (column.section().layout().getVerticalAlign()) { case TOP -> 0; case CENTER -> extra / 2; case BOTTOM -> extra; };
+                goTo(startPage, top - offset);
+                section(column);
+                if (page > endPage) { endPage = page; bottom = y; } else if (page == endPage) bottom = Math.min(bottom, y);
+            }
+            goTo(endPage, bottom);
+        }
+
+        void goTo(int target, float top) throws IOException {
+            if (cs != null) cs.close();
+            while (pdf.getNumberOfPages() <= target) pdf.addPage(new PDPage(PDRectangle.A4));
+            page = target; cs = new PDPageContentStream(pdf, pdf.getPage(page), PDPageContentStream.AppendMode.APPEND, true, true); y = top;
+        }
         final Map<PDType0Font, Map<Integer, Boolean>> glyphs = new HashMap<>();
 
         Pen(PDDocument pdf, PDType0Font regular, PDType0Font bold, PDType0Font mono, Color accent) {
@@ -95,13 +191,8 @@ public final class TzPdfWriter {
         }
 
         void newPage() throws IOException {
-            if (cs != null) {
-                cs.close();
-            }
-            PDPage page = new PDPage(PDRectangle.A4);
-            pdf.addPage(page);
-            cs = new PDPageContentStream(pdf, page);
-            y = PAGE_H - MARGIN;
+            if (measuring) { page++; y = PAGE_H - MARGIN; }
+            else goTo(page + 1, PAGE_H - MARGIN);
         }
 
         void close() throws IOException {
@@ -112,7 +203,8 @@ public final class TzPdfWriter {
         }
 
         void need(float h) throws IOException {
-            if (cs == null || y - h < MARGIN) {
+            if (measuring && page == 0) firstPageNeed = Math.max(firstPageNeed, PAGE_H - MARGIN - y + h);
+            if (page < 0 || y - h < MARGIN) {
                 newPage();
             }
         }
@@ -174,6 +266,7 @@ public final class TzPdfWriter {
         }
 
         void textLine(PDType0Font f, String s, float size, float x, Color color) throws IOException {
+            if (measuring) return;
             cs.beginText();
             cs.setFont(f, size);
             cs.setNonStrokingColor(color);
@@ -196,22 +289,22 @@ public final class TzPdfWriter {
         void element(Element e) throws IOException {
             if (e instanceof TzDocument.Heading h) {
                 float size = h.level() == 1 ? 20 : h.level() == 2 ? 15 : 12;
-                if (cs != null) {
+                if (page >= 0) {
                     y -= h.level() == 1 ? 0 : 10;
                 }
                 need(size * LEADING * 2); // заголовок не остаётся один в конце страницы
-                paragraph(bold, h.text(), size, MARGIN, TEXT_W, accent, 5);
+                paragraph(bold, h.text(), size, left, areaWidth, accent, 5);
             } else if (e instanceof TzDocument.Paragraph p) {
-                paragraph(p.monospace() ? mono : regular, p.text(), 11, MARGIN, TEXT_W, Color.BLACK, 4);
+                paragraph(p.monospace() ? mono : regular, p.text(), 11, left, areaWidth, Color.BLACK, 4);
             } else if (e instanceof TzDocument.Bullets b) {
                 for (String item : b.items()) {
-                    List<String> lines = wrap(regular, item, 11, TEXT_W - 16);
+                    List<String> lines = wrap(regular, item, 11, areaWidth - 16);
                     for (int i = 0; i < lines.size(); i++) {
                         need(11 * LEADING);
                         if (i == 0) {
-                            textLine(regular, safe(regular, "•"), 11, MARGIN + 4, Color.BLACK);
+                            textLine(regular, safe(regular, "•"), 11, left + 4, Color.BLACK);
                         }
-                        textLine(regular, lines.get(i), 11, MARGIN + 16, Color.BLACK);
+                        textLine(regular, lines.get(i), 11, left + 16, Color.BLACK);
                         y -= 11 * LEADING;
                     }
                     y -= 2;
@@ -229,7 +322,7 @@ public final class TzPdfWriter {
                 table(null, rows);
             } else if (e instanceof TzDocument.Picture pic) {
                 if (pic.image() != null) {
-                    picture(pic.image(), pic.widthPercent(), pic.caption());
+                    picture(pic);
                 }
             } else if (e instanceof TzDocument.PictureRow row) {
                 pictureRow(row);
@@ -242,7 +335,7 @@ public final class TzPdfWriter {
             if (text != null && !text.isBlank()) {
                 need(12 * LEADING * 3);
                 y -= 6;
-                paragraph(bold, text, 12, MARGIN, TEXT_W, Color.BLACK, 3);
+                paragraph(bold, text, 12, left, areaWidth, Color.BLACK, 3);
             }
         }
 
@@ -276,12 +369,12 @@ public final class TzPdfWriter {
             float[] w = new float[cols];
             // таблица «параметр — значение»: узкий ключ, широкое значение
             if (header == null && cols == 2) {
-                w[0] = Math.min(TEXT_W * 0.3f, want[0]);
-                w[1] = TEXT_W - w[0];
+                w[0] = Math.min(areaWidth * 0.3f, want[0]);
+                w[1] = areaWidth - w[0];
                 return w;
             }
-            float k = sum > TEXT_W ? TEXT_W / sum : 1f;
-            float rest = TEXT_W - sum * k;
+            float k = sum > areaWidth ? areaWidth / sum : 1f;
+            float rest = areaWidth - sum * k;
             for (int c = 0; c < cols; c++) {
                 w[c] = want[c] * k + rest / cols; // свободное место делим поровну, чтобы таблица была во всю ширину
             }
@@ -302,13 +395,14 @@ public final class TzPdfWriter {
                 maxLines = Math.max(maxLines, l.size());
             }
             float h = maxLines * 10 * LEADING + 6;
-            if (cs == null || y - h < MARGIN) {
+            if (page < 0 || y - h < MARGIN) {
                 newPage();
                 if (repeatHeader != null && !head) {
                     drawRow(repeatHeader, w, true); // шапка повторяется на новой странице
                 }
             }
-            float x = MARGIN;
+            float x = left;
+            if (!measuring) {
             for (int c = 0; c < w.length; c++) {
                 if (head) {
                     cs.setNonStrokingColor(accent);
@@ -331,18 +425,19 @@ public final class TzPdfWriter {
                 }
                 x += w[c];
             }
+            }
             y -= h;
         }
 
         /** Ряд картинок слева направо: ширины по долям области текста, подписи под каждой (с переносом по её ширине). */
         void pictureRow(TzDocument.PictureRow row) throws IOException {
-            float gap = TEXT_W * (float) (TzPictureLayout.GAP_PERCENT / 100);
+            float gap = areaWidth * (float) (TzPictureLayout.GAP_PERCENT / 100);
             float maxPicH = 0;
             float maxCapH = 0;
             List<float[]> sizes = new ArrayList<>();
             List<List<String>> caps = new ArrayList<>();
             for (TzDocument.Picture p : row.pictures()) {
-                float w = TEXT_W * p.widthPercent() / 100f;
+                float w = areaWidth * p.widthPercent() / 100f;
                 float h = w * p.image().getHeight() / Math.max(1, p.image().getWidth());
                 sizes.add(new float[]{w, h});
                 maxPicH = Math.max(maxPicH, h);
@@ -357,13 +452,15 @@ public final class TzPdfWriter {
             for (float[] sz : sizes) {
                 total += sz[0] + gap;
             }
-            float x = MARGIN + (TEXT_W - total) / 2;
+            float x = left + (areaWidth - total) / 2;
             float top = y;
+            if (!measuring) {
             for (int i = 0; i < sizes.size(); i++) {
                 TzDocument.Picture p = row.pictures().get(i);
                 float[] sz = sizes.get(i);
                 PDImageXObject img = LosslessFactory.createFromImage(pdf, toRgb(p.image()));
                 cs.drawImage(img, x, top - sz[1], sz[0], sz[1]);
+                hit(p.key(), x, top, sz[0], sz[1], areaWidth);
                 float cy = top - sz[1] - 4;
                 for (String line : caps.get(i)) {
                     float lw = width(regular, line, 8);
@@ -377,31 +474,43 @@ public final class TzPdfWriter {
                 }
                 x += sz[0] + gap;
             }
+            }
             y = top - maxPicH - 4 - maxCapH - 6;
         }
 
-        void picture(BufferedImage img, int widthPercent, String caption) throws IOException {
-            float w = TEXT_W * Math.max(10, Math.min(100, widthPercent)) / 100f;
+        void picture(TzDocument.Picture pic) throws IOException {
+            BufferedImage img = pic.image();
+            TzLayout style = pic.layout();
+            String caption = style != null && !style.isCaptionVisible() ? "" : pic.caption();
+            float w = areaWidth * (float) (style == null ? pic.widthPercent() : style.getWidthPercent()) / 100f;
             float h = w * img.getHeight() / Math.max(1, img.getWidth());
+            if (style != null && style.getHeightPt() > 0) h = (float) style.getHeightPt();
             float maxH = PAGE_H - 2 * MARGIN - 40;
             if (h > maxH) {
                 w = w * maxH / h;
                 h = maxH;
             }
-            need(h + 30);
-            y -= 6;
-            PDImageXObject x = LosslessFactory.createFromImage(pdf, toRgb(img));
-            cs.drawImage(x, MARGIN + (TEXT_W - w) / 2, y - h, w, h);
+            float before = style == null ? 0 : (float) style.getBeforePt();
+            need(Math.min(PAGE_H - 2 * MARGIN, h + 30 + before));
+            y -= Math.min(before, Math.max(0, y - MARGIN - h - 30)) + 6;
+            float px = left + (style == null || style.getLeftPercent() < 0 ? (areaWidth - w) / 2
+                    : Math.min(areaWidth - w, areaWidth * (float) style.getLeftPercent() / 100));
+            if (!measuring) {
+                if (style != null && style.getHeightPt() > 0) img = TzImageFrames.fit(img, w / h, style.isCrop());
+                PDImageXObject x = LosslessFactory.createFromImage(pdf, toRgb(img));
+                cs.drawImage(x, px, y - h, w, h);
+                hit(pic.key(), px, y, w, h, blockId.equals("logo") ? TEXT_W : areaWidth);
+            }
             y -= h + 4;
             if (caption != null && !caption.isBlank()) {
-                for (String line : wrap(regular, caption, 9, TEXT_W)) {
+                for (String line : wrap(regular, caption, 9, areaWidth)) {
                     need(9 * LEADING);
                     float lw = width(regular, line, 9);
-                    textLine(regular, line, 9, MARGIN + (TEXT_W - lw) / 2, Color.DARK_GRAY);
+                    textLine(regular, line, 9, left + (areaWidth - lw) / 2, Color.DARK_GRAY);
                     y -= 9 * LEADING;
                 }
             }
-            y -= 6;
+            y -= 6 + (style == null ? 0 : (float) style.getAfterPt());
         }
     }
 
@@ -479,7 +588,7 @@ public final class TzPdfWriter {
     }
 
     /** Файл шрифта по семейству из шаблона; запасные — Arial, DejaVu Sans, Liberation Sans. */
-    static File findFont(String family, boolean bold) {
+    public static File findFont(String family, boolean bold) {
         String base = family == null ? "arial" : family.toLowerCase(Locale.ROOT).replace(" ", "");
         List<String> names = new ArrayList<>();
         if (bold) {

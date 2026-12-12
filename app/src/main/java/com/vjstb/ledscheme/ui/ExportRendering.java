@@ -19,6 +19,16 @@ import com.vjstb.ledscheme.settings.UserProfile;
  */
 public final class ExportRendering {
 
+    private static final ThreadLocal<Boolean> PRINT = ThreadLocal.withInitial(() -> false);
+    public static boolean isPrint() { return PRINT.get(); }
+    /** Scoped separately from UI palette: light UI alone must not change editing behaviour. */
+    public static <T, E extends Exception> T print(Palette.Scoped<T, E> body) throws E {
+        boolean previous = PRINT.get();
+        PRINT.set(true);
+        try { return Palette.withLightTheme(body); }
+        finally { if (previous) PRINT.set(true); else PRINT.remove(); }
+    }
+
     public static <T, E extends Exception> T run(SettingsManager settings, Palette.Scoped<T, E> body) throws E {
         return UiText.withExportLanguage(settings.getSettings().getExportTextLanguage(),
                 () -> run(settings.activeProfile(), body));
@@ -31,7 +41,7 @@ public final class ExportRendering {
      *  «Параметрах экспорта»; вызывать на потоке экспорта (как и сам рендер). */
     public static <T, E extends Exception> T run(UserProfile profile, Palette.Scoped<T, E> body) throws E {
         if (profile.getExportSchemaStyle() == ExportSchemaStyle.PRINT) {
-            return Palette.withLightTheme(body);
+            return print(body);
         }
         return body.get();
     }

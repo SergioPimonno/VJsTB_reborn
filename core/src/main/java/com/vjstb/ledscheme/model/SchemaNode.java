@@ -102,6 +102,16 @@ public class SchemaNode {
      *  в памяти — ЛОКАЛЬНЫЕ для листа (сдвиг раскладки листов в файле, решение D5,
      *  применяется/снимается только при (де)сериализации в {@link Scene}). */
     private String sheetId;
+    private SchemaNote note;
+    private SchemaPictogram pictogram;
+
+    public SchemaPictogram getPictogram() { return pictogram; }
+    public void setPictogram(SchemaPictogram value) { pictogram = value; }
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isVisualAnnotation() { return note != null || pictogram != null; }
+
+    public SchemaNote getNote() { return note; }
+    public void setNote(SchemaNote value) { note = value; }
     /** Гнёзда ({@link CardPort#getId()}), у которых связи ОБЪЕДИНЕНЫ в шину — явное решение
      *  пользователя (запрос 2026-10-01, «подпись шины — опциональная»): по умолчанию
      *  связи, сходящиеся в одно гнездо, рисуются и подписываются каждая отдельно, а шина
@@ -350,6 +360,8 @@ public class SchemaNode {
 
     public SchemaNode copy() {
         SchemaNode n = new SchemaNode();
+        n.note = note == null ? null : note.copy();
+        n.pictogram = pictogram == null ? null : pictogram.copy();
         n.id = id;
         n.mode = mode;
         n.type = type;

@@ -114,6 +114,9 @@ class TzEditorDialogTest {
                     if (c instanceof javax.swing.JButton b && b.getText().equals("Копия")) {
                         assertTrue(b.isEnabled());
                     }
+                    if (c instanceof javax.swing.JButton b && "tz.chooseLogo".equals(b.getName())) {
+                        assertFalse(b.isEnabled(), "A team template's logo is read-only");
+                    }
                 }
                 d.dispose();
             });

@@ -123,7 +123,15 @@ public final class RiggingSchemaImageWriter {
         int gridY = warnY + (screen.getScreenPath()!=null?32:0) + 10 + TRUSS_H + TRUSS_GAP + TRIANGLE_H;
         int tableTitleY = gridY + gridH + MARGIN + 14;
         int tableTopY = tableTitleY + 10;
-        int height = tableTopY + rowLabels.length * ROW_H + MARGIN;
+        int legendY = tableTopY + rowLabels.length * ROW_H + MARGIN;
+        List<String> keys = new ArrayList<>();
+        keys.add(DocumentText.get("legend.rigging.cells"));
+        if (pointCount > 0) keys.add(DocumentText.get("legend.rigging.points"));
+        if (truss.totalPieceCount() > 0 && pxPerMm > 0) keys.add(DocumentText.get("legend.rigging.truss"));
+        if (result.points().stream().anyMatch(RiggingCalc.PointLoad::overCapacity))
+            keys.add(DocumentText.get("legend.rigging.overload"));
+        var legend = DiagramLegend.layout(width - 2 * MARGIN, 11, keys);
+        int height = legendY + legend.height() + MARGIN;
 
         int sourceWidth = coordinate(Math.ceil(width * dpiScale));
         int sourceHeight = coordinate(Math.ceil(height * dpiScale));
@@ -188,11 +196,12 @@ public final class RiggingSchemaImageWriter {
         for (RiggingCalc.PointLoad p : result.points()) {
             int colCenter = tableX + p.index() * POINT_COL_W + POINT_COL_W / 2;
             g2.setColor(p.overCapacity() ? warning : text);
-            drawCentered(g2, fm, String.valueOf(p.index() + 1), colCenter, tableTopY + ROW_H - 6);
+            drawCentered(g2, fm, String.valueOf(p.index() + 1) + (p.overCapacity() ? " !" : ""), colCenter, tableTopY + ROW_H - 6);
             drawCentered(g2, fm, row(p.xMm()), colCenter, tableTopY + 2 * ROW_H - 6);
             drawCentered(g2, fm, row(p.loadKg()), colCenter, tableTopY + 3 * ROW_H - 6);
         }
 
+        legend.paint(g2, MARGIN, legendY, text);
         g2.dispose();
         return new Rendered(img, sourceWidth, sourceHeight);
     }

@@ -47,7 +47,7 @@ class SchemaExportMarginTest {
 
         BufferedImage framed = canvas.renderImageWithMargin(size.width, size.height, false, 1.0);
         assertEquals(cw + 2 * mx, framed.getWidth());
-        assertEquals(ch + 2 * my, framed.getHeight());
+        assertEquals(ch + 2 * my + new SchemaExporter(canvas).legendHeight(cw + 2 * mx, false), framed.getHeight());
 
         int bg = SchemaStyle.screen().background.getRGB();
         assertEquals(bg, framed.getRGB(0, 0), "поле закрашено фоном схемы");
@@ -60,7 +60,7 @@ class SchemaExportMarginTest {
             for (int x = 0; x < plain.getWidth(); x += 7) {
                 int fx = x + mx - minX;
                 int fy = y + my - minY;
-                if (fx >= 0 && fy >= 0 && fx < framed.getWidth() && fy < framed.getHeight()
+                if (fx >= 0 && fy >= 0 && fx < framed.getWidth() && fy < ch + 2 * my
                         && plain.getRGB(x, y) != framed.getRGB(fx, fy)) {
                     diffs++;
                 }

@@ -63,6 +63,8 @@ public class PersonalizationDialog extends javax.swing.JDialog {
     private JButton phaseNoneSwatch;
     private JButton accentSwatch;
     private JButton receiverCardSwatch;
+    private final JButton inputSocketSwatch = swatch();
+    private final JButton outputSocketSwatch = swatch();
 
     /** Режим «встроенных элементов»: окно не показывается, его содержимое ({@link #appearanceContent()}) забирает
      *  раздел «Внешний вид» единого окна {@link SettingsDialog} (ветка dev_settings). Выбор раскладки старых
@@ -97,10 +99,12 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         content.add(Box.createVerticalStrut(10));
 
         JButton reset = new JButton(UiText.get("appearanceDialog", "look.reset"));
+        reset.setName("resetProfileColors");
         reset.setAlignmentX(Component.LEFT_ALIGNMENT);
         reset.addActionListener(e -> {
             settings.updateActiveProfileColors(null, null, null, null, null, null);
             settings.setReceiverCardColor(null);
+            settings.setSchemaSocketColors(null, null);
             settings.clearSchemaRoleLineColors();
             Palette.applyProfile(settings.activeProfile());
             refreshSwatches();
@@ -388,7 +392,33 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         opticalRow.add(opticalStyleCombo, java.awt.BorderLayout.EAST);
         body.add(opticalRow);
 
+        body.add(socketColorRow("look.socket.input", inputSocketSwatch, true));
+        body.add(socketColorRow("look.socket.output", outputSocketSwatch, false));
+
         return (JPanel) UiKit.section(UiText.get("appearanceDialog", "diagram"), body);
+    }
+
+    private JPanel socketColorRow(String key, JButton button, boolean input) {
+        String title = UiText.get("appearanceDialog", key);
+        String hint = UiText.get("appearanceDialog", "look.socket.tip");
+        button.setName(key);
+        button.getAccessibleContext().setAccessibleName(title);
+        button.setToolTipText(hint);
+        button.addActionListener(e -> {
+            Color picked = chooseSocketColor(button, title);
+            if (picked == null) return;
+            UserProfile p = settings.activeProfile();
+            settings.setSchemaSocketColors(input ? rgb(picked) : p.getSchemaInputSocketColor(),
+                    input ? p.getSchemaOutputSocketColor() : rgb(picked));
+            refreshSwatches();
+        });
+        JPanel row = colorRow(title, button);
+        row.setToolTipText(hint);
+        return row;
+    }
+
+    Color chooseSocketColor(JButton button, String title) {
+        return JColorChooser.showDialog(button, title, button.getBackground());
     }
 
     /** «Прокрутка» — скорость колеса мыши в боковой панели этапа «Сигнал» (список
@@ -530,6 +560,8 @@ public class PersonalizationDialog extends javax.swing.JDialog {
         phaseNoneSwatch.setBackground(Palette.PHASE_NONE);
         accentSwatch.setBackground(Palette.ACCENT);
         receiverCardSwatch.setBackground(Palette.RECEIVER_CARD);
+        inputSocketSwatch.setBackground(SchemaStyle.inputSocketFill(settings.activeProfile()));
+        outputSocketSwatch.setBackground(SchemaStyle.outputSocketFill(settings.activeProfile()));
         for (int i = 0; i < signalSwatches.size(); i++) {
             signalSwatches.get(i).setBackground(Palette.signalColor(i));
         }

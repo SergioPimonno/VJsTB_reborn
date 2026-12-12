@@ -1,6 +1,7 @@
 package com.vjstb.ledscheme.service.tz;
 
 import com.vjstb.ledscheme.service.tz.TzDocument.Element;
+import com.vjstb.ledscheme.model.TzLayout;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -47,11 +48,23 @@ public final class TzDocxWriter {
     public static void write(TzDocument doc, OutputStream out) throws IOException {
         try (XWPFDocument d = new XWPFDocument()) {
             setupPage(d);
-            if (doc.logoPath() != null && !doc.logoPath().isBlank()) {
-                addLogo(d, doc.logoPath());
+            if (doc.pageNumbers()) {
+                var footer = d.createFooter(org.apache.poi.wp.usermodel.HeaderFooterType.DEFAULT);
+                var p = footer.createParagraph(); p.setAlignment(org.apache.poi.xwpf.usermodel.ParagraphAlignment.CENTER);
+                p.getCTP().addNewFldSimple().setInstr("PAGE");
+                p.createRun().setText(" / ");
+                p.getCTP().addNewFldSimple().setInstr("NUMPAGES");
             }
-            for (Element e : doc.elements()) {
-                add(d, doc, e);
+            if (doc.sections().isEmpty() && doc.logoPath() != null && !doc.logoPath().isBlank()) {
+                try {
+                    BufferedImage logo = ImageIO.read(new File(doc.logoPath()));
+                    if (logo != null) picture(d, new TzDocument.Picture("", logo, 25, "logo", doc.logoLayout()), TEXT_WIDTH_CM);
+                } catch (IOException ex) { add(d, doc, new TzDocument.Paragraph(com.vjstb.ledscheme.i18n.UiText.get("sceneMediaUi", "brief.logoReadFailed"), false), TEXT_WIDTH_CM); }
+            }
+            if (doc.sections().isEmpty()) for (Element e : doc.elements()) add(d, doc, e, TEXT_WIDTH_CM);
+            else for (var row : TzRows.arrange(doc.sections())) {
+                if (row.size() == 1) section(d, doc, row.getFirst());
+                else row(d, doc, row);
             }
             d.write(out);
         } catch (org.apache.poi.openxml4j.exceptions.InvalidFormatException e) {
@@ -73,11 +86,91 @@ public final class TzDocxWriter {
         mar.setBottom(m);
     }
 
-    private static void addLogo(XWPFDocument d, String path) throws IOException, org.apache.poi.openxml4j.exceptions.InvalidFormatException {
-        BufferedImage img = ImageIO.read(new File(path));
-        if (img != null) {
-            picture(d, img, 25, "");
+    /** A borderless cell preserves block width/offset/minimum height while keeping text editable in Word. */
+    private static void section(XWPFDocument d, TzDocument doc, TzRows.Column column) throws IOException,
+            org.apache.poi.openxml4j.exceptions.InvalidFormatException {
+        var section = column.section();
+        TzLayout layout = section.layout();
+        double width = TEXT_WIDTH_CM * column.widthPercent() / 100;
+        int start = d.getBodyElements().size();
+        for (Element e : section.elements()) add(d, doc, e, width);
+        int end = d.getBodyElements().size();
+        if (layout.isDefault() || start == end) return;
+        XWPFParagraph before = d.createParagraph(); before.setSpacingBefore(0); before.setSpacingAfter((int) Math.round(layout.getBeforePt() * 20));
+        before.createRun().setFontSize(1);
+        XWPFTable box = d.createTable(1, 1);
+        box.setWidth((int) Math.round(width / 2.54 * 1440));
+        box.removeBorders();
+        box.setCellMargins(0, 0, 0, 0);
+        var indent = box.getCTTbl().getTblPr().addNewTblInd();
+        indent.setType(org.openxmlformats.schemas.wordprocessingml.x2006.main.STTblWidth.DXA);
+        indent.setW(BigInteger.valueOf(Math.round(column.leftPercent() * TEXT_WIDTH_CM / 100 / 2.54 * 1440)));
+        box.getRow(0).setHeight((int) Math.round(layout.getHeightPt() * 20));
+        XWPFTableCell cell = box.getRow(0).getCell(0);
+        cell.removeParagraph(0);
+        for (var element : List.copyOf(d.getBodyElements().subList(start, end))) {
+            if (element instanceof XWPFParagraph p) cell.getCTTc().addNewP().set(p.getCTP());
+            else if (element instanceof XWPFTable table) cell.getCTTc().addNewTbl().set(table.getCTTbl());
         }
+        if (cell.getCTTc().sizeOfPArray() == 0) cell.getCTTc().addNewP();
+        for (int i = end - 1; i >= start; i--) d.removeBodyElement(i);
+        XWPFParagraph after = d.createParagraph(); after.setSpacingAfter((int) Math.round(layout.getAfterPt() * 20));
+        after.createRun().setFontSize(1);
+    }
+
+    /** A row can contain any block type, including a logo, without flattening editable text to an image. */
+    private static void row(XWPFDocument d, TzDocument doc, List<TzRows.Column> columns) throws IOException,
+            org.apache.poi.openxml4j.exceptions.InvalidFormatException {
+        int start = d.getBodyElements().size();
+        List<List<org.apache.poi.xwpf.usermodel.IBodyElement>> contents = new java.util.ArrayList<>();
+        for (var column : columns) {
+            int first = d.getBodyElements().size();
+            var layout = column.section().layout();
+            if (layout.getBeforePt() > 0) {
+                var p = d.createParagraph(); p.setSpacingAfter((int) Math.round(layout.getBeforePt() * 20)); p.createRun().setFontSize(1);
+            }
+            for (Element e : column.section().elements()) add(d, doc, e, TEXT_WIDTH_CM * column.widthPercent() / 100);
+            if (layout.getAfterPt() > 0) {
+                var p = d.createParagraph(); p.setSpacingAfter((int) Math.round(layout.getAfterPt() * 20)); p.createRun().setFontSize(1);
+            }
+            contents.add(List.copyOf(d.getBodyElements().subList(first, d.getBodyElements().size())));
+        }
+        int end = d.getBodyElements().size();
+        List<Double> widths = new java.util.ArrayList<>(); List<Integer> owners = new java.util.ArrayList<>();
+        double cursor = 0;
+        for (int i = 0; i < columns.size(); i++) {
+            var column = columns.get(i); double gap = column.leftPercent() - cursor;
+            if (gap > .001) { widths.add(gap); owners.add(-1); }
+            widths.add(column.widthPercent()); owners.add(i); cursor = column.leftPercent() + column.widthPercent();
+        }
+        if (cursor < 99.999) { widths.add(100 - cursor); owners.add(-1); }
+        XWPFTable table = d.createTable(1, widths.size()); table.removeBorders(); table.setCellMargins(0, 0, 0, 0);
+        table.setWidth((int) Math.round(TEXT_WIDTH_CM / 2.54 * 1440));
+        table.getCTTbl().getTblPr().addNewTblLayout().setType(org.openxmlformats.schemas.wordprocessingml.x2006.main.STTblLayoutType.FIXED);
+        var grid = table.getCTTbl().getTblGrid();
+        if (grid == null) grid = table.getCTTbl().addNewTblGrid();
+        while (grid.sizeOfGridColArray() > 0) grid.removeGridCol(0);
+        double minHeight = columns.stream().mapToDouble(c -> c.section().layout().getHeightPt()).max().orElse(0);
+        table.getRow(0).setHeight((int) Math.round(minHeight * 20));
+        for (int i = 0; i < widths.size(); i++) {
+            long twips = Math.max(1, Math.round(TEXT_WIDTH_CM / 2.54 * 1440 * widths.get(i) / 100));
+            grid.addNewGridCol().setW(BigInteger.valueOf(twips));
+            var cell = table.getRow(0).getCell(i); cell.setWidth(Long.toString(twips));
+            int owner = owners.get(i); if (owner < 0) continue;
+            cell.setVerticalAlignment(switch (columns.get(owner).section().layout().getVerticalAlign()) {
+                case TOP -> XWPFTableCell.XWPFVertAlign.TOP;
+                case CENTER -> XWPFTableCell.XWPFVertAlign.CENTER;
+                case BOTTOM -> XWPFTableCell.XWPFVertAlign.BOTTOM;
+            });
+            cell.removeParagraph(0);
+            for (var element : contents.get(owner)) {
+                if (element instanceof XWPFParagraph p) cell.getCTTc().addNewP().set(p.getCTP());
+                else if (element instanceof XWPFTable t) cell.getCTTc().addNewTbl().set(t.getCTTbl());
+            }
+            if (cell.getCTTc().sizeOfPArray() == 0) cell.getCTTc().addNewP();
+        }
+        for (int i = end - 1; i >= start; i--) d.removeBodyElement(i);
+        d.createParagraph().setSpacingAfter(0);
     }
 
     private static void style(XWPFRun r, TzDocument doc, int size, boolean bold, String color) {
@@ -89,7 +182,7 @@ public final class TzDocxWriter {
         }
     }
 
-    private static void add(XWPFDocument d, TzDocument doc, Element e) throws IOException,
+    private static void add(XWPFDocument d, TzDocument doc, Element e, double parentWidthCm) throws IOException,
             org.apache.poi.openxml4j.exceptions.InvalidFormatException {
         if (e instanceof TzDocument.Heading h) {
             XWPFParagraph p = d.createParagraph();
@@ -127,10 +220,10 @@ public final class TzDocxWriter {
             table(d, doc, null, rows, false);
         } else if (e instanceof TzDocument.Picture pic) {
             if (pic.image() != null) {
-                picture(d, pic.image(), pic.widthPercent(), pic.caption());
+                picture(d, pic, parentWidthCm);
             }
         } else if (e instanceof TzDocument.PictureRow row) {
-            pictureRow(d, row);
+            pictureRow(d, row, parentWidthCm);
         } else if (e instanceof TzDocument.PageBreak) {
             d.createParagraph().createRun().addBreak(BreakType.PAGE);
         }
@@ -183,7 +276,7 @@ public final class TzDocxWriter {
     }
 
     /** Ряд картинок: таблица без границ, по ячейке на картинку; ширина ячейки — доля ширины текста картинки. */
-    private static void pictureRow(XWPFDocument d, TzDocument.PictureRow row) throws IOException,
+    private static void pictureRow(XWPFDocument d, TzDocument.PictureRow row, double parentWidthCm) throws IOException,
             org.apache.poi.openxml4j.exceptions.InvalidFormatException {
         int n = row.pictures().size();
         XWPFTable t = d.createTable(1, n);
@@ -197,8 +290,8 @@ public final class TzDocxWriter {
             TzDocument.Picture p = row.pictures().get(i);
             XWPFTableCell cell = t.getRow(0).getCell(i);
             cell.getCTTc().addNewTcPr().addNewTcW().setW(java.math.BigInteger.valueOf(
-                    Math.round(TEXT_WIDTH_CM / 2.54 * 1440 * p.widthPercent() / 100.0)));
-            double wCm = TEXT_WIDTH_CM * p.widthPercent() / 100.0;
+                    Math.round(parentWidthCm / 2.54 * 1440 * p.widthPercent() / 100.0)));
+            double wCm = parentWidthCm * p.widthPercent() / 100.0;
             double hCm = wCm * p.image().getHeight() / Math.max(1, p.image().getWidth());
             ByteArrayOutputStream png = new ByteArrayOutputStream();
             ImageIO.write(toRgb(p.image()), "png", png);
@@ -218,20 +311,29 @@ public final class TzDocxWriter {
         d.createParagraph().setSpacingAfter(120);
     }
 
-    private static void picture(XWPFDocument d, BufferedImage img, int widthPercent, String caption) throws IOException,
+    private static void picture(XWPFDocument d, TzDocument.Picture pic, double parentWidthCm) throws IOException,
             org.apache.poi.openxml4j.exceptions.InvalidFormatException {
-        ByteArrayOutputStream png = new ByteArrayOutputStream();
-        ImageIO.write(toRgb(img), "png", png);
-        double wCm = TEXT_WIDTH_CM * Math.max(10, Math.min(100, widthPercent)) / 100.0;
+        BufferedImage img = pic.image();
+        TzLayout layout = pic.layout();
+        String caption = layout != null && !layout.isCaptionVisible() ? "" : pic.caption();
+        double wCm = parentWidthCm * (layout == null ? pic.widthPercent() : layout.getWidthPercent()) / 100.0;
         double hCm = wCm * img.getHeight() / Math.max(1, img.getWidth());
+        if (layout != null && layout.getHeightPt() > 0) {
+            hCm = layout.getHeightPt() / 72 * 2.54;
+            img = TzImageFrames.fit(img, wCm / hCm, layout.isCrop());
+        }
         double maxH = 22.0; // выше области текста A4 не растягиваем
         if (hCm > maxH) {
             wCm = wCm * maxH / hCm;
             hCm = maxH;
         }
         XWPFParagraph p = d.createParagraph();
-        p.setAlignment(ParagraphAlignment.CENTER);
-        p.setSpacingBefore(120);
+        p.setAlignment(layout == null || layout.getLeftPercent() < 0 ? ParagraphAlignment.CENTER : ParagraphAlignment.LEFT);
+        if (layout != null && layout.getLeftPercent() >= 0) p.setIndentationLeft((int) Math.round(Math.min(parentWidthCm - wCm, parentWidthCm * layout.getLeftPercent() / 100) / 2.54 * 1440));
+        p.setSpacingBefore(120 + (layout == null ? 0 : (int) Math.round(layout.getBeforePt() * 20)));
+        p.setSpacingAfter(layout == null ? 0 : (int) Math.round(layout.getAfterPt() * 20));
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(toRgb(img), "png", png);
         XWPFRun r = p.createRun();
         r.addPicture(new ByteArrayInputStream(png.toByteArray()), XWPFDocument.PICTURE_TYPE_PNG, "image.png",
                 Units.toEMU(wCm / 2.54 * 72), Units.toEMU(hCm / 2.54 * 72));

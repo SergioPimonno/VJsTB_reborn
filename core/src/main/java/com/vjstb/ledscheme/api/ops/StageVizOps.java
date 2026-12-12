@@ -52,14 +52,14 @@ public final class StageVizOps {
                         String id=ApiJson.requireText(row,"screenId");if(!seen.add(id))throw ApiException.badRequest("Повтор screenId");target(m,s,id);var old=l.placementFor(id);var next=old==null?new StageVizPlacement(id,0,0,0,0):old.copy();
                         next.setXMm(number(row,"xMm",next.getXMm(),-1e9,1e9));next.setYMm(number(row,"yMm",next.getYMm(),-1e9,1e9));next.setZMm(number(row,"zMm",next.getZMm(),-1e9,1e9));next.setYawDeg(StageVizMath.normalizeDeg(number(row,"yawDeg",next.getYawDeg(),-1e9,1e9)));if(row.has("visible"))next.setVisible(row.path("visible").asBoolean());edits.add(next);
                     }
-                    for(var next:edits){var old=l.placementFor(next.getScreenId());if(old==null)l.getPlacements().add(next);else {old.setXMm(next.getXMm());old.setYMm(next.getYMm());old.setZMm(next.getZMm());old.setYawDeg(next.getYawDeg());old.setVisible(next.isVisible());}}
+                    m.moveSceneScreens(l, edits.stream().collect(java.util.stream.Collectors.toMap(StageVizPlacement::getScreenId, e -> e)));
                     return info(m,s,l);
                 });
         write(r,"stage3d.arrangeRow","Расставить цели 3D в ряд","screenIds в нужном порядке, без списка — все размещения. Симметричный ряд по X с gapMm (по умолчанию 1000); "
                 + "Y/Z/yaw сбрасываются в 0, видимость сохраняется. Ширина по видимым кабинетам, один Ctrl+Z.",params().array("screenIds","Порядок целей",false,ScreenEngineeringOps.stringItem()).number("gapMm","Зазор 0..1000000 мм",false),(c,p)-> {
             var m=c.model();var s=m.getCurrentScene();var l=layout(m,p);var ids=p.has("screenIds")?ScreenEngineeringOps.ids(p.path("screenIds")):l.getPlacements().stream().map(StageVizPlacement::getScreenId).toList();var placements=new ArrayList<StageVizPlacement>();var widths=new ArrayList<Double>();
-            for(String id:ids){var screen=target(m,s,id);var placement=l.placementFor(id);if(placement==null)throw ApiException.notFound("Цель ещё не размещена: stage3d.sync");placements.add(placement);widths.add(geometry(m,screen).widthMm());}
-            StageVizMath.arrangeRow(placements,widths,number(p,"gapMm",1000,0,1e6));return info(m,s,l);
+            for(String id:ids){var screen=target(m,s,id);var placement=l.placementFor(id);if(placement==null)throw ApiException.notFound("Цель ещё не размещена: stage3d.sync");placements.add(placement.copy());widths.add(geometry(m,screen).widthMm());}
+            StageVizMath.arrangeRow(placements,widths,number(p,"gapMm",1000,0,1e6));m.moveSceneScreens(l, placements.stream().collect(java.util.stream.Collectors.toMap(StageVizPlacement::getScreenId, e -> e)));return info(m,s,l);
         });
         write(r,"stage3d.camera.create","Сохранить камеру 3D","Новый ракурс с независимым id; координаты мм, yaw вокруг Y, pitch положительный вверх. "
                 + "По умолчанию позиция 0/1700/15000, углы 0, FOV 60. Не активирует камеру окна; один Ctrl+Z.",cameraFields(params().string("name","Имя ракурса",true)),(c,p)-> {
@@ -87,7 +87,7 @@ public final class StageVizOps {
                 .handler((c,p)-> {
                     var m=c.model();var s=MaskEditOps.scene(m,p);var l=layout(m,p);Set<String> ids=p.has("screenIds")?new HashSet<>(ScreenEngineeringOps.ids(p.path("screenIds"))):null;
                     if(ids!=null)for(String id:ids){target(m,s,id);if(l.placementFor(id)==null)throw ApiException.notFound("Цель не размещена "+id);}
-                    var corners=new ArrayList<double[][]>();for(var placement:l.getPlacements())if(placement.isVisible()&&(ids==null||ids.contains(placement.getScreenId()))){var screen=target(m,s,placement.getScreenId());var g=geometry(m,screen);if(!g.boxes().isEmpty())corners.add(StageVizMath.screenCorners(placement,g.widthMm(),g.heightMm()));}
+                    var corners=new ArrayList<double[][]>();for(var placement:l.getPlacements())if(placement.isVisible()&&(ids==null||ids.contains(placement.getScreenId()))){var screen=target(m,s,placement.getScreenId());var g=geometry(m,screen);if(!g.boxes().isEmpty())corners.add(g.worldBoundsCorners(placement));}
                     if(corners.isEmpty())throw new ApiException(409,"empty_geometry","Нет видимых целей для кадрирования");var camera=StageVizMath.frameBounds(StageVizMath.bounds(corners),number(p,"aspect",16.0/9,0.01,100),number(p,"fovDeg",60,20,110));var out=cameraTree(camera);out.remove("id");out.remove("name");return out;
                 }));
     }
@@ -121,8 +121,8 @@ public final class StageVizOps {
         for(var placement:l.getPlacements()) {
             var screen=m.screenOrSurfaceById(s,placement.getScreenId());if(screen==null){unknown.add(placement.getScreenId());continue;}var g=geometry(m,screen);
             var n=entities.addObject().put("screenId",screen.getId()).put("name",screen.getName()).put("widthMm",g.widthMm()).put("heightMm",g.heightMm()).put("depthMm",g.maxDepthMm()).put("cabinetCount",g.boxes().size()).put("missingMaskCells",g.maskOnMissingRectsMm().size());
-            var points=StageVizMath.screenCorners(placement,g.widthMm(),g.heightMm());n.set("cornersMm",ApiJson.MAPPER.valueToTree(points));if(placement.isVisible()&&!g.boxes().isEmpty())corners.add(points);
-            checks.add(new StageVizChecks.Item(screen.getId(),screen.getName(),placement,g.widthMm(),g.heightMm(),g.maxDepthMm(),g.boxes().size(),g.maskOnMissingRectsMm().size()));
+            var points=g.worldBoundsCorners(placement);n.set("cornersMm",ApiJson.MAPPER.valueToTree(points));if(placement.isVisible()&&!g.boxes().isEmpty())corners.add(points);
+            checks.add(StageVizChecks.item(screen.getId(),screen.getName(),placement,g));
         }
         out.set("boundsMm",ApiJson.MAPPER.valueToTree(corners.isEmpty()?null:StageVizMath.bounds(corners)));out.set("checks",ApiJson.MAPPER.valueToTree(StageVizChecks.check(l,checks)));
         out.set("unplacedTargetIds",ApiJson.MAPPER.valueToTree(m.screensWithSurfaces(s).stream().filter(v->l.placementFor(v.getId())==null).map(Screen::getId).toList()));return out;

@@ -31,6 +31,22 @@ class FfmpegInstallerTest {
         Modules.reload();
     }
 
+    /** Mac/Linux must never fetch the Windows-only executable archive. */
+    @Test
+    void nativePlatformsRequireNativeToolsWithoutDownloadingWindowsArchive() {
+        String before = System.getProperty("os.name");
+        try {
+            for (String os : new String[]{"Mac OS X", "Linux"}) {
+                System.setProperty("os.name", os);
+                var error = assertThrows(IOException.class, FfmpegInstaller::manifest);
+                assertTrue(error.getMessage().contains("ffmpeg"));
+            }
+        } finally {
+            if (before == null) System.clearProperty("os.name");
+            else System.setProperty("os.name", before);
+        }
+    }
+
     @Test
     void manifestHasSourcesAndHashAndMatchesTheInstallerScript() throws Exception {
         FfmpegInstaller.Manifest m = FfmpegInstaller.bundledManifest();

@@ -76,6 +76,10 @@ final class SchemaRouting {
      *  связи внутри своей пары (порядок не важен — важно, что каждая получает свой
      *  сдвиг) + их общее число в паре. */
     int[] edgeSlot(SchemaEdge edge) {
+        int[] painted = panel.edgeSlotForPaint(edge);
+        if (painted != null) {
+            return painted;
+        }
         String key = pairKey(edge.getFromNodeId(), edge.getToNodeId());
         int idx = 0, total = 0;
         for (SchemaEdge e : panel.edges()) {
@@ -182,6 +186,8 @@ final class SchemaRouting {
         }
         double scaleX = Math.abs(dx) > 1e-6 ? halfW / Math.abs(dx) : Double.POSITIVE_INFINITY;
         double scaleY = Math.abs(dy) > 1e-6 ? halfH / Math.abs(dy) : Double.POSITIVE_INFINITY;
+        if (node.getPictogram() != null) return SchemaPictograms.anchor(node, scaleX <= scaleY
+                ? (dx < 0 ? NodeSide.LEFT : NodeSide.RIGHT) : (dy < 0 ? NodeSide.TOP : NodeSide.BOTTOM));
         double scale = Math.min(scaleX, scaleY);
         return new double[]{center[0] + dx * scale, center[1] + dy * scale};
     }
@@ -416,6 +422,15 @@ final class SchemaRouting {
                 // линия заходит перпендикулярно грани, а не по диагонали рамки
                 double[] b = borderPointOnSide(node, forced, aim[0], aim[1], true);
                 return new RouteEndpoint(b[0], b[1], forced);
+            }
+            if (node.getPictogram() != null) {
+                double dx = (aim[0] - center[0]) / node.getWidth();
+                double dy = (aim[1] - center[1]) / node.getHeight();
+                NodeSide side = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? NodeSide.LEFT : NodeSide.RIGHT)
+                        : (dy < 0 ? NodeSide.TOP : NodeSide.BOTTOM);
+                double[] anchor = SchemaPictograms.anchor(node, side);
+                double[] border = borderPointOnSide(node, side, anchor[0], anchor[1], false);
+                return new RouteEndpoint(border[0], border[1], side, anchor, false);
             }
             double[] p = clipToBorder(node, center, aim);
             return new RouteEndpoint(p[0], p[1], nearestSide(node, p[0], p[1]));

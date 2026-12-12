@@ -40,6 +40,7 @@ import org.junit.jupiter.api.io.TempDir;
  * {@code -Dbaseline.update=true} (только осознанно, когда внешний вид менялся намеренно). Хит-тесты работают в модельных
  * координатах, перевод экранных точек при масштабе проверяется отдельно.
  */
+@com.vjstb.ledscheme.support.UiLanguage("ru")
 class SchemaCanvasCharacterizationTest {
 
     private static final String BASELINE = "/schema-render-baseline.properties";
@@ -138,8 +139,14 @@ class SchemaCanvasCharacterizationTest {
                 SchemaRenderMode.MODERN, "e").renderImage(860, 520, false, 2.0));
 
         if (Boolean.getBoolean("schema.render.capture")) {
-            Path output = Path.of("target", "schema-review"); Files.createDirectories(output);
+            Path output = Path.of(System.getProperty("ave31.artifacts", "target"), "schema-review");
+            Files.createDirectories(output);
             for (var shot : shots.entrySet()) javax.imageio.ImageIO.write(shot.getValue(), "png", output.resolve(shot.getKey()+".png").toFile());
+            // Same fixture/camera in EN makes the suite's leaked-locale image reproducible for review.
+            BufferedImage english = com.vjstb.ledscheme.i18n.UiText.withExportLanguage("en", () ->
+                    canvas(sc.model(), dir, SchemaMode.SIGNAL, SchemaStylePreset.SCREEN,
+                            SchemaRenderMode.MODERN, "en").renderImage(860, 520, false, 1.0));
+            javax.imageio.ImageIO.write(english, "png", output.resolve("signal-screen-en.png").toFile());
         }
         Properties expected = baseline();
         if (Boolean.getBoolean("baseline.update") || expected.isEmpty()) {
@@ -155,6 +162,9 @@ class SchemaCanvasCharacterizationTest {
             return;
         }
         for (var e : shots.entrySet()) {
+            int scale = e.getKey().endsWith("2x") ? 2 : 1;
+            assertEquals(860 * scale, e.getValue().getWidth(), e.getKey());
+            assertEquals(520 * scale, e.getValue().getHeight(), e.getKey());
             assertEquals(expected.getProperty(e.getKey()), hash(e.getValue()), "картинка изменилась: " + e.getKey());
         }
     }

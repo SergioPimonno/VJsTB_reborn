@@ -9,7 +9,6 @@ import com.vjstb.ledscheme.service.tz.TzDataSource;
 import com.vjstb.ledscheme.service.tz.TzDocument;
 import com.vjstb.ledscheme.service.tz.TzDocumentBuilder;
 import com.vjstb.ledscheme.service.tz.TzDocxWriter;
-import com.vjstb.ledscheme.service.tz.TzHtmlPreview;
 import com.vjstb.ledscheme.service.tz.TzPdfWriter;
 import com.vjstb.ledscheme.model.TzTemplate;
 import com.vjstb.ledscheme.service.tz.TzTemplateStore;
@@ -24,7 +23,6 @@ import java.awt.Window;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -37,7 +35,6 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
-import javax.swing.JEditorPane;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -52,7 +49,6 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.ListSelectionModel;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
@@ -61,7 +57,7 @@ import javax.swing.table.DefaultTableModel;
 
 /**
  * Конструктор технического задания на контент (модуль «ТЗ на контент», {@code docs/next-version/TZ_GENERATOR.md}):
- * слева список блоков шаблона, в центре свойства блока и общие настройки шаблона, справа живое превью по текущей сцене.
+ * слева дерево блоков и картинок, в центре постраничное PDF-превью, справа растягиваемые свойства.
  * Инженер меняет состав и тип блоков, тексты и переменные; эпизодов и списка файлов в шаблоне нет — только требования.
  * Шаблоны хранятся локально ({@link TzTemplateStore}), выход — документ Word. Правки шаблона не трогают проект, поэтому
  * в историю отмены проекта не попадают.
@@ -72,6 +68,9 @@ public class TzEditorDialog extends JDialog {
 
     private final AppModel model;
     private final SettingsManager settings;
+    @FunctionalInterface
+    interface LogoFilePicker { File choose(Window owner, String currentPath); }
+    private final LogoFilePicker logoFilePicker;
     private final TzTemplateStore store = new TzTemplateStore();
     private final List<TzTemplate> templates;
 
@@ -85,8 +84,12 @@ public class TzEditorDialog extends JDialog {
     private JTabbedPane centerTabs;
     private AppModel.Listener modelListener;
     private final DefaultListModel<TzBlock> blockModel = new DefaultListModel<>();
-    private final JList<TzBlock> blockList = new JList<>(blockModel);
-    private final JEditorPane preview = new JEditorPane("text/html", "");
+    private final TzNavigation blockList = new TzNavigation(blockModel, TzEditorDialog::blockLabel);
+    private final TzPreviewCanvas preview = new TzPreviewCanvas();
+    private final TzLayoutInspector layoutInspector = new TzLayoutInspector();
+    private final java.util.Deque<TzTemplate> undo = new java.util.ArrayDeque<>();
+    private final java.util.Deque<TzTemplate> redo = new java.util.ArrayDeque<>();
+    private boolean previewBusy;
     private final JLabel status = new JLabel(" ");
     private final Timer previewTimer;
     private boolean loading;
@@ -118,7 +121,11 @@ public class TzEditorDialog extends JDialog {
     private final JTextField fontField = new JTextField();
     private final JTextField accentField = new JTextField();
     private final JTextField logoField = new JTextField();
+    private final JCheckBox pageNumbers = new JCheckBox(UiText.get("sceneMediaUi", "brief.pageNumbers"));
     private final DefaultTableModel varModel = new DefaultTableModel(new Object[]{UiText.get("sceneMediaUi", "brief.variable"), UiText.get("sceneMediaUi", "brief.value")}, 0);
+    private final JTable variableTable = new JTable(varModel);
+    /** A combo selection changes before its action fires; pending cell edits still belong to this template. */
+    private TzTemplate displayedTemplate;
 
     /** API must not overwrite the editor's unsaved working copy. Read/export remain available. */
     public static boolean isEditing(AppModel model) {
@@ -137,9 +144,14 @@ public class TzEditorDialog extends JDialog {
     }
 
     public TzEditorDialog(Window owner, AppModel model, SettingsManager settings) {
+        this(owner, model, settings, TzEditorDialog::showLogoFilePicker);
+    }
+
+    TzEditorDialog(Window owner, AppModel model, SettingsManager settings, LogoFilePicker logoFilePicker) {
         super(owner, UiText.get("sceneMediaUi", "brief.title"), ModalityType.MODELESS);
         this.model = model;
         this.settings = settings;
+        this.logoFilePicker = java.util.Objects.requireNonNull(logoFilePicker);
         this.templates = store.load();
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setSize(1380, 860);
@@ -148,11 +160,16 @@ public class TzEditorDialog extends JDialog {
         ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
         add(buildTopBar(), BorderLayout.NORTH);
-        JSplitPane right = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, buildCenter(), buildPreview());
-        right.setResizeWeight(0.42);
+        JComponent properties = buildCenter();
+        properties.setMinimumSize(new Dimension(310, 120));
+        properties.setPreferredSize(new Dimension(370, 600));
+        JSplitPane right = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, buildPreview(), properties);
+        right.setResizeWeight(1.0);
+        right.setDividerLocation(720);
         right.setContinuousLayout(true);
         JSplitPane all = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, buildBlocks(), right);
         all.setResizeWeight(0.0);
+        all.setDividerLocation(250);
         all.setContinuousLayout(true);
         add(all, BorderLayout.CENTER);
         add(buildBottom(), BorderLayout.SOUTH);
@@ -180,6 +197,8 @@ public class TzEditorDialog extends JDialog {
         modelListener = () -> SwingUtilities.invokeLater(() -> {
             if (isDisplayable()) {
                 reloadShared();
+                shotCache = new java.util.concurrent.ConcurrentHashMap<>();
+                schedulePreview();
             }
         });
         model.addListener(modelListener);
@@ -189,13 +208,24 @@ public class TzEditorDialog extends JDialog {
             }
         });
         wireEditors();
+        layoutInspector.edited = layout -> changeLayout(layout, true);
+        layoutInspector.reset = this::resetLayout;
+        preview.selection = hit -> blockList.select(hit.blockId(), hit.imageKey());
+        preview.commit = this::applyGesture;
+        getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(javax.swing.KeyStroke.getKeyStroke("control Z"), "tzUndo");
+        getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(javax.swing.KeyStroke.getKeyStroke("control Y"), "tzRedo");
+        getRootPane().getActionMap().put("tzUndo", new javax.swing.AbstractAction() { public void actionPerformed(java.awt.event.ActionEvent e) { restoreHistory(undo, redo); } });
+        getRootPane().getActionMap().put("tzRedo", new javax.swing.AbstractAction() { public void actionPerformed(java.awt.event.ActionEvent e) { restoreHistory(redo, undo); } });
         loadTemplate();
     }
 
     // ---- построение окна ----
 
     private JPanel buildTopBar() {
+        JPanel outer = new JPanel(new java.awt.GridLayout(0, 1, 0, 4));
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JPanel secondary = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        outer.add(bar); outer.add(secondary);
         bar.add(new JLabel(UiText.get("sceneMediaUi", "brief.templateLabel")));
         templateCombo.setPreferredSize(new Dimension(320, templateCombo.getPreferredSize().height));
         bar.add(templateCombo);
@@ -208,6 +238,7 @@ public class TzEditorDialog extends JDialog {
         JButton copy = new JButton(UiText.get("sceneMediaUi", "brief.copy"));
         copy.setToolTipText(UiText.get("sceneMediaUi", "brief.copyHint"));
         copy.addActionListener(e -> {
+            commitVariableEditing();
             TzTemplate cur = current();
             TzTemplate c = cur.copy();
             c.setName(UiText.get("sceneMediaUi", "brief.copyName", cur.getName()));
@@ -250,10 +281,9 @@ public class TzEditorDialog extends JDialog {
         JButton refresh = new JButton(UiText.get("sceneMediaUi", "brief.refreshTeam"));
         refresh.setToolTipText(UiText.get("sceneMediaUi", "brief.refreshHint"));
         refresh.addActionListener(e -> reloadShared());
-        for (JButton b : new JButton[]{add, copy, rename, del, save, proposeButton, refresh}) {
-            bar.add(b);
-        }
-        return bar;
+        for (JButton b : new JButton[]{add, copy, rename, del}) bar.add(b);
+        for (JButton b : new JButton[]{save, proposeButton, refresh}) secondary.add(b);
+        return outer;
     }
 
     private boolean isShared() {
@@ -312,6 +342,7 @@ public class TzEditorDialog extends JDialog {
         if (proposeButton != null) {
             proposeButton.setEnabled(!ro && settings != null && settings.getSettings().getAuthToken() != null);
         }
+        preview.setEditable(!ro);
         if (ro) {
             status.setText(UiText.get("sceneMediaUi", "brief.readOnly"));
         }
@@ -327,6 +358,7 @@ public class TzEditorDialog extends JDialog {
     }
 
     private void proposeToTeam() {
+        commitVariableEditing();
         TzTemplate t = current();
         if (t == null || isShared()) {
             return;
@@ -357,23 +389,12 @@ public class TzEditorDialog extends JDialog {
 
     private JPanel buildBlocks() {
         JPanel p = new JPanel(new BorderLayout(0, 6));
-        p.setPreferredSize(new Dimension(260, 400));
-        blockList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        // Одна строка фиксированной высоты: перенос по ширине (п. 22) давал строки разной высоты с огромными пустыми полями,
-        // т.к. высота ячейки кэшируется списком и считалась по устаревшей ширине. Название блока и так укорочено blockLabel.
-        blockList.setFixedCellHeight(26);
-        blockList.setCellRenderer((list, b, index, sel, focus) -> {
-            JLabel l = new JLabel(blockLabel(b));
-            l.setOpaque(true);
-            l.setBorder(BorderFactory.createEmptyBorder(3, 6, 3, 6));
-            l.setBackground(sel ? list.getSelectionBackground() : list.getBackground());
-            l.setForeground(!b.isEnabled() ? java.awt.Color.GRAY : sel ? list.getSelectionForeground() : list.getForeground());
-            l.setToolTipText(blockLabel(b));
-            return l;
-        });
+        p.setPreferredSize(new Dimension(250, 400));
+        p.setMinimumSize(new Dimension(180, 120));
+
         blockList.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
-                showBlock();
+                if (!loading) { showBlock(); showSelection(true); }
             }
         });
         p.add(new JLabel(UiText.get("sceneMediaUi", "brief.blocks")), BorderLayout.NORTH);
@@ -395,6 +416,10 @@ public class TzEditorDialog extends JDialog {
         JButton dup = new JButton(UiText.get("sceneMediaUi", "brief.duplicate"));
         dup.addActionListener(e -> {
             TzBlock b = blockList.getSelectedValue();
+            if (b == null && blockList.selected() != null) {
+                b = new TzBlock(TzBlock.Type.IMAGE); b.setImage(TzBlock.Image.FILE); b.setImagePath(current().getLogoPath());
+                b.setLayout(current().getLogoLayout().copy());
+            }
             if (b != null) {
                 insertBlock(b.copy());
             }
@@ -402,9 +427,13 @@ public class TzEditorDialog extends JDialog {
         JButton del = new JButton(UiText.get("sceneMediaUi", "brief.delete"));
         del.addActionListener(e -> {
             int i = blockList.getSelectedIndex();
+            if (i < 0 && blockList.selected() != null) { logoField.setText(""); return; }
             if (i >= 0) {
+                checkpoint();
+                if (i < current().getLogoIndex()) current().setLogoIndex(current().getLogoIndex() - 1);
                 current().getBlocks().remove(i);
                 blockModel.remove(i);
+                blockList.setLogoPosition(current().getLogoIndex(), current().hasLogo());
                 blockList.setSelectedIndex(Math.min(i, blockModel.size() - 1));
                 changed();
             }
@@ -422,25 +451,35 @@ public class TzEditorDialog extends JDialog {
     }
 
     private void insertBlock(TzBlock b) {
-        int at = blockList.getSelectedIndex() + 1;
+        checkpoint();
+        boolean afterLogo = blockList.selected() != null && blockList.getSelectedValue() == null;
+        int at = afterLogo ? current().getLogoIndex() : blockList.getSelectedIndex() + 1;
+        if (!afterLogo && at <= current().getLogoIndex()) current().setLogoIndex(current().getLogoIndex() + 1);
         current().getBlocks().add(at, b);
+        blockList.setLogoPosition(current().getLogoIndex(), current().hasLogo());
         blockModel.add(at, b);
         blockList.setSelectedIndex(at);
         changed();
     }
 
     private void move(int delta) {
-        int i = blockList.getSelectedIndex();
-        int j = i + delta;
-        List<TzBlock> blocks = current().getBlocks();
-        if (i < 0 || j < 0 || j >= blocks.size()) {
-            return;
-        }
-        TzBlock b = blocks.remove(i);
-        blocks.add(j, b);
-        blockModel.remove(i);
-        blockModel.add(j, b);
-        blockList.setSelectedIndex(j);
+        var selected = blockList.selected();
+        if (selected == null || isShared()) return;
+        String id = selected.block() == null ? "logo" : selected.block().getId();
+        int index = selected.block() == null ? current().getLogoIndex() : current().getBlocks().indexOf(selected.block());
+        if (selected.block() != null && current().hasLogo() && index >= current().getLogoIndex()) index++;
+        int size = current().getBlocks().size() + (current().hasLogo() ? 1 : 0);
+        if (index + delta < 0 || index + delta >= size) return;
+        checkpoint();
+        current().moveSection(id, delta);
+        boolean wasLoading = loading; loading = true;
+        try {
+            blockModel.clear();
+            for (TzBlock b : current().getBlocks()) blockModel.addElement(b);
+            blockList.setLogoPosition(current().getLogoIndex(), current().hasLogo());
+            blockList.select(id, selected.key());
+        } finally { loading = wasLoading; }
+        showBlock(); showSelection(false);
         changed();
     }
 
@@ -448,6 +487,7 @@ public class TzEditorDialog extends JDialog {
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab(UiText.get("sceneMediaUi", "brief.blockTab"), UiKit.widthTrackingScroll(buildBlockForm()));
         tabs.addTab(UiText.get("sceneMediaUi", "brief.templateTab"), UiKit.widthTrackingScroll(buildTemplateForm()));
+        tabs.addTab(UiText.get("sceneMediaUi", "brief.layout.tab"), UiKit.widthTrackingScroll(layoutInspector));
         centerTabs = tabs;
         return tabs;
     }
@@ -457,12 +497,14 @@ public class TzEditorDialog extends JDialog {
     private JLabel row(JPanel form, int y, String label, JComponent comp, TzBlock.Type... types) {
         JLabel l = new JLabel(label);
         GridBagConstraints c = new GridBagConstraints();
-        c.gridy = y;
+        c.gridy = y * 2;
+        c.gridwidth = 2;
         c.insets = new Insets(3, 4, 3, 4);
         c.anchor = GridBagConstraints.NORTHWEST;
         c.gridx = 0;
         form.add(l, c);
-        c.gridx = 1;
+        c.gridy++;
+        c.gridx = 0;
         c.weightx = 1;
         c.fill = GridBagConstraints.HORIZONTAL;
         form.add(comp, c);
@@ -491,7 +533,7 @@ public class TzEditorDialog extends JDialog {
         row(form, y++, UiText.get("sceneMediaUi", "brief.level"), levelSpin, TzBlock.Type.HEADING);
         textArea.setLineWrap(true);
         textArea.setWrapStyleWord(true);
-        row(form, y++, UiText.get("sceneMediaUi", "brief.textWithVariables"), new JScrollPane(textArea), TzBlock.Type.TEXT,
+        row(form, y++, UiText.get("sceneMediaUi", "brief.textWithVariables"), textEditor(textArea), TzBlock.Type.TEXT,
                 TzBlock.Type.KEY_VALUE, TzBlock.Type.FILE_NAMING);
         row(form, y++, "", bulletsBox, TzBlock.Type.TEXT);
         rowIf(form, y++, UiText.get("sceneMediaUi", "brief.source"), sourceCombo, b -> b.getType() == TzBlock.Type.TABLE || b.getImage() == TzBlock.Image.MASK,
@@ -525,9 +567,9 @@ public class TzEditorDialog extends JDialog {
         row(form, y++, "", autoLayoutBox, TzBlock.Type.IMAGE);
         notesArea.setLineWrap(true);
         notesArea.setWrapStyleWord(true);
-        row(form, y++, UiText.get("sceneMediaUi", "brief.notes"), new JScrollPane(notesArea), TzBlock.Type.FILE_NAMING);
+        row(form, y++, UiText.get("sceneMediaUi", "brief.notes"), textEditor(notesArea), TzBlock.Type.FILE_NAMING);
         GridBagConstraints filler = new GridBagConstraints();
-        filler.gridy = y;
+        filler.gridy = y * 2;
         filler.weighty = 1;
         form.add(new JPanel(), filler);
         return form;
@@ -540,65 +582,218 @@ public class TzEditorDialog extends JDialog {
         c.insets = new Insets(3, 4, 3, 4);
         c.anchor = GridBagConstraints.NORTHWEST;
         String[][] rows = {{UiText.get("sceneMediaUi", "brief.font")}, {UiText.get("sceneMediaUi", "brief.accent")}, {UiText.get("sceneMediaUi", "brief.logo")}};
-        JComponent[] comps = {fontField, accentField, logoField};
+        JPanel logo = new JPanel(new BorderLayout(4, 0));
+        logoField.setName("tz.logoPath");
+        logo.add(logoField, BorderLayout.CENTER);
+        JButton chooseLogo = new JButton(UiText.get("sceneMediaUi", "brief.chooseFile"));
+        chooseLogo.setName("tz.chooseLogo");
+        chooseLogo.addActionListener(e -> chooseLogoFile());
+        logo.add(chooseLogo, BorderLayout.EAST);
+        pageNumbers.setName("tz.pageNumbers");
+        pageNumbers.addActionListener(e -> {
+            if (!loading && !isShared()) { checkpoint(); current().setPageNumbers(pageNumbers.isSelected()); changed(); }
+        });
+        logo.add(pageNumbers, BorderLayout.SOUTH);
+        JComponent[] comps = {fontField, accentField, logo};
         for (int i = 0; i < rows.length; i++) {
-            c.gridy = i;
+            c.gridy = i * 2;
+            c.gridwidth = 2;
             c.gridx = 0;
             c.weightx = 0;
             c.fill = GridBagConstraints.NONE;
-            form.add(new JLabel(rows[i][0]), c);
-            c.gridx = 1;
+            JLabel label = new JLabel(rows[i][0]);
+            label.setLabelFor(i == 2 ? logoField : comps[i]);
+            form.add(label, c);
+            c.gridy++;
+            c.gridx = 0;
             c.weightx = 1;
             c.fill = GridBagConstraints.HORIZONTAL;
             form.add(comps[i], c);
         }
-        c.gridy = 3;
+        c.gridy = 6;
         c.gridx = 0;
         c.gridwidth = 2;
         c.fill = GridBagConstraints.HORIZONTAL;
-        form.add(new JLabel(UiText.get("sceneMediaUi", "brief.variableHint")), c);
-        JTable vars = new JTable(varModel);
-        vars.setRowHeight(22);
-        c.gridy = 4;
+        form.add(new JLabel("<html><body style='width:230px'>" + UiText.get("sceneMediaUi", "brief.variableHint")), c);
+        variableTable.setRowHeight(22);
+        variableTable.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
+        c.gridy = 7;
         c.weighty = 1;
         c.fill = GridBagConstraints.BOTH;
-        form.add(new JScrollPane(vars), c);
+        form.add(new JScrollPane(variableTable), c);
         JPanel btns = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         JButton add = new JButton(UiText.get("sceneMediaUi", "brief.addVariable"));
-        add.addActionListener(e -> varModel.addRow(new Object[]{UiText.get("sceneMediaUi", "brief.variableName"), ""}));
+        add.addActionListener(e -> {
+            commitVariableEditing();
+            varModel.addRow(new Object[]{UiText.get("sceneMediaUi", "brief.variableName"), ""});
+        });
         JButton del = new JButton(UiText.get("sceneMediaUi", "brief.removeVariable"));
         del.addActionListener(e -> {
-            int r = vars.getSelectedRow();
+            commitVariableEditing();
+            int r = variableTable.getSelectedRow();
             if (r >= 0) {
                 varModel.removeRow(r);
             }
         });
         btns.add(add);
         btns.add(del);
-        c.gridy = 5;
+        c.gridy = 8;
         c.weighty = 0;
         c.fill = GridBagConstraints.HORIZONTAL;
         form.add(btns, c);
         return form;
     }
 
+    private void chooseLogoFile() {
+        if (isShared()) return;
+        File selected = logoFilePicker.choose(this, logoField.getText());
+        if (selected == null) return;
+        try {
+            if (javax.imageio.ImageIO.read(selected) == null) throw new IOException("Unsupported image");
+            logoField.setText(selected.getAbsolutePath());
+        } catch (IOException | RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, UiText.get("sceneMediaUi", "brief.logoReadFailed"),
+                    UiText.get("sceneMediaUi", "brief.logo"), JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    static File showLogoFilePicker(Window owner, String currentPath) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
+                UiText.get("sceneMediaUi", "brief.imageFilter"), "png", "jpg", "jpeg"));
+        if (!currentPath.isBlank()) chooser.setSelectedFile(new File(currentPath.trim()));
+        return chooser.showOpenDialog(owner) == JFileChooser.APPROVE_OPTION ? chooser.getSelectedFile() : null;
+    }
+
+    private void commitVariableEditing() {
+        if (variableTable.isEditing()) variableTable.getCellEditor().stopCellEditing();
+    }
+
     private JPanel buildPreview() {
-        preview.setEditable(false);
+        preview.setEditable(!isShared());
         JPanel p = new JPanel(new BorderLayout(0, 4));
         p.add(new JLabel(UiText.get("sceneMediaUi", "brief.preview")), BorderLayout.NORTH);
         p.add(new JScrollPane(preview), BorderLayout.CENTER);
         return p;
     }
 
+    private JPanel textEditor(JTextArea source) {
+        JPanel p = new JPanel(new BorderLayout(0, 4));
+        JScrollPane scroll = new JScrollPane(source);
+        scroll.setPreferredSize(new Dimension(220, 180));
+        p.add(scroll, BorderLayout.CENTER);
+        JButton expand = new JButton(UiText.get("sceneMediaUi", "brief.expandText"));
+        expand.addActionListener(e -> {
+            JDialog editor = new JDialog(this, UiText.get("sceneMediaUi", "brief.textWithVariables"), ModalityType.DOCUMENT_MODAL);
+            JTextArea large = new JTextArea(); large.setDocument(source.getDocument());
+            large.setLineWrap(true); large.setWrapStyleWord(true); large.setFont(source.getFont());
+            editor.add(new JScrollPane(large));
+            JButton close = new JButton(UiText.get("sceneMediaUi", "brief.close")); close.addActionListener(ev -> editor.dispose());
+            editor.add(close, BorderLayout.SOUTH); editor.setMinimumSize(new Dimension(400, 280));
+            editor.setSize(850, 580); editor.setResizable(true); editor.setLocationRelativeTo(this);
+            editor.setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+            editor.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(javax.swing.KeyStroke.getKeyStroke("control Z"), "tzUndo");
+            editor.getRootPane().getActionMap().put("tzUndo", getRootPane().getActionMap().get("tzUndo"));
+            editor.setVisible(true);
+        });
+        p.add(expand, BorderLayout.SOUTH); return p;
+    }
+
+    private void checkpoint() {
+        if (loading || current() == null || isShared()) return;
+        undo.push(current().snapshot()); redo.clear();
+        while (undo.size() > 80) undo.removeLast();
+    }
+
+    private void restoreHistory(java.util.Deque<TzTemplate> from, java.util.Deque<TzTemplate> to) {
+        if (from.isEmpty() || isShared()) return;
+        TzTemplate old = current(), restored = from.peek();
+        if (!old.getId().equals(restored.getId())) return;
+        var selection = blockList.selected();
+        to.push(old.snapshot()); from.pop();
+        int index = templates.indexOf(old), comboIndex = templateCombo.getSelectedIndex();
+        loading = true;
+        try { templates.set(index, restored); templateCombo.removeItemAt(comboIndex); templateCombo.insertItemAt(restored, comboIndex); templateCombo.setSelectedIndex(comboIndex); }
+        finally { loading = false; }
+        loadTemplate();
+        if (selection != null) blockList.select(selection.block() == null ? "logo" : selection.block().getId(), selection.key());
+        changed();
+    }
+
+    private com.vjstb.ledscheme.model.TzLayout selectedLayout() {
+        var selected = blockList.selected();
+        if (selected == null) return new com.vjstb.ledscheme.model.TzLayout();
+        if (selected.block() == null) return current().getLogoLayout().copy();
+        if (selected.key().isEmpty()) return selected.block().getLayout().copy();
+        var existing = selected.block().getImageLayouts().get(selected.key());
+        if (existing != null) return existing.copy();
+        var layout = new com.vjstb.ledscheme.model.TzLayout();
+        layout.setWidthPercent(selected.block().getImageWidthPercent());
+        for (var hit : preview.document().hits()) if (hit.blockId().equals(selected.block().getId()) && hit.imageKey().equals(selected.key())) {
+            layout.setWidthPercent(hit.width() / hit.parentWidth() * 100); break;
+        }
+        return layout;
+    }
+
+    private void showSelection(boolean scroll) {
+        var selected = blockList.selected();
+        if (selected == null) return;
+        String id = selected.block() == null ? "logo" : selected.block().getId();
+        preview.select(id, selected.key(), scroll);
+        layoutInspector.showLayout(selectedLayout(), !selected.key().isEmpty(), selected.block() == null || selected.key().isEmpty());
+        if (!selected.key().isEmpty()) centerTabs.setSelectedIndex(2);
+        applyReadOnly();
+    }
+
+    private void changeLayout(com.vjstb.ledscheme.model.TzLayout layout, boolean record) {
+        var selected = blockList.selected();
+        if (loading || selected == null || isShared()) return;
+        if (record) checkpoint();
+        if (selected.block() == null) current().setLogoLayout(layout.copy());
+        else if (selected.key().isEmpty()) selected.block().setLayout(layout.copy());
+        else selected.block().getImageLayouts().put(selected.key(), layout.copy());
+        changed(); showSelection(false);
+    }
+
+    private void resetLayout() {
+        var selected = blockList.selected(); if (selected == null || isShared()) return;
+        checkpoint();
+        if (selected.block() == null) current().setLogoLayout(null);
+        else if (selected.key().isEmpty()) selected.block().setLayout(null);
+        else selected.block().getImageLayouts().remove(selected.key());
+        changed(); showSelection(false);
+    }
+
+    private void applyGesture(TzPreviewCanvas.Gesture gesture) {
+        var hit = gesture.hit();
+        blockList.select(hit.blockId(), hit.imageKey());
+        var layout = selectedLayout();
+        if (gesture.resize()) {
+            layout.setWidthPercent((hit.width() + gesture.dx()) / hit.parentWidth() * 100);
+            layout.setHeightPt(hit.height() + gesture.dy());
+        } else {
+            double parentLeft = 56.7;
+            if (!hit.imageKey().isEmpty() && !hit.blockId().equals("logo")) for (var parent : preview.document().hits())
+                if (parent.blockId().equals(hit.blockId()) && parent.imageKey().isEmpty() && parent.page() == hit.page()) { parentLeft = parent.x(); break; }
+            layout.setLeftPercent((hit.x() - parentLeft + gesture.dx()) / hit.parentWidth() * 100);
+            layout.setBeforePt(layout.getBeforePt() + gesture.dy());
+        }
+        changeLayout(layout, true);
+    }
+
     private JPanel buildBottom() {
         JPanel p = new JPanel(new BorderLayout());
-        p.add(status, BorderLayout.CENTER);
+        status.setPreferredSize(new Dimension(360, 28));
+        p.add(status, BorderLayout.NORTH);
         JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         JButton refreshBtn = new JButton(UiText.get("sceneMediaUi", "brief.refreshPreview"));
         refreshBtn.setToolTipText(UiText.get("sceneMediaUi", "brief.refreshPreviewHint"));
         refreshBtn.addActionListener(e -> {
-            shotCache.clear();
+            commitVariableEditing();
+            shotCache = new java.util.concurrent.ConcurrentHashMap<>();
             schedulePreview();
+            previewTimer.stop();
+            renderPreview();
         });
         JButton export = new JButton(UiText.get("sceneMediaUi", "brief.exportWord"));
         export.addActionListener(e -> exportFile(false));
@@ -610,7 +805,7 @@ public class TzEditorDialog extends JDialog {
         btns.add(export);
         btns.add(exportPdf);
         btns.add(close);
-        p.add(btns, BorderLayout.EAST);
+        p.add(btns, BorderLayout.CENTER);
         return p;
     }
 
@@ -655,24 +850,28 @@ public class TzEditorDialog extends JDialog {
         onText(fontField, null);
         fontField.getDocument().addDocumentListener(docListener(() -> {
             if (!loading && !isShared()) {
+                checkpoint();
                 current().setFontName(fontField.getText());
                 changed();
             }
         }));
         accentField.getDocument().addDocumentListener(docListener(() -> {
             if (!loading && !isShared() && accentField.getText().trim().matches("(?i)[0-9a-f]{6}")) {
+                checkpoint();
                 current().setAccentColor(accentField.getText().trim());
                 changed();
             }
         }));
         logoField.getDocument().addDocumentListener(docListener(() -> {
             if (!loading && !isShared()) {
+                checkpoint();
                 current().setLogoPath(logoField.getText().isBlank() ? null : logoField.getText().trim());
+                blockList.setLogoPosition(current().getLogoIndex(), current().hasLogo());
                 changed();
             }
         }));
         varModel.addTableModelListener(e -> {
-            if (!loading && !isShared()) {
+            if (!loading && displayedTemplate != null && !sharedSet.contains(displayedTemplate)) {
                 Map<String, String> v = new LinkedHashMap<>();
                 for (int i = 0; i < varModel.getRowCount(); i++) {
                     String k = String.valueOf(varModel.getValueAt(i, 0)).trim();
@@ -680,7 +879,8 @@ public class TzEditorDialog extends JDialog {
                         v.put(k, String.valueOf(varModel.getValueAt(i, 1) == null ? "" : varModel.getValueAt(i, 1)));
                     }
                 }
-                current().setVariables(v);
+                checkpoint();
+                displayedTemplate.setVariables(v);
                 changed();
             }
         });
@@ -738,10 +938,10 @@ public class TzEditorDialog extends JDialog {
         if (loading || b == null || isShared()) {
             return;
         }
+        checkpoint();
         e.apply(b);
         int i = blockList.getSelectedIndex();
         blockModel.set(i, b);
-        blockList.setSelectedIndex(i);
         if (refreshForm) {
             showBlock();
         }
@@ -755,20 +955,26 @@ public class TzEditorDialog extends JDialog {
     }
 
     private void loadTemplate() {
+        commitVariableEditing();
         TzTemplate t = current();
+        boolean wasLoading = loading;
         loading = true;
         try {
+            if (displayedTemplate != null && !displayedTemplate.getId().equals(t.getId())) { undo.clear(); redo.clear(); }
+            displayedTemplate = t;
             blockModel.clear();
             for (TzBlock b : t.getBlocks()) {
                 blockModel.addElement(b);
             }
+            blockList.setLogoPosition(t.getLogoIndex(), t.hasLogo());
             fontField.setText(t.getFontName());
             accentField.setText(t.getAccentColor());
             logoField.setText(t.getLogoPath() == null ? "" : t.getLogoPath());
+            pageNumbers.setSelected(t.isPageNumbers());
             varModel.setRowCount(0);
             t.getVariables().forEach((k, v) -> varModel.addRow(new Object[]{k, v}));
         } finally {
-            loading = false;
+            loading = wasLoading;
         }
         if (!blockModel.isEmpty()) {
             blockList.setSelectedIndex(0);
@@ -780,6 +986,8 @@ public class TzEditorDialog extends JDialog {
 
     private void showBlock() {
         TzBlock b = blockList.getSelectedValue();
+        // Selection changes can invoke this inside loadTemplate; keep the outer loading guard.
+        boolean wasLoading = loading;
         loading = true;
         try {
             boolean has = b != null;
@@ -820,7 +1028,7 @@ public class TzEditorDialog extends JDialog {
             cameraCombo.setSelectedItem(b.getPreviewCamera());
             cameraCombo.getEditor().setItem(b.getPreviewCamera());
         } finally {
-            loading = false;
+            loading = wasLoading;
         }
     }
 
@@ -830,6 +1038,7 @@ public class TzEditorDialog extends JDialog {
     }
 
     private void schedulePreview() {
+        previewSeq++;
         previewTimer.restart();
     }
 
@@ -864,11 +1073,12 @@ public class TzEditorDialog extends JDialog {
     }
 
     /** Кадры 3D-превью для живого просмотра: рендер дорогой, поэтому повторяется только по кнопке «Обновить превью». */
-    private final Map<String, BufferedImage> shotCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private Map<String, BufferedImage> shotCache = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Источник данных для живого превью: 3D-кадры берутся из кэша и рисуются уменьшенными (≤ 640 px). */
     private final class CachedShotSource implements TzDataSource {
         private final TzDataSource d;
+        private final Map<String, BufferedImage> cache = shotCache;
 
         CachedShotSource(TzDataSource d) {
             this.d = d;
@@ -893,13 +1103,13 @@ public class TzEditorDialog extends JDialog {
         public BufferedImage preview3d(String cam, boolean content, double t, int w) {
             int pw = Math.min(w, 640);
             String key = cam + "|" + content + "|" + t + "|" + pw;
-            BufferedImage hit = shotCache.get(key);
+            BufferedImage hit = cache.get(key);
             if (hit != null) {
                 return hit;
             }
             BufferedImage img = d.preview3d(cam, content, t, pw);
             if (img != null) {
-                shotCache.put(key, img);
+                cache.put(key, img);
             }
             return img;
         }
@@ -916,39 +1126,48 @@ public class TzEditorDialog extends JDialog {
     }
 
     private void renderPreview() {
-        final long seq = ++previewSeq;
-        final TzTemplate t = current().copy();
+        if (previewBusy || current() == null) return;
+        previewBusy = true;
+        final long seq = previewSeq;
+        final TzTemplate t = current().snapshot();
         final TzDataSource data = new CachedShotSource(dataSource());
         status.setText(model.getCurrentScene() == null ? UiText.get("sceneMediaUi", "brief.noScene") : UiText.get("sceneMediaUi", "brief.refreshing"));
-        new SwingWorker<String[], Void>() {
-            @Override
-            protected String[] doInBackground() throws Exception {
+        new SwingWorker<TzPdfWriter.Preview, Void>() {
+            private Map<String, Map<String, String>> images;
+            @Override protected TzPdfWriter.Preview doInBackground() throws Exception {
                 TzDocument doc = TzDocumentBuilder.build(t, data);
-                File dir = Files.createTempDirectory("tz-preview").toFile();
-                dir.deleteOnExit();
-                return new String[]{TzHtmlPreview.toHtml(doc, dir), String.join(" ", data.warnings())};
-            }
-
-            @Override
-            protected void done() {
-                if (seq != previewSeq) {
-                    return; // пока строилось, правка пошла дальше
+                images = new LinkedHashMap<>();
+                for (var section : doc.sections()) {
+                    Map<String, String> children = new LinkedHashMap<>();
+                    for (var element : section.elements()) {
+                        if (element instanceof TzDocument.Picture picture) children.put(picture.key(), picture.caption().isBlank() ? UiText.get("sceneMediaUi", "brief.type.picture") : picture.caption());
+                        else if (element instanceof TzDocument.PictureRow row) for (var picture : row.pictures()) children.put(picture.key(), picture.caption());
+                    }
+                    if (!children.isEmpty()) images.put(section.id(), children);
                 }
+                return TzPdfWriter.preview(doc);
+            }
+            @Override protected void done() {
+                previewBusy = false;
+                if (seq != previewSeq) { if (isDisplayable()) renderPreview(); return; }
                 try {
-                    String[] r = get();
-                    java.awt.Point pos = ((JScrollPane) preview.getParent().getParent()).getViewport().getViewPosition();
-                    preview.setText(r[0]);
-                    SwingUtilities.invokeLater(() -> ((JScrollPane) preview.getParent().getParent()).getViewport().setViewPosition(pos));
-                    status.setText(!r[1].isBlank() ? r[1] : model.getCurrentScene() == null
-                            ? UiText.get("sceneMediaUi", "brief.noScene") : " ");
+                    var result = get();
+                    preview.setDocument(result);
+                    boolean wasLoading = loading; loading = true;
+                    try { blockList.setImages(images, t.getLogoPath() != null && !t.getLogoPath().isBlank()); }
+                    finally { loading = wasLoading; }
+                    showSelection(false);
+                    String warnings = String.join(" ", data.warnings());
+                    status.setText(warnings.isBlank() ? UiText.get("sceneMediaUi", "brief.previewReady", result.pages().size()) : warnings);
                 } catch (Exception ex) {
-                    status.setText(UiText.get("sceneMediaUi", "brief.previewFailed", ex.getMessage()));
+                    status.setText(UiText.get("sceneMediaUi", "brief.previewFailed", ex.getCause() == null ? ex.getMessage() : ex.getCause().getMessage()));
                 }
             }
         }.execute();
     }
 
     private void exportFile(boolean pdf) {
+        commitVariableEditing();
         final String ext = pdf ? ".pdf" : ".docx";
         JFileChooser fc = new JFileChooser();
         Scene scene = model.getCurrentScene();
@@ -999,6 +1218,7 @@ public class TzEditorDialog extends JDialog {
     }
 
     private void saveTemplates() {
+        commitVariableEditing();
         try {
             store.save(templates);
             dirty = false;
@@ -1011,6 +1231,7 @@ public class TzEditorDialog extends JDialog {
 
     @Override
     public void dispose() {
+        commitVariableEditing();
         if (dirty) {
             int r = JOptionPane.showConfirmDialog(this, UiText.get("sceneMediaUi", "brief.saveChanges"), UiText.get("sceneMediaUi", "brief.title"),
                     JOptionPane.YES_NO_OPTION);

@@ -22,16 +22,19 @@ public final class ProjectCopies {
     private static final ObjectMapper JSON = new ObjectMapper().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     private static final Set<String> REFERENCES = Set.of(
             "screenId", "canvasId", "mappingId", "referenceId", "backupControllerId", "controllerId", "groupId",
-            "structureAttachRefId", "sheetId", "screenRefId", "controllerInstanceRefId", "portId",
+            "structureAttachRefId", "activeStageVizLayoutId", "sheetId", "stageVizLayoutId", "freeStructureAssemblyId", "screenRefId", "controllerInstanceRefId", "portId",
             "fromNodeId", "toNodeId", "fromPortId", "toPortId", "fromCabinetInstanceId", "toCabinetInstanceId",
-            "linkedSchemaNodeId", "networkId", "fromDeviceId", "toDeviceId", "runId", "hostModuleId");
+            "linkedSchemaNodeId", "networkId", "fromDeviceId", "toDeviceId", "runId", "hostModuleId",
+            "sourcePortGroupId", "upstreamEdgeId", "converterNodeId", "converterPortGroupId",
+            "sourceCardId", "converterCardId",
+            "aInstanceId", "bInstanceId");
     private static final Set<String> REFERENCE_LISTS = Set.of(
             "cabinetInstanceIds", "moduleIds", "manualPortOrder", "mergedBusPortIds", "vehicleCaseCustomSceneIds");
     private static final Set<String> LIBRARY_REFERENCES = Set.of(
             "cabinetTypeId", "controllerTypeId", "networkDeviceTypeId", "deviceTypeId", "receiverCardTypeId",
             "powerSupplyTypeId", "riggingHoistTypeId", "riggingTrussProfileId", "structureFrameTypeId",
             "structureCupTypeId", "structureBallastTypeId", "frameTypeId", "caseTypeId", "vehicleTypeId",
-            "presetId", "lensCardId", "cloudId");
+            "presetId", "lensCardId", "cloudId", "aConnectorId", "bConnectorId");
 
     public static Project copy(Project source, String name) {
         Objects.requireNonNull(source, () -> UiText.get("clientErrors", "copy.missingProject"));
@@ -60,8 +63,9 @@ public final class ProjectCopies {
     }
 
     private static boolean libraryRef(JsonNode node) {
-        // The only embedded id-bearing library-reference value in Project is RoomLibRef (kind + id).
-        return node.isObject() && node.has("kind") && node.has("id") && node.size() == 2;
+        // Frozen free-structure templates are library identities, including their connector IDs and digest.
+        return node.isObject() && ((node.has("kind") && node.has("id") && node.size() == 2)
+                || (node.has("templateId") && node.has("revision") && node.has("parts") && node.has("connectors")));
     }
 
     private static void collect(JsonNode node, Map<String, String> ids) {
@@ -89,9 +93,17 @@ public final class ProjectCopies {
             JsonNode value = object.get(field);
             if (value.isTextual() && (field.equals("id") || REFERENCES.contains(field))) {
                 object.put(field, mapped(value, ids));
-            } else if (REFERENCE_LISTS.contains(field) && value.isArray()) {
+            // FreeStructure.Group contains precisely id/name/members; its entries are owned instance references.
+            } else if ((REFERENCE_LISTS.contains(field) || (field.equals("members") && object.size()==3 && object.has("id") && object.has("name"))) && value.isArray()) {
                 ArrayNode replaced = JSON.createArrayNode();
                 value.forEach(id -> replaced.add(mapped(id, ids))); object.set(field, replaced);
+            } else if (field.equals("attachments") && value.isObject() && object.has("placements")) {
+                ObjectNode attachments = JSON.createObjectNode();
+                value.fields().forEachRemaining(e -> {
+                    rewrite(e.getValue(), ids);
+                    attachments.set(ids.getOrDefault(e.getKey(), e.getKey()), e.getValue());
+                });
+                object.set(field, attachments);
             } else if (field.equals("busLabelOffsets") && value.isObject()) {
                 ObjectNode offsets = JSON.createObjectNode();
                 value.fields().forEachRemaining(e -> offsets.set(ids.getOrDefault(e.getKey(), e.getKey()), e.getValue()));

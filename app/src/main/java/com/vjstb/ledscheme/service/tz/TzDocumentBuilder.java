@@ -54,13 +54,33 @@ public final class TzDocumentBuilder {
         Map<String, String> vars = new LinkedHashMap<>(data.builtinVariables());
         vars.putAll(template.getVariables());
         List<Element> out = new ArrayList<>();
+        List<TzDocument.Section> sections = new ArrayList<>();
+        int index = 0;
         for (TzBlock b : template.getBlocks()) {
+            if (index++ == template.getLogoIndex()) addLogo(sections, template);
             if (!b.isEnabled()) {
                 continue;
             }
-            addBlock(out, b, vars, data);
+            List<Element> elements = new ArrayList<>();
+            addBlock(elements, b, vars, data);
+            out.addAll(elements);
+            sections.add(new TzDocument.Section(b.getId(), b.getLayout().copy(), elements));
         }
-        return new TzDocument(template.getFontName(), template.getAccentColor(), template.getLogoPath(), out);
+        if (template.getLogoIndex() == template.getBlocks().size()) addLogo(sections, template);
+        return new TzDocument(template.getFontName(), template.getAccentColor(), template.getLogoPath(), out,
+                sections, template.getLogoLayout().copy(), template.isPageNumbers());
+    }
+
+    private static void addLogo(List<TzDocument.Section> sections, TzTemplate template) {
+        if (!template.hasLogo()) return;
+        var image = readFile(template.getLogoPath());
+        var layout = template.getLogoLayout().copy();
+        var frame = new com.vjstb.ledscheme.model.TzLayout();
+        frame.setHeightPt(layout.getHeightPt()); frame.setCrop(layout.isCrop()); frame.setCaptionVisible(false);
+        List<Element> content = image == null ? List.of(new TzDocument.Paragraph(
+                com.vjstb.ledscheme.i18n.UiText.get("sceneMediaUi", "brief.logoReadFailed"), false))
+                : List.of(new TzDocument.Picture("", image, 100, "logo", frame));
+        sections.add(new TzDocument.Section("logo", layout, content));
     }
 
     private static void addBlock(List<Element> out, TzBlock b, Map<String, String> vars, TzDataSource data) {
@@ -155,7 +175,7 @@ public final class TzDocumentBuilder {
             case CANVAS_PLAN -> {
                 java.awt.image.BufferedImage img = data.canvasPlan(IMAGE_MAX_SIDE);
                 if (img != null) {
-                    out.add(new TzDocument.Picture(caption, img, b.getImageWidthPercent()));
+                    out.add(picture(b, "image", caption, img));
                 }
             }
             case MASK -> {
@@ -164,7 +184,7 @@ public final class TzDocumentBuilder {
                     java.awt.image.BufferedImage img = data.mask(b.getSource(), it, IMAGE_MAX_SIDE);
                     if (img != null) {
                         String cap = (caption.isBlank() ? "" : caption + ": ") + it.name() + " — " + it.widthPx() + "x" + it.heightPx();
-                        pics.add(new TzDocument.Picture(cap, img, b.getImageWidthPercent()));
+                        pics.add(picture(b, b.getSource().name() + ":" + it.id(), cap, img));
                     }
                 }
                 if (b.isImageAutoLayout()) {
@@ -177,16 +197,21 @@ public final class TzDocumentBuilder {
                 java.awt.image.BufferedImage img = data.preview3d(b.getPreviewCamera(), b.isPreviewContent(),
                         b.getPreviewTimeSec(), b.getPreviewWidthPx());
                 if (img != null) {
-                    out.add(new TzDocument.Picture(caption, img, b.getImageWidthPercent()));
+                    out.add(picture(b, "image", caption, img));
                 }
             }
             case FILE -> {
                 java.awt.image.BufferedImage img = readFile(b.getImagePath());
                 if (img != null) {
-                    out.add(new TzDocument.Picture(caption, img, b.getImageWidthPercent()));
+                    out.add(picture(b, "image", caption, img));
                 }
             }
         }
+    }
+
+    private static TzDocument.Picture picture(TzBlock block, String key, String caption, java.awt.image.BufferedImage image) {
+        var style = block.getImageLayouts().get(key);
+        return new TzDocument.Picture(caption, image, block.getImageWidthPercent(), key, style == null ? null : style.copy());
     }
 
     private static java.awt.image.BufferedImage readFile(String path) {

@@ -40,6 +40,28 @@ public class SchemaSheet {
     /** То же, что {@link #defaultFontSize}, но для подписей линий листа (для связей
      *  без собственного {@link SchemaEdge#getFontSize()}). */
     private Integer defaultEdgeFontSize;
+    /** Opt-in per sheet; old projects keep the controller legend. */
+    private boolean converterPortLegend;
+    private java.util.List<SignalPortMapping> signalPortMappings = new java.util.ArrayList<>();
+    private java.util.List<SignalCardMapping> signalCardMappings = new java.util.ArrayList<>();
+
+    public java.util.List<SignalCardMapping> getSignalCardMappings() { return signalCardMappings; }
+    public void setSignalCardMappings(java.util.List<SignalCardMapping> value) {
+        signalCardMappings = value == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(value);
+    }
+
+    private java.util.List<OpticalRoute> opticalRoutes = new java.util.ArrayList<>();
+    public java.util.List<OpticalRoute> getOpticalRoutes() { return opticalRoutes; }
+    public void setOpticalRoutes(java.util.List<OpticalRoute> routes) {
+        opticalRoutes = routes == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(routes);
+    }
+
+    public boolean isConverterPortLegend() { return converterPortLegend; }
+    public void setConverterPortLegend(boolean value) { converterPortLegend = value; }
+    public java.util.List<SignalPortMapping> getSignalPortMappings() { return signalPortMappings; }
+    public void setSignalPortMappings(java.util.List<SignalPortMapping> value) {
+        signalPortMappings = value == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(value);
+    }
     /** СЛУЖЕБНОЕ поле формата файла (решение D5), в памяти всегда 0. Старый клиент
      *  не знает про листы и рисует ВСЕ узлы режима на одном холсте — если бы
      *  координаты листов хранились как есть (у каждого листа свои, от нуля), схемы
@@ -122,6 +144,10 @@ public class SchemaSheet {
         s.orderIndex = orderIndex;
         s.defaultFontSize = defaultFontSize;
         s.defaultEdgeFontSize = defaultEdgeFontSize;
+        s.opticalRoutes = new java.util.ArrayList<>(opticalRoutes);
+        s.converterPortLegend = converterPortLegend;
+        s.signalPortMappings = new java.util.ArrayList<>(signalPortMappings);
+        s.signalCardMappings = new java.util.ArrayList<>(signalCardMappings);
         s.storageOffsetX = storageOffsetX;
         return s;
     }

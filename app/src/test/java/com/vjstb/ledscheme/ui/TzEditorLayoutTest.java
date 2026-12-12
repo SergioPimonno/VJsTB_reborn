@@ -51,12 +51,12 @@ class TzEditorLayoutTest {
                                     + sp.getViewport().getView().getClass().getName() + " " + sp.getSize()
                                     + " pref=" + sp.getViewport().getView().getPreferredSize());
                 }
-                if (c instanceof JList<?> list && list.getModel().getSize() > 3) {
+                if (c instanceof javax.swing.JTree list && list.getRowCount() > 3) {
                     // самая длинная подпись блока шаблона по умолчанию переносится на 2+ строки
                     int maxH = 0;
                     int minH = Integer.MAX_VALUE;
-                    for (int i = 0; i < list.getModel().getSize(); i++) {
-                        java.awt.Rectangle r = list.getCellBounds(i, i);
+                    for (int i = 0; i < list.getRowCount(); i++) {
+                        java.awt.Rectangle r = list.getRowBounds(i);
                         maxH = Math.max(maxH, r.height);
                         minH = Math.min(minH, r.height);
                     }

@@ -48,13 +48,18 @@ public final class RoomPartsDialog extends JDialog {
 
     /** Заготовки блоков кнопками «+»: название → {ширина, глубина, высота, x, y, z}, мм. */
     private static final Map<String, double[]> PRESETS = new LinkedHashMap<>();
+    static List<String> primitiveKeys() { return List.copyOf(PRESETS.keySet()); }
+    static PhysicalPart primitive(String key) {
+        double[] v=PRESETS.get(key);if(v==null)throw new IllegalArgumentException(key);
+        return new PhysicalPart(UiText.get("room",key),v[0],v[1],v[2],v[3],v[4],v[5],null);
+    }
 
     static {
-        PRESETS.put(UiText.get("room", "part.panel"), new double[] {1470, 70, 850, 0, 0, 900});
-        PRESETS.put(UiText.get("room", "part.column"), new double[] {100, 100, 840, 0, 0, 60});
-        PRESETS.put(UiText.get("room", "part.base"), new double[] {600, 600, 60, 0, 0, 0});
-        PRESETS.put(UiText.get("room", "part.box"), new double[] {600, 400, 400, 0, 0, 0});
-        PRESETS.put(UiText.get("room", "part.leg"), new double[] {60, 60, 120, 0, 0, 0});
+        PRESETS.put("part.panel", new double[] {1470, 70, 850, 0, 0, 900});
+        PRESETS.put("part.column", new double[] {100, 100, 840, 0, 0, 60});
+        PRESETS.put("part.base", new double[] {600, 600, 60, 0, 0, 0});
+        PRESETS.put("part.box", new double[] {600, 400, 400, 0, 0, 0});
+        PRESETS.put("part.leg", new double[] {60, 60, 120, 0, 0, 0});
     }
 
     private final List<PhysicalPart> parts = new ArrayList<>();
@@ -74,6 +79,10 @@ public final class RoomPartsDialog extends JDialog {
     private List<PhysicalPart> result;
 
     private RoomPartsDialog(Window owner, List<PhysicalPart> start, PhysicalPart seed, boolean rackNote) {
+        this(owner, start, seed, rackNote, true);
+    }
+
+    private RoomPartsDialog(Window owner, List<PhysicalPart> start, PhysicalPart seed, boolean rackNote, boolean allowSingleBox) {
         super(owner, UiText.get("room", "parts.title"), ModalityType.APPLICATION_MODAL);
         if (start != null && !start.isEmpty()) {
             for (PhysicalPart p : start) {
@@ -94,7 +103,7 @@ public final class RoomPartsDialog extends JDialog {
 
         JPanel add = new JPanel(new GridLayout(0, 2, 4, 4));
         for (String key : PRESETS.keySet()) {
-            JButton b = new JButton("+ " + key);
+            JButton b = new JButton("+ " + UiText.get("room", key));
             b.addActionListener(e -> addPreset(key));
             add.add(b);
         }
@@ -147,11 +156,11 @@ public final class RoomPartsDialog extends JDialog {
         JButton cancel = new JButton(UiText.get("room", "cancel"));
         cancel.addActionListener(e -> dispose());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        buttons.add(one);
+        if (allowSingleBox) buttons.add(one);
         buttons.add(ok);
         buttons.add(cancel);
 
-        String note = UiText.get("room", "part.hint");
+        String note = allowSingleBox ? UiText.get("room", "part.hint") : UiText.get("freeStructure", "partsHint");
         if (rackNote) {
             note += UiText.get("room", "part.rackHint");
         }
@@ -199,6 +208,13 @@ public final class RoomPartsDialog extends JDialog {
      */
     public static List<PhysicalPart> show(Window owner, List<PhysicalPart> existing, PhysicalPart seed, boolean rackNote) {
         RoomPartsDialog d = new RoomPartsDialog(owner, existing, seed, rackNote);
+        d.setVisible(true);
+        return d.result;
+    }
+
+    /** Same primitive authoring and copying for a free-structure template. No implicit bounding-box fallback. */
+    public static List<PhysicalPart> showTemplate(Window owner, List<PhysicalPart> parts) {
+        RoomPartsDialog d = new RoomPartsDialog(owner, parts, null, false, false);
         d.setVisible(true);
         return d.result;
     }
@@ -276,8 +292,7 @@ public final class RoomPartsDialog extends JDialog {
     }
 
     private void addPreset(String key) {
-        double[] v = PRESETS.get(key);
-        parts.add(new PhysicalPart(key, v[0], v[1], v[2], v[3], v[4], v[5], null));
+        parts.add(primitive(key));
         listModel.addElement(label(parts.get(parts.size() - 1)));
         list.setSelectedIndex(parts.size() - 1);
     }

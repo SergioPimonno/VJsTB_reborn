@@ -32,6 +32,9 @@ public class PortPickerPanel extends JPanel {
 
     public interface PortListener {
         void onPortSelected(int port);
+        default void onRoutedPortSelected(com.vjstb.ledscheme.model.OpticalRoute.Port port) { }
+        default void onRoutedBackupRequested(com.vjstb.ledscheme.model.OpticalRoute.Port port) { }
+        default void onDirectBackupRequested(int port) { }
         /** Двойной клик — запросить назначение резервного (другого) порта для этого порта. */
         void onPortBackupLinkRequested(int port);
         /** ПКМ по заголовку карты (виден только когда у контроллера карт больше
@@ -45,6 +48,8 @@ public class PortPickerPanel extends JPanel {
         void onCardHeaderLeftClick(int poolIdx);
     }
 
+    private com.vjstb.ledscheme.model.OpticalRoute.Port activeRoutedPort;
+    public void setActiveRoutedPort(com.vjstb.ledscheme.model.OpticalRoute.Port port) { activeRoutedPort = port; }
     private final AppModel model;
     private final PortListener listener;
 
@@ -118,40 +123,41 @@ public class PortPickerPanel extends JPanel {
             if (portsInPool == 0) {
                 continue;
             }
-            if (poolCount > 1) {
-                // Баг-репорт: t.getCards().get(poolIdx) — СЫРОЙ индекс, считает ВСЕ карты
-                // подряд, включая чисто входные (без единого Ethernet-выхода) -- у H2-серии
-                // Novastar (карта 1 — HDMI+DP Input, карта 2 — Ethernet+Fiber Output)
-                // showed "Карта 1 — HDMI+DP Input card" над портами ВЫХОДНОЙ карты.
-                // sendingCardAt(poolIdx) резолвит ТЕМ ЖЕ способом, что и сама нумерация
-                // портов (ethernetPortCountInPool/globalPortFor чуть выше/ниже) — только
-                // среди карт с ethernetOutput, см. её javadoc в ControllerInstance.
-                com.vjstb.ledscheme.model.SchemaCard sendingCard = t.sendingCardAt(poolIdx);
-                String cardName = sendingCard != null ? sendingCard.getName() : "";
-                JLabel header = new JLabel(UiText.get("stageWiring", "card.title", (poolIdx + 1), (cardName.isEmpty() ? "" : " — " + cardName)));
-                header.setFont(header.getFont().deriveFont(Font.BOLD, 11f));
-                header.setAlignmentX(LEFT_ALIGNMENT);
-                boolean pending = selectedController.getId().equals(pendingCardBackupControllerId)
-                        && Objects.equals(poolIdx, pendingCardBackupPoolIdx);
-                boolean reservedAsBackup = model.isCardReservedAsBackup(
-                        model.getCurrentScene(), selectedController.getId(), poolIdx);
-                header.setForeground(reservedAsBackup ? Color.ORANGE : Palette.MUTED);
-                header.setBorder(pending ? BorderFactory.createLineBorder(Color.ORANGE, 2) : null);
-                header.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
-                header.setToolTipText(UiText.get("stageWiring", "card.backupTip"));
-                int capturedPoolIdx = poolIdx;
-                header.addMouseListener(new MouseAdapter() {
-                    @Override
-                    public void mousePressed(MouseEvent e) {
-                        if (SwingUtilities.isRightMouseButton(e)) {
-                            listener.onCardHeaderRightClick(capturedPoolIdx);
-                        } else if (SwingUtilities.isLeftMouseButton(e)) {
-                            listener.onCardHeaderLeftClick(capturedPoolIdx);
-                        }
+            // Баг-репорт: t.getCards().get(poolIdx) — СЫРОЙ индекс, считает ВСЕ карты
+            // подряд, включая чисто входные (без единого Ethernet-выхода) -- у H2-серии
+            // Novastar (карта 1 — HDMI+DP Input, карта 2 — Ethernet+Fiber Output)
+            // showed "Карта 1 — HDMI+DP Input card" над портами ВЫХОДНОЙ карты.
+            // sendingCardAt(poolIdx) резолвит ТЕМ ЖЕ способом, что и сама нумерация
+            // портов (ethernetPortCountInPool/globalPortFor чуть выше/ниже) — только
+            // среди карт с ethernetOutput, см. её javadoc в ControllerInstance.
+            com.vjstb.ledscheme.model.SchemaCard sendingCard = t.sendingCardAt(poolIdx);
+            String cardName = sendingCard != null ? sendingCard.getName() : "";
+            JLabel header = new JLabel(sendingCard == null
+                    ? UiText.get("stageWiring", "controller.outputs")
+                    : UiText.get("stageWiring", "card.title", (poolIdx + 1), (cardName.isEmpty() ? "" : " - " + cardName)));
+            header.setName("controllerPool." + poolIdx);
+            header.setFont(header.getFont().deriveFont(Font.BOLD, 11f));
+            header.setAlignmentX(LEFT_ALIGNMENT);
+            boolean pending = selectedController.getId().equals(pendingCardBackupControllerId)
+                    && Objects.equals(poolIdx, pendingCardBackupPoolIdx);
+            boolean reservedAsBackup = model.isCardReservedAsBackup(
+                    model.getCurrentScene(), selectedController.getId(), poolIdx);
+            header.setForeground(reservedAsBackup ? Color.ORANGE : Palette.MUTED);
+            header.setBorder(pending ? BorderFactory.createLineBorder(Color.ORANGE, 2) : null);
+            header.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+            header.setToolTipText(UiText.get("stageWiring", "card.backupTip"));
+            int capturedPoolIdx = poolIdx;
+            header.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    if (SwingUtilities.isRightMouseButton(e)) {
+                        listener.onCardHeaderRightClick(capturedPoolIdx);
+                    } else if (SwingUtilities.isLeftMouseButton(e)) {
+                        listener.onCardHeaderLeftClick(capturedPoolIdx);
                     }
-                });
-                add(header);
-            }
+                }
+            });
+            add(header);
             JPanel grid = new JPanel(new GridLayout(0, COLUMNS, 4, 4));
             grid.setAlignmentX(LEFT_ALIGNMENT);
             grid.setOpaque(false);
@@ -165,13 +171,62 @@ public class PortPickerPanel extends JPanel {
                 add(javax.swing.Box.createVerticalStrut(6));
             }
         }
+        if (t.getCards().stream().flatMap(c -> c.getPorts().stream()).anyMatch(com.vjstb.ledscheme.service.OpticalRouting::fiber)) {
+            JButton configure = new JButton(com.vjstb.ledscheme.i18n.UiText.get("opticalRouting", "configure"));
+            configure.setName("configureOpticalRouting");
+            configure.addActionListener(e -> { OpticalRoutingPanel.show(this, model, selectedController); rebuild(activePort, selectedController); });
+            add(configure);
+            java.util.Map<String, JPanel> routedGrids = new java.util.LinkedHashMap<>();
+            for (var routed : com.vjstb.ledscheme.service.OpticalRouting.ports(model, model.getCurrentScene(), t.getId())) {
+                String key = routed.cardId() + "/" + routed.fiberGroupId() + "/" + routed.fiberSocket() + "/" + routed.converterNodeId() + "/" + routed.groupId();
+                JPanel grid = routedGrids.get(key);
+                if (grid == null) {
+                    var card = t.getCards().stream().filter(c -> c.getId().equals(routed.cardId())).findFirst().orElseThrow();
+                    JLabel heading = new JLabel(card.getName() + " / Fiber #" + routed.fiberSocket() + " → "
+                            + com.vjstb.ledscheme.service.OpticalRouting.label(model.getCurrentScene(), routed));
+                    heading.setName("routedCard." + key); heading.setToolTipText(heading.getText());
+                    add(heading);
+                    grid = new JPanel(new GridLayout(0, COLUMNS, 4, 4));
+                    grid.setAlignmentX(LEFT_ALIGNMENT); routedGrids.put(key, grid); add(grid);
+                }
+                JButton button = new JButton("P" + routed.port());
+                button.setName("routedPort." + routed.converterNodeId() + "." + routed.groupId() + "." + routed.port());
+                button.putClientProperty("routedPort", routed);
+                boolean occupied = com.vjstb.ledscheme.service.OpticalRouting.occupied(model.getCurrentScene(), routed, null);
+                button.setToolTipText(com.vjstb.ledscheme.service.OpticalRouting.label(model.getCurrentScene(), routed)
+                        + " — " + com.vjstb.ledscheme.i18n.UiText.get("opticalRouting", occupied ? "occupied" : "portTip"));
+                SignalChain routedChain = chains.stream().filter(c -> com.vjstb.ledscheme.service.OpticalRouting.sameOutput(c.getRoutedPort(),routed)).findFirst().orElse(null);
+                SignalChain routedReserve = chains.stream().filter(c -> com.vjstb.ledscheme.service.OpticalRouting.sameOutput(c.getBackupRoutedPort(),routed)).findFirst().orElse(null);
+                if (routedChain != null) {
+                    button.setBackground(SignalChainColors.color(routedChain,model.controllersInScene(model.getCurrentScene())));
+                    button.setForeground(Palette.TEXT);
+                } else if (routedReserve != null) {
+                    button.setBackground(dim(SignalChainColors.color(routedReserve,model.controllersInScene(model.getCurrentScene()))));
+                    button.setForeground(Palette.TEXT);
+                    button.setBorder(BorderFactory.createLineBorder(Color.ORANGE,2));
+                } else if (occupied) { button.setBackground(Palette.BORDER); button.setForeground(Palette.TEXT); }
+                if (com.vjstb.ledscheme.service.OpticalRouting.sameOutput(activeRoutedPort, routed)) button.setBackground(Palette.ACCENT);
+                button.addActionListener(e -> listener.onRoutedPortSelected(routed));
+                button.addMouseListener(new MouseAdapter() {
+                    @Override public void mousePressed(MouseEvent e) {
+                        if (SwingUtilities.isRightMouseButton(e)) listener.onRoutedBackupRequested(routed);
+                    }
+                });
+                grid.add(button);
+            }
+            if (routedGrids.isEmpty()) add(new JLabel(com.vjstb.ledscheme.i18n.UiText.get("opticalRouting", "noRoutes")));
+        }
         revalidate();
         repaint();
     }
 
     private JButton portButton(Screen scr, List<SignalChain> chains, int port, Integer activePort,
                                 ControllerInstance t, int offset, int poolLocalPort) {
-        SignalChain main = model.signalChainByPort(scr, port, false);
+        var controllers = model.controllersInScene(model.getCurrentScene());
+        SignalChain main = chains.stream().filter(c -> !c.isBackup() && c.getRoutedPort() == null
+                && SignalChainColors.samePort(controllers,c.getPortNumber(),port)).findFirst().orElse(null);
+        SignalChain directBackup = chains.stream().filter(c -> c.isBackup() && c.getRoutedPort() == null
+                && SignalChainColors.samePort(controllers,c.getPortNumber(),port)).findFirst().orElse(null);
         Integer backupLink = main != null ? main.getBackupPortNumber() : null;
 
         // Порт, зарезервированный ПОД бэкап другого порта, — у него самого не может
@@ -181,7 +236,7 @@ public class PortPickerPanel extends JPanel {
         // по аналогии с тем, как уже прописанный порт красится цветом своей цепочки.
         SignalChain reservedFor = null;
         for (SignalChain c : chains) {
-            if (c.getBackupPortNumber() != null && c.getBackupPortNumber() == port) {
+            if (c.getBackupRoutedPort() == null && SignalChainColors.samePort(controllers,c.getBackupPortNumber(),port)) {
                 reservedFor = c;
                 break;
             }
@@ -190,7 +245,7 @@ public class PortPickerPanel extends JPanel {
         // другого контроллера этого экрана (см. SignalStagePanel — ПКМ по строке
         // контроллера) — такой порт не может получить свою цепочку вообще, поэтому
         // тускло закрашивается и блокируется, а не просто подсвечивается.
-        boolean controllerReserved = reservedFor == null && main == null && model.isPortReservedAsBackup(scr, port);
+        boolean controllerReserved = reservedFor == null && main == null && directBackup == null && model.isPortReservedAsBackup(scr, port);
 
         int localPort = poolLocalPort;
         // Если резервный порт лежит в диапазоне ЭТОГО ЖЕ контроллера — раскладываем
@@ -215,6 +270,8 @@ public class PortPickerPanel extends JPanel {
         // Ширина у всех кнопок ОДИНАКОВАЯ: GridLayout растягивает каждую ячейку
         // до размера самой широкой — переменная ширина раздула бы всю сетку.
         JButton b = new JButton(String.valueOf(localPort) + (backupLabel != null ? "→" + backupLabel : ""));
+        b.setName("signal.port." + port);
+        b.putClientProperty("signal.physicalPort",SignalChainColors.physicalPort(controllers,port));
         b.setPreferredSize(new Dimension(42, 30));
         b.setMargin(new java.awt.Insets(1, 1, 1, 1));
         b.setFont(b.getFont().deriveFont(10f));
@@ -224,15 +281,16 @@ public class PortPickerPanel extends JPanel {
             b.setBackground(Palette.ACCENT);
             b.setForeground(java.awt.Color.BLACK);
         } else if (main != null) {
-            int idx = chains.indexOf(main);
-            b.setBackground(Palette.signalColor(idx));
+            b.setBackground(SignalChainColors.color(main, controllers));
             b.setForeground(java.awt.Color.BLACK);
+        } else if (directBackup != null) {
+            b.setBackground(SignalChainColors.color(directBackup, controllers));
+            b.setForeground(Palette.TEXT);
         } else if (reservedFor != null) {
             // Приглушённый (не полный) цвет "хозяина" — этот порт сам НЕ активен, а
             // только ждёт подхвата на случай отказа основного, полноценный яркий цвет
             // выглядел бы так же "занято", как у реально прописанного порта (см. Task #74).
-            int idx = chains.indexOf(reservedFor);
-            b.setBackground(dim(Palette.signalColor(idx)));
+            b.setBackground(dim(SignalChainColors.color(reservedFor, controllers)));
             b.setForeground(Palette.TEXT);
         } else if (controllerReserved) {
             b.setBackground(Palette.BORDER);
@@ -245,14 +303,16 @@ public class PortPickerPanel extends JPanel {
                 (backupLink != null ? UiText.get("stageWiring", "port.backup", backupLabel) : ""),
                 (reservedFor != null ? UiText.get("stageWiring", "port.reservedFor", reservedFor.getPortNumber()) : ""),
                 (controllerReserved ? UiText.get("stageWiring", "port.controllerReserved") : "")));
-        b.setBorder(reservedFor != null || backupLink != null || controllerReserved
+        b.setBorder(reservedFor != null || backupLink != null || directBackup != null || controllerReserved
                 ? BorderFactory.createLineBorder(Color.ORANGE, 2)
                 : BorderFactory.createLineBorder(Palette.BORDER, 1));
 
         b.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
+                if (SwingUtilities.isRightMouseButton(e)) {
+                    listener.onDirectBackupRequested(port);
+                } else if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
                     listener.onPortBackupLinkRequested(port);
                 } else if (SwingUtilities.isLeftMouseButton(e)) {
                     listener.onPortSelected(port);

@@ -7,6 +7,7 @@ import com.vjstb.ledscheme.model.PowerSupplyType;
 import org.junit.jupiter.api.Test;
 
 /** Тексты видов, которые не требуют дисплея: склонения, строка типа блока, фраза палитры нумерации. */
+@com.vjstb.ledscheme.support.UiLanguage("ru")
 class ReceiverTextsTest {
 
     @Test

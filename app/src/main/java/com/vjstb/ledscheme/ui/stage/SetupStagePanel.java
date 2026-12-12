@@ -367,6 +367,10 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
     private JScrollPane mainScroll;
     private JPanel chipsBar;
     private javax.swing.JPopupMenu navPopup;
+    private javax.swing.JTabbedPane prerigViews;
+    private JPanel routeNavHost;
+    private JSplitPane routeSplit;
+    private javax.swing.JCheckBox pinProjectTree;
     private boolean routeLayout;
     private JPanel prerigStats;
     private javax.swing.JCheckBox cabinetsCheck;
@@ -1427,7 +1431,9 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
                 scene.getName() + OutputPaths.term(settings.getSettings().isEnglishExportNames(), " — экраны", " - screens"),
                 dpiScale -> com.vjstb.ledscheme.ui.SchemeRenderer.renderScreensOverviewImage(
                         scene.getName(), model, screens, dpiScale, chosen.legend(), chosen.stats(),
-                        chosen.trusses(), chosen.trussLegend()));
+                        chosen.trusses(), chosen.trussLegend()),
+                (target,dpiScale) -> com.vjstb.ledscheme.service.tz.RigtechPdfWriter.write(target,scene.getName(),model,
+                        screens,dpiScale,chosen.legend(),chosen.stats(),chosen.trusses(),chosen.trussLegend()));
     }
 
     /** Delete/Backspace, «✕ Удалить» и пункты «Удалить…» контекстного меню. Экраны и
@@ -1680,8 +1686,13 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         // ВСЕГДА, пока выбран экран (не зависит от способа монтажа), см.
         // applyMountTypeVisibility.
         screenParamsQuickBtn = new JButton(UiText.get("stageSetup", "screen.properties"));
+        screenParamsQuickBtn.setName("screenParameters");
         screenParamsQuickBtn.setToolTipText(UiText.get("stageSetup", "screen.propertiesTip"));
-        screenParamsQuickBtn.addActionListener(e -> showInspector("screen"));
+        screenParamsQuickBtn.addActionListener(e -> {
+            if (prerigViews != null && prerigViews.getSelectedIndex() == 1)
+                showScreenParamsDialog(SwingUtilities.getWindowAncestor(this), model.getCurrentScreen());
+            else showInspector("screen");
+        });
         riggingQuickBtn = new JButton(UiText.get("stageSetup", "rigging"));
         riggingQuickBtn.setToolTipText(UiText.get("stageSetup", "rigging.tip"));
         riggingQuickBtn.addActionListener(e -> showInspector("rigging"));
@@ -1830,7 +1841,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
 
         JPanel canvasArea = new JPanel(new BorderLayout());
         canvasArea.add(stats, BorderLayout.NORTH);
-        javax.swing.JTabbedPane prerigViews = new javax.swing.JTabbedPane();
+        prerigViews = new javax.swing.JTabbedPane();
         prerigViews.setName("prerigViews");
         prerigViews.addTab(UiText.get("prerig","view.2d"),prerigCanvasHost);
         prerigViews.addTab(UiText.get("prerig","view.3d"),new com.vjstb.ledscheme.ui.Prerig3DPanel(model));
@@ -3509,17 +3520,26 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             CabinetType type = (CabinetType) pType.getSelectedItem();
             if (scr == null || type == null) return;
             try {
-                model.updateScreenGrid(scr, orDefault(pName.getText(), scr.getName()), type.getId(),
-                        (Integer) pRows.getValue(), (Integer) pCols.getValue());
-                model.updateScreenPosition(scr, parseDouble(pX.getText()), parseDouble(pY.getText()));
-                com.vjstb.ledscheme.model.ScreenMountType mt =
-                        (com.vjstb.ledscheme.model.ScreenMountType) pMountType.getSelectedItem();
-                model.updateScreenMount(scr, mt, (Integer) pRiggingPoints.getValue(), pRiggingNotes.getText(),
-                        ((Number) pRiggingSafetyFactor.getValue()).doubleValue(), parseHoistCapacity(),
-                        selectedHoistTypeId());
-                model.updateScreenSignalSpec(scr, (Integer) pRefreshHz.getSelectedItem(),
-                        (Integer) pBitDepth.getSelectedItem());
-                model.updateScreenNotes(scr, pScreenNotes.getText());
+                // Capture manual coordinates before resizing. Untouched display values are rounded and
+                // would also undo the position compensation for empty rows removed at the top/left.
+                boolean editX = !pX.getText().equals(UiKit.fmt(scr.getPosXMm()));
+                boolean editY = !pY.getText().equals(UiKit.fmt(scr.getPosYMm()));
+                model.runAtomicBatch(UiText.get("stageSetup", "screen.properties"), false, List.of(), null, () -> {
+                    model.updateScreenGrid(scr, orDefault(pName.getText(), scr.getName()), type.getId(),
+                            (Integer) pRows.getValue(), (Integer) pCols.getValue());
+                    if (editX || editY) model.updateScreenPosition(scr,
+                            editX ? parseDouble(pX.getText()) : scr.getPosXMm(),
+                            editY ? parseDouble(pY.getText()) : scr.getPosYMm());
+                    com.vjstb.ledscheme.model.ScreenMountType mt =
+                            (com.vjstb.ledscheme.model.ScreenMountType) pMountType.getSelectedItem();
+                    model.updateScreenMount(scr, mt, (Integer) pRiggingPoints.getValue(), pRiggingNotes.getText(),
+                            ((Number) pRiggingSafetyFactor.getValue()).doubleValue(), parseHoistCapacity(),
+                            selectedHoistTypeId());
+                    model.updateScreenSignalSpec(scr, (Integer) pRefreshHz.getSelectedItem(),
+                            (Integer) pBitDepth.getSelectedItem());
+                    model.updateScreenNotes(scr, pScreenNotes.getText());
+                    return null;
+                });
             } catch (RuntimeException ex) {
                 JOptionPane.showMessageDialog(this, ex.getMessage(), UiText.get("stageSetup", "error"), JOptionPane.ERROR_MESSAGE);
             }
@@ -3863,9 +3883,7 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             javax.swing.Timer fit = new javax.swing.Timer(300, ev -> prerigPreview.fitDetailToViewport());
             fit.setRepeats(false);
             fit.start();
-            if (screenParamsQuickBtn != null) {
-                screenParamsQuickBtn.setVisible(false); // инспектор параметров экрана и так закреплён справа
-            }
+            // Keep the entry visible: a mounting/defaults card can replace screen properties in the dock.
         });
         inspectorDocked = true; // не сохраняется в профиль: классический облик остаётся как у пользователя
         if (outerSplit != null) {
@@ -3878,7 +3896,19 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         if (treeRule == null) {
             navPopup = new javax.swing.JPopupMenu();
             navPanel.setPreferredSize(new Dimension(360, 560));
-            navPopup.add(navPanel);
+            routeNavHost = new JPanel(new BorderLayout(0, 6));
+            pinProjectTree = new javax.swing.JCheckBox(UiText.get("stageSetup", "tree.pin"), settings.activeProfile().isProjectTreePinned());
+            pinProjectTree.setName("pinProjectTree");
+            routeNavHost.add(pinProjectTree, BorderLayout.NORTH);
+            routeNavHost.add(navPanel, BorderLayout.CENTER);
+            routeSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
+            routeSplit.setContinuousLayout(true);
+            routeSplit.setResizeWeight(0);
+            UiKit.persistentDivider(settings, "setup.routeTree", routeSplit, 0.28);
+            pinProjectTree.addActionListener(e -> {
+                settings.setProjectTreePinned(pinProjectTree.isSelected());
+                updateProjectTreeDock();
+            });
         }
         chipsBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
         chipsBar.setOpaque(false);
@@ -3889,9 +3919,30 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
             themeToolbar.add(chipsBar, BorderLayout.CENTER);
             themeCenter.add(mainScroll, BorderLayout.CENTER);
         }
+        if (treeRule == null) updateProjectTreeDock();
         revalidate();
         repaint();
         refreshRoute();
+    }
+
+    /** Move the same navigation tree between popup and dock; selection and listeners stay intact. */
+    private void updateProjectTreeDock() {
+        navPopup.setVisible(false);
+        JPanel center = themeCenter == null ? this : themeCenter;
+        center.remove(mainScroll);
+        center.remove(routeSplit);
+        if (pinProjectTree.isSelected()) {
+            routeSplit.setLeftComponent(routeNavHost);
+            routeSplit.setRightComponent(mainScroll);
+            center.add(routeSplit, BorderLayout.CENTER);
+        } else {
+            routeSplit.setLeftComponent(null);
+            routeSplit.setRightComponent(null);
+            navPopup.add(routeNavHost);
+            center.add(mainScroll, BorderLayout.CENTER);
+        }
+        center.revalidate();
+        center.repaint();
     }
 
     /** Пересобирает чипы экранов и держит инспектор открытым, пока выбран экран. */
@@ -3902,7 +3953,10 @@ public class SetupStagePanel extends JPanel implements com.vjstb.ledscheme.ui.St
         // «Проекты и сцены» всегда первая кнопка слева
         if (treeRule == null) {
             JButton tree = chip(UiText.get("stageSetup", "tree.projects"), false, null, "layers");
-            tree.addActionListener(e -> navPopup.show(tree, 0, tree.getHeight() + 2));
+            tree.addActionListener(e -> {
+                if (pinProjectTree.isSelected()) navTree.requestFocusInWindow();
+                else navPopup.show(tree, 0, tree.getHeight() + 2);
+            });
             chipsBar.add(tree);
         }
         if (scene != null) {

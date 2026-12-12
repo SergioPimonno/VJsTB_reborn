@@ -26,6 +26,7 @@ import com.vjstb.ledscheme.model.Screen;
 import com.vjstb.ledscheme.model.SignalChain;
 import com.vjstb.ledscheme.service.AppModel;
 import com.vjstb.ledscheme.service.ScreenLogic;
+import com.vjstb.ledscheme.service.SignalFiberLegend;
 import com.vjstb.ledscheme.settings.ArrowPlacement;
 import com.vjstb.ledscheme.settings.ConnectorDisplayMode;
 import com.vjstb.ledscheme.settings.SchemaRenderMode;
@@ -92,13 +93,126 @@ final class SchemaNodeContent {
         return title + " (" + legendLabel + ")";
     }
 
-    /** Конвертеру (CVT) дописывает в скобках режим подключённого контроллера — «Main» или «Backup»; смешанный контроллер
-     *  или нет связи — подпись без изменений. Только надпись при отрисовке, имя блока остаётся как есть. */
+    private AppModel.SignalDiagramLegend cachedLegend;
+    private long cachedRevision;
+    private java.util.Locale cachedLocale;
+    private AppModel.SignalDiagramLegend frameLegend;
+    private long socketRevision = Long.MIN_VALUE;
+    private final Map<String, Integer> occupied = new HashMap<>();
+    private final Map<String, java.util.BitSet> assignedPins = new HashMap<>();
+    private Color inputFill;
+    private Color outputFill;
+    private final AppModel.Listener modelListener = this::refreshLegend;
+
+    /** Only subscribe while visible. A model change includes scene/sheet selection, batch
+     * completion, undo and redo. Hover, zoom and mouse movement only request repaint. */
+    void showingChanged() {
+        panel.model.removeListener(modelListener);
+        cachedLegend = null;
+        socketRevision = Long.MIN_VALUE;
+        if (panel.isShowing() && panel.mode == SchemaMode.SIGNAL) {
+            panel.model.addListener(modelListener);
+            refreshLegend();
+        }
+    }
+
+    void refreshLegend() {
+        if (panel.mode != SchemaMode.SIGNAL || !panel.isShowing()) return;
+        if (needsLegend()) cacheLegend(panel.model.schemaNodesForCurrentScene(panel.mode));
+        panel.repaint();
+    }
+
+    private boolean needsLegend() {
+        return cachedLegend == null || cachedRevision != panel.model.signalLegendRevision()
+                || !UiText.locale().equals(cachedLocale);
+    }
+
+    private void cacheLegend(List<SchemaNode> nodes) {
+        cachedLegend = evaluate(nodes);
+        cachedRevision = panel.model.signalLegendRevision();
+        cachedLocale = UiText.locale();
+    }
+
+    private AppModel.SignalDiagramLegend evaluate(List<SchemaNode> nodes) {
+        boolean converters = false, rows = false;
+        for (SchemaNode node : nodes) {
+            converters |= node.getType() == SchemaNodeType.CONVERTER;
+            rows |= node.isAutoPortLegend();
+        }
+        if (!converters && !rows) return EMPTY;
+        return panel.model.signalDiagramLegend(panel.model.getCurrentScene(), nodes.get(0).getSheetId(), converters, rows);
+    }
+
+    private static final AppModel.SignalDiagramLegend EMPTY = new AppModel.SignalDiagramLegend(Map.of(), List.of());
+
+    void beginFrame(List<SchemaNode> nodes) {
+        // Detached exports never depend on the last sheet shown in the editor.
+        if (panel.mode != SchemaMode.SIGNAL) {
+            frameLegend = EMPTY;
+        } else if (panel.exporting) {
+            frameLegend = evaluate(nodes);
+        } else {
+            // A detached canvas (tests, preview) has no showing listener.
+            if (needsLegend()) cacheLegend(nodes);
+            frameLegend = cachedLegend;
+        }
+        var profile = panel.settings.activeProfile();
+        inputFill = SchemaStyle.inputSocketFill(profile);
+        outputFill = SchemaStyle.outputSocketFill(profile);
+        if (panel.exporting || socketRevision != panel.model.signalLegendRevision()) {
+            indexSockets();
+            socketRevision = panel.exporting ? Long.MIN_VALUE : panel.model.signalLegendRevision();
+        }
+    }
+
+    /** One occupancy index for both renderers. A grouped dot represents the whole bank,
+     * an expanded dot represents only its slot. Respect explicit Fiber placements. */
+    private void indexSockets() {
+        occupied.clear();
+        assignedPins.clear();
+        for (var edge : panel.edges()) {
+            int count = edge.getWireCount() == null ? 1 : Math.max(1, edge.getWireCount());
+            String from = edge.getFromPortId(), to = edge.getToPortId();
+            if (from != null) occupied.merge(from, count, Integer::sum);
+            if (to != null && !to.equals(from)) occupied.merge(to, count, Integer::sum);
+        }
+        frameLegend.pins().forEach((pin, index) ->
+                assignedPins.computeIfAbsent(pin.group(), k -> new java.util.BitSet()).set(index));
+    }
+
+    Color socketFill(CardPort port, PortDirection direction, int slot, boolean grouped) {
+        int count = occupied.getOrDefault(port.getId(), 0);
+        var pins = assignedPins.get(port.getId());
+        if (count > 0 && (grouped || count >= port.getCount() || (pins == null ? slot < count : pins.get(slot))))
+            return panel.connectorColor(port.getConnectorType());
+        if (direction == PortDirection.IN) return inputFill;
+        if (direction == PortDirection.OUT) return outputFill;
+        return panel.style.socketEmptyFill;
+    }
+
+    void endFrame() {
+        frameLegend = null;
+    }
+
+    int edgeOrdinal(SchemaEdge edge, String group) {
+        if (panel.mode == SchemaMode.SIGNAL) {
+            if (frameLegend == null && needsLegend()) cacheLegend(panel.nodes());
+            var pins = (frameLegend != null ? frameLegend : cachedLegend).pins();
+            if (!pins.isEmpty()) {
+                Integer slot = pins.get(new SignalFiberLegend.Pin(edge.getId(), group));
+                if (slot != null) return slot;
+            }
+        }
+        return com.vjstb.ledscheme.service.schemalayout.SchemaUsage.edgeOrdinalForPort(panel.edges(), edge, group);
+    }
+
+    /** The suffix describes verified downstream routes. Mixed or unproven roles have no suffix. */
     String withConverterModeTag(SchemaNode n, String title) {
         if (n.getType() != SchemaNodeType.CONVERTER) {
             return title;
         }
-        String converterMode = panel.model.converterModeLabel(panel.model.getCurrentScene(), n);
+        String converterMode = frameLegend == null ? panel.model.converterModeLabel(panel.model.getCurrentScene(), n)
+                : frameLegend.converterModes().get(n.getId());
         if (converterMode == null || title.endsWith("(" + converterMode + ")")) {
             return title;
         }
@@ -269,7 +383,8 @@ final class SchemaNodeContent {
             return;
         }
         Scene scene = panel.model.getCurrentScene();
-        List<AppModel.SignalPortLegendRow> rows = scene != null ? panel.model.signalPortLegendRows(scene) : List.of();
+        List<AppModel.SignalPortLegendRow> rows = frameLegend == null
+                ? panel.model.signalPortLegendRows(scene, n.getSheetId()) : frameLegend.rows();
         if (rows.isEmpty()) {
             panel.drawClipped(g2, UiText.get("stageDetails", "legend.empty"), left, top, tableW);
             return;

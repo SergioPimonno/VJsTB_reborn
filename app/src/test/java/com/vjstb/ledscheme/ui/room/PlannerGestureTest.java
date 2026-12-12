@@ -36,6 +36,7 @@ import org.junit.jupiter.api.io.TempDir;
  * корзина (вынос за пределы башни — удаление, запрос пользователя 2026-10-23), перенос башни по плану с отменой.
  * Проверяется сквозной путь «нажатие → призрак → приёмник → правка раскладки → пересчёт». Пропускается без дисплея.
  */
+@com.vjstb.ledscheme.support.UiLanguage("ru")
 class PlannerGestureTest {
 
     private AppModel model;
@@ -44,6 +45,11 @@ class PlannerGestureTest {
     private RoomEquipmentType switchEq;
     private PlannerEditorPanel panel;
     private JFrame frame;
+
+    @org.junit.jupiter.api.AfterEach
+    void disposeFrame() throws Exception {
+        SwingUtilities.invokeAndWait(() -> { if (frame != null) frame.dispose(); });
+    }
 
     private void setUp(Path dir, boolean withTower) {
         model = new AppModel(new WorkspaceStore(new File(dir.toFile(), "w.json")));
@@ -104,16 +110,24 @@ class PlannerGestureTest {
         return null;
     }
 
-    private static void click(Container root, String text) {
+    private static JToggleButton toggle(Container root, String text) {
         for (Component c : root.getComponents()) {
             if (c instanceof JToggleButton b && text.equals(b.getText())) {
-                b.doClick();
-                return;
+                return b;
             }
             if (c instanceof Container sub) {
-                click(sub, text);
+                JToggleButton found = toggle(sub, text);
+                if (found != null) return found;
             }
         }
+        return null;
+    }
+
+    private static void click(Container root, String text) {
+        JToggleButton button = toggle(root, text);
+        assertNotNull(button, "missing view button: " + text);
+        button.doClick();
+        assertTrue(button.isSelected(), "view button must be selected: " + text);
     }
 
     private static void send(Component target, int id, Point p, int clicks) {
@@ -156,6 +170,8 @@ class PlannerGestureTest {
             repaint();
             JList<?> list = paletteList();
             PlanPanel plan = find(panel, PlanPanel.class);
+            assertTrue(plan.isVisible() && plan.getParent().isVisible(), "the drop target is the active plan");
+            assertTrue(plan.getWidth() > 0 && plan.getHeight() > 0, "the plan has a usable drop area");
             Rectangle cell = list.getCellBounds(rowOf(list, "Рэк-кофр 6U"), rowOf(list, "Рэк-кофр 6U"));
             Point from = new Point(cell.x + 40, cell.y + cell.height / 2);
             Point onPlan = SwingUtilities.convertPoint(plan, new Point(plan.getWidth() / 2, plan.getHeight() / 2), list);

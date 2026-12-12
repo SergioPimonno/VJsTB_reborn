@@ -116,6 +116,8 @@ public class MainMenuBar extends JMenuBar {
     private JMenu buildToolsMenu(JFrame owner, AppModel model, SettingsManager settings) {
         JMenu menu = new JMenu(UiText.get("mainMenus", "tools"));
 
+        // The free structure editor/library are excluded from the AVE 3.1 working UI.
+
         // Импорт из NovaLCT (.scr) временно отключён из меню — формат разобран лишь
         // частично (см. NovaLctScrParser/NovaLctImportDialog), доработка в следующих
         // версиях. Классы намеренно оставлены нетронутыми для продолжения работы.
@@ -160,6 +162,9 @@ public class MainMenuBar extends JMenuBar {
         tz.addActionListener(e -> TzEditorDialog.showWindow(owner, model, settings));
         if (com.vjstb.ledscheme.service.Modules.isEnabled(com.vjstb.ledscheme.service.Modules.CONTENT_TZ)) {
             menu.add(tz);
+            JMenuItem montage = new JMenuItem(UiText.get("mainMenus", "montage"));
+            montage.addActionListener(e -> MontageEditorDialog.showWindow(owner, model, settings));
+            menu.add(montage);
         }
 
         // Installed external packages contribute their own tools. A module flag
@@ -294,6 +299,11 @@ public class MainMenuBar extends JMenuBar {
         guide.addActionListener(e -> new GuideDialog(owner, model).setVisible(true));
         menu.add(guide);
         themeActions.put("guide", guide);
+
+        JMenuItem academy = new JMenuItem(UiText.get("helpUi", "academy.title"));
+        academy.addActionListener(e -> AcademyLinks.open(owner, null, false));
+        menu.add(academy);
+        themeActions.put("academy", academy);
 
         JMenuItem scenarios = new JMenuItem(UiText.get("mainMenus", "examples"));
         scenarios.addActionListener(e ->

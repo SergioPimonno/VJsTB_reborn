@@ -3,6 +3,7 @@ package com.vjstb.ledscheme.ui;
 import com.vjstb.ledscheme.model.InterfaceRole;
 import com.vjstb.ledscheme.model.SchemaNodeType;
 import com.vjstb.ledscheme.settings.SchemaStylePreset;
+import com.vjstb.ledscheme.settings.UserProfile;
 import java.awt.Color;
 import java.util.EnumMap;
 import java.util.Map;
@@ -53,12 +54,24 @@ public final class SchemaStyle {
     public final Color labelChipTextEmpty;
     public final Color socketRingHovered;
     public final Color socketRingDefault;
-    /** Заливка НЕЗАНЯТОГО гнезда — раньше такое гнездо было просто чёрным
+    /** Нейтральная заливка свободного двунаправленного гнезда. Раньше оно было просто чёрным
      *  кольцом без заливки и терялось на тёмном фоне блока (отзыв пользователя
      *  2026-09-16). Базовый цвет на контраст с темой интерфейса ({@link
      *  Palette#isDark()}), не с ролью/типом — занятые гнёзда по-прежнему цветные
      *  по {@link #connectorDotColor}. */
     public final Color socketEmptyFill;
+    private static final Color DEFAULT_INPUT = new Color(0x2388FF);
+    private static final Color DEFAULT_OUTPUT = new Color(0xFF881A);
+
+    static Color inputSocketFill(UserProfile profile) {
+        Integer rgb = profile.getSchemaInputSocketColor();
+        return rgb == null ? DEFAULT_INPUT : new Color(rgb);
+    }
+
+    static Color outputSocketFill(UserProfile profile) {
+        Integer rgb = profile.getSchemaOutputSocketColor();
+        return rgb == null ? DEFAULT_OUTPUT : new Color(rgb);
+    }
     public final Color socketLabelText;
     public final Color cabinetSocketFill;
     public final Color cabinetSocketPending;

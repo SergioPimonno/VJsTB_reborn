@@ -475,7 +475,7 @@ public final class CabinetSelectionEditor {
     // ---- действия над выделением ----
 
     private void deleteSelected() {
-        int n = model.setCabinetsHidden(selection, true);
+        int n = model.removeCabinets(selection);
         clearSelection();
     }
 
@@ -651,7 +651,7 @@ public final class CabinetSelectionEditor {
             } catch (ScreenLogic.CabinetAddException ex) {
             }
         } else if (tool == Tool.ERASE && !paintIds.isEmpty()) {
-            n = model.setCabinetsHidden(paintIds, true);
+            n = model.removeCabinets(paintIds);
         } else if (tool == Tool.BRUSH && !paintIds.isEmpty()) {
             showBrushTypeMenu(new LinkedHashSet<>(paintIds), brushReleasePoint);
             addCells.clear();

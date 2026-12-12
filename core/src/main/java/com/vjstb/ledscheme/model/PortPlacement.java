@@ -44,6 +44,11 @@ public class PortPlacement {
      *  CardPort#getThru()} и авто-угадывания (PLAN.md §2.3). {@code null} — берётся из
      *  библиотеки/угадывания. */
     private Boolean thruOverride;
+    private java.util.Map<Integer, OpticalRoute.Role> opticalRoles = new java.util.LinkedHashMap<>();
+    public java.util.Map<Integer, OpticalRoute.Role> getOpticalRoles() { return opticalRoles; }
+    public void setOpticalRoles(java.util.Map<Integer, OpticalRoute.Role> roles) {
+        opticalRoles = roles == null ? new java.util.LinkedHashMap<>() : new java.util.LinkedHashMap<>(roles);
+    }
 
     public PortPlacement() {
     }
@@ -104,7 +109,7 @@ public class PortPlacement {
      *  удалить из {@link SchemaNode#getPortPlacements()} вместо хранения впустую (см.
      *  {@code AppModel.setPortPlacement} и другие точечные мутаторы этапа 3). */
     public boolean isEmpty() {
-        return side == null && order == null && collapsed == null && roleOverride == null && thruOverride == null;
+        return side == null && order == null && collapsed == null && roleOverride == null && thruOverride == null && opticalRoles.isEmpty();
     }
 
     public PortPlacement copy() {
@@ -115,6 +120,7 @@ public class PortPlacement {
         p.collapsed = collapsed;
         p.roleOverride = roleOverride;
         p.thruOverride = thruOverride;
+        p.opticalRoles = new java.util.LinkedHashMap<>(opticalRoles);
         return p;
     }
 }

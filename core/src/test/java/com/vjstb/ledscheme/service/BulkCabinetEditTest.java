@@ -140,4 +140,97 @@ class BulkCabinetEditTest {
         assertEquals(4, screen.getRows());
         assertEquals(24, visible());
     }
+    @Test
+    void circleShrinkKeepsTheBottomCabinetsChainsAndWorldPositions(@TempDir Path dir) {
+        setup(dir);
+        screen = model.addScreen("Circle_R", type.getId(), 10, 8, 1200, 300.125);
+        model.selectScreen(screen);
+        var hidden = block(0,0,1,7);
+        hidden.addAll(block(2,0,2,1));
+        hidden.addAll(block(9,6,9,7));
+        hidden.add(at(5,3).getId());
+        model.setCabinetsHidden(hidden,true);
+        var bottom = at(9,4);
+        var first = at(2,3);
+        var chain = java.util.List.of(first.getId(), bottom.getId());
+        model.addPowerChain(1,chain);
+        model.addSignalChain(null,false,chain);
+        var depth = model.undoDepth();
+        model.updateScreenGrid(screen,screen.getName(),type.getId(),8,8);
+        assertEquals(59,visible());
+        assertEquals(bottom.getId(),at(7,4).getId());
+        assertEquals(first.getId(),at(0,3).getId());
+        assertTrue(at(3,3).isHidden());
+        assertEquals(1300.125,screen.getPosYMm());
+        assertEquals(chain,model.getCurrentScene().getPowerChains().getFirst().getCabinetInstanceIds());
+        assertEquals(chain,model.getCurrentScene().getSignalChains().getFirst().getCabinetInstanceIds());
+        assertEquals(depth+1,model.undoDepth());
+        model.undo();
+        assertEquals(10,screen.getRows());
+        assertEquals(300.125,screen.getPosYMm());
+        assertEquals(bottom.getId(),at(9,4).getId());
+        model.redo();
+        assertEquals(8,screen.getRows());
+        assertEquals(bottom.getId(),at(7,4).getId());
+    }
+
+    @Test
+    void eraseTrimsOuterBordersTogetherButKeepsTheHoleAndFloorCoordinates(@TempDir Path dir) {
+        setup(dir);
+        var keep = at(2,4).getId();
+        var hidden = block(0,0,0,5);
+        hidden.addAll(block(1,0,3,1));
+        hidden.addAll(block(1,5,3,5));
+        hidden.add(at(2,3).getId());
+        screen.getFloorFrameCells().add(new com.vjstb.ledscheme.model.FloorFrameCell(2,4,false,true));
+        int depth = model.undoDepth();
+        model.removeCabinets(hidden);
+        assertEquals(3,screen.getRows());
+        assertEquals(3,screen.getCols());
+        assertEquals(2000,screen.getPosXMm());
+        assertEquals(2500,screen.getPosYMm());
+        assertTrue(at(1,1).isHidden());
+        assertEquals(keep,at(1,2).getId());
+        assertEquals(1,screen.getFloorFrameCells().getFirst().getRow());
+        assertEquals(2,screen.getFloorFrameCells().getFirst().getCol());
+        assertEquals(depth+1,model.undoDepth());
+        model.undo();
+        assertEquals(24,visible());
+        assertEquals(keep,at(2,4).getId());
+    }
+
+    @Test
+    void shrinkSpendsBothEmptyMarginsBeforeCuttingOccupiedCells(@TempDir Path dir) {
+        setup(dir);
+        var reserved = new com.vjstb.ledscheme.model.SignalChain(1, false, java.util.List.of());
+        reserved.setBackupPortNumber(5);
+        model.getCurrentScene().getSignalChains().add(reserved);
+        var outside = block(0,0,3,1);
+        outside.addAll(block(0,5,3,5));
+        var last = at(2,4).getId();
+        model.setCabinetsHidden(outside,true);
+        model.updateScreenGrid(screen,screen.getName(),type.getId(),4,4);
+        assertEquals(1500,screen.getPosXMm());
+        assertEquals(12,visible());
+        assertEquals(last,at(2,3).getId());
+        model.updateScreenGrid(screen,screen.getName(),type.getId(),4,3);
+        assertEquals(2000,screen.getPosXMm());
+        assertEquals(12,visible());
+        assertEquals(last,at(2,2).getId());
+        assertEquals(5,model.getCurrentScene().getSignalChains().getFirst().getBackupPortNumber());
+    }
+
+    @Test
+    void lastVisibleCellOfTopRowTriggersTrimAndEmptyScreenKeepsItsGrid(@TempDir Path dir) {
+        setup(dir);
+        model.removeCabinets(block(0,0,0,4));
+        assertEquals(4,screen.getRows());
+        model.removeOrRestoreCabinet(at(0,5).getId());
+        assertEquals(3,screen.getRows());
+        assertEquals(2500,screen.getPosYMm());
+        model.removeCabinets(block(0,0,2,5));
+        assertEquals(0,visible());
+        assertEquals(3,screen.getRows());
+        assertEquals(6,screen.getCols());
+    }
 }

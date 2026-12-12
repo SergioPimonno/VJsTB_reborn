@@ -96,6 +96,40 @@ final class SchemaExporter {
      *  режется по крайнему элементу, часто это мешает — поля примерно 5%»). */
     public static final double EXPORT_MARGIN_FRACTION = 0.05;
 
+    List<String> legendKeys(boolean wiring) {
+        List<String> keys = new ArrayList<>();
+        if (!panel.edges().isEmpty()) {
+            keys.add(DocumentText.get("legend.schema.link"));
+            boolean sync = !panel.classicMode() && panel.mode == SchemaMode.SIGNAL
+                    && panel.settings.activeProfile().effectiveExportSchemaStylePreset() == SchemaStylePreset.PRINT
+                    && panel.edges().stream().anyMatch(e -> panel.roleOf(panel.nodeById(e.getFromNodeId()),
+                            panel.findPort(e.getFromNodeId(), e.getFromPortId())) == InterfaceRole.SYNC);
+            if (panel.edges().stream().anyMatch(SchemaEdge::isDashed))
+                keys.add(DocumentText.get("legend.schema.dashed"));
+            if (sync) keys.add(DocumentText.get("legend.schema.sync"));
+            if (panel.settings.activeProfile().getSchemaWireHopStyle() != WireHopStyle.NONE)
+                keys.add(DocumentText.get("legend.schema.hop"));
+            if (!panel.classicMode() && panel.settings.activeProfile().getOpticalLineStyle()
+                    != com.vjstb.ledscheme.settings.OpticalLineStyle.STANDARD
+                    && panel.edges().stream().anyMatch(panel::isOpticalEdge))
+                keys.add(DocumentText.get("legend.schema.optical"));
+        }
+        if (wiring && panel.nodes().stream().anyMatch(n -> n.getType() == SchemaNodeType.SCREEN)) {
+            if (ExportRendering.isPrint()) {
+                keys.add(DocumentText.get("legend.schema.screenWiring",
+                        com.vjstb.ledscheme.i18n.UiText.get("exportDialogs", panel.mode == SchemaMode.POWER
+                                ? "scheme.printPowerLegend" : "scheme.printSignalLegend") + ". "
+                        + com.vjstb.ledscheme.i18n.UiText.get("exportDialogs", "scheme.printDirectionLegend")));
+            } else keys.add(DocumentText.get("legend.schema.wiring"));
+        }
+        return keys;
+    }
+
+    int legendHeight(int width, boolean wiring) {
+        var legend = DiagramLegend.layout(Math.max(1, width - 32), 14, legendKeys(wiring));
+        return legend.height() == 0 ? 0 : legend.height() + 32;
+    }
+
     /** Запас под толщину линий и стрелки у самой границы содержимого, px. */
     static final double EXPORT_BOUNDS_SLACK = 6;
 
@@ -150,6 +184,10 @@ final class SchemaExporter {
      *  содержимое ({@link #exportContentBounds}: блоки, линии, подписи — в том числе левее/выше нуля) и ещё поля
      *  {@link #EXPORT_MARGIN_FRACTION} со всех сторон. Фон полей — фон оформления схемы. */
     public BufferedImage renderImageWithMargin(int width, int height, boolean renderScreenWiring, double dpiScale) {
+        return renderImageWithMargin(width, height, renderScreenWiring, dpiScale, true);
+    }
+
+    BufferedImage renderImageWithMargin(int width, int height, boolean renderScreenWiring, double dpiScale, boolean includeLegend) {
         double[] b = exportContentBounds(width, height);
         int minX = (int) Math.floor(b[0]);
         int minY = (int) Math.floor(b[1]);
@@ -157,14 +195,29 @@ final class SchemaExporter {
         int contentH = (int) Math.ceil(b[3]) - minY;
         int mx = (int) Math.round(contentW * EXPORT_MARGIN_FRACTION);
         int my = (int) Math.round(contentH * EXPORT_MARGIN_FRACTION);
-        return render(width, height, renderScreenWiring, dpiScale, contentW + 2 * mx, contentH + 2 * my,
+        int imageW = contentW + 2 * mx, drawingH = contentH + 2 * my;
+        var legend = DiagramLegend.layout(Math.max(1, imageW - 32), 14, includeLegend ? legendKeys(renderScreenWiring) : List.of());
+        int extra = legend.height() == 0 ? 0 : legend.height() + 32;
+        BufferedImage image = render(width, height, renderScreenWiring, dpiScale, imageW, drawingH + extra,
                 mx - minX, my - minY);
+        if (extra > 0) {
+            Graphics2D g = image.createGraphics();
+            try {
+                g.scale(dpiScale, dpiScale);
+                Color bg = SchemaStyle.forPreset(panel.settings.activeProfile().effectiveExportSchemaStylePreset()).background;
+                g.setColor(bg); g.fillRect(0, drawingH, imageW, extra);
+                Color text = bg.getRed() + bg.getGreen() + bg.getBlue() > 384 ? Color.BLACK : Color.WHITE;
+                legend.paint(g, 16, drawingH + 16, text);
+            } finally { g.dispose(); }
+        }
+        return image;
     }
 
     BufferedImage render(int width, int height, boolean renderScreenWiring, double dpiScale, int imageW,
             int imageH, int offsetX, int offsetY) {
         BufferedImage img = new BufferedImage(Math.max(1, (int) Math.round(imageW * dpiScale)),
-                Math.max(1, (int) Math.round(imageH * dpiScale)), BufferedImage.TYPE_INT_RGB);
+                Math.max(1, (int) Math.round(imageH * dpiScale)), PictogramPdfLayers.active() ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
+        PictogramPdfLayers.attach(img);
         Graphics2D g2 = img.createGraphics();
         panel.exporting = true;
         try {

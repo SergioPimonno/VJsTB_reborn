@@ -16,6 +16,14 @@ public class StageVizLayout {
     private String name = "";
     private int orderIndex = 0;
     private List<StageVizPlacement> placements = new ArrayList<>();
+    /** Connections belong to a spatial variant, just like its placements. */
+    public record Attachment(String referenceId, boolean right, double angleDeg, boolean toward) { }
+    private java.util.Map<String, Attachment> attachments = new java.util.LinkedHashMap<>();
+
+    public java.util.Map<String, Attachment> getAttachments() { return attachments; }
+    public void setAttachments(java.util.Map<String, Attachment> value) {
+        attachments = value == null ? new java.util.LinkedHashMap<>() : new java.util.LinkedHashMap<>(value);
+    }
     private List<StageVizCamera> cameras = new ArrayList<>();
     /** Как рисовать экран: {@code false} — чистые кабинеты из сетапа (с метками других типов кабинетов),
      *  {@code true} — поверх кабинетов маска этого экрана (запрос 2026-11-12). */

@@ -214,6 +214,12 @@ public final class OrthogonalRouter {
                 continue;
             }
             int node = state / 4, dir = state % 4;
+            // Dijkstra's queue is ordered by distance. The first settled state at
+            // the target already has the cheapest route, so the remaining grid
+            // cannot improve it (particularly costly on dense diagrams).
+            if (node == targetNode) {
+                break;
+            }
             int i = node % nx, j = node / nx;
             for (int nd = 0; nd < 4; nd++) {
                 int ni = i + DX[nd], nj = j + DY[nd];

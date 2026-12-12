@@ -218,6 +218,9 @@ public final class VisualApiExtension implements ApiExtension {
         long sourceW = (long) screen.getCols() * cell.width + 48;
         long sourceH = (long) screen.getRows() * cell.height + 152;
         if (sourceW > 10_000_000 || sourceH > 10_000_000) throw ApiException.badRequest("Слишком большая сетка для превью");
+        Dimension natural = SchemeRenderer.wiringImageSize(screen, type, mode.equals("power"), 60);
+        sourceH = natural.height;
+        if (sourceH > 10_000_000) throw ApiException.badRequest("Слишком большая сетка для превью");
         double scale = Math.min(1, Math.min((double) width / sourceW, (double) height / sourceH));
         Scene scene = m.getCurrentScene();
         BufferedImage image = SchemeRenderer.renderImage(screen, type, mode.equals("power"), 60, m.getWorkspace(),

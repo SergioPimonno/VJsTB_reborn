@@ -47,7 +47,7 @@ public final class OneCSceneDemand {
         model.controllersInScene(scene).forEach(c -> controllerById.put(c.getId(), c));
 
         for (SchemaNode node : model.schemaNodesOfSheet(scene, sheetId)) {
-            if (node.isAutoPortLegend() || node.isAutoLineLegend()) continue;
+            if (node.isAutoPortLegend() || node.isAutoLineLegend() || node.isVisualAnnotation()) continue;
             String source = "scene:" + scene.getId() + "/sheet:" + sheetId + "/node:" + node.getId();
             if (node.getType() == SchemaNodeType.SCREEN) {
                 if (node.getScreenRefId() == null) {

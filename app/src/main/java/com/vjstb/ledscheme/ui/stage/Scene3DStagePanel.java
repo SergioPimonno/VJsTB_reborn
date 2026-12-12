@@ -60,8 +60,9 @@ import javax.swing.SwingUtilities;
  * рендерится в PNG-превью сцены. Параметры экранов, цвета и маски берутся из проекта; здесь хранятся только
  * положения и повороты ({@link StageVizLayout}). У каждой сцены проекта свой список раскладок.
  *
- * <p>Правки раскладки не будят остальные этапы ({@link AppModel#stageVizLayoutEdited()}): перестройка всего окна на
- * каждый кадр перетаскивания тормозила бы 3D-вид. Отмена (Ctrl+Z) для этого этапа в первой версии не подключена.
+ * <p>Положение редактируется в общей модели пространства вместе с Сетапом. Один жест — одна отмена;
+ * остальные этапы обновляются после завершения жеста. Камера и флаги вида сохраняются отдельно через
+ * {@link AppModel#stageVizLayoutEdited()}, без перестройки данных на каждом кадре.
  */
 public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.StagePanel {
 
@@ -96,6 +97,8 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
     private boolean ensuring;
     private String selectedId;
     private String shownSceneId;
+    private String shownLayoutId;
+    private final com.vjstb.ledscheme.ui.SceneTextureChanges textureChanges = new com.vjstb.ledscheme.ui.SceneTextureChanges();
 
     /** Открывает окно «Параметры экрана» (готовый инспектор Сетапа) для экрана. */
     private final Consumer<Screen> openScreenParams;
@@ -124,6 +127,21 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
             }
 
             @Override
+            public List<com.vjstb.ledscheme.service.stageviz.WorldMesh> worldMeshes() {
+                var scene=model.getCurrentScene();var layout=currentLayout();
+                if(scene==null||layout==null)return List.of();
+                var meshes=new java.util.ArrayList<com.vjstb.ledscheme.service.stageviz.WorldMesh>();
+                for(var assembly:scene.getFreeStructureAssemblies()) {
+                    // Legacy scene assemblies retain their standalone display workflow.
+                    if(assembly.screenId()==null)continue;
+                    var placement=layout.placementFor(assembly.screenId());
+                    if(placement!=null&&placement.isVisible())meshes.addAll(com.vjstb.ledscheme.service.FreeStructureGeometry
+                            .evaluate(assembly,scene,layout,model::typeOf,model.getWorkspace()).worldMeshes());
+                }
+                return meshes;
+            }
+
+            @Override
             public StageVizLayout layout() {
                 return currentLayout();
             }
@@ -146,10 +164,11 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
 
             @Override
             public void onPlacementChanged(String screenId, boolean finished) {
-                syncPlacementControls();
                 if (finished) {
+                    model.stageVizPlacementsEdited(currentLayout(), viewer.placementEdits());
+                    syncPlacementControls();
+                    viewer.reload();
                     updateWarnings();
-                    model.stageVizLayoutEdited();
                 }
             }
         });
@@ -200,6 +219,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
                 if (isShowing()) {
                     refresh();
                 } else {
+                    timeline.setPlaying(false);
                     rememberCamera();
                 }
             }
@@ -248,6 +268,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
 
         layoutCombo.addActionListener(e -> {
             if (!syncing) {
+                if (model.activeStageVizLayout() != null && layoutCombo.getSelectedItem() instanceof StageVizLayout selected) model.selectStageVizLayout(selected);
                 loadLayout(true);
             }
         });
@@ -394,7 +415,12 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
 
     // ---- данные ----
 
+    /** Detached export layout for scenes whose 3D tab has never been opened. */
+    private StageVizLayout shotLayout;
+
     private StageVizLayout currentLayout() {
+        if (shotLayout != null) return shotLayout;
+        if (model.activeStageVizLayout() != null) return model.activeStageVizLayout();
         Object sel = layoutCombo.getSelectedItem();
         if (sel instanceof StageVizLayout l && model.stageVizLayouts().contains(l)) {
             return l;
@@ -405,7 +431,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
 
     private double screenWidthMm(Screen s) {
         CabinetType t = model.typeOf(s);
-        return t == null ? 0 : StageVizCabinetLayout.of(s, t, model.getWorkspace()).widthMm();
+        return t == null ? 0 : model.sceneGeometry(s).widthMm();
     }
 
     private List<StageViz3DPanel.Item> buildItems() {
@@ -431,18 +457,30 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         final RuntimeException[] err = new RuntimeException[1];
         Runnable job = () -> {
             StageVizLayout l = currentLayout();
+            Scene scene = model.getCurrentScene();
+            boolean temporary = l == null && scene != null;
+            if (temporary) {
+                l = new StageVizLayout("");
+                for (Screen screen : scene.getScreens()) if (model.typeOf(screen) != null)
+                    l.getPlacements().add(com.vjstb.ledscheme.service.PrerigLayouts.placement(screen, model.typeOf(screen), model.getWorkspace()));
+                StageVizLayouts.syncWithScreens(l, model.screensWithSurfaces(scene), this::screenWidthMm);
+                shotLayout = l;
+            }
             if (l == null) {
                 err[0] = new IllegalStateException(UiText.get("sceneMediaUi", "scene.missingLayout"));
                 return;
             }
             if (l.getPlacements().isEmpty() && !model.getCurrentScene().getScreens().isEmpty()) {
+                shotLayout = null;
                 err[0] = new IllegalStateException(UiText.get("sceneMediaUi", "scene.missingPositions"));
                 return;
             }
             boolean oldContent = l.isContentMode();
             double oldTime = contentTimeSec;
+            StageVizCamera oldCamera = viewer.getCamera();
             try {
                 viewer.reload(); // панель могла ни разу не показываться: подтянуть экраны и раскладку без побочных правок сцены
+                if (temporary) viewer.frameAll();
                 viewer.invalidateTextures();
                 StageVizCamera cam = null;
                 if (cameraName != null && !cameraName.isBlank()) {
@@ -463,6 +501,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
             } finally {
                 l.setContentMode(oldContent);
                 contentTimeSec = oldTime;
+                if (temporary) { shotLayout = null; viewer.reload(); viewer.setCamera(oldCamera); }
                 viewer.invalidateTextures(); // живая панель вернётся к своим текстурам
             }
         };
@@ -499,9 +538,8 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
             if (t == null || p == null) {
                 continue;
             }
-            StageVizCabinetLayout.Layout lay = StageVizCabinetLayout.of(s, t, model.getWorkspace());
-            items.add(new StageVizChecks.Item(s.getId(), s.getName(), p, lay.widthMm(), lay.heightMm(),
-                    lay.maxDepthMm(), lay.boxes().size(), lay.maskOnMissingRectsMm().size()));
+            StageVizCabinetLayout.Layout lay = model.sceneGeometry(s);
+            items.add(StageVizChecks.item(s.getId(),s.getName(),p,lay));
         }
         warningsBar.setWarnings(StageVizChecks.check(layout, items));
     }
@@ -517,6 +555,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
             viewer.reload();
             return;
         }
+        if (model.activeStageVizLayout() != null) model.ensureSceneSpace();
         if (scene.getStageVizLayouts().isEmpty() && !model.screensWithSurfaces(scene).isEmpty()) {
             ensuring = true;
             try {
@@ -550,6 +589,10 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
     /** Подгружает выбранную раскладку в элементы и 3D-вид; {@code resetCamera} — взять сохранённую камеру. */
     private void loadLayout(boolean resetCamera) {
         StageVizLayout layout = currentLayout();
+        if (layout == null || !java.util.Objects.equals(shownLayoutId, layout.getId())) {
+            spinnerEditOpen = false;
+            spinnerEditTimer.stop();
+        }
         Scene scene = model.getCurrentScene();
         syncing = true;
         try {
@@ -574,7 +617,9 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         } finally {
             syncing = false;
         }
-        viewer.invalidateTextures();
+        if (layout != null && (layout.isContentMode() || !java.util.Objects.equals(shownLayoutId, layout.getId()))) viewer.invalidateTextures();
+        viewer.invalidateTextures(textureChanges.changed(model, scene == null ? List.of() : model.screensWithSurfaces(scene)));
+        shownLayoutId = layout == null ? null : layout.getId();
         viewer.reload();
         if (layout != null && resetCamera) {
             if (layout.getLastCamera() != null) {
@@ -673,15 +718,16 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
         }
         spinnerEditTimer.setRepeats(false);
         spinnerEditTimer.restart();
+        p = p.copy();
         p.setXMm(((Number) xSpin.getValue()).doubleValue() * 1000);
         p.setYMm(((Number) ySpin.getValue()).doubleValue() * 1000);
         p.setZMm(((Number) zSpin.getValue()).doubleValue() * 1000);
         p.setYawDeg(((Number) yawSpin.getValue()).doubleValue());
         p.setVisible(visibleCheck.isSelected());
+        model.stageVizPlacementsEdited(currentLayout(), Map.of(p.getScreenId(),p));
         viewer.reload();
         screenList.repaint();
         updateWarnings();
-        model.stageVizLayoutEdited();
     }
 
     /** Всё, что относится к КОНТЕНТУ (таймлайн, слои, маппинги, показ контента на экранах), принадлежит модулю «Контент
@@ -764,6 +810,7 @@ public class Scene3DStagePanel extends JPanel implements com.vjstb.ledscheme.ui.
     }
 
     private void refreshAndSelect(StageVizLayout l) {
+        if (l != null && model.activeStageVizLayout() != null) model.selectStageVizLayout(l);
         refresh();
         if (l != null) {
             syncing = true;

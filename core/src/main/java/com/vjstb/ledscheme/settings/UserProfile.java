@@ -27,6 +27,9 @@ public class UserProfile {
     private Integer accentColor;
     /** Цвет «Приёмные карты» (null — встроенный, см. {@code Palette.RECEIVER_CARD}). */
     private Integer receiverCardColor;
+    /** RGB for free diagram sockets. Missing values use the built-in directional colours. */
+    private Integer schemaInputSocketColor;
+    private Integer schemaOutputSocketColor;
     private List<Integer> signalColors;
     /** Свои цвета ролей гнёзд для новых/непереопределённых связей на общей схеме.
      *  Пусто у существующих профилей — используются цвета пресета оформления. */
@@ -63,6 +66,7 @@ public class UserProfile {
      *  этот флаг — {@code SetupStagePanel#hideInspector()} против {@code
      *  #closeInspector()} (последний — явное открепление кнопкой «✕»). */
     private boolean inspectorDocked = false;
+    private boolean projectTreePinned = false;
 
     /** Учитывать ли центр канваса как цель прилипания при Shift-перетаскивании
      *  экрана в редакторе канваса (помимо краёв уже размещённых экранов и краёв
@@ -393,6 +397,8 @@ public class UserProfile {
      *  (см. {@code PowerStagePanel}/{@code SignalStagePanel}), выключение —
      *  осознанный шаг пользователя, не смена поведения по умолчанию. */
     private boolean powerSceneStatsEnabled = true;
+    private boolean phaseImbalanceEnabled = true;
+    private double phaseImbalanceThresholdPercent = 10.0;
     private boolean signalSceneStatsEnabled = true;
 
     /** Id варианта отрисовки FlatLaf (см. {@code ui.LafStyle}) — свободная строка,
@@ -531,6 +537,11 @@ public class UserProfile {
         this.receiverCardColor = receiverCardColor;
     }
 
+    public Integer getSchemaInputSocketColor() { return schemaInputSocketColor; }
+    public void setSchemaInputSocketColor(Integer rgb) { schemaInputSocketColor = rgb; }
+    public Integer getSchemaOutputSocketColor() { return schemaOutputSocketColor; }
+    public void setSchemaOutputSocketColor(Integer rgb) { schemaOutputSocketColor = rgb; }
+
     public List<Integer> getSignalColors() {
         return signalColors;
     }
@@ -648,6 +659,9 @@ public class UserProfile {
     public boolean isInspectorDocked() {
         return inspectorDocked;
     }
+
+    public boolean isProjectTreePinned() { return projectTreePinned; }
+    public void setProjectTreePinned(boolean pinned) { projectTreePinned = pinned; }
 
     public void setInspectorDocked(boolean inspectorDocked) {
         this.inspectorDocked = inspectorDocked;
@@ -1169,6 +1183,14 @@ public class UserProfile {
         return signalSceneStatsEnabled;
     }
 
+    public boolean isPhaseImbalanceEnabled() { return phaseImbalanceEnabled; }
+    public void setPhaseImbalanceEnabled(boolean enabled) { phaseImbalanceEnabled = enabled; }
+    public double getPhaseImbalanceThresholdPercent() { return phaseImbalanceThresholdPercent; }
+    public void setPhaseImbalanceThresholdPercent(double percent) {
+        phaseImbalanceThresholdPercent = Double.isFinite(percent)
+                ? Math.round(Math.max(0, Math.min(200, percent)) * 10) / 10.0 : 10.0;
+    }
+
     public void setSignalSceneStatsEnabled(boolean signalSceneStatsEnabled) {
         this.signalSceneStatsEnabled = signalSceneStatsEnabled;
     }
@@ -1343,6 +1365,8 @@ public class UserProfile {
         p.phase3Color = phase3Color;
         p.phaseNoneColor = phaseNoneColor;
         p.accentColor = accentColor;
+        p.schemaInputSocketColor = schemaInputSocketColor;
+        p.schemaOutputSocketColor = schemaOutputSocketColor;
         p.signalColors = signalColors != null ? new ArrayList<>(signalColors) : null;
         p.schemaRoleLineColors = schemaRoleLineColors != null ? new java.util.EnumMap<>(schemaRoleLineColors) : null;
         p.recentLineColors = recentLineColors != null ? new ArrayList<>(recentLineColors) : null;
@@ -1350,6 +1374,7 @@ public class UserProfile {
         p.layout = new LinkedHashMap<>(layout);
         p.previewWidgetEnabled = previewWidgetEnabled;
         p.inspectorDocked = inspectorDocked;
+        p.projectTreePinned = projectTreePinned;
         p.canvasSnapToCenter = canvasSnapToCenter;
         p.stageVizGizmo = stageVizGizmo;
         p.snapThresholdPx = snapThresholdPx;
@@ -1392,6 +1417,8 @@ public class UserProfile {
         p.maskPreviewResolution = maskPreviewResolution;
         p.exportRootFolder = exportRootFolder;
         p.powerSceneStatsEnabled = powerSceneStatsEnabled;
+        p.phaseImbalanceEnabled = phaseImbalanceEnabled;
+        p.phaseImbalanceThresholdPercent = phaseImbalanceThresholdPercent;
         p.signalSceneStatsEnabled = signalSceneStatsEnabled;
         p.lafStyle = lafStyle;
         p.fontFamily = fontFamily;

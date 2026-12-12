@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /** Окно импорта схемы из .graphml: предвыбор по библиотеке, список экранов у картинок, выбор пользователя доходит до листа. */
+@com.vjstb.ledscheme.support.UiLanguage("ru")
 class SchemaGraphImportDialogTest {
 
     private static ImportedGraph load() throws Exception {

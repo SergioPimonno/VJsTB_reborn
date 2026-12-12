@@ -32,6 +32,7 @@ import org.junit.jupiter.api.io.TempDir;
  *  выделения ({@code toggleEdgeSelection}/{@code selectSingleEdge}), которую дёргает
  *  обработчик мыши; сама доставка события — стандартный Swing-механизм, не
  *  специфичный для этой фичи. */
+@com.vjstb.ledscheme.support.UiLanguage("ru")
 class SchemaEdgeMultiSelectTest {
 
     private static AppModel model(Path dir) {

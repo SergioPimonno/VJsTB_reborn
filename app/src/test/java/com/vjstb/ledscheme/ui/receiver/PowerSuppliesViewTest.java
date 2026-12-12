@@ -28,6 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
  * Вид «Блоки питания» (docs/receiver-cards/PLAN.md, 6.2) на настоящем {@code AppModel}: ручной и автоматический
  * блок, замена, место блока, Delete, замечания. Жесты — реальные {@code MouseEvent} на холст.
  */
+@com.vjstb.ledscheme.support.UiLanguage("ru")
 class PowerSuppliesViewTest {
 
     @BeforeEach

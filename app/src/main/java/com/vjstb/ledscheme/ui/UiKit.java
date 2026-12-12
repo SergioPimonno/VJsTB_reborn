@@ -108,6 +108,14 @@ public final class UiKit {
      *  вызовы (цвета линий) работают без изменений. */
     public static java.awt.Color showColorChooser(Component owner, String title, java.awt.Color initial,
             com.vjstb.ledscheme.settings.SettingsManager settings, RecentColorsChooserPanel.Channel channel) {
+        return showColorChooser(owner, title, initial, settings, channel, true);
+    }
+
+    /** A document editor opens colour swatches immediately, even before any recent colour exists.
+     * Existing line/mask dialogs retain their established recent-first order. */
+    public static java.awt.Color showColorChooser(Component owner, String title, java.awt.Color initial,
+            com.vjstb.ledscheme.settings.SettingsManager settings, RecentColorsChooserPanel.Channel channel,
+            boolean recentFirst) {
         RecentColorsChooserPanel.loadPersisted(settings, channel);
         javax.swing.JColorChooser chooser = new javax.swing.JColorChooser(
                 initial != null ? initial : java.awt.Color.WHITE);
@@ -116,6 +124,9 @@ public final class UiKit {
                 new javax.swing.colorchooser.AbstractColorChooserPanel[existing.length + 1];
         withRecent[0] = new RecentColorsChooserPanel(channel);
         System.arraycopy(existing, 0, withRecent, 1, existing.length);
+        if (!recentFirst && existing.length > 0) {
+            withRecent[1] = withRecent[0]; withRecent[0] = existing[0];
+        }
         chooser.setChooserPanels(withRecent);
         final java.awt.Color[] result = {null};
         javax.swing.JDialog dialog = javax.swing.JColorChooser.createDialog(owner, title, true, chooser,

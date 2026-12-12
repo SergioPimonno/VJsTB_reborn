@@ -148,6 +148,12 @@ public class Structure3DPanel extends JPanel {
      *  {@link #setActiveNewCellFrameTypeId}. */
     private String activeNewCellFrameTypeId;
 
+    private boolean legacyWorkflow;
+    void setLegacyWorkflow(boolean value) { legacyWorkflow=value; }
+    private boolean editableTowers(Screen screen) {
+        return legacyWorkflow ? screen.isStructureManualLayout() : StructureCurveMath.separateTowers(screen);
+    }
+
     public Structure3DPanel(AppModel model) {
         this(model, true);
     }
@@ -976,6 +982,57 @@ public class Structure3DPanel extends JPanel {
         return result;
     }
 
+    /** Same primitives as the live frame renderer, with its exact tower poses; no ghosts or selection. */
+    List<com.vjstb.ledscheme.service.stageviz.WorldMesh> worldMeshes(Screen screen) {
+        return worldMeshes(screen, false);
+    }
+
+    /** Same render primitives, with per-tower ownership for the unified editor's ray picking. */
+    List<com.vjstb.ledscheme.service.stageviz.WorldMesh> worldMeshes(Screen screen, boolean towerOwners) {
+        if (screen.getMountType() != ScreenMountType.STRUCTURE) return List.of();
+        StructureGeometry geometry = computeGeometry(screen);
+        List<Candidate> candidates = new ArrayList<>();
+        candidates.addAll(frameCandidates(screen, geometry));
+        candidates.addAll(reinforcementCandidates(screen, geometry));
+        candidates.addAll(peremychkaCandidates(screen, geometry));
+        candidates.addAll(baseCandidates(screen, geometry));
+        candidates.addAll(cupCandidates(screen, geometry));
+        List<com.vjstb.ledscheme.service.stageviz.WorldMesh> result = new ArrayList<>();
+        var faces = List.of(List.of(0, 3, 2, 1), List.of(4, 5, 6, 7), List.of(0, 1, 5, 4),
+                List.of(3, 7, 6, 2), List.of(0, 4, 7, 3), List.of(1, 2, 6, 5));
+        for (Candidate c : candidates) {
+            if (!c.exists()) continue;
+            double[] b = c.bounds();
+            List<double[]> boxes = switch (c.key().kind()) {
+                case "frame", "reinforcement" -> ladderBoxes(b[0], b[1], b[2], b[3], b[4], b[5], true);
+                case "cup" -> c.pickBoxes();
+                default -> ladderBoxes(b[0], b[1], b[2], b[3], b[4], b[5], false);
+            };
+            for (double[] box : boxes) {
+                List<com.vjstb.ledscheme.service.stageviz.WorldMesh.Point> points = new ArrayList<>();
+                for (int[] corner : new int[][]{{0,0,0},{1,0,0},{1,1,0},{0,1,0},{0,0,1},{1,0,1},{1,1,1},{0,1,1}}) {
+                    Vec3 v = new Vec3(box[0] + corner[0]*box[3], box[1] + corner[1]*box[4], box[2] + corner[2]*box[5]);
+                    if (c.xf() != null) v = c.xf().toWorld(v);
+                    points.add(new com.vjstb.ledscheme.service.stageviz.WorldMesh.Point(v.x(), v.y(), v.z()));
+                }
+                String owner = towerOwners && geometry.separate()
+                        ? "tower:" + screen.getId() + ":" + Math.floorDiv(c.key().a(), 2) : screen.getId();
+                result.add(new com.vjstb.ledscheme.service.stageviz.WorldMesh(owner, result.size(), points, faces));
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    private static List<double[]> ladderBoxes(double x, double y, double z, double w, double h, double d, boolean vertical) {
+        double rail = railThickness(vertical ? d : w), cross = rail * .7, length = d - 2*rail, crossZ = z + rail;
+        return vertical ? List.of(new double[]{x,y,z,w,h,rail}, new double[]{x,y,z+d-rail,w,h,rail},
+                new double[]{x,y,crossZ,w,cross,length}, new double[]{x,y+h/2-cross/2,crossZ,w,cross,length},
+                new double[]{x,y+h-cross,crossZ,w,cross,length})
+            : List.of(new double[]{x,y,z,w,h,rail}, new double[]{x,y,z+d-rail,w,h,rail},
+                new double[]{x,y,crossZ,cross,h,length}, new double[]{x+w/2-cross/2,y,crossZ,cross,h,length},
+                new double[]{x+w-cross,y,crossZ,cross,h,length});
+    }
+
     // ---- picking ----
 
     private Ray pixelRay(int pixelX, int pixelY) {
@@ -1249,8 +1306,8 @@ public class Structure3DPanel extends JPanel {
     /** Номер выбранной башни ТЕКУЩЕГО экрана (ручная расстановка) или -1. */
     public int selectedTower() {
         Screen s = model.getCurrentScreen();
-        if (s == null || !s.getId().equals(selectionScreenId) || !s.isStructureManualLayout()
-                || s.towerPlacementOf(selectedTower) == null) {
+        if (s == null || !s.getId().equals(selectionScreenId) || !editableTowers(s)
+                || selectedTower<0 || selectedTower>=StructureCurveMath.setupOf(s,model.typeOf(s),model.getWorkspace()).towerCount()) {
             return -1;
         }
         return selectedTower;
@@ -1273,11 +1330,11 @@ public class Structure3DPanel extends JPanel {
     public List<Integer> selectedTowers() {
         Screen s = model.getCurrentScreen();
         List<Integer> out = new ArrayList<>();
-        if (s == null || !s.getId().equals(selectionScreenId) || !s.isStructureManualLayout()) {
+        if (s == null || !s.getId().equals(selectionScreenId) || !editableTowers(s)) {
             return out;
         }
         for (int k : selectedTowerSet) {
-            if (s.towerPlacementOf(k) != null) {
+            if (k>=0 && k<StructureCurveMath.setupOf(s,model.typeOf(s),model.getWorkspace()).towerCount()) {
                 out.add(k);
             }
         }
@@ -1339,7 +1396,7 @@ public class Structure3DPanel extends JPanel {
             return null;
         }
         LayoutHit best = null;
-        if (active.getMountType() == ScreenMountType.STRUCTURE && active.isStructureManualLayout()) {
+        if (active.getMountType() == ScreenMountType.STRUCTURE && editableTowers(active)) {
             StructureGeometry g = computeGeometry(active);
             for (Candidate c : allCandidates(active, g)) {
                 if (!c.exists()) {
@@ -1944,6 +2001,13 @@ public class Structure3DPanel extends JPanel {
                 if (s.getMountType() == ScreenMountType.STRUCTURE) {
                     drawStructure(gl, s, s == screen);
                 }
+                for (var assembly : model.getCurrentScene().getFreeStructureAssemblies()) {
+                    if (s.getId().equals(assembly.screenId())) {
+                        StageViz3DPanel.drawWorldMeshes(gl,
+                                com.vjstb.ledscheme.service.FreeStructureGeometry.evaluate(
+                                        assembly, model.getCurrentScene()).worldMeshes(), java.util.Set.of());
+                    }
+                }
             }
             if (layoutMode) {
                 drawLayoutOverlay(gl);
@@ -2477,19 +2541,11 @@ public class Structure3DPanel extends JPanel {
          * {@code bounds} кандидата, {@link #box}), без скрытого "центра" — так исключается
          * рассинхрон с {@link #drawWireBoxGhost}, которая рисует ТОТ ЖЕ bounds. */
         private void drawTowerSegment(GL2 gl, double x, double y, double z, double w, double h, double d) {
-            double rail = railThickness(d);
-            double crossThickness = rail * 0.7;
-
-            gl.glColor3f(0.62f, 0.63f, 0.65f);
-            box(gl, x, y, z, w, h, rail);
-            box(gl, x, y, z + d - rail, w, h, rail);
-
-            gl.glColor3f(0.58f, 0.59f, 0.61f);
-            double crossLen = d - 2 * rail;
-            double crossZ = z + rail;
-            box(gl, x, y, crossZ, w, crossThickness, crossLen);
-            box(gl, x, y + h / 2.0 - crossThickness / 2.0, crossZ, w, crossThickness, crossLen);
-            box(gl, x, y + h - crossThickness, crossZ, w, crossThickness, crossLen);
+            List<double[]> boxes = ladderBoxes(x, y, z, w, h, d, true);
+            for (int i = 0; i < boxes.size(); i++) {
+                if (i < 2) gl.glColor3f(0.62f, 0.63f, 0.65f); else gl.glColor3f(0.58f, 0.59f, 0.61f);
+                double[] b = boxes.get(i); box(gl, b[0], b[1], b[2], b[3], b[4], b[5]);
+            }
             gl.glColor3f(0.6f, 0.61f, 0.63f);
         }
 
@@ -2518,18 +2574,11 @@ public class Structure3DPanel extends JPanel {
          *  третья axis-permutation. */
         private void drawGapSpanningLadderFrame(GL2 gl, double x, double y, double z, double xSpan, double thickness,
                 double zWidth, float railR, float railG, float railB, float crossR, float crossG, float crossB) {
-            double rail = railThickness(xSpan);
-            double crossThickness = rail * 0.7;
-            gl.glColor3f(railR, railG, railB);
-            box(gl, x, y, z, xSpan, thickness, rail);
-            box(gl, x, y, z + zWidth - rail, xSpan, thickness, rail);
-
-            gl.glColor3f(crossR, crossG, crossB);
-            double crossZLen = zWidth - 2 * rail;
-            double crossZ = z + rail;
-            box(gl, x, y, crossZ, crossThickness, thickness, crossZLen);
-            box(gl, x + xSpan / 2.0 - crossThickness / 2.0, y, crossZ, crossThickness, thickness, crossZLen);
-            box(gl, x + xSpan - crossThickness, y, crossZ, crossThickness, thickness, crossZLen);
+            List<double[]> boxes = ladderBoxes(x, y, z, xSpan, thickness, zWidth, false);
+            for (int i = 0; i < boxes.size(); i++) {
+                if (i < 2) gl.glColor3f(railR, railG, railB); else gl.glColor3f(crossR, crossG, crossB);
+                double[] b = boxes.get(i); box(gl, b[0], b[1], b[2], b[3], b[4], b[5]);
+            }
             gl.glColor3f(railR, railG, railB);
         }
 

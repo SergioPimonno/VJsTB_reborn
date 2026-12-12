@@ -288,7 +288,9 @@ class SceneCanvasPanelViewOnlyAndOverlapTest {
         canvas.setViewOnly(true);
         canvas.setSize(300, 200);
 
-        BufferedImage before = canvas.renderImage(300, 200);
+        BufferedImage before = paintToImage(canvas);
+        assertEquals(300, before.getWidth());
+        assertEquals(200, before.getHeight());
         // Ctrl не нужен — колесо в этом виджете всегда масштабирует.
         canvas.dispatchEvent(new MouseWheelEvent(canvas, MouseEvent.MOUSE_WHEEL, System.currentTimeMillis(), 0,
                 40, 40, 0, false, MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, -3));
@@ -315,6 +317,8 @@ class SceneCanvasPanelViewOnlyAndOverlapTest {
     }
 
     private static boolean sameImage(BufferedImage a, BufferedImage b) {
+        assertEquals(a.getWidth(), b.getWidth(), "comparison must cover the same complete viewport");
+        assertEquals(a.getHeight(), b.getHeight(), "comparison must not silently crop either image");
         for (int y = 0; y < a.getHeight(); y++) {
             for (int x = 0; x < a.getWidth(); x++) {
                 if (a.getRGB(x, y) != b.getRGB(x, y)) {

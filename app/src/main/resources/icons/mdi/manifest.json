@@ -1,0 +1,98 @@
+{
+  "package": "@mdi/svg",
+  "version": "7.4.47",
+  "source": "https://registry.npmjs.org/@mdi/svg/-/svg-7.4.47.tgz",
+  "integrity": "sha512-WQ2gDll12T9WD34fdRFgQVgO8bag3gavrAgJ0frN4phlwdJARpE6gO1YvLEMJR0KKgoc+/Ea/A0Pp11I00xBvw==",
+  "archiveSha256": "de92e5dc9ce46c392ab5c53aa7190b19f82b40cb48872a083f788c7e13e91fef",
+  "authorLicense": "https://pictogrammers.com/docs/general/license/",
+  "icons": {
+    "access-point-network": {
+      "sha256": "8943bec85cb99710c065e2bd4bbb6688c92a8e4aa1d5ef7ffa5373dab0bb1bba",
+      "tags": []
+    },
+    "cctv": {
+      "sha256": "04a51aeed9bd6200c2116add2e6434682bc4a51720798e83f6782ab4aeb700eb",
+      "tags": [
+        "Home Automation"
+      ]
+    },
+    "laptop": {
+      "sha256": "1cbf91375d8ba358aff33713cbdb4b908f34b913ed5e47eb8d496775c2824299",
+      "tags": [
+        "Device / Tech",
+        "Home Automation"
+      ]
+    },
+    "microphone-outline": {
+      "sha256": "e9da7a88a2382caa8fa6c486c381600dbd1969c8138439e1c7ed60595445f12d",
+      "tags": [
+        "Music"
+      ]
+    },
+    "monitor": {
+      "sha256": "8abd5c8ca1cba72c05075733c9b560280d5ad42f31122b29c5c799c6c78a888b",
+      "tags": [
+        "Device / Tech"
+      ]
+    },
+    "projector": {
+      "sha256": "080518b507101d7a4c903bc88350535f39650efedeb26cff1074ce6c974b0870",
+      "tags": [
+        "Device / Tech",
+        "Home Automation"
+      ]
+    },
+    "router-network": {
+      "sha256": "d26c8e78954368bd082bd195921c7484e332a58a3fec57daecaa10ea4edd4cd7",
+      "tags": []
+    },
+    "server": {
+      "sha256": "7409d190b5d74a512baa6de22146264f540c365d9a1d3e10f431d91b2cd65070",
+      "tags": []
+    },
+    "speaker": {
+      "sha256": "bb7580d1ea560464729fde9ed5fda1ad20eb4f14da0feb6643cfe445558c3fd2",
+      "tags": [
+        "Audio",
+        "Home Automation"
+      ]
+    },
+    "television": {
+      "sha256": "989bf58def2d1eb9285cc324eda6e0668a3d2481c0de00e04da90ab867fb1be4",
+      "tags": [
+        "Device / Tech",
+        "Home Automation"
+      ]
+    },
+    "video-input-antenna": {
+      "sha256": "34d5da3cadeb5c3c4404b799ef0dbe10237c0933e8d87dc84bd66789b3c0d08c",
+      "tags": [
+        "Video / Movie"
+      ]
+    },
+    "video-input-hdmi": {
+      "sha256": "541b42cd088194ac63ff007762bf52830eebac5d178d60785496a965fb2aac21",
+      "tags": [
+        "Video / Movie"
+      ]
+    },
+    "video-outline": {
+      "sha256": "07559c68e97323f82eb572859173cf17e512a2e736cfddd8dd08c1fe611982ca",
+      "tags": [
+        "Video / Movie"
+      ]
+    },
+    "video-switch-outline": {
+      "sha256": "d4eac6fc20202f9fb709327b3db42aa0791c1e1fea4be7027d43a7c0649e3ecf",
+      "tags": [
+        "Video / Movie"
+      ]
+    }
+  },
+  "licenseFiles": {
+    "LICENSE": "f3bc8715bad84b26396bb42d2abd11f919cf58163be158eab79ecbaabf84cdf2"
+  },
+  "missing": [
+    "fiber-optic"
+  ]
+}

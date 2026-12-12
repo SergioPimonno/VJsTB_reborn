@@ -264,7 +264,7 @@ public final class SceneSpecCalc {
         for (int col = 0; col < sheets.size(); col++) {
             SheetData sheet = sheets.get(col);
             for (SchemaNode n : sheet.nodes()) {
-                if (n.getType() == SchemaNodeType.SCREEN || n.isAutoPortLegend()) {
+                if (n.getType() == SchemaNodeType.SCREEN || n.isAutoPortLegend() || n.isVisualAnnotation()) {
                     continue;
                 }
                 String typeLabel = categoryLabel.apply(n.getType());

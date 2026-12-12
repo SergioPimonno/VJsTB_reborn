@@ -50,7 +50,7 @@ import javax.swing.SwingUtilities;
  * <p>Три блока: <b>режим</b> («Рамы» — как раньше: клик по рамам прячет/добавляет; «Раскладка» —
  * ЛКМ выбирает и тащит башню/экран по земле, Shift — вращает с шагом 15°, Alt — без прилипания);
  * <b>экран</b> (список экранов группы — выбор синхронен с деревом «Сетапа», поля X/Z/угол/высота над
- * землёй, «Присоединить к экрану…» с углом, «Расставить в ряд»); <b>башни</b> (галочка «вручную»,
+ * землёй, «Присоединить к экрану…» с углом, явная команда «Расставить в ряд»); <b>башни</b> (
  * список башен, поля X/Z/угол выбранной в системе экрана, «+ Башня», «Встык ▾», поворот ±15°/90°,
  * «Удалить») и предупреждения расчёта. Поля меняют МОДЕЛЬ ({@code AppModel.setStructure…}, каждая
  * правка — запись отмены); панель подписывается на неё через {@link #syncFromModel} из диалога.
@@ -86,7 +86,6 @@ public class StructureLayoutPanel extends JPanel {
     private final JButton detachLink = new JButton(libraryText("unlink"));
 
     private final JPanel towerSection = section(structureText("section.towers"));
-    private final JCheckBox manual = new JCheckBox(libraryText("positionTowersManually"));
     private final JCheckBox cups = new JCheckBox(libraryText("spigotsBetweenFrames50Mm"));
     private final JCheckBox ties = new JCheckBox(libraryText("includeTiesBetweenTowers"));
     /** Стяжек на один стык башен — редактируемый параметр экрана (по умолчанию 2). */
@@ -111,6 +110,7 @@ public class StructureLayoutPanel extends JPanel {
 
     private final JComboBox<WidthOption> widthCombo = new JComboBox<>();
     private final JButton addTower = new JButton(libraryText("tower"));
+    private final JButton copyTower = new JButton(structureText("tower.copy"));
     private final JButton flushTower = new JButton(libraryText("newAdjoiningTower"));
     private final JButton removeTower = new JButton(libraryText("delete"));
     private final WrapLabel warnings = new WrapLabel(" ", false);
@@ -128,14 +128,17 @@ public class StructureLayoutPanel extends JPanel {
         lastEditMs = now;
         return fresh;
     }
-    /** Расстановка группы «в ряд» уже отложена (ждёт конца текущего события модели). */
-    private boolean arrangePending;
-    /** Группы (по составу экранов), которые панель уже расставляла автоматически: повторно — только
-     *  кнопкой «Расставить в ряд». Иначе Ctrl+Z после авто-расстановки сразу же расставлял бы группу заново. */
-    private final java.util.Set<String> autoArranged = new java.util.HashSet<>();
 
     public StructureLayoutPanel(AppModel model, Structure3DPanel view) {
+        this(model,view,false);
+    }
+
+    private final boolean legacyWorkflow;
+    private final JCheckBox legacyManual = new JCheckBox(libraryText("positionTowersManually"));
+
+    public StructureLayoutPanel(AppModel model, Structure3DPanel view, boolean legacyWorkflow) {
         super(new BorderLayout());
+        this.legacyWorkflow = legacyWorkflow;
         this.model = model;
         this.view = view;
         // Ширину панели задаёт окно (разделитель между 3D и панелью тянется): без жёсткого размера, только
@@ -148,7 +151,6 @@ public class StructureLayoutPanel extends JPanel {
         layoutMode.setName("layoutModeLayout");
         screenList.setName("layoutScreenList");
         towerList.setName("layoutTowerList");
-        manual.setName("layoutManual");
         cups.setName("layoutCups");
         ties.setName("layoutTies");
         tiesPerContact.setName("layoutTiesPerContact");
@@ -167,6 +169,8 @@ public class StructureLayoutPanel extends JPanel {
         towerElev.setName("layoutTowerElev");
         widthCombo.setName("layoutTowerWidth");
         warnings.setName("layoutWarnings");
+        copyTower.setName("layoutCopyTower");
+        copyTower.setToolTipText(structureText("tower.copyTip"));
         framesMode.setToolTipText(libraryText("clickAFrameToHideItCtrl"));
         layoutMode.setToolTipText(libraryText("leftDragATowerOrScreenAlong"));
 
@@ -393,9 +397,17 @@ public class StructureLayoutPanel extends JPanel {
     }
 
     private void buildTowerSection() {
-        manual.setAlignmentX(LEFT_ALIGNMENT);
-        manual.setToolTipText(libraryText("setThePositionAndAngleOfEach"));
-        towerSection.add(manual);
+        if (legacyWorkflow) {
+            legacyManual.setName("layoutManual");
+            legacyManual.setAlignmentX(LEFT_ALIGNMENT);
+            legacyManual.setToolTipText(libraryText("setThePositionAndAngleOfEach"));
+            legacyManual.addActionListener(e -> {
+                if (!syncing && model.getCurrentScreen()!=null)
+                    model.setStructureManualLayout(model.getCurrentScreen(),legacyManual.isSelected());
+            });
+            towerSection.add(legacyManual);
+        }
+        // Manual placement is the normal workflow; no persistent auto/manual switch.
         cups.setAlignmentX(LEFT_ALIGNMENT);
         cups.setToolTipText(libraryText("a950MmFrameAndA50"));
         towerSection.add(cups);
@@ -437,6 +449,7 @@ public class StructureLayoutPanel extends JPanel {
         towerSection.add(ownerLabeled);
         JPanel row1 = new JPanel(new WrapLayout(FlowLayout.LEFT, 4, 2));
         row1.add(addTower);
+        if (!legacyWorkflow) row1.add(copyTower);
         row1.add(flushTower);
         row1.add(removeTower);
         row1.setAlignmentX(LEFT_ALIGNMENT);
@@ -492,12 +505,6 @@ public class StructureLayoutPanel extends JPanel {
     }
 
     private void wireTowerControls() {
-        manual.addActionListener(e -> {
-            Screen s = model.getCurrentScreen();
-            if (!syncing && s != null) {
-                model.setStructureManualLayout(s, manual.isSelected());
-            }
-        });
         tiesPerContact.addChangeListener(e -> {
             Screen sc = model.getCurrentScreen();
             if (!syncing && sc != null) {
@@ -564,6 +571,15 @@ public class StructureLayoutPanel extends JPanel {
         towerRoll.addChangeListener(e -> writeTower());
         towerElev.addChangeListener(e -> writeTower());
         addTower.addActionListener(e -> addTowerNearSelected());
+        copyTower.addActionListener(e -> {
+            Screen s = model.getCurrentScreen();
+            if (s == null || view.selectedTowers().size() != 1) return;
+            int created = model.copyStructureTower(s, view.selectedTower());
+            if (created >= 0) {
+                lastEditMs = 0;
+                view.selectTower(created);
+            }
+        });
         removeTower.addActionListener(e -> removeSelectedTower());
         flushTower.addActionListener(e -> showFlushMenu());
     }
@@ -589,7 +605,7 @@ public class StructureLayoutPanel extends JPanel {
         if (syncing || s == null || k < 0) {
             return;
         }
-        StructureTowerPlacement p = s.towerPlacementOf(k);
+        StructureTowerPlacement p = displayedTower(s, k);
         double x = number(towerX);
         double z = number(towerZ);
         double elev = number(towerElev);
@@ -615,12 +631,13 @@ public class StructureLayoutPanel extends JPanel {
      *  экрана за ним. Новая становится выбранной. */
     void addTowerNearSelected() {
         Screen s = model.getCurrentScreen();
-        if (s == null || !s.isStructureManualLayout()) {
+        if (s == null || legacyWorkflow && !s.isStructureManualLayout()) {
             return;
         }
         int target = view.selectedTower();
         if (target < 0) {
-            target = s.getStructureTowerPlacements().size() - 1;
+            target = s.getStructureFrameCells().isEmpty()?-1:s.isStructureManualLayout()?s.getStructureTowerPlacements().size()-1:
+                    StructureCurveMath.setupOf(s,model.typeOf(s),model.getWorkspace()).towerCount()-1;
         }
         int created;
         if (target >= 0) {
@@ -687,7 +704,7 @@ public class StructureLayoutPanel extends JPanel {
     void turnSelected(double deltaDeg) {
         Screen s = model.getCurrentScreen();
         int k = view.selectedTower();
-        StructureTowerPlacement p = s != null && k >= 0 ? s.towerPlacementOf(k) : null;
+        StructureTowerPlacement p = displayedTower(s, k);
         if (p == null) {
             return;
         }
@@ -748,25 +765,11 @@ public class StructureLayoutPanel extends JPanel {
 
     // ---- синхронизация с моделью ----
 
-    /** Заполняет панель из МОДЕЛИ: список экранов группы, поза/высота текущего экрана, галочка и список
-     *  башен, поля выбранной башни, предупреждения. Вызывается диалогом после любого изменения
-     *  модели и при смене выбора башни в 3D. Группа, чьи экраны ещё не расставлены в плане (все позы
-     *  нулевые — в 3D они лежали бы друг на друге), расставляется в ряд (одна запись отмены) — сразу
-     *  при открытии и, отложенно, после текущего события модели. */
+    /** Reads the existing layout without materializing, arranging or recording undo.
+     *  Even overlapping screens remain selectable by name and editable through their pose fields. */
     public void syncFromModel() {
         Screen s = model.getCurrentScreen();
         List<Screen> group = view.viewScreens();
-        String groupKey = group.stream().map(Screen::getId).collect(java.util.stream.Collectors.joining(";"));
-        if (StructureLayoutMath.groupNeedsArranging(group) && !arrangePending && autoArranged.add(groupKey)) {
-            arrangePending = true;
-            SwingUtilities.invokeLater(() -> {
-                arrangePending = false;
-                List<Screen> now = view.viewScreens();
-                if (StructureLayoutMath.groupNeedsArranging(now)) {
-                    model.arrangeStructureScreensInLine(now, 1000);
-                }
-            });
-        }
         syncing = true;
         try {
             boolean structure = s != null && s.getMountType() == ScreenMountType.STRUCTURE;
@@ -823,12 +826,13 @@ public class StructureLayoutPanel extends JPanel {
             tiesPerContact.setValue(structure ? s.getStructureTiesPerContact() : Screen.DEFAULT_TIES_PER_CONTACT);
             cups.setEnabled(structure);
             cups.setSelected(structure && !s.isStructureWithoutCups());
-            manual.setEnabled(structure);
-            manual.setSelected(structure && s.isStructureManualLayout());
-            boolean isManual = manual.isSelected();
+            legacyManual.setEnabled(structure);
+            legacyManual.setSelected(structure && s.isStructureManualLayout());
+            boolean isManual = structure && (s.isStructureManualLayout() || !legacyWorkflow && com.vjstb.ledscheme.service.StructureCurveMath.separateTowers(s));
+            var placements = displayedTowers(s);
             towerListModel.clear();
             if (isManual) {
-                for (StructureTowerPlacement p : s.getStructureTowerPlacements()) {
+                for (StructureTowerPlacement p : placements) {
                     towerListModel.addElement(structureText("tower.position", p.getTowerIndex() + 1,
                             p.getAnchorXMm(), p.getAnchorZMm(), p.getYawDeg()));
                 }
@@ -848,7 +852,7 @@ public class StructureLayoutPanel extends JPanel {
             }
             // поля показывают главную башню; при нескольких выбранных правка одной из них неочевидна — не даём
             StructureTowerPlacement sel = isManual && selected >= 0 && picked.size() <= 1
-                    ? s.towerPlacementOf(selected) : null;
+                    ? (selected<placements.size()?placements.get(selected):null) : null;
             towerList.setEnabled(isManual);
             towerX.setEnabled(sel != null);
             towerZ.setEnabled(sel != null);
@@ -894,7 +898,8 @@ public class StructureLayoutPanel extends JPanel {
             ownerCombo.setSelectedItem(s);
             ownerCombo.setEnabled(sel != null && ownerCombo.getItemCount() > 1);
             ownerLabeled.setVisible(inGroup);
-            addTower.setEnabled(isManual);
+            addTower.setEnabled(isManual || !legacyWorkflow && structure && s.getStructureFrameCells().isEmpty());
+            copyTower.setEnabled(sel != null);
             flushTower.setEnabled(isManual && sel != null);
             removeTower.setEnabled(isManual && !picked.isEmpty());
 
@@ -911,6 +916,20 @@ public class StructureLayoutPanel extends JPanel {
         }
     }
 
+    /** Read the same existing positions that a first manual edit will freeze, never a proposal for an empty screen. */
+    private List<StructureTowerPlacement> displayedTowers(Screen s) {
+        if (s == null || s.getMountType() != ScreenMountType.STRUCTURE) return List.of();
+        if (s.isStructureManualLayout()) return s.getStructureTowerPlacements();
+        if (legacyWorkflow) return List.of();
+        if (!StructureCurveMath.separateTowers(s) || s.getStructureFrameCells().isEmpty()) return List.of();
+        return StructureLayoutMath.autoLayoutOf(s, model.typeOf(s), model.getWorkspace());
+    }
+
+    private StructureTowerPlacement displayedTower(Screen s, int index) {
+        var placements = displayedTowers(s);
+        return index >= 0 && index < placements.size() ? placements.get(index) : null;
+    }
+
     // ---- для тестов ----
 
     JToggleButton layoutModeButton() {
@@ -919,10 +938,6 @@ public class StructureLayoutPanel extends JPanel {
 
     JToggleButton framesModeButton() {
         return framesMode;
-    }
-
-    JCheckBox manualCheck() {
-        return manual;
     }
 
     JSpinner tiesPerContactSpinner() {
@@ -992,6 +1007,8 @@ public class StructureLayoutPanel extends JPanel {
     JButton addTowerButton() {
         return addTower;
     }
+
+    JButton copyTowerButton() { return copyTower; }
 
     JButton removeTowerButton() {
         return removeTower;

@@ -154,6 +154,12 @@ public class SchemaPanel extends JPanel {
      *  Раньше обе кнопки стояли внизу боковой панели под длинным списком других
      *  (запрос 2026-10-01: вынести наверх, строкой над холстом, вправо). */
     private JPanel buildSchemeActionsBar() {
+        JButton note = new JButton(SchemaNotes.t("add"));
+        note.setName("schema.note.add");
+        JButton pictogram = new JButton(SchemaPictograms.t("add"));
+        pictogram.setName("schema.pictogram.add");
+        pictogram.addActionListener(e -> { if(model.getCurrentScene()!=null) SchemaPictograms.edit(this,model,settings,mode,null); });
+        note.addActionListener(e -> { if (model.getCurrentScene() != null) SchemaNotes.edit(this,model,settings,mode,null); });
         JButton fontBtn = new JButton(UiText.get("blockDiagram", "font.diagram"));
         fontBtn.setToolTipText(UiText.get("blockDiagram", "font.tip"));
         fontBtn.addActionListener(e -> editSchemeFont());
@@ -198,12 +204,14 @@ public class SchemaPanel extends JPanel {
         JButton viewActualBtn = new JButton("100 %");
         viewActualBtn.setToolTipText(UiText.get("blockDiagram", "view.actualTip"));
         viewActualBtn.addActionListener(e -> canvas.zoomToActualSize());
-        JPanel bar = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 4, 2));
+        JPanel bar = UiKit.wrappingRow(java.awt.FlowLayout.RIGHT, 4, 2);
         bar.add(viewFitBtn);
         bar.add(viewActualBtn);
         bar.add(importBtn);
         bar.add(arrangeBtn);
         bar.add(fitBtn);
+        bar.add(note);
+        bar.add(pictogram);
         bar.add(fontBtn);
         bar.add(clear);
         return bar;
@@ -318,6 +326,12 @@ public class SchemaPanel extends JPanel {
             exportLegendBtn.setToolTipText(UiText.get("blockDiagram", "legend.exportTip"));
             exportLegendBtn.addActionListener(e -> exportPortLegend());
             body.add(exportLegendBtn);
+            body.add(UiKit.vgap());
+
+            JButton legendSettings = new JButton(UiText.get("portLegend", "settings"));
+            legendSettings.setToolTipText(UiText.get("portLegend", "help"));
+            legendSettings.addActionListener(e -> SignalPortLegendPanel.show(this, model));
+            body.add(legendSettings);
             body.add(UiKit.vgap());
 
             JPanel netBody = UiKit.vbox();

@@ -44,6 +44,7 @@ import com.vjstb.ledscheme.model.NodeOrientation;
 import com.vjstb.ledscheme.model.NodeSide;
 import com.vjstb.ledscheme.model.PortDirection;
 import com.vjstb.ledscheme.model.PortPlacement;
+import com.vjstb.ledscheme.model.OpticalRoute;
 import com.vjstb.ledscheme.model.PowerChain;
 import com.vjstb.ledscheme.model.PowerConnectorPreset;
 import com.vjstb.ledscheme.model.Project;
@@ -58,6 +59,8 @@ import com.vjstb.ledscheme.model.SchemaMode;
 import com.vjstb.ledscheme.model.SchemaNode;
 import com.vjstb.ledscheme.model.SchemaNodeType;
 import com.vjstb.ledscheme.model.SchemaSheet;
+import com.vjstb.ledscheme.model.SignalPortMapping;
+import com.vjstb.ledscheme.model.SignalCardMapping;
 import com.vjstb.ledscheme.model.ScreenCurveType;
 import com.vjstb.ledscheme.model.ScreenGroup;
 import com.vjstb.ledscheme.model.ScreenMountType;
@@ -171,7 +174,8 @@ public class AppModel {
                               List<com.vjstb.ledscheme.model.ContentMapping> contentMappingsSnapshot,
                               java.util.Map<Screen, List<ControllerInstance>> controllersSnapshot,
                               com.vjstb.ledscheme.service.stageviz.StageVizState stageVizState,
-                              String screenId) {
+                              String screenId, com.vjstb.ledscheme.model.MontageDocument montageDocument,
+                              List<com.vjstb.ledscheme.model.FreeStructure.Assembly> freeStructures) {
     }
 
     /** Свойства маски экрана на момент снимка отмены (2026-09-30: пресет/своя пара цветов и
@@ -199,6 +203,8 @@ public class AppModel {
     }
 
     private final Deque<UndoEntry> undoStack = new ArrayDeque<>();
+    private final Deque<UndoEntry> redoStack = new ArrayDeque<>();
+    private boolean historyTraversal;
     private final List<Listener> listeners = new ArrayList<>();
     /** Planner commits need revision/UI updates without rebuilding every application stage. EDT only. */
     private final List<Listener> layoutListeners = new ArrayList<>();
@@ -253,6 +259,22 @@ public class AppModel {
         this.workspace = detached;
         this.currentProject = project;
         this.currentScene = scene;
+    }
+
+    private boolean transientStructureDraft;
+
+    /** Editable, undoable template context without any project or library storage side effects. */
+    public AppModel createStructureTemplateDraft() {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        Workspace detached = new Workspace();
+        detached.setLibrary(mapper.convertValue(workspace.getLibrary(), com.vjstb.ledscheme.model.Library.class));
+        Project project = new Project();
+        Scene scene = new Scene();
+        project.getScenes().add(scene);
+        detached.getProjects().add(project);
+        AppModel draft = new AppModel(detached, project, scene);
+        draft.transientStructureDraft = true;
+        return draft;
     }
 
     /** Detached scene + library for background rendering/export. Capture on the model thread, then use only
@@ -403,8 +425,18 @@ public class AppModel {
         return () -> { listeners.removeAll(owned); layoutListeners.removeAll(ownedLayouts); };
     }
 
+    // Rendering state only. Prefer a conservative invalidation on any new edit path.
+    private long signalLegendRevision;
+
+    public long signalLegendRevision() { return signalLegendRevision; }
+
     private void fireChanged() {
+        fireChanged(true);
+    }
+
+    private void fireChanged(boolean invalidateLegend) {
         if (batchDepth > 0) return;
+        if (invalidateLegend) signalLegendRevision++;
         // Копия — слушатель может отписаться (закрыть своё окно) прямо из оповещения.
         for (Listener l : new ArrayList<>(listeners)) {
             l.onModelChanged();
@@ -412,6 +444,7 @@ public class AppModel {
     }
 
     private void persist() {
+        if (transientStructureDraft) return;
         if (store == null) throw new IllegalStateException(modelMessage("model.renderReadOnly"));
         workspaceDirty = true;
         if (backgroundSaving && javax.swing.SwingUtilities.isEventDispatchThread()) {
@@ -472,16 +505,29 @@ public class AppModel {
     }
 
     private void libraryChanged() {
+        sceneGeometryCache.clear();
         libraryDirty = true;
         changed();
     }
 
     private void changed() {
+        changed(true);
+    }
+
+    /** Layout and style changes still save and notify all listeners, without reinterpreting ports. */
+    private void schemaAppearanceChanged() {
+        changed(false);
+    }
+
+    private void changed(boolean invalidateLegend) {
+        if (!historyTraversal) redoStack.clear();
         if (batchDepth > 0) {
             return; // внутри runBatch: одно сохранение и одно оповещение — на выходе из пакета
         }
+        var space = SceneSpace.active(currentScene);
+        if (space != null) SceneSpace.captureAttachments(space, currentScene.getScreens());
         persist();
-        fireChanged();
+        fireChanged(invalidateLegend);
     }
 
     /** Глубина вложенности {@link #runBatch}; пока больше нуля, {@link #pushUndo} и {@link #changed} ничего не делают. */
@@ -526,7 +572,7 @@ public class AppModel {
             return body.get();
         } catch (RuntimeException | Error e) {
             restore(checkpoint);
-            undoStack.clear();
+            undoStack.clear(); redoStack.clear();
             undoStack.addAll(history);
             throw e;
         } finally {
@@ -593,12 +639,101 @@ public class AppModel {
         return currentScene != null ? currentScene.getStageVizLayouts() : List.of();
     }
 
+    /** Upgrade only on entering an editor. Read-only API/export never migrates or saves a project. */
+    public com.vjstb.ledscheme.model.StageVizLayout ensureSceneSpace() {
+        String oldId = currentScene == null ? null : currentScene.getActiveStageVizLayoutId();
+        var before = SceneSpace.active(currentScene);
+        int count = before == null ? 0 : before.getPlacements().size();
+        var layout = SceneSpace.ensure(currentScene, this::typeOf, workspace);
+        if (layout != null && (!java.util.Objects.equals(oldId, layout.getId()) || count != layout.getPlacements().size()))
+            controlRoomLayoutEdited();
+        return layout;
+    }
+
+    public com.vjstb.ledscheme.model.StageVizLayout activeStageVizLayout() { return SceneSpace.active(currentScene); }
+
+    private final com.vjstb.ledscheme.service.stageviz.SceneGeometryCache sceneGeometryCache =
+            new com.vjstb.ledscheme.service.stageviz.SceneGeometryCache();
+
+    public com.vjstb.ledscheme.service.stageviz.StageVizCabinetLayout.Layout sceneGeometry(Screen screen) {
+        return sceneGeometryCache.get(screen, typeOf(screen), workspace);
+    }
+
+    /** Selection is shared by the two views and survives reopening the project. */
+    public void selectStageVizLayout(com.vjstb.ledscheme.model.StageVizLayout layout) {
+        if (currentScene == null || layout == null || !stageVizLayouts().contains(layout)) return;
+        ensureSceneSpace();
+        if (layout == activeStageVizLayout()) return;
+        currentScene.setActiveStageVizLayoutId(layout.getId());
+        // A newly created variant initially uses the current assembly, including its connections.
+        for (Screen s : currentScene.getScreens()) if (typeOf(s) != null && layout.placementFor(s.getId()) == null)
+            layout.getPlacements().add(PrerigLayouts.placement(s, typeOf(s), workspace));
+        SceneSpace.projectToScreens(currentScene, layout, this::typeOf, workspace);
+        changed();
+    }
+
+    /** Both editors commit through this command; renderers only mutate gesture-local placements. */
+    public void moveSceneScreens(com.vjstb.ledscheme.model.StageVizLayout layout,
+            java.util.Map<String, com.vjstb.ledscheme.model.StageVizPlacement> edits) {
+        if (layout == null || currentScene == null || !stageVizLayouts().contains(layout)) return;
+        if (edits.entrySet().stream().noneMatch(e -> placementDiffers(layout.placementFor(e.getKey()), e.getValue()))) return;
+        runScreenAssemblyEdit(UiText.get("prerig", "layout.undo"), () -> {
+            applyScenePlacements(layout, edits);
+            return null;
+        });
+    }
+
+    /** A gesture/spinner group already called stageVizBeforeEdit: do not add another undo entry. */
+    public void stageVizPlacementsEdited(com.vjstb.ledscheme.model.StageVizLayout layout,
+            java.util.Map<String, com.vjstb.ledscheme.model.StageVizPlacement> edits) {
+        if (layout == null || currentScene == null || !stageVizLayouts().contains(layout)) return;
+        applyScenePlacements(layout, edits);
+        changed();
+    }
+
+    private static boolean placementDiffers(com.vjstb.ledscheme.model.StageVizPlacement old,
+            com.vjstb.ledscheme.model.StageVizPlacement next) {
+        return !SceneSpace.samePose(old, next) || old.isVisible() != next.isVisible();
+    }
+
+    private void applyScenePlacements(com.vjstb.ledscheme.model.StageVizLayout layout,
+            java.util.Map<String, com.vjstb.ledscheme.model.StageVizPlacement> edits) {
+        // Validate the entire batch before modifying its first target.
+        for (var entry : edits.entrySet()) {
+            var p = entry.getValue();
+            if (p == null || !entry.getKey().equals(p.getScreenId()) || screenOrSurfaceById(currentScene, entry.getKey()) == null
+                    || !Double.isFinite(p.getXMm()) || !Double.isFinite(p.getYMm()) || !Double.isFinite(p.getZMm()) || !Double.isFinite(p.getYawDeg()))
+                throw new IllegalArgumentException("Invalid scene placement: " + entry.getKey());
+        }
+        java.util.Set<Screen> moved = new java.util.LinkedHashSet<>();
+        for (var entry : edits.entrySet()) {
+            var next = entry.getValue(); var old = layout.placementFor(entry.getKey());
+            if (!placementDiffers(old, next)) continue;
+            Screen screen = screenById(currentScene, entry.getKey());
+            if (layout == activeStageVizLayout() && screen != null && typeOf(screen) != null && !SceneSpace.samePose(old, next)) {
+                PrerigLayouts.projectPlacement(screen, next, typeOf(screen), workspace);
+                screen.setPrerigPlaced(true);
+                moved.add(screen);
+            }
+            if (old == null) layout.getPlacements().add(next.copy());
+            else { SceneSpace.copyPose(next, old); old.setVisible(next.isVisible()); }
+        }
+        var ids = moved.stream().map(Screen::getId).collect(java.util.stream.Collectors.toSet());
+        for (Screen screen : moved) if (!ids.contains(screen.getStructureAttachRefId())) screen.setStructureAttachRefId(null);
+        var visited = new java.util.HashSet<String>();
+        for (Screen screen : moved) if (!ids.contains(screen.getStructureAttachRefId())) propagateAttachments(screen, visited);
+        java.util.Set<Screen> affected = new java.util.LinkedHashSet<>(moved);
+        for (Screen screen : moved) affected.addAll(attachmentFamily(screen));
+        if (!affected.isEmpty()) PrerigLayouts.apply(currentScene, new ArrayList<>(affected), this::typeOf, workspace);
+    }
+
     public com.vjstb.ledscheme.model.StageVizLayout addStageVizLayout(String name) {
         requireSceneForLayouts();
         com.vjstb.ledscheme.model.StageVizLayout l =
                 com.vjstb.ledscheme.service.stageviz.StageVizLayouts.create(currentScene, name);
         for(Screen screen:currentScene.getScreens())if(screen.isPrerigPlaced() && typeOf(screen)!=null)
             l.getPlacements().add(PrerigLayouts.placement(screen,typeOf(screen),getWorkspace()));
+        if (activeStageVizLayout() != null) SceneSpace.captureAttachments(l, currentScene.getScreens());
         changed();
         return l;
     }
@@ -621,6 +756,14 @@ public class AppModel {
     public void deleteStageVizLayout(com.vjstb.ledscheme.model.StageVizLayout layout) {
         requireSceneForLayouts();
         com.vjstb.ledscheme.service.stageviz.StageVizLayouts.delete(currentScene, layout);
+        if (java.util.Objects.equals(currentScene.getActiveStageVizLayoutId(), layout.getId())) {
+            currentScene.setActiveStageVizLayoutId(null);
+            if (!stageVizLayouts().isEmpty()) {
+                var next = stageVizLayouts().getFirst();
+                currentScene.setActiveStageVizLayoutId(next.getId());
+                SceneSpace.projectToScreens(currentScene, next, this::typeOf, workspace);
+            }
+        }
         changed();
     }
 
@@ -1052,6 +1195,136 @@ public class AppModel {
         return currentScene;
     }
 
+    public List<com.vjstb.ledscheme.model.FreeStructure.Template> getFreeStructureTemplates() {
+        return workspace.getLibrary().getFreeStructureTemplates();
+    }
+
+    /** New IDs start at revision 1. Editing requires exactly the next revision, rejecting stale dialogs. */
+    public void saveFreeStructureTemplate(com.vjstb.ledscheme.model.FreeStructure.Template template) {
+        var templates = new ArrayList<>(getFreeStructureTemplates());
+        var old = templates.stream().filter(t -> t.templateId().equals(template.templateId())).findFirst().orElse(null);
+        if (template.revision() != (old == null ? 1 : old.revision() + 1))
+            throw new IllegalArgumentException(UiText.get("freeStructure", "staleRevision"));
+        if (old == null) templates.add(template); else templates.set(templates.indexOf(old), template);
+        workspace.getLibrary().setFreeStructureTemplates(templates);
+        libraryChanged();
+    }
+
+    public void deleteFreeStructureTemplate(String id) {
+        workspace.getLibrary().setFreeStructureTemplates(getFreeStructureTemplates().stream()
+                .filter(t -> !t.templateId().equals(id)).toList());
+        libraryChanged();
+    }
+
+    /** Validated immutable transaction: one user edit, one undo step; works without a selected screen. */
+    public void setFreeStructureAssembly(com.vjstb.ledscheme.model.FreeStructure.Assembly assembly) {
+        if (currentScene == null) throw new IllegalStateException("No scene selected");
+        FreeStructureOps.validate(assembly);
+        var assemblies = new ArrayList<>(currentScene.getFreeStructureAssemblies());
+        int index = -1;
+        for (int i=0; i<assemblies.size(); i++) if (assemblies.get(i).id().equals(assembly.id())) index=i;
+        if (index >= 0 && assemblies.get(index).equals(assembly)) return;
+        pushUndo(UiText.get("freeStructure", "assembly"));
+        if (index < 0) assemblies.add(assembly); else assemblies.set(index,assembly);
+        currentScene.setFreeStructureAssemblies(assemblies);
+        changed();
+    }
+
+    public void deleteFreeStructureAssembly(String id) {
+        if (currentScene == null) throw new IllegalStateException("No scene selected");
+        var before = currentScene.getFreeStructureAssemblies();
+        var after = before.stream().filter(a -> !a.id().equals(id)).toList();
+        if (after.size() == before.size()) return;
+        pushUndo(UiText.get("freeStructure", "assembly"));
+        currentScene.setFreeStructureAssemblies(after);
+        changed();
+    }
+
+    /** Place a frozen symbol in the same coordinate system as the real tower layout. Replacement is
+     * explicit and atomic, and only available for manual towers (no implicit regeneration of cell edits). */
+    public com.vjstb.ledscheme.model.FreeStructure.Assembly placeStructureSymbol(
+            com.vjstb.ledscheme.model.FreeStructure.Assembly assembly,
+            com.vjstb.ledscheme.model.FreeStructure.Template symbol, Screen screen, int tower, boolean replace) {
+        if(currentScene==null || !currentScene.getScreens().contains(screen))throw new IllegalArgumentException("No current screen");
+        var setup=StructureCurveMath.setupOf(screen,typeOf(screen),getWorkspace());
+        if(tower<0||tower>=setup.towerCount())throw new IllegalArgumentException("Missing tower");
+        if(replace)checkStructureMaterialization(screen);
+        var p=StructureLayoutMath.towerPoseInGroup(screen,setup,tower);
+        var pose=com.vjstb.ledscheme.model.FreeStructure.Pose.of(p.x(),p.y(),p.z(),p.yawDeg(),p.pitchDeg(),p.rollDeg());
+        if(!replace)pose=pose.compose(com.vjstb.ledscheme.model.FreeStructure.Pose.of(
+                StructureCurveMath.towerSpecOf(screen,getWorkspace(),tower).outerWidthMm()+500,0,0,0,0,0));
+        if(!java.util.Objects.equals(assembly.screenId(),screen.getId())) {
+            if(!assembly.instances().isEmpty())throw new IllegalArgumentException("Choose a symbol assembly belonging to this screen");
+            assembly=com.vjstb.ledscheme.model.FreeStructure.Assembly.forScreen(assembly.name(),screen.getId());
+        }
+        var next=FreeStructureOps.add(assembly,symbol,FreeStructureGeometry.screenFrame(screen).inverse().compose(pose));
+        var assemblies=new ArrayList<>(currentScene.getFreeStructureAssemblies());
+        assemblies.removeIf(a->a.id().equals(next.id()));assemblies.add(next);
+        pushUndo(UiText.get("freeStructure","placeSymbol"));
+        if(replace){materializeStructureNoUndo(screen);ScreenLogic.removeStructureTower(screen,tower);}
+        currentScene.setFreeStructureAssemblies(assemblies);changed();return next;
+    }
+
+    /** New inserts never attach an existing scene assembly implicitly. */
+    public com.vjstb.ledscheme.model.FreeStructure.Assembly insertScreenSymbol(Screen screen,
+            com.vjstb.ledscheme.model.FreeStructure.Template symbol,
+            com.vjstb.ledscheme.model.FreeStructure.Pose relativePose) {
+        if(currentScene==null||!currentScene.getScreens().contains(screen))throw new IllegalArgumentException("No current screen");
+        var a=currentScene.getFreeStructureAssemblies().stream().filter(x->screen.getId().equals(x.screenId())).findFirst()
+                .orElseGet(()->com.vjstb.ledscheme.model.FreeStructure.Assembly.forScreen(screen.getName(),screen.getId()));
+        var next=FreeStructureOps.add(a,symbol,relativePose);setFreeStructureAssembly(next);return next;
+    }
+
+    /** Detached proposal. The existing calculator supplies parts; only explicit application replaces a layout. */
+    public Screen previewAutomaticStructure(Screen screen, int count, double gap) {
+        Screen draft=screen.copy();draft.setStructureManualLayout(false);draft.setStructureTowerPlacements(new ArrayList<>());
+        draft.setStructureTowerWidths(new ArrayList<>());ScreenLogic.clearStructureCells(draft);
+        double height=screen.getStructureTowerHeightMm();if(height<=0)height=StructureCalc.suggestTowerHeightMm(screen,typeOf(screen));
+        draft.setStructureTowerHeightMm(height);
+        var frame=getWorkspace().structureFrameTypeById(screen.getStructureFrameTypeId());
+        double frameH=frame!=null&&frame.getHeightMm()!=null?frame.getHeightMm():950;
+        applyScreenStructure(draft,height,StructureCalc.suggestTowerCount(screen,typeOf(screen)),
+                StructureCalc.suggestVerticalFramesPerTower(draft,frame),StructureCalc.suggestBackRowSegments(frameH),
+                StructureCalc.suggestPeremychkaLevelsByInterval(height,screen.getStructurePeremychkaIntervalMm()),
+                screen.getStructureBaseExtensionMm(),screen.getStructureBallastRatio(),screen.getStructureFrameTypeId(),
+                screen.getStructureCupTypeId(),screen.getStructureBallastTypeId(),screen.getStructureScreenElevationMm(),
+                screen.getStructureNotes(),screen.getStructureCurveType(),screen.getStructureCurveRadiusMm(),screen.isStructureCurveByAngle(),
+                Math.max(StructureCurveMath.MIN_TOWER_GAP_MM,gap),Math.max(0,count),screen.getStructurePeremychkaIntervalMm());
+        draft.setStructureTowerPlacements(StructureLayoutMath.autoLayoutOf(draft,typeOf(draft),getWorkspace()));
+        draft.setStructureManualLayout(true);return draft;
+    }
+    public void arrangeStructureOnce(Screen screen,int count,double gap) {
+        Screen draft=previewAutomaticStructure(screen,count,gap);
+        pushUndo(UiText.get("freeStructure","arrangeOnce"));ScreenLogic.restore(screen,draft);changed();
+    }
+    /** Separate legacy towers already have compatible indices. Freeze exactly, without regenerating missing parts. */
+    public void checkStructureMaterialization(Screen screen) {
+        if(screen.getMountType()!=ScreenMountType.STRUCTURE||screen.isStructureManualLayout())return;
+        if(!StructureCurveMath.separateTowers(screen)&&!screen.getStructureFrameCells().isEmpty())
+            throw new IllegalArgumentException(UiText.get("freeStructure","wallMaterialization"));
+    }
+    private void materializeStructureNoUndo(Screen screen) {
+        if(screen.getMountType()!=ScreenMountType.STRUCTURE||screen.isStructureManualLayout())return;
+        screen.setStructureTowerPlacements(new ArrayList<>(editableTowerPlacements(screen)));
+        screen.setStructureManualLayout(true);
+    }
+    private List<StructureTowerPlacement> editableTowerPlacements(Screen screen) {
+        if (screen == null || screen.getMountType() != ScreenMountType.STRUCTURE) return List.of();
+        checkStructureMaterialization(screen);
+        if (screen.isStructureManualLayout()) return screen.getStructureTowerPlacements();
+        // A calculator proposal is not an existing target. Match the layout that editing will freeze.
+        if (screen.getStructureFrameCells().isEmpty()) return List.of();
+        return StructureLayoutMath.autoLayoutOf(screen,typeOf(screen),getWorkspace());
+    }
+
+    /** One document gesture is one project undo step; the editor never mutates scene-owned blocks. */
+    public void setMontageDocument(com.vjstb.ledscheme.model.MontageDocument document) {
+        if (currentScene == null) throw new IllegalStateException("No scene selected");
+        pushUndo("ТЗ на монтаж");
+        currentScene.setMontageDocument(document == null ? null : document.copy());
+        changed();
+    }
+
     public Screen getCurrentScreen() {
         return currentScreen;
     }
@@ -1111,6 +1384,8 @@ public class AppModel {
         return currentScene != null && !undoStack.isEmpty();
     }
 
+    public boolean canRedo() { return currentScene != null && !redoStack.isEmpty(); }
+
     public int undoDepth() {
         return undoStack.size();
     }
@@ -1122,7 +1397,7 @@ public class AppModel {
         currentScene = null;
         currentScreen = null;
         currentSchemaSheetIds.clear();
-        undoStack.clear();
+        undoStack.clear(); redoStack.clear();
         fireChanged();
     }
 
@@ -1135,8 +1410,10 @@ public class AppModel {
         }
         SchemaSheetMigration.ensure(s);
         currentScene = s;
+        var activeSpace = SceneSpace.active(s);
+        if (activeSpace != null) SceneSpace.projectToScreens(s, activeSpace, this::typeOf, workspace);
         currentScreen = null;
-        undoStack.clear();
+        undoStack.clear(); redoStack.clear();
         fireChanged();
     }
 
@@ -1154,7 +1431,7 @@ public class AppModel {
             node.setWidth(Math.max(SCHEMA_NODE_MIN_WIDTH, wh[0]));
             node.setHeight(Math.max(SCHEMA_NODE_MIN_HEIGHT, wh[1]));
         });
-        changed();
+        schemaAppearanceChanged();
     }
 
     public void selectScreen(Screen s) {
@@ -2067,7 +2344,7 @@ public class AppModel {
      *  местам вроде {@link #autoPopulateSchema}, у которых нет конкретного
      *  {@link Screen} под рукой (порт — сквозное сценовое понятие, см.
      *  {@link #controllersInScene}, цепочка физически может лежать на любом экране). */
-    private ControllerInstance controllerForPortInScene(Scene scene, int port) {
+    ControllerInstance controllerForPortInScene(Scene scene, int port) {
         int offset = 0;
         for (ControllerInstance ci : controllersInScene(scene)) {
             int count = ci.effectivePortCount();
@@ -2256,7 +2533,7 @@ public class AppModel {
             currentProject = null;
             currentScene = null;
             currentScreen = null;
-            undoStack.clear();
+            undoStack.clear(); redoStack.clear();
         }
         changed();
     }
@@ -2296,7 +2573,7 @@ public class AppModel {
             currentProject = null;
             currentScene = null;
             currentScreen = null;
-            undoStack.clear();
+            undoStack.clear(); redoStack.clear();
         }
         changed();
     }
@@ -2394,7 +2671,7 @@ public class AppModel {
         if (currentScene == s) {
             currentScene = null;
             currentScreen = null;
-            undoStack.clear();
+            undoStack.clear(); redoStack.clear();
             currentSchemaSheetIds.clear();
         }
         changed();
@@ -2490,12 +2767,18 @@ public class AppModel {
         if (workspace.cabinetTypeById(cabinetTypeId) == null) {
             throw new IllegalArgumentException(UiText.get("stageModel", "screen.pickCabinet"));
         }
+        Scene owner = sceneContaining(screen);
+        if (owner == currentScene && owner != null && batchDepth == 0) {
+            if (screen != currentScreen) undoExtraScreens = List.of(screen);
+            pushUndo(UiText.get("stageActions", "screen.grid"));
+        }
+        ScreenLogic.resizeGrid(screen, rows, cols, owner, typeOf(screen));
         screen.setName(name);
         screen.setCabinetTypeId(cabinetTypeId);
-        ScreenLogic.resizeGrid(screen, rows, cols, sceneContaining(screen));
         // Смена сетки/типа экрана: ячейки за краем и ячейки, переставшие быть модулями, уходят из карт и блоков.
         reconcileModules(screen);
-        undoStack.clear(); // id кабинетов могли измениться — снимки недействительны
+        resyncPowerSockets(screen);
+        resyncSignalSockets(screen);
         changed();
     }
 
@@ -2679,7 +2962,9 @@ public class AppModel {
 
     /** Change screen geometry independently of its manually positioned supports. One undo entry per gesture. */
     public void updateScreenCurveLive(Screen screen, ScreenCurveType curve, double radiusMm, boolean start, boolean end) {
+        checkStructureMaterialization(screen);
         if (start) pushUndo(UiText.get("stageActions", "structure.slider"));
+        materializeStructureNoUndo(screen);
         screen.setScreenPath(null);
         screen.setStructureCurveType(curve);
         if (Double.isFinite(radiusMm) && radiusMm > 0) screen.setStructureCurveRadiusMm(radiusMm);
@@ -2720,6 +3005,7 @@ public class AppModel {
             }
             screen.setStructureTowerPlacements(auto);
             screen.setStructureManualLayout(true);
+            if(wasSeparate){changed();return;}
         } else {
             screen.setStructureManualLayout(false);
             screen.setStructureTowerPlacements(new ArrayList<>());
@@ -2733,17 +3019,21 @@ public class AppModel {
      *  StructureTowerPlacement}). Жест перетаскивания/поворота — ОДНА запись отмены: первое
      *  событие ({@code gestureStart}) кладёт снимок, промежуточные только оповещают слушателей,
      *  файл пишется на {@code gestureEnd} (тот же приём, что {@link #updateScreenStructureLive}).
-     *  Одиночная правка (поле ввода) — оба флага {@code true}. Не ручной режим или нет такой
-     *  башни — ничего не делает. Угол нормализуется в {@code (−180°, 180°]}. */
+     *  Одиночная правка (поле ввода) — оба флага {@code true}. Первая правка фиксирует существующую
+     *  раздельную раскладку без пересоздания деталей; без такой башни ничего не делает.
+     *  Угол нормализуется в {@code (−180°, 180°]}. */
     public void setStructureTowerPlacement(Screen screen, int tower, double anchorXMm, double anchorZMm,
                                             double yawDeg, boolean gestureStart, boolean gestureEnd) {
-        StructureTowerPlacement p = screen.isStructureManualLayout() ? screen.towerPlacementOf(tower) : null;
+        var available=editableTowerPlacements(screen);
+        if(tower<0||tower>=available.size())return;
+        StructureTowerPlacement p = available.get(tower);
         if (p == null) {
             return;
         }
         if (gestureStart) {
             pushUndo(UiText.get("stageActions", "tower.move"));
         }
+        materializeStructureNoUndo(screen);p=screen.towerPlacementOf(tower);
         p.setAnchorXMm(anchorXMm);
         p.setAnchorZMm(anchorZMm);
         p.setYawDeg(StructureLayoutMath.normalizeDeg(yawDeg));
@@ -2760,13 +3050,16 @@ public class AppModel {
     public void setStructureTowerPose(Screen screen, int tower, double anchorXMm, double anchorZMm,
                                        double elevationMm, double yawDeg, double pitchDeg, double rollDeg,
                                        boolean gestureStart, boolean gestureEnd) {
-        StructureTowerPlacement p = screen.isStructureManualLayout() ? screen.towerPlacementOf(tower) : null;
+        var available=editableTowerPlacements(screen);
+        if(tower<0||tower>=available.size())return;
+        StructureTowerPlacement p = available.get(tower);
         if (p == null) {
             return;
         }
         if (gestureStart) {
             pushUndo(UiText.get("stageActions", "tower.position"));
         }
+        materializeStructureNoUndo(screen);p=screen.towerPlacementOf(tower);
         p.setAnchorXMm(anchorXMm);
         p.setAnchorZMm(anchorZMm);
         p.setElevationMm(elevationMm);
@@ -2781,17 +3074,80 @@ public class AppModel {
     }
 
     /** Добавляет башню в ручную расстановку на заданное положение (система экрана) — с полным
-     *  комплектом рам по номинальным полям конструктива. Возвращает номер новой башни или -1,
-     *  если расстановка не ручная. Одна запись отмены. */
+     *  комплектом рам по номинальным полям конструктива. Старую раздельную раскладку фиксирует
+     *  при этой явной правке. Возвращает номер новой башни или -1 для экрана без конструктива.
+     *  Одна запись отмены. */
     public int addStructureTower(Screen screen, double anchorXMm, double anchorZMm, double yawDeg) {
-        if (!screen.isStructureManualLayout()) {
-            return -1;
-        }
+        if (screen == null || screen.getMountType() != ScreenMountType.STRUCTURE) return -1;
+        checkStructureMaterialization(screen);
         pushUndo(UiText.get("stageActions", "tower.add"));
+        materializeStructureNoUndo(screen);
         int index = screen.getStructureTowerPlacements().size();
         screen.getStructureTowerPlacements().add(new StructureTowerPlacement(index, anchorXMm, anchorZMm,
                 StructureLayoutMath.normalizeDeg(yawDeg)));
-        regenerateStructure(screen);
+        // Generate only the added tower. Regenerating the existing ones would restore deleted cells.
+        Screen planned=screen.copy();regenerateStructure(planned);
+        screen.setStructureTowerCount(planned.getStructureTowerCount());
+        planned.getStructureFrameCells().stream().filter(c->c.getTowerIndex()>=2*index).forEach(screen.getStructureFrameCells()::add);
+        planned.getStructurePeremychkaCells().stream().filter(c->c.getTowerIndex()>=2*index).forEach(screen.getStructurePeremychkaCells()::add);
+        planned.getStructureBaseFrameCells().stream().filter(c->c.getTowerIndex()>=2*index).forEach(screen.getStructureBaseFrameCells()::add);
+        changed();
+        return index;
+    }
+
+    /** Copies one tower, including cell edits, beside its source with one undo entry.
+     * The offset is an editing convenience; existing layout analysis still reports collisions.
+     * No regeneration: absent and hidden parts must stay absent and hidden. */
+    public int copyStructureTower(Screen screen, int tower) {
+        if (screen == null || screen.getMountType() != ScreenMountType.STRUCTURE) return -1;
+        var placements=editableTowerPlacements(screen);
+        if(tower<0||tower>=placements.size())return -1;
+        StructureTowerPlacement source = placements.get(tower);
+        int index = placements.size();
+        int lo = 2 * tower;
+        int newLo = 2 * index;
+        double width = StructureCurveMath.towerSpecOf(screen, getWorkspace(), tower).outerWidthMm();
+        double[] anchor = new StructureCurveMath.Placement(tower, source.getAnchorXMm(),
+                source.getAnchorZMm(), source.getYawDeg()).toWorld(width + StructureCurveMath.MIN_TOWER_GAP_MM, 0);
+        pushUndo(UiText.get("stageActions", "tower.copy"));
+        materializeStructureNoUndo(screen);
+        StructureTowerPlacement copy = source.copy();
+        copy.setTowerIndex(index);
+        copy.setAnchorXMm(anchor[0]);
+        copy.setAnchorZMm(anchor[1]);
+        screen.getStructureTowerPlacements().add(copy);
+        for (StructureFrameCell c : new ArrayList<>(screen.getStructureFrameCells())) {
+            if (c.getTowerIndex() == lo || c.getTowerIndex() == lo + 1) {
+                StructureFrameCell cell = new StructureFrameCell(newLo + c.getTowerIndex() - lo,
+                        c.getRow(), c.getSegmentIndex());
+                cell.setHidden(c.isHidden());
+                cell.setFrameTypeId(c.getFrameTypeId());
+                screen.getStructureFrameCells().add(cell);
+            }
+        }
+        for (var c : new ArrayList<>(screen.getStructurePeremychkaCells())) {
+            if (c.getTowerIndex() == lo) {
+                var cell = new com.vjstb.ledscheme.model.StructurePeremychkaCell(newLo, c.getRow(), c.getLevelIndex());
+                cell.setHidden(c.isHidden());
+                screen.getStructurePeremychkaCells().add(cell);
+            }
+        }
+        for (var c : new ArrayList<>(screen.getStructureBaseFrameCells())) {
+            if (c.getTowerIndex() == lo) {
+                var cell = new com.vjstb.ledscheme.model.StructureBaseFrameCell(newLo, c.getSectionIndex());
+                cell.setHidden(c.isHidden());
+                screen.getStructureBaseFrameCells().add(cell);
+            }
+        }
+        for (var c : new ArrayList<>(screen.getStructureRemovedCups())) {
+            if (c.getTowerIndex() == lo || c.getTowerIndex() == lo + 1) {
+                screen.getStructureRemovedCups().add(new StructureCupRemoval(newLo + c.getTowerIndex() - lo,
+                        c.getRow(), c.getSegmentIndex()));
+            }
+        }
+        String widthType = screen.towerWidthFrameTypeOf(tower);
+        if (widthType != null) screen.getStructureTowerWidths().add(new StructureTowerWidth(index, widthType));
+        screen.setStructureTowerCount(2 * (index + 1));
         changed();
         return index;
     }
@@ -2799,10 +3155,12 @@ public class AppModel {
     /** Убирает башню {@code tower} ручной расстановки вместе с её рамами, остальные сдвигаются
      *  (см. {@link ScreenLogic#removeStructureTower}). Одна запись отмены. */
     public boolean removeStructureTower(Screen screen, int tower) {
-        if (!screen.isStructureManualLayout() || screen.towerPlacementOf(tower) == null) {
+        var placements=editableTowerPlacements(screen);
+        if (tower<0||tower>=placements.size()) {
             return false;
         }
         pushUndo(UiText.get("stageActions", "tower.delete"));
+        materializeStructureNoUndo(screen);
         ScreenLogic.removeStructureTower(screen, tower);
         changed();
         return true;
@@ -2813,15 +3171,14 @@ public class AppModel {
      *  ({@link ScreenLogic#removeStructureTower}), так номера ещё не удалённых остаются верными. Возвращает число
      *  удалённых башен. */
     public int removeStructureTowers(Screen screen, java.util.Collection<Integer> towers) {
-        if (!screen.isStructureManualLayout()) {
-            return 0;
-        }
+        var placements=editableTowerPlacements(screen);
         List<Integer> sorted = new java.util.ArrayList<>(new java.util.TreeSet<>(towers));
-        sorted.removeIf(k -> screen.towerPlacementOf(k) == null);
+        sorted.removeIf(k -> k<0||k>=placements.size());
         if (sorted.isEmpty()) {
             return 0;
         }
         pushUndo(sorted.size() == 1 ? UiText.get("stageActions", "tower.delete") : UiText.get("stageActions", "tower.deleteMany"));
+        materializeStructureNoUndo(screen);
         for (int i = sorted.size() - 1; i >= 0; i--) {
             ScreenLogic.removeStructureTower(screen, sorted.get(i));
         }
@@ -2878,13 +3235,14 @@ public class AppModel {
      *  {@code perpendicular ? (FRONT или LEFT) : противоположная} прилегает к стороне {@code
      *  targetSide} цели (см. {@link StructureLayoutMath#attachTowerFlush}), угол получается сам —
      *  90° при {@code perpendicular}, иначе рядом параллельно. Возвращает номер новой башни или -1
-     *  (не ручной режим / нет такой башни). Одна запись отмены. */
+     *  (нет такой башни). Одна запись отмены, включая фиксацию старой раздельной раскладки. */
     public int addStructureTowerFlush(Screen screen, int targetTower, StructureLayoutMath.Side targetSide,
                                        boolean perpendicular) {
-        if (!screen.isStructureManualLayout() || screen.towerPlacementOf(targetTower) == null) {
+        var placements=editableTowerPlacements(screen);
+        if (targetTower<0||targetTower>=placements.size()) {
             return -1;
         }
-        StructureTowerPlacement t = screen.towerPlacementOf(targetTower);
+        StructureTowerPlacement t = placements.get(targetTower);
         StructureLayoutMath.Side moverSide;
         if (perpendicular) {
             moverSide = targetSide == StructureLayoutMath.Side.LEFT || targetSide == StructureLayoutMath.Side.RIGHT
@@ -2897,7 +3255,7 @@ public class AppModel {
                 case BACK -> StructureLayoutMath.Side.FRONT;
             };
         }
-        int newIndex = screen.getStructureTowerPlacements().size();
+        int newIndex = placements.size();
         StructureCurveMath.TowerSpec targetSpec = StructureCurveMath.towerSpecOf(screen, getWorkspace(),
                 targetTower);
         // у новой башни ячеек ещё нет, поэтому её габариты — номинальные (по полям конструктива)
@@ -2977,8 +3335,11 @@ public class AppModel {
         if(!columns.compatible())throw new IllegalArgumentException(UiText.get("prerig",columns.incompatibility()));
         var fit=ScreenGeometry.fit(draft,columns.specs());
         if(fit.columns().isEmpty())throw new IllegalArgumentException(UiText.get("prerig","path.empty"));
+        if(!fit.endpointsClosed())throw new IllegalArgumentException(UiText.get("prerig","path.endpointConflict",String.format(UiText.locale(),"%.1f",fit.endpointDeviationMm())));
         var approved=draft.approved(fit.columns().getFirst().yawDeg(),fit.joints());
+        checkStructureMaterialization(screen);
         runScreenAssemblyEdit(UiText.get("prerig","path.undo"),()->{
+            materializeStructureNoUndo(screen);
             screen.setScreenPath(approved);
             refreshScreenAssemblyGeometry(screen);
             return null;
@@ -2986,6 +3347,7 @@ public class AppModel {
     }
 
     public void movePrerigScreens(java.util.Map<String,com.vjstb.ledscheme.model.StageVizPlacement> placements) {
+        if (activeStageVizLayout() != null) { moveSceneScreens(activeStageVizLayout(), placements); return; }
         var moved=currentScene.getScreens().stream().filter(screen->{
             var target=placements.get(screen.getId());if(target==null||typeOf(screen)==null)return false;
             var current=PrerigLayouts.placement(screen,typeOf(screen),getWorkspace());
@@ -2999,8 +3361,10 @@ public class AppModel {
                 var geometry=com.vjstb.ledscheme.service.stageviz.StageVizCabinetLayout.of(screen,type,getWorkspace());
                 double center=-geometry.maskRectMm()[0]+geometry.widthMm()/2,a=Math.toRadians(target.getYawDeg());
                 double bottom=screen.getRows()*type.getHeightMm()+geometry.maskRectMm()[1]-geometry.heightMm();
-                screen.setStructurePoseXMm(target.getXMm()-Math.cos(a)*center);
-                screen.setStructurePoseZMm(target.getZMm()+Math.sin(a)*center);
+                double floorZ=screen.getMountType()==ScreenMountType.FLOOR?-geometry.maskRectMm()[1]:0;
+                if(screen.getMountType()==ScreenMountType.FLOOR)bottom=0;
+                screen.setStructurePoseXMm(target.getXMm()-Math.cos(a)*center-Math.sin(a)*floorZ);
+                screen.setStructurePoseZMm(target.getZMm()+Math.sin(a)*center-Math.cos(a)*floorZ);
                 screen.setStructurePoseYawDeg(target.getYawDeg());
                 screen.setStructureScreenElevationMm(target.getYMm()-bottom);
                 screen.setStructureAttachRefId(null);
@@ -3165,7 +3529,8 @@ public class AppModel {
         if (screens.size() < 2) {
             return;
         }
-        pushUndo(UiText.get("stageActions", "group.arrange"));
+        runScreenAssemblyEdit(UiText.get("stageActions", "group.arrange"), () -> {
+        for (Screen screen : screens) screen.setStructureAttachRefId(null);
         Screen first = screens.get(0);
         first.setStructurePoseXMm(0);
         first.setStructurePoseZMm(0);
@@ -3174,8 +3539,8 @@ public class AppModel {
             Screen prev = screens.get(i - 1);
             Screen cur = screens.get(i);
             StructureCurveMath.Placement refEdge = StructureLayoutMath.compose(
-                    StructureLayoutMath.screenPose(prev), StructureLayoutMath.screenEdgePose(prev, typeOf(prev), true));
-            StructureCurveMath.Placement curEdge = StructureLayoutMath.screenEdgePose(cur, typeOf(cur), false);
+                    StructureLayoutMath.screenPose(prev), StructureLayoutMath.screenEdgePose(prev, typeOf(prev), getWorkspace(), true));
+            StructureCurveMath.Placement curEdge = StructureLayoutMath.screenEdgePose(cur, typeOf(cur), getWorkspace(), false);
             StructureCurveMath.Placement pose = StructureLayoutMath.attachScreenByEdges(refEdge, true, curEdge, 180,
                     true);
             double[] shifted = new StructureCurveMath.Placement(0, pose.anchorX(), pose.anchorZ(), pose.yawDeg())
@@ -3184,7 +3549,14 @@ public class AppModel {
             cur.setStructurePoseZMm(shifted[1]);
             cur.setStructurePoseYawDeg(pose.yawDeg());
         }
-        changed();
+        java.util.Set<Screen> affected = new java.util.LinkedHashSet<>(screens);
+        for (Screen screen : screens) {
+            propagateAttachments(screen, new java.util.HashSet<>());
+            affected.addAll(attachmentFamily(screen));
+        }
+        PrerigLayouts.apply(currentScene, new ArrayList<>(affected), this::typeOf, getWorkspace());
+        return null;
+        });
     }
 
     private void applyScreenStructure(Screen screen, double towerHeightMm,
@@ -3850,14 +4222,22 @@ public class AppModel {
             nodeIdMap.put(n.getId(), c.getId());
             currentScene.getSchemaNodes().add(c);
         }
+        Map<String, String> edgeIdMap = new HashMap<>();
         for (SchemaEdge e : schemaEdgesOfSheet(currentScene, src.getId())) {
             SchemaEdge c = e.copy();
             c.setId(java.util.UUID.randomUUID().toString());
+            edgeIdMap.put(e.getId(), c.getId());
             c.setSheetId(copy.getId());
             c.setFromNodeId(nodeIdMap.getOrDefault(e.getFromNodeId(), e.getFromNodeId()));
             c.setToNodeId(nodeIdMap.getOrDefault(e.getToNodeId(), e.getToNodeId()));
             currentScene.getSchemaEdges().add(c);
         }
+        copy.setOpticalRoutes(src.getOpticalRoutes().stream().map(r -> r.remap(nodeIdMap, edgeIdMap)).toList());
+        copy.setConverterPortLegend(src.isConverterPortLegend());
+        copy.setSignalPortMappings(src.getSignalPortMappings().stream()
+                .filter(java.util.Objects::nonNull).map(m -> m.remapSheet(nodeIdMap, edgeIdMap)).toList());
+        copy.setSignalCardMappings(src.getSignalCardMappings().stream()
+                .filter(java.util.Objects::nonNull).map(m -> m.remapSheet(nodeIdMap, edgeIdMap)).toList());
         SchemaSheetMigration.renumber(currentScene, mode);
         currentSchemaSheetIds.put(mode, copy.getId());
         changed();
@@ -4008,7 +4388,7 @@ public class AppModel {
         pushUndo(UiText.get("stageActions", "node.move"));
         node.setX(x);
         node.setY(y);
-        changed();
+        schemaAppearanceChanged();
     }
 
     /** Перемещение НЕСКОЛЬКИХ узлов ОДНИМ действием отмены — групповое
@@ -4030,7 +4410,7 @@ public class AppModel {
             e.getKey().setX(e.getValue()[0]);
             e.getKey().setY(e.getValue()[1]);
         }
-        changed();
+        schemaAppearanceChanged();
     }
 
     /** Закрепляет/освобождает положение группы блоков одной записью отмены. */
@@ -4042,7 +4422,7 @@ public class AppModel {
         }
         pushUndo(locked ? UiText.get("stageActions", "node.lock") : UiText.get("stageActions", "node.unlock"));
         changedNodes.forEach(n -> n.setPositionLocked(locked));
-        changed();
+        schemaAppearanceChanged();
     }
 
     /** Выравнивает незакреплённые блоки выбранной группы. Для распределения
@@ -4086,7 +4466,7 @@ public class AppModel {
             case DISTRIBUTE_HORIZONTAL -> distributeSchemaNodes(targets, true);
             case DISTRIBUTE_VERTICAL -> distributeSchemaNodes(targets, false);
         }
-        changed();
+        schemaAppearanceChanged();
     }
 
     private static void distributeSchemaNodes(List<SchemaNode> targets, boolean horizontal) {
@@ -4153,7 +4533,7 @@ public class AppModel {
         pushUndo(UiText.get("stageActions", "node.resize"));
         node.setWidth(Math.max(SCHEMA_NODE_MIN_WIDTH, width));
         node.setHeight(Math.max(SCHEMA_NODE_MIN_HEIGHT, height));
-        changed();
+        schemaAppearanceChanged();
     }
 
     /** Растягивает узел так, чтобы были видны ВСЕ его гнёзда (карты сигнала или
@@ -4267,7 +4647,7 @@ public class AppModel {
         for (SchemaNode node : schemaNodesOfSheet(currentScene, live.getId())) {
             autoFitNodeToPorts(node);
         }
-        changed();
+        schemaAppearanceChanged();
     }
 
     /** Умолчание свёртки групп гнёзд для режима схемы (из профиля пользователя; AppModel профиль не видит). Задаёт UI;
@@ -4471,7 +4851,7 @@ public class AppModel {
         for (SchemaNode n : nodes) {
             n.setOrientation(orientation);
         }
-        changed();
+        schemaAppearanceChanged();
     }
 
     /** «Повернуть по часовой» (Ctrl+R) — на многовыделение, одна запись отмены.
@@ -4487,7 +4867,7 @@ public class AppModel {
             NodeOrientation current = n.getOrientation() != null ? n.getOrientation() : NodeOrientation.RIGHT;
             n.setOrientation(values[(current.ordinal() + 1) % values.length]);
         }
-        changed();
+        schemaAppearanceChanged();
     }
 
     /** «Только задействованные гнёзда» — на многовыделение, одна запись отмены. */
@@ -4499,7 +4879,7 @@ public class AppModel {
         for (SchemaNode n : nodes) {
             n.setOnlyUsedPorts(onlyUsedPorts);
         }
-        changed();
+        schemaAppearanceChanged();
     }
 
     /** «Карты вместо мелких модулей» на блоке(ах) экрана — см. {@link SchemaNode#isUnitsWhenSmall()}. */
@@ -4511,7 +4891,7 @@ public class AppModel {
         for (SchemaNode n : nodes) {
             n.setUnitsWhenSmall(unitsWhenSmall);
         }
-        changed();
+        schemaAppearanceChanged();
     }
 
     /** Размер шрифта заголовка/подписей блока(ов) — на многовыделение, одна запись
@@ -4530,7 +4910,7 @@ public class AppModel {
             // «0 = как у схемы» мог бы оставить блок тесным
             autoFitNodeToPorts(n);
         }
-        changed();
+        schemaAppearanceChanged();
     }
 
     /** «Вернуть раскладку гнёзд по умолчанию» — удаляет ВСЕ {@link PortPlacement}
@@ -4614,6 +4994,99 @@ public class AppModel {
 
     /** «Транзит ▸ авто / да / нет» в меню группы — {@code thru == null} возвращает
      *  транзит под авто-угадывание ({@code ThruResolver}). */
+    public void setOpticalSocketRole(SchemaNode node, String groupId, int socket, OpticalRoute.Role role) {
+        SchemaNode live = OpticalRouting.node(currentScene, node.getId());
+        CardPort group = live == null ? null : OpticalRouting.group(live.getCards(), groupId);
+        if (live == null || live.getType() != SchemaNodeType.CONTROLLER || group == null
+                || !OpticalRouting.fiber(group) || socket < 1 || socket > group.getCount())
+            throw new IllegalArgumentException(UiText.get("opticalRouting", "invalid"));
+        PortPlacement previous = live.findPortPlacement(groupId);
+        if (java.util.Objects.equals(previous == null ? null : previous.getOpticalRoles().get(socket), role)) return;
+        pushUndo(UiText.get("opticalRouting", "role"));
+        PortPlacement placement = placementOrCreate(live, groupId);
+        if (role == null) placement.getOpticalRoles().remove(socket); else placement.getOpticalRoles().put(socket, role);
+        prunePlacementIfEmpty(live, placement);
+        changed();
+    }
+
+    public void setOpticalRoute(SchemaSheet sheet, OpticalRoute route) {
+        SchemaSheet live = requireLiveSheet(sheet);
+        if (live.getMode() != SchemaMode.SIGNAL || !OpticalRouting.valid(this, currentScene, live.getId(), route))
+            throw new IllegalArgumentException(UiText.get("opticalRouting", "invalid"));
+        // One declaration per frozen physical source socket; aliases may share destination outputs.
+        if (live.getOpticalRoutes().stream().anyMatch(r -> !r.id().equals(route.id())
+                && ((r.controllerId().equals(route.controllerId()) && r.cardId().equals(route.cardId())
+                && r.fiberGroupId().equals(route.fiberGroupId()) && r.fiberSocket() == route.fiberSocket())
+                || java.util.Objects.equals(OpticalRouting.sourceSocket(currentScene, r), OpticalRouting.sourceSocket(currentScene, route)))))
+            throw new IllegalArgumentException(UiText.get("opticalRouting", "conflict"));
+        pushUndo(UiText.get("opticalRouting", "configure"));
+        live.getOpticalRoutes().removeIf(r -> r.id().equals(route.id()));
+        live.getOpticalRoutes().add(route);
+        changed();
+    }
+
+    public void addRoutedSignalChain(OpticalRoute.Port port, List<String> cabinetIds) {
+        if (currentScene == null || currentScreen == null || cabinetIds.isEmpty()) return;
+        requireRoutedPort(port, null);
+        if (!OpticalRouting.allowsEndpoint(this, currentScene, port, cabinetIds, false))
+            throw new IllegalArgumentException(UiText.get("opticalRouting", "invalid"));
+        validateCabinetIdsAcrossScene(cabinetIds, ChainUnits.Mode.SIGNAL);
+        if (cabinetIds.stream().anyMatch(this::isCabinetWiredForSignal))
+            throw new IllegalArgumentException(UiText.get("opticalRouting", "conflict"));
+        pushUndo(UiText.get("stageActions", "signal.add"));
+        SignalChain chain = new SignalChain(null, false, cabinetIds);
+        chain.setRoutedPort(port);
+        currentScene.getSignalChains().add(chain);
+        resyncSignalSockets(currentScreen);
+        changed();
+    }
+
+    private void requireRoutedPort(OpticalRoute.Port port, SignalChain except) {
+        if (!OpticalRouting.valid(this, currentScene, port))
+            throw new IllegalArgumentException(UiText.get("opticalRouting", "invalid"));
+        if (OpticalRouting.occupied(currentScene, port, except))
+            throw new IllegalArgumentException(UiText.get("opticalRouting", "conflict"));
+        // An existing explicit legacy mapping also owns the physical Ethernet socket.
+        for (SchemaSheet sheet : currentScene.getSchemaSheets()) for (SignalPortMapping m :
+                new SignalPortLegend.Routes(this, currentScene, sheet.getId()).resolve(sheet).effective()) {
+            if (m != null && m.converterNodeId().equals(port.converterNodeId())
+                    && m.converterPortGroupId().equals(port.groupId()) && m.converterPort() == port.port()
+                    && SignalPortLegend.inputs(this, currentScene).stream().anyMatch(i -> i.source().equals(SignalPortLegend.source(m))))
+                throw new IllegalArgumentException(UiText.get("opticalRouting", "conflict"));
+        }
+    }
+
+    public void setDirectSignalBackup(String chainId, Integer port) {
+        SignalChain chain = currentScene.getSignalChains().stream().filter(c -> c.getId().equals(chainId)).findFirst().orElseThrow();
+        if (port != null) {
+            ControllerInstance owner = controllerForPortInScene(currentScene, port);
+            if (owner == null || owner.ethernetPoolLocalPort(port - portOffsetOf(currentScene, owner)) == null
+                    || java.util.Objects.equals(chain.getPortNumber(), port)
+                    || currentScene.getSignalChains().stream().filter(c -> c != chain).anyMatch(c ->
+                    java.util.Objects.equals(c.getPortNumber(), port) || java.util.Objects.equals(c.getBackupPortNumber(), port)))
+                throw new IllegalArgumentException(UiText.get("opticalRouting", "conflict"));
+        }
+        pushUndo(UiText.get("opticalRouting", "backup"));
+        chain.setBackupRoutedPort(null); chain.setBackupPortNumber(port);
+        resyncSignalSockets(currentScreen); changed();
+    }
+
+    public void setRoutedSignalBackup(String chainId, OpticalRoute.Port port) {
+        SignalChain chain = currentScene.getSignalChains().stream().filter(c -> c.getId().equals(chainId)).findFirst().orElseThrow();
+        if (port != null) {
+            requireRoutedPort(port, chain);
+            if (!OpticalRouting.allowsEndpoint(this, currentScene, port, chain.getCabinetInstanceIds(), true))
+                throw new IllegalArgumentException(UiText.get("opticalRouting", "invalid"));
+            if (OpticalRouting.sameOutput(chain.getRoutedPort(), port))
+                throw new IllegalArgumentException(UiText.get("opticalRouting", "conflict"));
+        }
+        pushUndo(UiText.get("opticalRouting", "backup"));
+        chain.setBackupRoutedPort(port);
+        chain.setBackupPortNumber(null);
+        resyncSignalSockets(currentScreen);
+        changed();
+    }
+
     public void setPortThruOverride(SchemaNode node, String portId, Boolean thru) {
         pushUndo(UiText.get("stageActions", "socket.thru"));
         PortPlacement p = placementOrCreate(node, portId);
@@ -4807,6 +5280,17 @@ public class AppModel {
         if (fromNodeId.equals(toNodeId)) {
             throw new IllegalArgumentException(modelMessage("connection.self"));
         }
+        for (SchemaNode node : currentScene.getSchemaNodes()) {
+            boolean from = fromNodeId.equals(node.getId());
+            if (!from && !toNodeId.equals(node.getId())) continue;
+            if (node.getNote() != null)
+                throw new IllegalArgumentException(UiText.get("diagramNotes","connection.invalid"));
+            // Pictograms accept node-level cables without becoming equipment.
+            if (node.getPictogram() != null && (node.getMode() != mode || (from
+                    ? fromPortId != null || fromCabinetInstanceId != null
+                    : toPortId != null || toCabinetInstanceId != null)))
+                throw new IllegalArgumentException(UiText.get("diagramPictograms","connection.invalid"));
+        }
         pushUndo(UiText.get("stageActions", "edge.add"));
         SchemaEdge edge = new SchemaEdge(mode, fromNodeId, toNodeId, label);
         // Лист связи — лист её узла-источника (связь всегда внутри одного листа), а не
@@ -4895,7 +5379,7 @@ public class AppModel {
         } else {
             node.getBusLabelOffsets().put(portId, new double[]{dx, dy});
         }
-        changed();
+        schemaAppearanceChanged();
     }
 
     /** Структурированная подпись связи «N×тип» (+ метраж для питания) — коммутация,
@@ -4973,7 +5457,7 @@ public class AppModel {
         for (SchemaEdge edge : bundleEdges) {
             edge.setFontSize(fontSize);
         }
-        changed();
+        schemaAppearanceChanged();
     }
 
     /** Точки излома маршрута связи (см. {@link com.vjstb.ledscheme.model.EdgeWaypoint}) —
@@ -4982,7 +5466,7 @@ public class AppModel {
     public void setSchemaEdgeWaypoints(SchemaEdge edge, List<com.vjstb.ledscheme.model.EdgeWaypoint> waypoints) {
         pushUndo(UiText.get("stageActions", "edge.editRoute"));
         edge.setWaypoints(waypoints);
-        changed();
+        schemaAppearanceChanged();
     }
 
     /** Итоговые маршруты НЕСКОЛЬКИХ связей одним действием отмены — групповой перенос отрезков выделенных линий
@@ -4993,13 +5477,13 @@ public class AppModel {
         }
         pushUndo(UiText.get("stageActions", "edge.editRoutes"));
         finals.forEach(SchemaEdge::setWaypoints);
-        changed();
+        schemaAppearanceChanged();
     }
 
     public void setSchemaEdgeDashed(SchemaEdge edge, boolean dashed) {
         pushUndo(UiText.get("stageActions", "edge.dash"));
         edge.setDashed(dashed);
-        changed();
+        schemaAppearanceChanged();
     }
 
     /** null — сбросить на стандартный цвет режима схемы (см. SchemaCanvasPanel.edgeColor). */
@@ -5017,14 +5501,81 @@ public class AppModel {
         if (targets.isEmpty()) return;
         pushUndo(targets.size() == 1 ? UiText.get("stageActions", "edge.color") : UiText.get("stageActions", "edge.colors"));
         targets.forEach(edge -> edge.setColor(rgb));
-        changed();
+        schemaAppearanceChanged();
     }
 
     /** null — сбросить на стандартный размер подписи линии (см. SchemaCanvasPanel.EDGE_FONT). */
+    public void setSchemaEdgeNote(SchemaEdge edge, String note) {
+        if (currentScene == null || !currentScene.getSchemaEdges().contains(edge)) return;
+        String value = note == null ? "" : note;
+        if (value.equals(edge.getNote())) return;
+        pushUndo(UiText.get("diagramNotes", "edge.title"));
+        edge.setNote(value);
+        schemaAppearanceChanged();
+    }
+
+    public SchemaNode addSchemaNote(SchemaMode mode, com.vjstb.ledscheme.model.SchemaNote note,
+                                    double x, double y, double width, double height) {
+        if (currentScene == null) throw new IllegalStateException(UiText.get("stageActions", "scene.required"));
+        validateSchemaNote(note, x, y, width, height);
+        pushUndo(UiText.get("diagramNotes", "add"));
+        SchemaNode node = new SchemaNode(mode, SchemaNodeType.CUSTOM, UiText.get("diagramNotes", "title"), x, y, null);
+        node.setNote(note.copy()); node.setWidth(width); node.setHeight(height);
+        node.setSheetId(targetSchemaSheetId(mode));
+        currentScene.getSchemaNodes().add(node);
+        changed();
+        return node;
+    }
+
+    public SchemaNode addSchemaPictogram(SchemaMode mode, com.vjstb.ledscheme.model.SchemaPictogram pictogram,
+                                         String label, double x, double y, double width, double height) {
+        if (currentScene == null) throw new IllegalStateException(UiText.get("stageActions", "scene.required"));
+        validatePictogram(pictogram, x, y, width, height);
+        pushUndo(UiText.get("diagramPictograms", "add"));
+        SchemaNode node = new SchemaNode(mode, SchemaNodeType.CUSTOM, label == null ? "" : label, x, y, null);
+        node.setPictogram(pictogram.copy()); node.setWidth(width); node.setHeight(height);
+        node.setSheetId(targetSchemaSheetId(mode)); currentScene.getSchemaNodes().add(node); changed(); return node;
+    }
+
+    public void updateSchemaPictogram(SchemaNode node, com.vjstb.ledscheme.model.SchemaPictogram pictogram,
+                                      String label, double x, double y, double width, double height) {
+        if (currentScene == null || !currentScene.getSchemaNodes().contains(node) || node.getPictogram() == null) return;
+        validatePictogram(pictogram, x, y, width, height);
+        pushUndo(UiText.get("diagramPictograms", "edit"));
+        node.setPictogram(pictogram.copy()); node.setLabel(label == null ? "" : label);
+        node.setWidth(width); node.setHeight(height);
+        if (!node.isPositionLocked()) { node.setX(x); node.setY(y); }
+        changed();
+    }
+
+    private static void validatePictogram(com.vjstb.ledscheme.model.SchemaPictogram value,
+                                           double x, double y, double width, double height) {
+        if (value == null || value.iconId == null || !com.vjstb.ledscheme.model.SchemaPictogram.ICONS.contains(value.iconId)
+                || !Double.isFinite(x+y+width+height) || width < 32 || height < 32)
+            throw new IllegalArgumentException(UiText.get("diagramPictograms", "invalid"));
+    }
+
+    public void updateSchemaNote(SchemaNode node, com.vjstb.ledscheme.model.SchemaNote note,
+                                 double x, double y, double width, double height) {
+        if (currentScene == null || !currentScene.getSchemaNodes().contains(node) || node.getNote() == null) return;
+        validateSchemaNote(note, x, y, width, height);
+        pushUndo(UiText.get("diagramNotes", "edit"));
+        node.setNote(note.copy()); node.setWidth(width); node.setHeight(height);
+        if (!node.isPositionLocked()) { node.setX(x); node.setY(y); }
+        changed();
+    }
+
+    private static void validateSchemaNote(com.vjstb.ledscheme.model.SchemaNote note,
+                                            double x, double y, double width, double height) {
+        if (note == null || note.text == null || note.fontSize < 6 || note.fontSize > 96
+                || !Double.isFinite(x + y + width + height) || width < 40 || height < 30)
+            throw new IllegalArgumentException(UiText.get("diagramNotes", "invalid"));
+    }
+
     public void setSchemaEdgeFontSize(SchemaEdge edge, Integer fontSize) {
         pushUndo(UiText.get("stageActions", "edge.font"));
         edge.setFontSize(fontSize);
-        changed();
+        schemaAppearanceChanged();
     }
 
     /** Смещение чипа подписи связи от расчётной точки, экранные пиксели схемы
@@ -5033,7 +5584,7 @@ public class AppModel {
         pushUndo(UiText.get("stageActions", "edge.moveLabel"));
         edge.setLabelDx(dx);
         edge.setLabelDy(dy);
-        changed();
+        schemaAppearanceChanged();
     }
 
     /** Перетаскивание излома/отрезка {@link EdgeRouteMode#AUTO}-связи (docs/schema-
@@ -8012,6 +8563,7 @@ public class AppModel {
             removeControllerNoNotify(screen, controller.getId());
         }
         currentScene.getScreens().remove(screen);
+        currentScene.setFreeStructureAssemblies(currentScene.getFreeStructureAssemblies().stream().filter(a->!screen.getId().equals(a.screenId())).toList());
         // Карты и блоки удалённого экрана пропадают вместе с ним — их звенья уходят из цепочек сцены
         // (отмена структурной правки вернёт и экран, и цепочки: они в снимке).
         ModuleIntegrity.onScreenRemoved(currentScene, screen);
@@ -8331,6 +8883,22 @@ public class AppModel {
 
     /** Прячет («удаляет») или возвращает выбранные кабинеты; спрятанные убираются из цепочек, карт и блоков питания. */
     public int setCabinetsHidden(java.util.Collection<String> ids, boolean hidden) {
+        return setCabinetsHidden(ids, hidden, false);
+    }
+
+    /** Удаление на холсте подрезает пустую рамку. Явное скрытие сохраняет адресуемые ячейки для восстановления. */
+    public int removeCabinets(java.util.Collection<String> ids) {
+        return setCabinetsHidden(ids, true, true);
+    }
+
+    public void removeOrRestoreCabinet(String id) {
+        CabinetInstance c = currentScreen == null ? null : currentScreen.cabinetById(id);
+        if (c == null) return;
+        if (c.isHidden()) toggleCabinetHidden(id);
+        else removeCabinets(List.of(id));
+    }
+
+    private int setCabinetsHidden(java.util.Collection<String> ids, boolean hidden, boolean trim) {
         Screen screen = currentScreen;
         if (screen == null) {
             return 0;
@@ -8355,6 +8923,7 @@ public class AppModel {
         }
         if (hidden) {
             dropModulesFromCardsAndSupplies(screen, changedIds);
+            if (trim) ScreenLogic.trimEmptyBorders(screen, typeOf(screen), currentScene);
         }
         resyncPowerSockets(screen);
         resyncSignalSockets(screen);
@@ -8672,14 +9241,10 @@ public class AppModel {
         if (scene == null) {
             return;
         }
-        for (PowerChain c : scene.getPowerChains()) {
-            c.getCabinetInstanceIds().remove(cabId);
-        }
-        scene.getPowerChains().removeIf(c -> c.getCabinetInstanceIds().isEmpty());
-        for (SignalChain c : scene.getSignalChains()) {
-            c.getCabinetInstanceIds().remove(cabId);
-        }
-        scene.getSignalChains().removeIf(c -> c.getCabinetInstanceIds().isEmpty());
+        scene.getPowerChains().removeIf(c -> c.getCabinetInstanceIds().remove(cabId)
+                && c.getCabinetInstanceIds().isEmpty());
+        scene.getSignalChains().removeIf(c -> c.getCabinetInstanceIds().remove(cabId)
+                && c.getCabinetInstanceIds().isEmpty());
     }
 
     /** Назначает конкретной ячейке отдельный тип кабинета (null — вернуть тип экрана по умолчанию). */
@@ -9354,6 +9919,17 @@ public class AppModel {
         List<String> second = new ArrayList<>(ids.subList(linkIndex + 1, ids.size()));
         pushUndo(UiText.get("stageActions", "signal.split"));
         currentScene.getSignalChains().removeIf(c -> c.getId().equals(chainId));
+        if (chain.getRoutedPort() != null || chain.getBackupRoutedPort() != null) {
+            // Cutting a route retains each physical input on its original end. A second
+            // disconnected half must not silently acquire a clone of the Ethernet output.
+            SignalChain start = new SignalChain(chain.getPortNumber(), chain.isBackup(), first);
+            start.setRoutedPort(chain.getRoutedPort()); start.setColor(chain.getColor());
+            SignalChain end = new SignalChain(null, chain.isBackup(), second);
+            end.setBackupPortNumber(chain.getBackupPortNumber());
+            end.setBackupRoutedPort(chain.getBackupRoutedPort()); end.setColor(chain.getColor());
+            currentScene.getSignalChains().add(start); currentScene.getSignalChains().add(end);
+            resyncSignalSocketsForScreensOf(currentScene, ids); changed(); return;
+        }
         if (!first.isEmpty()) {
             currentScene.getSignalChains().add(new SignalChain(chain.getPortNumber(), chain.isBackup(), first));
         }
@@ -9390,6 +9966,7 @@ public class AppModel {
             currentScene.getSignalChains().add(main);
         }
         main.setBackupPortNumber(backupPort);
+        main.setBackupRoutedPort(null);
         changed();
     }
 
@@ -9501,7 +10078,7 @@ public class AppModel {
                 if (ownIds.contains(ids.get(0))) {
                     result.add(ids.get(0));
                 }
-                if (c.getBackupPortNumber() != null) {
+                if (c.getBackupPortNumber() != null || c.getBackupRoutedPort() != null) {
                     String lastId = ids.get(ids.size() - 1);
                     if (ownIds.contains(lastId)) {
                         result.add(lastId);
@@ -10322,47 +10899,9 @@ public class AppModel {
         return result;
     }
 
-    /** Режим контроллера для подписи блока-конвертера (CVT и т.п., запрос 2026-11-16): «Main» — все порты подключённых к
-     *  нему контроллеров заняты как основные у экранов, «Backup» — только как резервные; контроллер смешанный (и то и
-     *  другое) или режим не определён — {@code null}, подпись не меняется. Подключённость — по связям листа узла (конвертер
-     *  — контроллер, в любую сторону). Считается на лету по цепочкам сигнала, имя блока не хранит и не правит. */
+    /** Main/Backup describes this converter's downstream screen paths, never an optical alias. */
     public String converterModeLabel(Scene scene, SchemaNode node) {
-        if (scene == null || node == null || node.getType() != SchemaNodeType.CONVERTER) {
-            return null;
-        }
-        java.util.Set<String> controllerIds = new java.util.LinkedHashSet<>();
-        for (SchemaEdge e : schemaEdgesOfSheet(scene, node.getSheetId())) {
-            String otherId = node.getId().equals(e.getFromNodeId()) ? e.getToNodeId()
-                    : node.getId().equals(e.getToNodeId()) ? e.getFromNodeId() : null;
-            if (otherId == null) {
-                continue;
-            }
-            for (SchemaNode other : schemaNodesOfSheet(scene, node.getSheetId())) {
-                if (other.getId().equals(otherId) && other.getType() == SchemaNodeType.CONTROLLER
-                        && other.getControllerInstanceRefId() != null) {
-                    controllerIds.add(other.getControllerInstanceRefId());
-                }
-            }
-        }
-        if (controllerIds.isEmpty()) {
-            return null;
-        }
-        boolean anyMain = false;
-        boolean anyBackup = false;
-        for (SignalChain c : scene.getSignalChains()) {
-            ControllerInstance main = c.getPortNumber() != null ? controllerForPortInScene(scene, c.getPortNumber()) : null;
-            ControllerInstance backup = c.getBackupPortNumber() != null
-                    ? controllerForPortInScene(scene, c.getBackupPortNumber()) : null;
-            anyMain |= main != null && controllerIds.contains(main.getId());
-            anyBackup |= backup != null && controllerIds.contains(backup.getId());
-        }
-        if (anyMain && !anyBackup) {
-            return "Main";
-        }
-        if (anyBackup && !anyMain) {
-            return "Backup";
-        }
-        return null;
+        return SignalPortLegend.converterMode(this, scene, node);
     }
 
     /** Одна строка табличной авто-легенды сигнальных портов (см. {@link
@@ -10381,17 +10920,51 @@ public class AppModel {
      *  прописан в цепочке, но связь Контроллер→Экран для него забыли нарисовать — эта
      *  легенда остаётся источником правды независимо от того, что дорисовано на холсте). */
     public List<SignalPortLegendRow> signalPortLegendRows(Scene scene) {
+        return signalPortLegendRows(scene, legendSheetId(scene, SchemaMode.SIGNAL));
+    }
+
+    /** The node's sheet is explicit so off-screen exports do not use the currently selected sheet. */
+    public List<SignalPortLegendRow> signalPortLegendRows(Scene scene, String sheetId) {
+        return signalPortLegendRows(scene, sheetId, new SignalPortLegend.Routes(this, scene, sheetId));
+    }
+
+    /** Immutable render data shared by both canvases and the exporter. */
+    public record SignalDiagramLegend(Map<String, String> converterModes, List<SignalPortLegendRow> rows,
+                                      Map<SignalFiberLegend.Pin, Integer> pins) {
+        public SignalDiagramLegend(Map<String, String> converterModes, List<SignalPortLegendRow> rows) {
+            this(converterModes, rows, Map.of());
+        }
+    }
+
+    public SignalDiagramLegend signalDiagramLegend(Scene scene, String sheetId, boolean converters, boolean rows) {
+        var index = new SignalPortLegend.Routes(this, scene, sheetId);
+        var sheet = scene == null ? null : schemaSheetById(scene, sheetId);
+        boolean assigned = sheet != null && sheet.isConverterPortLegend() && sheet.getSignalCardMappings().stream()
+                .anyMatch(m -> m != null && !m.fibers().isEmpty());
+        return new SignalDiagramLegend(converters && scene != null ? index.converterModes() : Map.of(),
+                rows ? List.copyOf(signalPortLegendRows(scene, sheetId, index)) : List.of(),
+                assigned ? SignalFiberLegend.pins(index.resolve(sheet), schemaEdgesOfSheet(scene, sheetId)) : Map.of());
+    }
+
+    private List<SignalPortLegendRow> signalPortLegendRows(Scene scene, String sheetId, SignalPortLegend.Routes index) {
         List<SignalPortLegendRow> rows = new ArrayList<>();
         if (scene == null) {
             return rows;
         }
         for (Screen scr : scene.getScreens()) {
-            List<SignalChain> touching = signalChainsTouchingScreen(scr);
+            // The legend is rebuilt during every canvas repaint. Reuse one cabinet index
+            // while checking all chains of this screen instead of scanning its cabinets
+            // again for every chain link.
+            List<SignalChain> touching;
+            try (ChainLinks.Scope ignored = ChainLinks.scope(scr)) {
+                touching = signalChainsTouchingScreen(scr);
+            }
             if (touching.isEmpty()) {
                 continue;
             }
-            String main = formatSignalPortGroups(scene, touching, false);
-            String backup = formatSignalPortGroups(scene, touching, true);
+            SchemaSheet sheet = schemaSheetById(scene, sheetId);
+            String main = formatSignalPortGroups(scene, touching, false, sheet, index);
+            String backup = formatSignalPortGroups(scene, touching, true, sheet, index);
             rows.add(new SignalPortLegendRow(scr.getName(), main.isEmpty() ? "—" : main,
                     backup.isEmpty() ? "—" : backup));
         }
@@ -10413,10 +10986,27 @@ public class AppModel {
      *  переводит сквозной номер в (карта, номер В ПРЕДЕЛАХ карты) через тот же
      *  {@code ethernetPoolLocalPort} — легенда была единственным местом, которое
      *  этого не делало и печатало сырой номер как есть. */
-    private String formatSignalPortGroups(Scene scene, List<SignalChain> chains, boolean backup) {
+    private String formatSignalPortGroups(Scene scene, List<SignalChain> chains, boolean backup, SchemaSheet sheet,
+                                          SignalPortLegend.Routes index) {
+        record ConverterGroup(String nodeId, String groupId, String label) { }
+        java.util.Map<ConverterGroup, List<Integer>> converters = new java.util.LinkedHashMap<>();
+        java.util.Set<String> unresolved = new java.util.LinkedHashSet<>();
+        record MissingGroup(String controllerId, int pool, String label) { }
+        java.util.Map<MissingGroup, List<Integer>> unmappedPorts = new java.util.LinkedHashMap<>();
         java.util.Map<ControllerInstance, java.util.Map<Integer, List<Integer>>> byControllerAndPool =
                 new java.util.LinkedHashMap<>();
         for (SignalChain c : chains) {
+            OpticalRoute.Port routed = backup ? c.getBackupRoutedPort() : c.getRoutedPort();
+            if (routed != null) {
+                String label = OpticalRouting.label(scene, routed);
+                if (!OpticalRouting.valid(this, scene, routed) || !OpticalRouting.allowsEndpoint(this, scene, routed, c.getCabinetInstanceIds(), backup)) {
+                    unresolved.add(label + " [" + UiText.get("opticalRouting", "unavailable") + "]");
+                } else {
+                    String prefix = label.substring(0, label.length() - (" P" + routed.port()).length());
+                    converters.computeIfAbsent(new ConverterGroup(routed.converterNodeId(), routed.groupId(), prefix), k -> new ArrayList<>()).add(routed.port());
+                }
+                continue;
+            }
             Integer port = backup ? c.getBackupPortNumber() : c.getPortNumber();
             if (port == null) {
                 continue;
@@ -10435,6 +11025,25 @@ public class AppModel {
             }
             int poolIndex = pool[0];
             int poolLocal = pool[1];
+            if (sheet != null && sheet.isConverterPortLegend()) {
+                var source = SignalPortLegend.source(ci, controllerLocal, backup);
+                String prefix = SignalPortLegend.mappedPrefix(index, sheet, source);
+                if (prefix != null) {
+                    if (prefix.isEmpty()) {
+                        String name = ci.getLabel() + (ci.ethernetPoolCount() > 1
+                                ? " " + UiText.get("portLegend", "card", poolIndex + 1) : "");
+                        unmappedPorts.computeIfAbsent(new MissingGroup(ci.getId(), poolIndex, name),
+                                k -> new ArrayList<>()).add(poolLocal);
+                    } else {
+                        SignalPortMapping mapping = index.resolve(sheet).effective().stream()
+                                .filter(java.util.Objects::nonNull).filter(m -> SignalPortLegend.source(m).equals(source))
+                                .findFirst().orElseThrow();
+                        converters.computeIfAbsent(new ConverterGroup(mapping.converterNodeId(),
+                                mapping.converterPortGroupId(), prefix), k -> new ArrayList<>()).add(mapping.converterPort());
+                    }
+                    continue;
+                }
+            }
             byControllerAndPool.computeIfAbsent(ci, k -> new java.util.LinkedHashMap<>())
                     .computeIfAbsent(poolIndex, k -> new ArrayList<>()).add(poolLocal);
         }
@@ -10451,7 +11060,36 @@ public class AppModel {
                 parts.add(prefix + " P" + formatPortRanges(poolEntry.getValue()));
             }
         }
+        converters.forEach((group, ports) -> parts.add(group.label() + " P" + formatPortRanges(ports)));
+        unmappedPorts.forEach((group, ports) -> parts.add(group.label() + " P" + formatPortRanges(ports)
+                + " [" + UiText.get("portLegend", "unavailable") + "]"));
+        parts.addAll(unresolved);
         return String.join(", ", parts);
+    }
+
+    /** One undoable sheet setting, no mutation of chains, devices, generation or port numbering. */
+    public void setSignalPortLegend(SchemaSheet sheet, boolean converters, List<SignalPortMapping> mappings) {
+        setSignalPortLegend(sheet, converters, mappings, requireLiveSheet(sheet).getSignalCardMappings());
+    }
+
+    public void setSignalPortLegend(SchemaSheet sheet, boolean converters, List<SignalPortMapping> mappings,
+                                    List<SignalCardMapping> cards) {
+        SchemaSheet live = requireLiveSheet(sheet);
+        List<SignalPortMapping> values = mappings == null ? List.of() : new ArrayList<>(mappings);
+        if (live.getMode() != SchemaMode.SIGNAL) throw new IllegalArgumentException(UiText.get("portLegend", "signalOnly"));
+        var index = new SignalPortLegend.Routes(this, currentScene, live.getId());
+        if (converters) {
+            var plan = SignalPortLegend.cardPlan(index, cards, values);
+            if (!plan.valid() || plan.effective().stream().anyMatch(m -> !SignalPortLegend.valid(index, m, plan.effective())))
+                throw new IllegalArgumentException(UiText.get("portLegend", "invalid"));
+        }
+        if (live.isConverterPortLegend() == converters && live.getSignalPortMappings().equals(values)
+                && live.getSignalCardMappings().equals(cards)) return;
+        pushUndo(UiText.get("portLegend", "settings"));
+        live.setConverterPortLegend(converters);
+        live.setSignalPortMappings(values);
+        live.setSignalCardMappings(cards);
+        changed();
     }
 
     /** "1,3-5,9" из {1,3,4,5,9} — компактная запись номеров локальных портов. */
@@ -10796,6 +11434,7 @@ public class AppModel {
         if (currentScene == null || batchDepth > 0) {
             return;
         }
+        if (!historyTraversal) redoStack.clear();
         Screen screenSnap = !structural && currentScreen != null ? ScreenLogic.snapshot(currentScreen) : null;
         String screenSnapId = screenSnap != null ? currentScreen.getId() : null;
         List<PowerChain> pc = new ArrayList<>();
@@ -10889,7 +11528,10 @@ public class AppModel {
         }
         undoStack.push(new UndoEntry(screenSnap, pc, sc, cv, sn, se, sh, actionLabel, screens, groups, meta,
                 maskProps, poses, extra, surf, vizPlacements, layersSnap, sgSnap, mapSnap, controllers,
-                captureFullStageVizUndo ? com.vjstb.ledscheme.service.stageviz.StageVizState.capture(currentScene) : null, screenSnapId));
+                captureFullStageVizUndo || currentScene.getActiveStageVizLayoutId() != null
+                        ? com.vjstb.ledscheme.service.stageviz.StageVizState.capture(currentScene) : null, screenSnapId,
+                currentScene.getMontageDocument() == null ? null : currentScene.getMontageDocument().copy(),
+                currentScene.getFreeStructureAssemblies()));
         while (undoStack.size() > UNDO_LIMIT) {
             undoStack.removeLast();
         }
@@ -10916,10 +11558,40 @@ public class AppModel {
         for (int i = 0; i < count && !undoStack.isEmpty(); i++) {
             popped.add(undoStack.pop());
         }
-        for (UndoEntry snap : popped) {
-            restore(snap);
-        }
-        changed();
+        historyTraversal=true;
+        try {
+            for (UndoEntry snap : popped) {
+                redoStack.push(inverseSnapshot(snap));
+                restore(snap);
+            }
+            changed();
+        } finally { historyTraversal=false; }
+    }
+
+    /** Capture the same scope as the historical operation before restoring it. */
+    private UndoEntry inverseSnapshot(UndoEntry target) {
+        Screen selected=currentScreen;
+        List<Screen> extra=undoExtraScreens;
+        boolean full=captureFullStageVizUndo;
+        try {
+            currentScreen=target.screenId()==null ? null : screenById(currentScene,target.screenId());
+            undoExtraScreens=target.extraScreensSnapshot()==null ? null : new ArrayList<>(target.extraScreensSnapshot().keySet());
+            captureFullStageVizUndo=target.stageVizState()!=null;
+            pushUndo(target.actionLabel(),target.screensSnapshot()!=null);
+            return undoStack.pop();
+        } finally { currentScreen=selected;undoExtraScreens=extra;captureFullStageVizUndo=full; }
+    }
+
+    public void redo() {
+        if (!canRedo()) return;
+        historyTraversal=true;
+        try {
+            UndoEntry target=redoStack.pop();
+            UndoEntry inverse=inverseSnapshot(target);
+            undoStack.push(inverse);
+            restore(target);
+            changed();
+        } finally {historyTraversal=false;}
     }
 
     private void restore(UndoEntry snap) {
@@ -10961,6 +11633,8 @@ public class AppModel {
         currentScene.setContentLayers(new ArrayList<>(snap.contentLayersSnapshot()));
         currentScene.setSurfaceGroups(new ArrayList<>(snap.surfaceGroupsSnapshot()));
         currentScene.setContentMappings(new ArrayList<>(snap.contentMappingsSnapshot()));
+        currentScene.setMontageDocument(snap.montageDocument() == null ? null : snap.montageDocument().copy());
+        currentScene.setFreeStructureAssemblies(snap.freeStructures());
         if (snap.stageVizPlacementsSnapshot() != null) {
             snap.stageVizPlacementsSnapshot().forEach((layout, placements) -> {
                 if (currentScene.getStageVizLayouts().contains(layout)) { // раскладку могли удалить после снимка

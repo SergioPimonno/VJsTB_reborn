@@ -47,7 +47,7 @@ public final class ProjectDiagramRenderer {
         var b=panel.exportContentBounds(1,1);double w=b[2]-b[0],h=b[3]-b[1];
         if(!Double.isFinite(w)||!Double.isFinite(h)||w>10_000_000||h>10_000_000)
             throw new AddonException("invalid_image","Diagram exceeds geometry limits");
-        double factor=Math.min(1,Math.min(width/(w*1.1+2),height/(h*1.1+2)));
+        double factor=panel.thumbnailScale(width,height,false);
         int minX=(int)Math.floor(b[0]),minY=(int)Math.floor(b[1]);
         int contentW=(int)Math.ceil(b[2])-minX,contentH=(int)Math.ceil(b[3])-minY;
         int ox=(int)Math.round(contentW*SchemaExporter.EXPORT_MARGIN_FRACTION)-minX;

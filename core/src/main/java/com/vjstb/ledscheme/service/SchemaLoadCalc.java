@@ -13,7 +13,9 @@ import com.vjstb.ledscheme.model.SchemaNodeType;
 import com.vjstb.ledscheme.model.Screen;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -61,14 +63,68 @@ public final class SchemaLoadCalc {
     }
 
     public static NodeLoad evaluate(SchemaNode node, Scene scene, AppModel model) {
-        return stats(node, scene, model).load();
+        return new Evaluator(scene, model).evaluate(node);
+    }
+
+    /** Reuses screen power and chain counts while rendering all blocks of one schema frame.
+     * The evaluator is short-lived: callers must create a new one after changing the scene. */
+    public static final class Evaluator {
+        private final Scene scene;
+        private final AppModel model;
+        private final Map<Screen, Integer> chainCounts = new IdentityHashMap<>();
+        private final Map<Screen, Double> screenWatts = new IdentityHashMap<>();
+        private final Map<SchemaNode, Integer> incomingLines = new IdentityHashMap<>();
+
+        public Evaluator(Scene scene, AppModel model) {
+            this.scene = scene;
+            this.model = model;
+        }
+
+        public NodeLoad evaluate(SchemaNode node) {
+            return stats(node).load();
+        }
+
+        public Stats stats(SchemaNode node) {
+            return calculateStats(node, scene, model, this);
+        }
+
+        private int chainCount(Screen screen) {
+            return chainCounts.computeIfAbsent(screen, s -> {
+                try (ChainLinks.Scope ignored = ChainLinks.scope(s)) {
+                    return model.powerChainsTouchingScreen(s).size();
+                }
+            });
+        }
+
+        private double watts(Screen screen) {
+            return screenWatts.computeIfAbsent(screen, s -> {
+                CabinetType type = model.getWorkspace().cabinetTypeById(s.getCabinetTypeId());
+                return ScreenLogic.stats(s, type, model.getWorkspace()).totalPowerW();
+            });
+        }
+
+        private int incomingLines(SchemaNode node) {
+            return incomingLines.computeIfAbsent(node, n -> {
+                int count = 0;
+                for (SchemaEdge e : scene.getSchemaEdges()) {
+                    if (e.getMode() == SchemaMode.POWER && n.getId().equals(e.getToNodeId()) && sameSheet(e, n)) {
+                        count += lineCount(e);
+                    }
+                }
+                return count;
+            });
+        }
     }
 
     /** Тот же расчёт, что {@link #evaluate}, но с разбивкой по входным разъёмам и
      *  исходящим связям — {@code evaluate} считается ЧЕРЕЗ него, чтобы сумма строк окна
      *  «Статистика блока» всегда совпадала с цифрами индикатора на блоке. */
     public static Stats stats(SchemaNode node, Scene scene, AppModel model) {
-        List<OutputRow> outputs = outputRows(node, scene, model, new HashSet<>());
+        return new Evaluator(scene, model).stats(node);
+    }
+
+    private static Stats calculateStats(SchemaNode node, Scene scene, AppModel model, Evaluator evaluator) {
+        List<OutputRow> outputs = outputRows(node, scene, model, new HashSet<>(), evaluator);
         double load = 0;
         for (OutputRow r : outputs) {
             load += r.watts();
@@ -109,9 +165,10 @@ public final class SchemaLoadCalc {
      *  {@link #screenEdgeShareWatts}) — иначе на КАЖДОЙ проходной срабатывало бы
      *  ложное предупреждение о перегрузке, хотя по факту она несёт только часть.
      *  visited защищает от случайного цикла в пользовательской схеме. */
-    private static double outputLoadWatts(SchemaNode node, Scene scene, AppModel model, Set<String> visited) {
+    private static double outputLoadWatts(SchemaNode node, Scene scene, AppModel model, Set<String> visited,
+                                          Evaluator evaluator) {
         double total = 0;
-        for (OutputRow r : outputRows(node, scene, model, visited)) {
+        for (OutputRow r : outputRows(node, scene, model, visited, evaluator)) {
             total += r.watts();
         }
         return total;
@@ -120,7 +177,8 @@ public final class SchemaLoadCalc {
     /** Исходящие силовые связи узла с мощностью каждой (см. {@link #outputLoadWatts} — это его
      *  сумма). Общий {@code visited} на все связи узла сохранён намеренно: узел, до которого
      *  дошли двумя путями, считается один раз — ровно как до разбивки на строки. */
-    private static List<OutputRow> outputRows(SchemaNode node, Scene scene, AppModel model, Set<String> visited) {
+    private static List<OutputRow> outputRows(SchemaNode node, Scene scene, AppModel model, Set<String> visited,
+                                              Evaluator evaluator) {
         List<OutputRow> rows = new ArrayList<>();
         if (!visited.add(node.getId())) {
             return rows;
@@ -137,11 +195,11 @@ public final class SchemaLoadCalc {
             double watts;
             String label;
             if (target.getType() == SchemaNodeType.SCREEN) {
-                watts = screenEdgeShareWatts(target, e, scene, model);
+                watts = screenEdgeShareWatts(target, e, scene, evaluator);
                 Screen scr = screenById(scene, target.getScreenRefId());
                 label = scr != null ? scr.getName() : modelMessage("load.deletedScreen");
             } else {
-                watts = outputLoadWatts(target, scene, model, visited);
+                watts = outputLoadWatts(target, scene, model, visited, evaluator);
                 label = target.getLabel() != null && !target.getLabel().isEmpty()
                         ? target.getLabel() : model.categoryLabel(target.getType());
             }
@@ -169,21 +227,15 @@ public final class SchemaLoadCalc {
      * и "утечь" на другие связи; если цепочек питания вообще ещё нет (ранний этап,
      * общая схема строится ДО прописки экрана) — сумма меток остаётся единственным
      * источником, как и раньше (иначе экран без единой цепочки делил бы 0 Вт на 0). */
-    private static double screenEdgeShareWatts(SchemaNode screenNode, SchemaEdge edge, Scene scene, AppModel model) {
+    private static double screenEdgeShareWatts(SchemaNode screenNode, SchemaEdge edge, Scene scene,
+                                                Evaluator evaluator) {
         Screen scr = screenById(scene, screenNode.getScreenRefId());
         if (scr == null) {
             return 0;
         }
-        CabinetType defaultType = model.getWorkspace().cabinetTypeById(scr.getCabinetTypeId());
-        double totalWatts = ScreenLogic.stats(scr, defaultType, model.getWorkspace()).totalPowerW();
-        int totalLines = 0;
-        for (SchemaEdge e : scene.getSchemaEdges()) {
-            if (e.getMode() == SchemaMode.POWER && screenNode.getId().equals(e.getToNodeId())
-                    && sameSheet(e, screenNode)) {
-                totalLines += lineCount(e);
-            }
-        }
-        int totalChains = model.powerChainsTouchingScreen(scr).size();
+        double totalWatts = evaluator.watts(scr);
+        int totalLines = evaluator.incomingLines(screenNode);
+        int totalChains = evaluator.chainCount(scr);
         int denominator = Math.max(totalLines, totalChains);
         if (denominator <= 0) {
             return 0;

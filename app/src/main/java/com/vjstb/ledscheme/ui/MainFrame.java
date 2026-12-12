@@ -196,7 +196,7 @@ public class MainFrame extends JFrame {
         add(south, BorderLayout.SOUTH);
 
         var theme = StartupTheme.active();
-        uiShell = managerWorkplace ? new ManagerShell(setupStage::openManagerInspector)
+        uiShell = managerWorkplace ? new ManagerShell()
                 : theme != null && theme.net() != null && !SetupVariant.onlySetup()
                 ? new NetShell(theme.net(), theme.colors())
                 : UiShells.create(shell, SetupVariant.onlySetup(), navigation, theme == null ? null : theme.workspace());
@@ -576,6 +576,10 @@ public class MainFrame extends JFrame {
                     model.undo();
                     return true;
                 }
+                if (settings.bindingFor(HotkeyAction.REDO).matchesKey(e)) {
+                    model.redo();
+                    return true;
+                }
                 Component focus = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
                 if (focus instanceof JTextComponent) {
                     return false; // не мешаем вводу текста
@@ -631,7 +635,7 @@ public class MainFrame extends JFrame {
                     if (!ctrl.isChainBuilding()) {
                         String hovered = hoveredCabinetOnActiveStage();
                         if (hovered != null) {
-                            model.toggleCabinetHidden(hovered);
+                            model.removeOrRestoreCabinet(hovered);
                             return true;
                         }
                     }

@@ -32,6 +32,7 @@ import org.junit.jupiter.api.io.TempDir;
  * цвет «Приёмные карты» в профиле и палитре, «Обозначение номера модуля» и «Нумерация приёмных карт» в окне
  * «Предпочтения», текст подтверждения «N карт, M блоков и их цепочки будут удалены».
  */
+@com.vjstb.ledscheme.support.UiLanguage("ru")
 class ReceiverCardSettingsUiTest {
 
     private static SettingsManager newSettings(File dir) {

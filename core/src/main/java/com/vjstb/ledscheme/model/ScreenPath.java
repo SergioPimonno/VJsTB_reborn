@@ -7,7 +7,10 @@ import java.util.List;
 public record ScreenPath(Point start, List<Segment> segments, boolean angleStepEnabled,
         double angleStepDeg, boolean radiusStepEnabled, double radiusStepMm,
         double startYawDeg, List<Double> jointAnglesDeg) {
-    public record Point(double x, double z) {
+    /** Explicit editing lock; old projects and generated geometry default to free points. */
+    public record Point(double x, double z,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT) boolean pinned) {
+        public Point(double x, double z) { this(x, z, false); }
         public Point {
             if (!Double.isFinite(x) || !Double.isFinite(z)) throw new IllegalArgumentException("Finite coordinates required");
         }

@@ -26,6 +26,20 @@ public final class TzHtmlPreview {
                 + ";font-size:11px;margin:8px'>");
         String accent = "#" + doc.accentColor();
         int imgNo = 0;
+        // The writers already include the logo before the body; show the same image in the editor.
+        if (doc.logoPath() != null && !doc.logoPath().isBlank()) {
+            try {
+                BufferedImage logo = ImageIO.read(new File(doc.logoPath()));
+                if (logo == null) throw new IOException("Unsupported image");
+                File f = saveImage(logo, 25, imageDir, ++imgNo);
+                if (f == null) throw new IOException("Cannot prepare logo preview");
+                sb.append("<p align='center'><img src='").append(f.toURI()).append("' width='")
+                        .append(PAGE_WIDTH / 4).append("'></p>");
+            } catch (IOException | RuntimeException ex) {
+                sb.append("<p>").append(esc(com.vjstb.ledscheme.i18n.UiText.get(
+                        "sceneMediaUi", "brief.logoReadFailed"))).append("</p>");
+            }
+        }
         for (Element e : doc.elements()) {
             if (e instanceof TzDocument.Heading h) {
                 int size = h.level() == 1 ? 18 : h.level() == 2 ? 14 : 12;
@@ -98,7 +112,8 @@ public final class TzHtmlPreview {
         try {
             int w = PAGE_WIDTH * widthPercent / 100;
             int h = Math.max(1, (int) Math.round((double) src.getHeight() * w / Math.max(1, src.getWidth())));
-            BufferedImage small = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+            BufferedImage small = new BufferedImage(w, h,
+                    src.getColorModel().hasAlpha() ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
             Graphics2D g = small.createGraphics();
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             g.drawImage(src, 0, 0, w, h, null);

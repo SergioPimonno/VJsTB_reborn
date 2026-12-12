@@ -319,7 +319,10 @@ final class ClassicSchemaRenderer {
         for (SocketRectClassic r : rects) {
             CardPort port = r.entry().port();
             boolean hovered = panel.hoveredSocket != null && panel.hoveredSocket.node() == node && panel.hoveredSocket.port() == port;
-            g2.setColor(panel.connectorColor(port.getConnectorType()));
+            boolean expandedRow = panel.settings.activeProfile().getConnectorDisplayMode(panel.mode) == ConnectorDisplayMode.INDIVIDUAL
+                    && port.getCount() > 1 && port.getDirection() != PortDirection.IN_OUT;
+            g2.setColor(panel.content.socketFill(port, r.isIn() ? PortDirection.IN : PortDirection.OUT,
+                    r.slotIndex(), !expandedRow));
             g2.fillOval(r.dotX(), r.dotY(), CLASSIC_CONNECTOR_DOT_D, CLASSIC_CONNECTOR_DOT_D);
             g2.setColor(hovered ? panel.style.socketRingHovered : panel.style.socketRingDefault);
             g2.setStroke(new BasicStroke(hovered ? 2f : 1f));
@@ -331,8 +334,6 @@ final class ClassicSchemaRenderer {
                 continue;
             }
 
-            boolean expandedRow = panel.settings.activeProfile().getConnectorDisplayMode(panel.mode) == ConnectorDisplayMode.INDIVIDUAL
-                    && port.getCount() > 1 && port.getDirection() != PortDirection.IN_OUT;
             String label = expandedRow ? port.getConnectorType() + " #" + (r.slotIndex() + 1)
                     : port.getCount() + "×" + port.getConnectorType();
             g2.setColor(panel.style.socketLabelText);
@@ -393,7 +394,7 @@ final class ClassicSchemaRenderer {
             return new Point(r.centerX(), r.centerY());
         }
         int ordinal = forEdge != null
-                ? com.vjstb.ledscheme.service.schemalayout.SchemaUsage.edgeOrdinalForPort(panel.edges(), forEdge, portId)
+                ? panel.content.edgeOrdinal(forEdge, portId)
                 : panel.usedCount(portId, null);
         ordinal = Math.max(0, Math.min(ordinal, matches.size() - 1));
         SocketRectClassic r = matches.get(ordinal);
@@ -573,8 +574,21 @@ final class ClassicSchemaRenderer {
 
         boolean verticalConnectors = panel.settings.activeProfile().isConnectorsVertical(panel.mode);
         panel.loadBadgeRects.clear();
+        Scene loadScene = panel.model.getCurrentScene();
+        com.vjstb.ledscheme.service.SchemaLoadCalc.Evaluator loadEvaluator =
+                panel.mode == SchemaMode.POWER && loadScene != null
+                        && panel.settings.activeProfile().isLoadTrackingEnabled()
+                        ? new com.vjstb.ledscheme.service.SchemaLoadCalc.Evaluator(loadScene, panel.model) : null;
         for (SchemaNode n : ns) {
             Font titleFont = panel.nodeTitleFont(n);
+            if (n.getPictogram() != null) {
+                panel.paintPictogram(g2, n);
+                continue;
+            }
+            if (n.getNote() != null) {
+                SchemaNotes.paint(g2,n,panel.selectedNodes.contains(n),panel.style.selectedOutline,panel.style.resizeHandle);
+                continue;
+            }
             Font metaFont = panel.nodeMetaFont(n);
             boolean selected = panel.selectedNodes.contains(n);
             boolean pending = n.getId().equals(panel.connectPendingId);
@@ -588,12 +602,8 @@ final class ClassicSchemaRenderer {
             panel.drawPositionLock(g2, n, nw);
 
             com.vjstb.ledscheme.service.SchemaLoadCalc.NodeLoad nodeLoad = null;
-            if (panel.mode == SchemaMode.POWER && n.getType() != SchemaNodeType.SCREEN
-                    && panel.settings.activeProfile().isLoadTrackingEnabled()) {
-                Scene loadScene = panel.model.getCurrentScene();
-                if (loadScene != null) {
-                    nodeLoad = com.vjstb.ledscheme.service.SchemaLoadCalc.evaluate(n, loadScene, panel.model);
-                }
+            if (loadEvaluator != null && n.getType() != SchemaNodeType.SCREEN) {
+                nodeLoad = loadEvaluator.evaluate(n);
             }
             boolean overloaded = nodeLoad != null && nodeLoad.overloaded();
             if (overloaded) {

@@ -26,11 +26,13 @@ import org.junit.jupiter.api.io.TempDir;
 
 /** What an instrument does with a catalog value: views, writes, pinned objects, and why it can be unavailable. */
 class BoundInstrumentTest {
+    private final String previousLanguage = UiText.locale().getLanguage();
+
     private AppModel model;
     private SettingsManager settings;
     private Screen first, second;
 
-    @AfterEach void restoreLanguage() { UiText.initialize("ru"); }
+    @AfterEach void restoreLanguage() { UiText.initialize(previousLanguage); }
 
     private void setUp(Path dir) throws Exception {
         SwingUtilities.invokeAndWait(() -> {

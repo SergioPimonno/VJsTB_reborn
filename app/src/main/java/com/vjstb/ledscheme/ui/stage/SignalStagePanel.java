@@ -102,6 +102,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
     private static final int CORNER_H = 170;
 
     private Integer activePort;
+    private com.vjstb.ledscheme.model.OpticalRoute.Port activeRoutedPort;
     /** id контроллера, помеченного ПКМ как «в резерв» — следующий ЛКМ по ДРУГОМУ
      *  контроллеру в списке создаёт связку main→backup между ними (весь контроллер
      *  целиком подхватывает сигнал другого, см. AppModel.setControllerBackupLink). */
@@ -166,6 +167,18 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         // цель, не запуская построение сама по себе (см. selectPort ниже).
         this.chainCtrl.setStarter(cabId -> {
             Screen scr = screens.get();
+            if (scr != null && activeRoutedPort != null) {
+                var routed = activeRoutedPort;
+                if (!com.vjstb.ledscheme.service.OpticalRouting.valid(model, model.getCurrentScene(), routed)
+                        || model.isCabinetWiredForSignal(cabId)) return null;
+                return ids -> {
+                    model.addRoutedSignalChain(routed, ids);
+                    var next = com.vjstb.ledscheme.service.OpticalRouting.ports(model, model.getCurrentScene(), routed.controllerId()).stream()
+                            .filter(p -> p.routeId().equals(routed.routeId()) && p.port() > routed.port()
+                                    && !com.vjstb.ledscheme.service.OpticalRouting.occupied(model.getCurrentScene(), p, null)).findFirst();
+                    activeRoutedPort = next.orElse(routed);
+                };
+            }
             if (scr == null || activePort == null) {
                 return null;
             }
@@ -213,6 +226,16 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
             public void onPortSelected(int port) {
                 selectPort(port);
             }
+            @Override public void onRoutedPortSelected(com.vjstb.ledscheme.model.OpticalRoute.Port port) {
+                chainCtrl.finish();
+                if (chainCtrl.isChainBuilding()) return;
+                activePort = null; activeRoutedPort = port; selectedControllerId = port.controllerId();
+                refresh();
+            }
+            @Override public void onRoutedBackupRequested(com.vjstb.ledscheme.model.OpticalRoute.Port port) {
+                chooseBackupChain(port, null);
+            }
+            @Override public void onDirectBackupRequested(int port) { chooseBackupChain(null, port); }
 
             @Override
             public void onPortBackupLinkRequested(int port) {
@@ -576,6 +599,10 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                         new com.vjstb.ledscheme.ui.SchemaCanvasPanel(model, SchemaMode.SIGNAL, settings);
                 Dimension size = c.getPreferredSize();
                 return c.renderImageWithMargin(size.width, size.height, screensAsWiring, dpiScale);
+            }, (target,dpiScale) -> {
+                var c = new com.vjstb.ledscheme.ui.SchemaCanvasPanel(model, SchemaMode.SIGNAL, settings);
+                Dimension size = c.getPreferredSize();
+                c.writePdfWithMargin(target,size.width,size.height,screensAsWiring,dpiScale);
             });
             return;
         }
@@ -591,7 +618,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                 SceneCanvasPanel overview = new SceneCanvasPanel(model, settings);
                 overview.setDetailMode(true, false, false);
                 Dimension size = overview.getPreferredSize();
-                return overview.renderImage(size.width, size.height, dpiScale);
+                return overview.renderImageWithLegend(size.width, size.height, dpiScale);
             });
             return;
         }
@@ -783,6 +810,37 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
     /** Выбирает порт как цель для СЛЕДУЮЩЕЙ цепочки — сама цепочка теперь
      *  начинается по клику на непрописанный кабинет (см. ChainInteractionController
      *  .setStarter в конструкторе), а не здесь. */
+    private String routedLabel(com.vjstb.ledscheme.model.OpticalRoute.Port port) {
+        return com.vjstb.ledscheme.service.OpticalRouting.label(model.getCurrentScene(), port)
+                + (com.vjstb.ledscheme.service.OpticalRouting.valid(model, model.getCurrentScene(), port) ? ""
+                : " [" + UiText.get("opticalRouting", "unavailable") + "]");
+    }
+
+    private void chooseBackupChain(com.vjstb.ledscheme.model.OpticalRoute.Port port, Integer direct) {
+        chainCtrl.finish();
+        if (chainCtrl.isChainBuilding() || model.getCurrentScene() == null) return;
+        backupChainMenu(port, direct).show(portPicker, 0, 0);
+    }
+
+    private javax.swing.JPopupMenu backupChainMenu(com.vjstb.ledscheme.model.OpticalRoute.Port port, Integer direct) {
+        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+        for (SignalChain chain : model.getCurrentScene().getSignalChains()) {
+            if (chain.getCabinetInstanceIds().isEmpty()) continue;
+            String label = chain.getRoutedPort() != null ? routedLabel(chain.getRoutedPort())
+                    : chain.getPortNumber() != null ? portDisplayLabel(screens.get(), chain.getPortNumber()) : UiText.get("stageWiring", "port.none");
+            javax.swing.JMenuItem item = new javax.swing.JMenuItem(UiText.get("opticalRouting", "backupFor", label));
+            item.addActionListener(e -> {
+                try {
+                    if (port != null) model.setRoutedSignalBackup(chain.getId(), port);
+                    else model.setDirectSignalBackup(chain.getId(), direct);
+                } catch (IllegalArgumentException ex) { JOptionPane.showMessageDialog(this, ex.getMessage()); }
+                refresh();
+            });
+            menu.add(item);
+        }
+        return menu;
+    }
+
     private void selectPort(int port) {
         Screen scr = screens.get();
         if (scr == null) {
@@ -800,6 +858,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                     UiText.get("stageWiring", "backup.reserved"), JOptionPane.WARNING_MESSAGE);
             return;
         }
+        activeRoutedPort = null;
         activePort = port;
         // Завершает (сохраняет) то, что строилось для ПРЕЖНЕГО порта.
         chainCtrl.finish();
@@ -836,6 +895,47 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                 return;
             }
         }
+    }
+
+    /** После удаления возвращаемся к освободившемуся порту, а не оставляем
+     *  автопереход на следующий. Восстанавливаем также контроллер и карту:
+     *  номера портов в цепочках сквозные по сцене, а в сетке и хоткеях — локальные. */
+    private void deleteChainAndSelectFreedPort(String chainId) {
+        Scene scene = model.getCurrentScene();
+        if (scene == null) {
+            return;
+        }
+        SignalChain chain = scene.getSignalChains().stream()
+                .filter(c -> c.getId().equals(chainId)).findFirst().orElse(null);
+        if (chain == null) {
+            return;
+        }
+        Integer port = chain.getPortNumber();
+        var routed = chain.getRoutedPort();
+        // Закончить текущий жест до смены порта, чтобы его обработчик не продолжил
+        // писать в удалённую цепочку и не перезаписал новый выбор автопереходом.
+        chainCtrl.finish();
+        if (chainCtrl.isChainBuilding()) {
+            return; // Ошибка сохранения: пользователь должен иметь возможность исправить жест.
+        }
+        model.deleteSignalChain(chainId);
+        if (routed != null) {
+            activePort = null;
+            activeRoutedPort = com.vjstb.ledscheme.service.OpticalRouting.valid(model, model.getCurrentScene(), routed) ? routed : null;
+            selectedControllerId = routed.controllerId();
+        } else { activeRoutedPort = null; }
+        Screen scr = screens.get();
+        ControllerInstance owner = scr != null && port != null ? model.controllerForPort(scr, port) : null;
+        if (owner != null && model.signalChainByPort(scr, port, false) == null
+                && !model.isPortReservedAsBackup(scr, port)) {
+            int[] pool = owner.ethernetPoolLocalPort(port - model.portOffsetOf(scr, owner));
+            if (pool != null) {
+                selectedControllerId = owner.getId();
+                selectedCardPool = pool[0];
+                activePort = port;
+            }
+        }
+        refresh();
     }
 
     /** Хоткей 1-9/0 (глобальный обработчик в MainFrame) — то же самое, что клик по
@@ -1146,6 +1246,7 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
         } else {
             portCountLabel.setText(" ");
         }
+        portPicker.setActiveRoutedPort(activeRoutedPort);
         portPicker.rebuild(activePort, selected, pendingCardBackupControllerId, pendingCardBackupPoolIdx);
         UiKit.recapHeight(portsSection);
 
@@ -1185,17 +1286,17 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                 // нагрузки в Предпочтениях (см. AppModel.signalChainLoadStatus, дублирует
                 // уже готовый паттерн PowerStagePanel.refresh()).
                 AppModel.SignalChainLoadStatus status = model.signalChainLoadStatus(scene, c);
-                String label = (c.getPortNumber() != null ? UiText.get("stageWiring", "port.label", portDisplayLabel(scr, c.getPortNumber())) : UiText.get("stageWiring", "port.none"))
+                String label = (c.getRoutedPort() != null ? routedLabel(c.getRoutedPort()) : c.getPortNumber() != null ? UiText.get("stageWiring", "port.label", portDisplayLabel(scr, c.getPortNumber())) : UiText.get("stageWiring", "port.none"))
                         + (c.isBackup() ? UiText.get("stageWiring", "backup.suffix") : "") + " · "
                         // D4: состав словами, как на экране — «3 карты, 2 каб.»; без карт это прежнее «N каб.»
                         + ChainLinks.countsText(scene, c.getCabinetInstanceIds())
-                        + (c.getBackupPortNumber() != null
+                        + (c.getBackupRoutedPort() != null ? UiText.get("stageWiring", "backup.port", routedLabel(c.getBackupRoutedPort())) : c.getBackupPortNumber() != null
                                 ? UiText.get("stageWiring", "backup.port", portDisplayLabel(scr, c.getBackupPortNumber())) : "")
                         + (crossScreen ? UiText.get("stageWiring", "chain.continued") : "")
                         + " · " + UiKit.fmt(status.loadPixels()) + " px";
                 AppModel.SignalChainLoadStatus warnStatus = trackLoad ? status : null;
-                chainListPanel.add(chainRow(label, com.vjstb.ledscheme.ui.SchemeRenderer.chainColor(c, i), warnStatus,
-                        () -> model.acknowledgeSignalChainOverload(scene, c), () -> model.deleteSignalChain(c.getId()),
+                chainListPanel.add(chainRow(label, com.vjstb.ledscheme.ui.SignalChainColors.color(c, model.controllersInScene(scene)), warnStatus,
+                        () -> model.acknowledgeSignalChainOverload(scene, c), () -> deleteChainAndSelectFreedPort(c.getId()),
                         c));
             }
         }
@@ -1397,9 +1498,11 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                                              Runnable onAcknowledge, Runnable onDelete, SignalChain chain) {
         JPanel row = new JPanel(new BorderLayout(6, 0));
         row.putClientProperty(com.vjstb.ledscheme.ui.ThemeElementCatalog.ROLE, "signalChain." + chain.getId());
+        row.setName("signal.chain." + chain.getId());
         row.setAlignmentX(LEFT_ALIGNMENT);
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
         JLabel dotLabel = new JLabel("●");
+        dotLabel.setName("signal.chain.color." + chain.getId());
         dotLabel.setForeground(dot);
         boolean overloaded = status != null && status.overloaded();
         // Подтверждённая перегрузка — серым с пометкой (см. PowerStagePanel.chainRow).
@@ -1452,6 +1555,11 @@ public class SignalStagePanel extends JPanel implements com.vjstb.ledscheme.ui.S
                     javax.swing.JMenuItem reset = new javax.swing.JMenuItem(UiText.get("stageWiring", "chain.resetColor"));
                     reset.addActionListener(ev -> model.setSignalChainColor(chain, null));
                     menu.add(reset);
+                }
+                if (chain.getBackupRoutedPort() != null || chain.getBackupPortNumber() != null) {
+                    javax.swing.JMenuItem clear = new javax.swing.JMenuItem(UiText.get("opticalRouting", "clearBackup"));
+                    clear.addActionListener(ev -> model.setRoutedSignalBackup(chain.getId(), null));
+                    menu.add(clear);
                 }
                 menu.show(e.getComponent(), e.getX(), e.getY());
                 return true;

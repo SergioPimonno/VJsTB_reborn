@@ -10,6 +10,23 @@ import java.util.UUID;
 
 public class Scene {
 
+    /** Independent visual assemblies; legacy screen structure and automatic calculations are unchanged. */
+    private List<FreeStructure.Assembly> freeStructureAssemblies = List.of();
+    public List<FreeStructure.Assembly> getFreeStructureAssemblies() { return freeStructureAssemblies; }
+    public void setFreeStructureAssemblies(List<FreeStructure.Assembly> assemblies) {
+        List<FreeStructure.Assembly> checked = assemblies == null ? List.of() : List.copyOf(assemblies);
+        var ids = new java.util.HashSet<String>();
+        for (var a : checked) {
+            if (!ids.add(a.id())) throw new IllegalArgumentException("Duplicate assembly ID");
+            com.vjstb.ledscheme.service.FreeStructureOps.validate(a);
+        }
+        freeStructureAssemblies = checked;
+    }
+
+    private MontageDocument montageDocument;
+    public MontageDocument getMontageDocument() { return montageDocument; }
+    public void setMontageDocument(MontageDocument document) { montageDocument = document; }
+
     private String id = UUID.randomUUID().toString();
     private String name = "";
     private int orderIndex;
@@ -88,6 +105,8 @@ public class Scene {
     /** Раскладки 3D-сцены (этап «3D-сцена», см. {@link StageVizLayout}) — у каждой сцены свой список. Старые
      *  проекты без поля десериализуются с пустым списком. */
     private List<StageVizLayout> stageVizLayouts = new ArrayList<>();
+    /** One selected spatial variant for Setup, preview and engineering adapters. Null denotes a legacy project. */
+    private String activeStageVizLayoutId;
     /** Проекционные плоскости сцены (v3.0, см. {@link ProjectionSurface}). Старые проекты без поля — пустой список;
      *  старые версии приложения поле пропускают. */
     private List<ProjectionSurface> projectionSurfaces = new ArrayList<>();
@@ -519,6 +538,9 @@ public class Scene {
     public List<StageVizLayout> getStageVizLayouts() {
         return stageVizLayouts;
     }
+
+    public String getActiveStageVizLayoutId() { return activeStageVizLayoutId; }
+    public void setActiveStageVizLayoutId(String id) { activeStageVizLayoutId = id; }
 
     public void setStageVizLayouts(List<StageVizLayout> stageVizLayouts) {
         this.stageVizLayouts = stageVizLayouts != null ? stageVizLayouts : new ArrayList<>();

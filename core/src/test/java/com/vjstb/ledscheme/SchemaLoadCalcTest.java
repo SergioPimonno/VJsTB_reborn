@@ -1,6 +1,7 @@
 package com.vjstb.ledscheme;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.vjstb.ledscheme.model.CabinetType;
@@ -143,6 +144,11 @@ class SchemaLoadCalcTest {
 
         SchemaLoadCalc.NodeLoad load1 = SchemaLoadCalc.evaluate(proxy1, scene, model);
         SchemaLoadCalc.NodeLoad load2 = SchemaLoadCalc.evaluate(proxy2, scene, model);
+        // The painter shares one evaluator across all blocks in the frame. It must
+        // preserve each independent load calculation while reusing screen totals.
+        SchemaLoadCalc.Evaluator frame = new SchemaLoadCalc.Evaluator(scene, model);
+        assertEquals(load1, frame.evaluate(proxy1));
+        assertEquals(load2, frame.evaluate(proxy2));
 
         assertTrue(Math.abs(load1.loadWatts() - 2250.0) < 0.001,
                 "Proxy1 должна получить лишь половину (по числу линий), получено: " + load1.loadWatts());
